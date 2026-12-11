@@ -1,6 +1,5 @@
 import {
   BookmarkSimple,
-  CaretRight,
   CircleDashed,
   GearSix,
   Hash,
@@ -16,6 +15,7 @@ import { go } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { useArchive } from "../../shared/data";
 import { Feed } from "../../shared/Feed";
+import { Row } from "../../shared/list";
 import { activity, type ListId, listEntries } from "../../shared/lists";
 import { Empty, IconAction, ScreenTitle } from "../../shared/ui";
 
@@ -158,7 +158,7 @@ function ActivityChart({ counts }: { counts: number[] }) {
 }
 
 function ListRow({
-  icon: Glyph,
+  icon,
   filled,
   title,
   subtitle,
@@ -174,26 +174,13 @@ function ListRow({
 }) {
   return (
     <li>
-      <button
-        type="button"
+      <Row
+        icon={filled ? BookmarkSimple : icon}
+        title={title}
+        subtitle={subtitle}
+        value={count}
         onClick={onOpen}
-        className="flex min-h-16 w-full items-center gap-5 px-page py-3 text-left transition-state hover:bg-surface"
-      >
-        <Glyph
-          size={28}
-          weight={filled ? "fill" : "regular"}
-          className="shrink-0 text-on-surface"
-          aria-hidden
-        />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="t-title truncate text-on-surface">{title}</span>
-          {subtitle && (
-            <span className="t-preview truncate text-on-surface-variant">{subtitle}</span>
-          )}
-        </span>
-        <span className="t-label text-on-surface-variant">{count}</span>
-        <CaretRight size={18} className="text-on-surface-muted" aria-hidden />
-      </button>
+      />
     </li>
   );
 }

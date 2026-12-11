@@ -1,0 +1,55 @@
+{
+  "id": "ui-list-style",
+  "status": "FAIL",
+  "base": "153fd79fa3494264d2e3eb4b8a6501d026f622c8",
+  "changed": [
+    "apps/archive/src/app/App.tsx",
+    "apps/archive/src/features/settings/SettingsScreen.tsx",
+    "apps/archive/src/features/topics/TopicsScreen.tsx",
+    "apps/archive/src/i18n/en.ts",
+    "apps/archive/src/i18n/uk.ts",
+    "apps/archive/src/index.css",
+    "apps/archive/src/platform/index.ts",
+    "apps/archive/src/shared/list.test.tsx",
+    "apps/archive/src/shared/list.tsx",
+    "apps/archive/vitest.config.ts",
+    "docs/port/fixtures/research.json",
+    "docs/port/fixtures/search.json",
+    "docs/port/fixtures/ui-item.json",
+    "docs/port/specs/research.md",
+    "docs/port/specs/search.md",
+    "docs/port/specs/ui-item.md"
+  ],
+  "outOfScope": [
+    "apps/archive/src/platform/index.ts",
+    "apps/archive/vitest.config.ts",
+    "docs/port/fixtures/research.json",
+    "docs/port/fixtures/search.json",
+    "docs/port/fixtures/ui-item.json",
+    "docs/port/specs/research.md",
+    "docs/port/specs/search.md",
+    "docs/port/specs/ui-item.md"
+  ],
+  "check": {
+    "command": "pnpm biome check apps/archive && pnpm --filter @study/archive typecheck && cd apps/archive && pnpm vitest run",
+    "exit": 0,
+    "seconds": 2.5,
+    "tail": [
+      "",
+      "> @study/archive@0.1.0 typecheck /home/user/Pitch/apps/archive",
+      "> tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/apps/archive",
+      "",
+      "",
+      " Test Files  5 passed (5)",
+      "      Tests  16 passed (16)",
+      "   Start at  18:37:00",
+      "   Duration  914ms (import 80%, transform 14%, tests 4%, worker 1%)",
+      "",
+      "Checked 39 files in 46ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-11T18:37:01.363Z"
+}

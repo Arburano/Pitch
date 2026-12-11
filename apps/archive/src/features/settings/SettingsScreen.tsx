@@ -1,22 +1,21 @@
 import {
   ArrowSquareOut,
-  CaretRight,
-  CheckCircle,
+  ArrowsClockwise,
+  Check,
   ClipboardText,
-  FolderOpen,
+  Cpu,
+  FolderSimple,
+  Key,
+  Sparkle,
   TelegramLogo,
+  Translate,
 } from "@phosphor-icons/react";
-import { cn, Sheet } from "@study/ui";
-import {
-  type ButtonHTMLAttributes,
-  type FormEvent,
-  type ReactNode,
-  useEffect,
-  useState,
-} from "react";
+import { Sheet } from "@study/ui";
+import { type FormEvent, useEffect, useState } from "react";
 import { type Locale, type MessageKey, useI18n } from "../../i18n";
 import type { ArchivePlatform, SecretKey } from "../../platform";
 import { type Activity, useArchive } from "../../shared/data";
+import { Row, Section, SwitchRow } from "../../shared/list";
 import { geminiUsage, isScriptUrl } from "../../shared/processing";
 import { ScreenTitle } from "../../shared/ui";
 
@@ -80,28 +79,30 @@ export function SettingsScreen() {
         title={t("settings.title")}
         onBack={() => history.back()}
         backLabel={t("common.back")}
+        size="small"
       />
-      <div className="flex flex-col gap-10 px-page pt-4 pb-32">
+      <div className="flex flex-col gap-10 pt-4 pb-32">
         <Language />
-        {platform && <Folder platform={platform} mock={state.status === "ready" && state.mock} />}
-        <Processing hasGemini={Boolean(secrets["gemini.key"])} />
-        <Section title={t("settings.keys")} note={t("settings.keys.note")}>
+        <Section title={t("settings.keys")} description={t("settings.keys.note")}>
           {KEYS.map((k) => (
             <Row
               key={k.id}
+              icon={Key}
               title={k.name}
-              subtitle={t(k.purpose)}
-              status={secrets[k.id] ? t("settings.key.set") : t("settings.key.unset")}
-              on={Boolean(secrets[k.id])}
+              subtitle={t("settings.keys.usedFor", { purpose: t(k.purpose) })}
+              value={secrets[k.id] ? t("settings.key.set") : t("settings.key.unset")}
+              emphasizeValue={Boolean(secrets[k.id])}
               onClick={() => setEditing(k)}
             />
           ))}
         </Section>
+        <Processing hasGemini={Boolean(secrets["gemini.key"])} />
         <Telegram
           configured={Boolean(secrets["telegram.url"] && secrets["telegram.key"])}
           onEdit={() => setEditing("telegram")}
           onGuide={() => platform?.openUrl(BOT_GUIDE)}
         />
+        {platform && <Folder platform={platform} mock={state.status === "ready" && state.mock} />}
       </div>
       {platform && editing && editing !== "telegram" && (
         <KeySheet
@@ -127,88 +128,64 @@ export function SettingsScreen() {
   );
 }
 
-function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="t-headline text-on-surface">{title}</h2>
-      {note && <p className="t-preview text-on-surface-variant">{note}</p>}
-      <div className="flex flex-col">{children}</div>
-    </section>
-  );
-}
-
-function Row({
+/** Малий аркуш з варіантами: рядки з галочкою біля вибраного. */
+function OptionSheet<T extends string>({
   title,
-  subtitle,
-  status,
-  on,
-  onClick,
+  options,
+  selected,
+  onSelect,
+  onClose,
 }: {
   title: string;
-  subtitle?: string;
-  status?: string;
-  on?: boolean;
-  onClick(): void;
+  options: { id: T; label: string }[];
+  selected: T;
+  onSelect(id: T): void;
+  onClose(): void;
 }) {
+  const { t } = useI18n();
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-h-16 items-center gap-4 rounded-lg py-3 text-left transition-state hover:bg-surface"
-    >
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="t-title text-on-surface">{title}</span>
-        {subtitle && <span className="t-preview text-on-surface-variant">{subtitle}</span>}
-      </span>
-      {status && (
-        <span
-          className={cn(
-            "t-meta flex items-center gap-1",
-            on ? "text-on-surface" : "text-on-surface-muted",
-          )}
-        >
-          {on && <CheckCircle size={16} weight="fill" aria-hidden />}
-          {status}
-        </span>
-      )}
-      <CaretRight size={18} className="text-on-surface-muted" aria-hidden />
-    </button>
-  );
-}
-
-function Pill({
-  active,
-  children,
-  ...rest
-}: { active: boolean; children: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      className={cn(
-        "t-label min-h-11 rounded-full px-5 transition-state disabled:opacity-40",
-        active
-          ? "bg-surface-high text-on-surface"
-          : "border border-outline-variant text-on-surface-variant hover:text-on-surface",
-      )}
-      {...rest}
-    >
-      {children}
-    </button>
+    <Sheet open onOpenChange={(o) => !o && onClose()} title={title} closeLabel={t("common.close")}>
+      <div className="-mx-page flex flex-col">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            aria-pressed={o.id === selected}
+            onClick={() => {
+              onSelect(o.id);
+              onClose();
+            }}
+            className="flex min-h-11 items-center gap-4 px-page py-3 text-left transition-state hover:bg-surface"
+          >
+            <span className="t-title flex-1 text-on-surface">{o.label}</span>
+            {o.id === selected && <Check size={24} weight="light" aria-hidden />}
+          </button>
+        ))}
+      </div>
+    </Sheet>
   );
 }
 
 function Language() {
   const { t, locale, setLocale } = useI18n();
+  const [open, setOpen] = useState(false);
   return (
     <Section title={t("settings.language")}>
-      <div className="flex flex-wrap gap-2">
-        {LOCALES.map((l) => (
-          <Pill key={l.id} active={locale === l.id} onClick={() => setLocale(l.id)}>
-            {l.label}
-          </Pill>
-        ))}
-      </div>
+      <Row
+        icon={Translate}
+        title={t("settings.language")}
+        value={LOCALES.find((l) => l.id === locale)?.label}
+        onClick={() => setOpen(true)}
+      />
+      {open && (
+        <OptionSheet
+          title={t("settings.language")}
+          options={LOCALES}
+          selected={locale}
+          onSelect={setLocale}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </Section>
   );
 }
@@ -233,27 +210,29 @@ function Folder({ platform, mock }: { platform: ArchivePlatform; mock: boolean }
   };
 
   return (
-    <Section title={t("settings.folder")} note={t("settings.folder.note")}>
-      <p className="t-body break-all text-on-surface">{mock ? t("settings.folder.mock") : path}</p>
-      {error && <p className="t-preview text-error">{error}</p>}
+    <Section title={t("settings.storage")} description={t("settings.folder.note")}>
+      <Row
+        icon={FolderSimple}
+        title={t("settings.folder")}
+        subtitle={<span className="break-all">{mock ? t("settings.folder.mock") : path}</span>}
+        chevron={!mock}
+        onClick={
+          mock
+            ? undefined
+            : async () => {
+                const picked = await platform.pickFolder();
+                if (picked) await change(picked);
+              }
+        }
+      />
       {!mock && (
-        <div className="flex flex-wrap gap-2 pt-3">
-          <button
-            type="button"
-            onClick={async () => {
-              const picked = await platform.pickFolder();
-              if (picked) await change(picked);
-            }}
-            className="t-label flex min-h-11 items-center gap-2 rounded-full border border-outline-variant px-5 text-on-surface transition-state hover:bg-surface-high"
-          >
-            <FolderOpen size={20} aria-hidden />
-            {t("settings.folder.choose")}
-          </button>
-          <Pill active={false} onClick={() => change(null)}>
-            {t("settings.folder.default")}
-          </Pill>
-        </div>
+        <Row
+          icon={ArrowsClockwise}
+          title={t("settings.folder.default")}
+          onClick={() => change(null)}
+        />
       )}
+      {error && <p className="t-preview px-page pt-2 text-error">{error}</p>}
     </Section>
   );
 }
@@ -285,57 +264,53 @@ function processLine(t: ReturnType<typeof useI18n>["t"], a: Activity, locale: st
 function Processing({ hasGemini }: { hasGemini: boolean }) {
   const { t, locale } = useI18n();
   const { prefs, setPrefs, activity, process, state } = useArchive();
+  const [picking, setPicking] = useState(false);
   const usage = geminiUsage(prefs);
   const mock = state.status === "ready" && state.mock;
+  const models = [
+    { id: "flash" as const, label: t("settings.process.flash") },
+    { id: "flashLite" as const, label: t("settings.process.flashLite") },
+  ];
+  const status = mock
+    ? t("settings.mock")
+    : !hasGemini && !activity.process
+      ? t("settings.process.needsKey")
+      : processLine(t, activity, locale);
   return (
-    <Section title={t("settings.process")} note={t("settings.process.note")}>
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap gap-2">
-          <Pill
-            active={prefs.autoProcess}
-            onClick={() => setPrefs({ ...prefs, autoProcess: !prefs.autoProcess })}
-          >
-            {prefs.autoProcess ? t("settings.process.autoOn") : t("settings.process.autoOff")}
-          </Pill>
-        </div>
-        <div className="flex flex-col gap-2">
-          <span className="t-title text-on-surface">{t("settings.process.model")}</span>
-          <div className="flex flex-wrap gap-2">
-            <Pill
-              active={prefs.model === "flash"}
-              onClick={() => setPrefs({ ...prefs, model: "flash" })}
-            >
-              {t("settings.process.flash")}
-            </Pill>
-            <Pill
-              active={prefs.model === "flashLite"}
-              onClick={() => setPrefs({ ...prefs, model: "flashLite" })}
-            >
-              {t("settings.process.flashLite")}
-            </Pill>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <button
-            type="button"
-            onClick={() => void process()}
-            disabled={activity.running !== null || mock}
-            className="t-label min-h-11 rounded-full bg-primary px-6 text-on-primary transition-state hover:opacity-90 disabled:opacity-40"
-          >
-            {t("settings.process.now")}
-          </button>
-          <span className="t-meta text-on-surface-muted">
-            {t("settings.process.usage", { used: usage.used, limit: usage.limit })}
+    <Section title={t("settings.process")} description={t("settings.process.note")}>
+      <SwitchRow
+        icon={Sparkle}
+        title={t("settings.process.auto")}
+        checked={prefs.autoProcess}
+        onChange={(autoProcess) => setPrefs({ ...prefs, autoProcess })}
+      />
+      <Row
+        icon={Cpu}
+        title={t("settings.process.model")}
+        value={models.find((m) => m.id === prefs.model)?.label}
+        onClick={() => setPicking(true)}
+      />
+      <Row
+        icon={ArrowsClockwise}
+        title={t("settings.process.now")}
+        subtitle={
+          <span aria-live="polite" className="flex flex-col">
+            <span>{status}</span>
+            <span>{t("settings.process.usage", { used: usage.used, limit: usage.limit })}</span>
           </span>
-        </div>
-        <p className="t-preview text-on-surface-variant" aria-live="polite">
-          {mock
-            ? t("settings.mock")
-            : !hasGemini && !activity.process
-              ? t("settings.process.needsKey")
-              : processLine(t, activity, locale)}
-        </p>
-      </div>
+        }
+        disabled={activity.running !== null || mock}
+        onClick={() => void process()}
+      />
+      {picking && (
+        <OptionSheet
+          title={t("settings.process.model")}
+          options={models}
+          selected={prefs.model}
+          onSelect={(model) => setPrefs({ ...prefs, model })}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </Section>
   );
 }
@@ -363,36 +338,28 @@ function Telegram({
       failed: r.failed.length,
     });
   return (
-    <Section title={t("settings.telegram")} note={t("settings.telegram.note")}>
+    <Section title={t("settings.telegram")} description={t("settings.telegram.note")}>
       <Row
+        icon={TelegramLogo}
         title={t("settings.telegram.bot")}
         subtitle={t("settings.telegram.botSub")}
-        status={configured ? t("settings.key.set") : t("settings.key.unset")}
-        on={configured}
+        value={configured ? t("settings.key.set") : t("settings.key.unset")}
+        emphasizeValue={configured}
         onClick={onEdit}
       />
-      <div className="flex flex-wrap items-center gap-2 pt-3">
-        <button
-          type="button"
-          onClick={() => void pullTelegram()}
-          disabled={!configured || activity.running !== null || mock}
-          className="t-label flex min-h-11 items-center gap-2 rounded-full border border-outline-variant px-5 text-on-surface transition-state hover:bg-surface-high disabled:opacity-40"
-        >
-          <TelegramLogo size={20} aria-hidden />
-          {t("settings.telegram.pull")}
-        </button>
-        <button
-          type="button"
-          onClick={onGuide}
-          className="t-label flex min-h-11 items-center gap-2 px-3 text-on-surface-variant transition-state hover:text-on-surface"
-        >
-          <ArrowSquareOut size={18} aria-hidden />
-          {t("settings.telegram.guide")}
-        </button>
-      </div>
-      <p className="t-preview pt-2 text-on-surface-variant" aria-live="polite">
-        {line}
-      </p>
+      <Row
+        icon={ArrowsClockwise}
+        title={t("settings.telegram.pull")}
+        subtitle={<span aria-live="polite">{line}</span>}
+        disabled={!configured || activity.running !== null || mock}
+        onClick={() => void pullTelegram()}
+      />
+      <Row
+        icon={ArrowSquareOut}
+        title={t("settings.telegram.guide")}
+        chevron={false}
+        onClick={onGuide}
+      />
     </Section>
   );
 }

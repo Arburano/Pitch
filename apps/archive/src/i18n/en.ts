@@ -78,6 +78,8 @@ export const en: Record<keyof typeof uk, string> = {
   "settings.process": "Processing",
   "settings.process.note":
     "New items get a title, summary and tags from Gemini. Their text is sent to Google on the free tier; items in private topics are never sent.",
+  "settings.process.auto": "Process automatically",
+  "settings.storage": "Storage",
   "settings.process.autoOn": "Process automatically: on",
   "settings.process.autoOff": "Process automatically: off",
   "settings.process.model": "Model",
@@ -99,6 +101,7 @@ export const en: Record<keyof typeof uk, string> = {
   "settings.keys.gemini": "titles, summaries and tags",
   "settings.keys.groq": "speech recognition in videos (comes with the transcription port)",
   "settings.keys.keenable": "search for research and fact checks; limited without a key",
+  "settings.keys.usedFor": "Used for: {purpose}",
   "settings.key.set": "Added",
   "settings.key.unset": "None",
   "settings.key.private": "The key stays on this device and is never shown again after saving.",

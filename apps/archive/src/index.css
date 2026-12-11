@@ -59,3 +59,6 @@ body {
   width: var(--fab);
   height: var(--fab);
 }
+@utility max-w-half {
+  max-width: 50%;
+}

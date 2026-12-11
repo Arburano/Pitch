@@ -49,6 +49,8 @@ export function fileSrc(path: string): string | null {
   return toSrc ? toSrc(path) : null;
 }
 
+let mockVault: Promise<Vault> | null = null;
+
 export async function openVault(): Promise<{
   vault: Vault;
   mock: boolean;
@@ -56,8 +58,9 @@ export async function openVault(): Promise<{
 }> {
   const p = await platform();
   if (p.mock) {
-    const { createMockVault } = await import("./mock");
-    return { vault: await createMockVault(p.fs), mock: true, platform: p };
+    // Seed once: React StrictMode mounts twice, and both share the same in-memory fs.
+    mockVault ??= import("./mock").then((m) => m.createMockVault(p.fs));
+    return { vault: await mockVault, mock: true, platform: p };
   }
   const deviceKind = /Android|iPhone|iPad/.test(globalThis.navigator?.userAgent ?? "")
     ? "phone"

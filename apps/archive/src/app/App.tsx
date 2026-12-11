@@ -56,6 +56,8 @@ function Shell() {
   const layout = useLayoutClass();
   const [capture, setCapture] = useState(false);
   const rail = layout !== "compact";
+  // Налаштування — екран «углиб»: без нижньої панелі, лише стрілка назад.
+  const pushed = route.tab === "settings";
   const active: Tab | null = route.tab === "settings" ? null : route.tab;
   const showFab = route.tab === "inbox";
 
@@ -98,11 +100,11 @@ function Shell() {
 
   return (
     <div className={cn("flex min-h-dvh bg-bg text-on-surface", rail ? "flex-row" : "flex-col")}>
-      {rail && nav}
-      <main className={cn("flex min-w-0 flex-1 justify-center", !rail && "pb-24")}>
+      {rail && !pushed && nav}
+      <main className={cn("flex min-w-0 flex-1 justify-center", !rail && !pushed && "pb-24")}>
         <div className="flex w-full max-w-content flex-col">{screenFor(route)}</div>
       </main>
-      {!rail && nav}
+      {!rail && !pushed && nav}
       {showFab && (
         <button
           type="button"

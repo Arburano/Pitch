@@ -77,6 +77,8 @@ export const uk = {
   "settings.process": "Обробка",
   "settings.process.note":
     "Нові записи отримують назву, опис і теги від Gemini. Текст записів іде в Google на безкоштовному тарифі; записи приватних тем не надсилаються.",
+  "settings.process.auto": "Обробляти автоматично",
+  "settings.storage": "Сховище",
   "settings.process.autoOn": "Обробляти автоматично: так",
   "settings.process.autoOff": "Обробляти автоматично: ні",
   "settings.process.model": "Модель",
@@ -98,6 +100,7 @@ export const uk = {
   "settings.keys.gemini": "назви, описи й теги записів",
   "settings.keys.groq": "розпізнавання мовлення у відео (з'явиться з перенесенням транскрипції)",
   "settings.keys.keenable": "пошук для дошуку й факт-чеку; без ключа — з обмеженням",
+  "settings.keys.usedFor": "Використовується для: {purpose}",
   "settings.key.set": "Додано",
   "settings.key.unset": "Немає",
   "settings.key.private":
