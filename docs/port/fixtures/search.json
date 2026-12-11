@@ -1,0 +1,182 @@
+{
+  "feature": "search",
+  "source": "legacy/share-archive: app/lib/features/search/local_search.dart, app/test/local_search_test.dart",
+  "notes": [
+    "Deterministic, pure functions over in-memory entries. No I/O.",
+    "origin 'dart-test' = asserted in local_search_test.dart (line noted). origin 'derived' = expected value worked out by hand from local_search.dart; not executed in Dart. Verify against the Dart build before relying on them.",
+    "findItems returns matches in INPUT order (the Dart doc comment 'newest first' is not implemented here; sorting happens in the caller). Expected ids follow input order.",
+    "Entry fields not listed are empty: no url, no aiTitle/aiSummary, no tags, no keyPoints, no media, no fetched, no transcript, no sourceTitle.",
+    "Ranking case 'beets auction': both terms have df=1 over N=3, so idf=4 for each; scores are 4/(1+len/1200): b (len 25) = 3.918, a (len 56) = 3.822."
+  ],
+  "entries": [
+    {
+      "id": "a",
+      "createdAt": "2026-12-06T10:00:00Z",
+      "kind": "text",
+      "text": "Blind auction round: players bid without seeing the lot.",
+      "userNote": null
+    },
+    {
+      "id": "b",
+      "createdAt": "2026-12-06T10:00:00Z",
+      "kind": "text",
+      "text": "Recipe for borscht.\n\nBeets, cabbage, potatoes.",
+      "userNote": null
+    },
+    {
+      "id": "c",
+      "createdAt": "2026-12-06T10:00:00Z",
+      "kind": "text",
+      "text": "Аукціон наосліп для шоу контейнерів",
+      "userNote": "ідея раунду"
+    }
+  ],
+  "cases": [
+    {
+      "fn": "findItems",
+      "query": "BLIND bid",
+      "expectIds": ["a"],
+      "origin": "dart-test: local_search_test.dart:23"
+    },
+    {
+      "fn": "findItems",
+      "query": "аукціон",
+      "expectIds": ["c"],
+      "origin": "dart-test: local_search_test.dart:24"
+    },
+    {
+      "fn": "findItems",
+      "query": "раунду",
+      "expectIds": ["c"],
+      "origin": "dart-test: local_search_test.dart:25 (matches userNote)"
+    },
+    {
+      "fn": "findItems",
+      "query": "  ",
+      "expectIds": [],
+      "origin": "dart-test: local_search_test.dart:26 (whitespace only = no query)"
+    },
+    {
+      "fn": "findItems",
+      "query": "blind bid auction",
+      "expectIds": ["a"],
+      "origin": "derived"
+    },
+    {
+      "fn": "findItems",
+      "query": "bid",
+      "expectIds": ["a"],
+      "origin": "derived (substring match, no word boundary)"
+    },
+    {
+      "fn": "findItems",
+      "query": "lot.",
+      "expectIds": ["a"],
+      "origin": "derived (punctuation is part of the word for findItems)"
+    },
+    {
+      "fn": "findItems",
+      "query": "auction",
+      "expectIds": ["a"],
+      "origin": "derived (c has no Latin 'auction')"
+    },
+    {
+      "fn": "findItems",
+      "query": "аукціон наосліп",
+      "expectIds": ["c"],
+      "origin": "derived"
+    },
+    {
+      "fn": "findItems",
+      "query": "ідея",
+      "expectIds": ["c"],
+      "origin": "derived (userNote only)"
+    },
+    {
+      "fn": "findItems",
+      "query": "beets borscht",
+      "expectIds": ["b"],
+      "origin": "derived"
+    },
+    {
+      "fn": "findItems",
+      "query": "zzz",
+      "expectIds": [],
+      "origin": "derived (no match)"
+    },
+    {
+      "fn": "passagesFor",
+      "question": "What did I save about beets?",
+      "limit": 6,
+      "expect": [
+        { "id": "b", "text": "Beets, cabbage, potatoes." }
+      ],
+      "origin": "dart-test: local_search_test.dart:30-32"
+    },
+    {
+      "fn": "passagesFor",
+      "question": "recipe borscht",
+      "limit": 6,
+      "expect": [
+        { "id": "b", "text": "Recipe for borscht.\nBeets, cabbage, potatoes." }
+      ],
+      "origin": "dart-test: local_search_test.dart:34-35 (test checks contains 'Beets'; full text is derived)"
+    },
+    {
+      "fn": "passagesFor",
+      "question": "що я зберіг про аукціон для шоу?",
+      "limit": 6,
+      "expect": [
+        { "id": "c", "text": "Аукціон наосліп для шоу контейнерів\nідея раунду" }
+      ],
+      "origin": "dart-test: local_search_test.dart:37-38 (test checks first id only; text derived)"
+    },
+    {
+      "fn": "passagesFor",
+      "question": "what is it?",
+      "limit": 6,
+      "expect": [],
+      "origin": "dart-test: local_search_test.dart:42 (stop words only)"
+    },
+    {
+      "fn": "passagesFor",
+      "question": "beets auction",
+      "limit": 6,
+      "expect": [
+        { "id": "b", "text": "Beets, cabbage, potatoes." },
+        { "id": "a", "text": "Blind auction round: players bid without seeing the lot." }
+      ],
+      "origin": "derived (ranking: b score 3.918 > a score 3.822)"
+    },
+    {
+      "fn": "passagesFor",
+      "question": "auction",
+      "limit": 6,
+      "expect": [
+        { "id": "a", "text": "Blind auction round: players bid without seeing the lot." }
+      ],
+      "origin": "derived"
+    },
+    {
+      "fn": "passagesFor",
+      "question": "borscht",
+      "limit": 6,
+      "expect": [
+        { "id": "b", "text": "Recipe for borscht.\nBeets, cabbage, potatoes." }
+      ],
+      "origin": "derived (short heading joined with the next paragraph by a single newline)"
+    },
+    {
+      "fn": "tokenize",
+      "input": "What did I save about beets?",
+      "expect": ["what", "did", "save", "about", "beets"],
+      "origin": "derived (single-letter 'I' dropped)"
+    },
+    {
+      "fn": "tokenize",
+      "input": "Hello, світ! a x 2024 it's",
+      "expect": ["hello", "світ", "2024", "it's"],
+      "origin": "derived (1-char tokens dropped; apostrophe kept)"
+    }
+  ]
+}

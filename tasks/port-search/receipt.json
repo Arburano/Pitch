@@ -1,0 +1,38 @@
+{
+  "id": "port-search",
+  "status": "FAIL",
+  "base": "d2f42b8618d713ee853fc4eba625264cec433be4",
+  "changed": [
+    "apps/archive/src/platform/index.ts",
+    "modules/inbox/src/commands.test.ts",
+    "modules/inbox/src/commands.ts",
+    "modules/inbox/src/index.ts",
+    "modules/inbox/src/search.test.ts",
+    "modules/inbox/src/search.ts"
+  ],
+  "outOfScope": [
+    "apps/archive/src/platform/index.ts"
+  ],
+  "check": {
+    "command": "pnpm biome check modules/inbox && pnpm --filter @study/inbox typecheck && cd modules/inbox && pnpm vitest run",
+    "exit": 0,
+    "seconds": 2,
+    "tail": [
+      "",
+      "> @study/inbox@0.0.0 typecheck /home/user/Pitch/modules/inbox",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/modules/inbox",
+      "",
+      "",
+      " Test Files  6 passed (6)",
+      "      Tests  76 passed (76)",
+      "   Start at  18:36:58",
+      "   Duration  671ms (import 60%, transform 30%, tests 9%, worker 1%)",
+      "",
+      "Checked 21 files in 21ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-11T18:36:58.804Z"
+}

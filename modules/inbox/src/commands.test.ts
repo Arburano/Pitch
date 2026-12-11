@@ -70,3 +70,33 @@ describe("inbox commands", () => {
     expect(() => parseSince("soon", now)).toThrow(/Bad --since/);
   });
 });
+
+describe("inbox search commands", () => {
+  it("finds newest first and returns passages", async () => {
+    const root = await mkdtemp(join(tmpdir(), "inbox_search"));
+    try {
+      let t = Date.parse("2026-12-01T10:00:00Z");
+      const clock = () => {
+        t += 60_000;
+        return new Date(t);
+      };
+      const ctx: InboxCtx = { vault: new Vault(nodeFs, root, { deviceKind: "pc", clock }) };
+      const registry = new Registry(inboxCommands);
+      await registry.invoke("inbox.add", { text: "beets soup recipe" }, ctx, { caller: "user" });
+      await registry.invoke("inbox.add", { text: "beets salad" }, ctx, { caller: "user" });
+      const r = (await registry.invoke("inbox.search", { query: "beets" }, ctx, {
+        caller: "agent",
+      })) as { status: string; output: ItemSummary[] };
+      expect(r.status).toBe("done");
+      expect(r.output).toHaveLength(2);
+      const [first, second] = r.output.map((i) => i.createdAt);
+      expect(String(first) > String(second)).toBe(true);
+      const p = (await registry.invoke("inbox.ask.passages", { question: "beets?" }, ctx, {
+        caller: "agent",
+      })) as { output: { text: string }[] };
+      expect(p.output).toHaveLength(2);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});

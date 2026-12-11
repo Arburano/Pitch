@@ -2,6 +2,7 @@ import { type AnyCommand, defineCommand } from "@study/commands";
 import type { ItemEntry, Vault, VaultFs } from "@study/vault";
 import { z } from "zod";
 import type { QueueOutcome, StepQueue } from "./pipeline/stepQueue";
+import { findItems, passagesFor } from "./search";
 import { type PullResult, pullTelegram, type TelegramInbox } from "./telegram";
 
 /** Контекст команд Archive: відкритий vault (`Inbox/`) і, якщо хост уміє, черги кроків конвеєра. */
@@ -227,10 +228,46 @@ export const inboxTelegramPull = defineCommand({
   },
 });
 
+export const inboxSearch = defineCommand({
+  id: "inbox.search",
+  summary: "Find items containing all the given words (title, text, note, url, summary, tags)",
+  input: z.object({
+    query: z.string().min(1).describe("words that must all appear"),
+    limit: z.number().int().positive().default(20),
+  }),
+  mutates: false,
+  run: async (input, ctx: InboxCtx) => {
+    const found = findItems(await ctx.vault.listItems(), input.query);
+    return found
+      .sort((a, b) => b.item.createdAt.getTime() - a.item.createdAt.getTime())
+      .slice(0, input.limit)
+      .map(summarize);
+  },
+});
+
+export const inboxAskPassages = defineCommand({
+  id: "inbox.ask.passages",
+  summary: "Best passages from the archive for a question, one per item, best first",
+  input: z.object({
+    question: z.string().min(1),
+    limit: z.number().int().positive().default(6),
+  }),
+  mutates: false,
+  run: async (input, ctx: InboxCtx) =>
+    passagesFor(await ctx.vault.listItems(), input.question, input.limit).map((p) => ({
+      id: p.entry.item.id,
+      title: p.entry.title ?? null,
+      score: p.score,
+      text: p.text,
+    })),
+});
+
 export const inboxCommands: AnyCommand<InboxCtx>[] = [
   inboxAdd,
   inboxList,
   inboxShow,
+  inboxSearch,
+  inboxAskPassages,
   inboxPin,
   inboxSetTopics,
   inboxDelete,

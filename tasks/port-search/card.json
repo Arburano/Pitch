@@ -1,0 +1,29 @@
+{
+  "id": "port-search",
+  "title": "Port local search to modules/inbox/search",
+  "agent": "port-implementer",
+  "goal": "modules/inbox/src/search.ts implements tokenize, findItems and passagesFor exactly as docs/port/specs/search.md describes, passes the parity fixtures, and is exposed as read-only commands inbox.search (find) and inbox.ask.passages (passages) for the CLI and agent.",
+  "scope": {
+    "write": [
+      "modules/inbox/src/search.ts",
+      "modules/inbox/src/search.test.ts",
+      "modules/inbox/src/commands.ts",
+      "modules/inbox/src/commands.test.ts",
+      "modules/inbox/src/index.ts"
+    ],
+    "read": [
+      "docs/port/specs/search.md",
+      "docs/port/fixtures/search.json",
+      "docs/port/CONVENTIONS.md",
+      "modules/inbox/src/commands.ts",
+      "packages/vault/src (types of item entries: Item, ItemEntry or the equivalent read API)"
+    ]
+  },
+  "check": "pnpm biome check modules/inbox && pnpm --filter @study/inbox typecheck && cd modules/inbox && pnpm vitest run",
+  "notes": [
+    "Fixtures with origin 'dart-test' are authoritative. Fixtures with a derived origin were computed by hand: if one contradicts the algorithm in the spec, follow the spec, fix the fixture value in your test data (not the json), and list each such case in your reply.",
+    "Sort findItems results newest first (by item createdAt) in the command, not in the pure function; the pure function keeps input order like Dart.",
+    "Commands are mutates:false. Output must be JSON-serialisable (ids, titles, scores, passage text), not whole entries.",
+    "Finish with: node scripts/task.mjs verify port-search"
+  ]
+}
