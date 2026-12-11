@@ -12,3 +12,6 @@
 - Повідомлення агента з ПК — файли `type: notify` у `Inbox/queue/` через Syncthing, без хаба й push-сервісу.
 - `queue-task.schema.json` розширюється новими типами (`download`, `transcribe_upload`, `notify`) і полями (`title`, `body`, `link`, `progress`). Flutter-версія ігнорує невідомі типи; перевірити це перед злиттям `queue`.
 - Instagram (`ig-session`) не змінюється без прямого запиту власника.
+- Пропозиції агента (`mutates: true` без `--yes`) — файли `Inbox/proposals/<uuidv7>.json`. Тека синхронізується Syncthing, тож пропозицію з ПК можна підтвердити на телефоні. Flutter-версія читає лише `items/`, `projects/`, `sources/`, `boards/`, `trash/` і цю теку ігнорує.
+- CLI `life` знаходить `Inbox/` так: `LIFE_INBOX` → `~/.config/lifeos/config.json` (`%APPDATA%\lifeos\config.json` на Windows) → `~/Documents/ShareArchive/Inbox`.
+- `detect` живе в `packages/vault` (а не в `packages/providers`), бо vault шукає дублі за канонічним URL.

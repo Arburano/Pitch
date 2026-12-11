@@ -1,0 +1,204 @@
+import { type AnyCommand, defineCommand } from "@study/commands";
+import type { ItemEntry, Vault } from "@study/vault";
+import { z } from "zod";
+
+/** Контекст команд Archive: відкритий vault (`Inbox/`). */
+export interface InboxCtx {
+  vault: Vault;
+}
+
+/** Короткий вигляд запису для агента й CLI. */
+export interface ItemSummary {
+  id: string;
+  createdAt: string;
+  kind: string;
+  title: string | null;
+  url: string | null;
+  platform: string | null;
+  topics: string[];
+  tags: string[];
+  summary: string | null;
+  pinned: boolean;
+  pending: string[];
+}
+
+export function summarize(e: ItemEntry): ItemSummary {
+  const i = e.item;
+  return {
+    id: i.id,
+    createdAt: i.json.createdAt as string,
+    kind: i.kind,
+    title: e.title ?? null,
+    url: i.url ?? null,
+    platform: i.platform ?? null,
+    topics: i.projectIds,
+    tags: i.tags,
+    summary: i.aiSummary ?? null,
+    pinned: i.pinned,
+    pending: Object.entries(i.status)
+      .filter(
+        ([, s]) =>
+          s === "pending" || s === "running" || s === "waiting_quota" || s === "waiting_pc",
+      )
+      .map(([step]) => step),
+  };
+}
+
+/** `today`, `7d`, `24h` або ISO-дата → момент часу. */
+export function parseSince(since: string, now: Date): Date {
+  if (since === "today") {
+    const d = new Date(now);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+  const rel = /^(\d+)([hd])$/.exec(since);
+  if (rel)
+    return new Date(now.getTime() - Number(rel[1]) * (rel[2] === "h" ? 3_600_000 : 86_400_000));
+  const d = new Date(since);
+  if (Number.isNaN(d.getTime()))
+    throw new Error(`Bad --since "${since}": use today, 24h, 7d or an ISO date`);
+  return d;
+}
+
+const idInput = z.object({ id: z.string().describe("item id (UUIDv7)") });
+
+export const inboxAdd = defineCommand({
+  id: "inbox.add",
+  summary: "Save a link or text to the archive",
+  input: z.object({
+    text: z.string().min(1).describe("URL or text, saved verbatim"),
+    note: z.string().optional().describe("user's comment"),
+    topic: z.string().optional().describe("topic id; omit to let the classifier choose"),
+    skipVideo: z.boolean().optional().describe("keep only the preview and description of a video"),
+  }),
+  mutates: true,
+  run: async (input, ctx: InboxCtx) => {
+    const r = await ctx.vault.createItem({
+      text: input.text,
+      ...(input.note ? { note: input.note } : {}),
+      ...(input.topic ? { projectId: input.topic } : {}),
+      ...(input.skipVideo ? { skipVideo: true } : {}),
+    });
+    const entry = await ctx.vault.readEntry(r.item.id);
+    return { result: r.type, item: entry ? summarize(entry) : null };
+  },
+});
+
+export const inboxList = defineCommand({
+  id: "inbox.list",
+  summary: "List saved items, newest first",
+  input: z.object({
+    since: z.string().optional().describe("today, 24h, 7d or an ISO date"),
+    topic: z.string().optional(),
+    query: z.string().optional().describe("words that must all appear in the item's text"),
+    limit: z.number().int().positive().default(20),
+  }),
+  mutates: false,
+  run: async (input, ctx: InboxCtx) => {
+    const now = new Date();
+    const since = input.since ? parseSince(input.since, now) : null;
+    const words = (input.query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+    const all = await ctx.vault.listItems();
+    return all
+      .filter((e) => !since || e.item.createdAt >= since)
+      .filter((e) => !input.topic || e.item.projectIds.includes(input.topic))
+      .filter((e) => {
+        if (words.length === 0) return true;
+        const hay = `${e.title ?? ""}\n${e.item.aiSummary ?? ""}\n${e.fullText}`.toLowerCase();
+        return words.every((w) => hay.includes(w));
+      })
+      .slice(0, input.limit)
+      .map(summarize);
+  },
+});
+
+export const inboxShow = defineCommand({
+  id: "inbox.show",
+  summary: "Show one item with its text, summary and outline",
+  input: idInput.extend({ maxChars: z.number().int().positive().default(8000) }),
+  mutates: false,
+  run: async (input, ctx: InboxCtx) => {
+    const e = await ctx.vault.readEntry(input.id);
+    if (!e) throw new Error(`Item ${input.id} not found`);
+    return {
+      ...summarize(e),
+      note: e.item.userNote ?? null,
+      keyPoints: e.item.keyPoints,
+      outline: e.item.outline,
+      text: e.fullText.slice(0, input.maxChars),
+      status: e.item.status,
+      errors: e.item.errors,
+    };
+  },
+});
+
+export const inboxPin = defineCommand({
+  id: "inbox.pin",
+  summary: "Pin or unpin an item",
+  input: idInput.extend({ pinned: z.boolean().default(true) }),
+  mutates: true,
+  run: async (input, ctx: InboxCtx) => (await ctx.vault.setPinned(input.id, input.pinned)).pinned,
+});
+
+export const inboxSetTopics = defineCommand({
+  id: "inbox.set-topics",
+  summary: "Replace an item's topics (the first one is primary)",
+  input: idInput.extend({ topics: z.array(z.string()).min(1) }),
+  mutates: true,
+  run: async (input, ctx: InboxCtx) =>
+    (await ctx.vault.setProjects(input.id, input.topics)).projectIds,
+});
+
+export const inboxDelete = defineCommand({
+  id: "inbox.delete",
+  summary: "Move an item to the trash (restorable for 30 days)",
+  input: idInput,
+  mutates: true,
+  run: async (input, ctx: InboxCtx) => {
+    await ctx.vault.deleteItem(input.id);
+    return { deleted: input.id };
+  },
+});
+
+export const topicList = defineCommand({
+  id: "inbox.topic.list",
+  summary: "List archive topics",
+  input: z.object({}),
+  mutates: false,
+  run: async (_input, ctx: InboxCtx) =>
+    (await ctx.vault.listProjects()).map((p) => ({
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      localOnly: p.localOnly,
+    })),
+});
+
+export const topicAdd = defineCommand({
+  id: "inbox.topic.add",
+  summary: "Create an archive topic",
+  input: z.object({
+    name: z.string().min(1),
+    description: z.string().optional(),
+    localOnly: z.boolean().optional().describe("never send this topic's items to AI APIs"),
+  }),
+  mutates: true,
+  run: async (input, ctx: InboxCtx) => {
+    const p = await ctx.vault.createProject(input.name, {
+      ...(input.description ? { description: input.description } : {}),
+      ...(input.localOnly ? { localOnly: true } : {}),
+    });
+    return { id: p.id, name: p.name };
+  },
+});
+
+export const inboxCommands: AnyCommand<InboxCtx>[] = [
+  inboxAdd,
+  inboxList,
+  inboxShow,
+  inboxPin,
+  inboxSetTopics,
+  inboxDelete,
+  topicList,
+  topicAdd,
+];

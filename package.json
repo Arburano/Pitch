@@ -14,7 +14,8 @@
     "typecheck": "pnpm -r --parallel typecheck",
     "lint": "biome check . && pnpm typecheck",
     "format": "biome format --write .",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "life": "pnpm --silent --filter @study/cli life"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

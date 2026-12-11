@@ -9,10 +9,10 @@
 
 | ID | Що | Вихідні файли | Ціль | Тип | Залежить | Статус |
 |---|---|---|---|---|---|---|
-| core | дати, rate limiter, Result, UUIDv7 | `lib/core/dates.dart`, `lib/core/rate_limiter.dart` | `packages/core` | logic | — | todo |
-| vault | читання/запис item/project/source/board, атомарний запис, злиття конфліктів Syncthing, VTT | `lib/vault/*.dart`, `schemas/*.json` | `packages/vault` | logic | core | todo |
+| core | rate limiter, UUIDv7 (дати — разом з UI) | `lib/core/dates.dart`, `lib/core/rate_limiter.dart` | `packages/core` | logic | — | done |
+| vault | читання/запис item/project/source/board, атомарний запис, злиття конфліктів Syncthing, VTT | `lib/vault/*.dart`, `schemas/*.json` | `packages/vault` | logic | core | done |
 | secrets | ключі API | `lib/providers/secrets.dart` | `apps/app/src/platform/secrets` | logic | — | todo |
-| commands | реєстр `defineCommand` + CLI `life` | — (нове) | `packages/commands`, `apps/cli` | logic | — | todo |
+| commands | реєстр `defineCommand` + CLI `life` | — (нове) | `packages/commands`, `apps/cli` | logic | — | done |
 | queue | формат і API черги `Inbox/queue/` (нові типи `download`, `transcribe_upload`, `notify`), claim/done/failed, retry | `schemas/queue-task.schema.json`, `docs/sync.md` | `packages/vault/queue` | logic | vault | todo |
 | messages | повідомлення агента: команда `notify.send` → файл `type: notify` у черзі; CLI `life notify send`; історія в додатку | — (нове) | `modules/messages` | logic | queue, commands | todo |
 
@@ -32,7 +32,7 @@
 
 | ID | Що | Вихідні файли | Ціль | Тип | Залежить | Статус |
 |---|---|---|---|---|---|---|
-| detect | тип джерела за URL | `lib/downloaders/detect.dart` | `packages/providers/downloaders` | logic | core | todo |
+| detect | тип джерела за URL | `lib/downloaders/detect.dart` | `packages/vault/src/detect.ts` (потрібен vault для дублів) | logic | core | done |
 | page-fetch | сторінки → текст | `lib/downloaders/page_fetcher.dart` | там само | logic | detect | todo |
 | video-dl | аргументи yt-dlp, медіа; ставить задачу `download` у чергу замість прямого запуску | `lib/downloaders/video_downloader.dart` | там само | logic | detect, queue | todo |
 | instagram | пости через сесію | `lib/downloaders/instagram.dart` | там само | logic | ig-session | todo |
@@ -55,3 +55,10 @@
 | ui-topics | теми, мудборд, графік активності | `features/topics` | vault | todo |
 | ui-news | новини, джерела, рідер | `features/news` | feeds | todo |
 | ui-search | пошук, research, fact-check | `features/search`, `features/research` | search, research | todo |
+
+## Прогрес
+
+- `core`: `RateLimiter` у `packages/core/src/limits` (тести з Dart перенесено). UUIDv7 уже був. Форматування дат (`dayLabel`, `formatBytes`) переїде з `ui-inbox` через `Intl`.
+- `vault`: `packages/vault` — `Vault` (записи, кошик, теми, джерела, мудборд, AI-шари), `detect`, `vtt`, `board`; `VaultFs` + `nodeFs`. Формат файлів той самий, що у Flutter (тести з `vault_test.dart` + нові на `saveFetched`, транскрипти, кошик). Не перенесено: злиття конфліктів Syncthing і `archive_tools` (бекап zip, `.stignore`) — окремими задачами.
+- `commands`: `packages/commands` (`defineCommand`, `Registry`, пропозиції, `toolDefinitions` для function calling, CLI-генератор) + `apps/cli` (бінарник `life`, пропозиції у `Inbox/proposals/`). Команди архіву — `modules/inbox/src/commands.ts`.
+- `apps/archive`: заготовка Tauri-додатка з акцентом `blue` і стрічкою записів на mock-vault.
