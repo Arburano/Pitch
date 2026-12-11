@@ -1,0 +1,48 @@
+{
+  "id": "port-research",
+  "status": "FAIL",
+  "base": "d2f42b8618d713ee853fc4eba625264cec433be4",
+  "changed": [
+    "apps/archive/src/shared/list.test.tsx",
+    "modules/inbox/src/commands.test.ts",
+    "modules/inbox/src/commands.ts",
+    "modules/inbox/src/index.ts",
+    "modules/inbox/src/research/evidence.ts",
+    "modules/inbox/src/research/fact-check.ts",
+    "modules/inbox/src/research/index.ts",
+    "modules/inbox/src/research/research.test.ts",
+    "modules/inbox/src/research/research.ts",
+    "modules/inbox/src/search.test.ts",
+    "modules/inbox/src/search.ts"
+  ],
+  "outOfScope": [
+    "apps/archive/src/shared/list.test.tsx",
+    "modules/inbox/src/commands.test.ts",
+    "modules/inbox/src/commands.ts",
+    "modules/inbox/src/index.ts",
+    "modules/inbox/src/search.test.ts",
+    "modules/inbox/src/search.ts"
+  ],
+  "check": {
+    "command": "pnpm biome check modules/inbox/src/research && pnpm --filter @study/inbox typecheck && cd modules/inbox && pnpm vitest run src/research",
+    "exit": 0,
+    "seconds": 1.4,
+    "tail": [
+      "",
+      "> @study/inbox@0.0.0 typecheck /home/user/Pitch/modules/inbox",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/modules/inbox",
+      "",
+      "",
+      " Test Files  1 passed (1)",
+      "      Tests  34 passed (34)",
+      "   Start at  18:38:28",
+      "   Duration  195ms (import 67%, transform 21%, tests 10%, worker 2%)",
+      "",
+      "Checked 5 files in 8ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-11T18:38:28.798Z"
+}
