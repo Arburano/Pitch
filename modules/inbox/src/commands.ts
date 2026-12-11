@@ -1,13 +1,16 @@
 import { type AnyCommand, defineCommand } from "@study/commands";
-import type { ItemEntry, Vault } from "@study/vault";
+import type { ItemEntry, Vault, VaultFs } from "@study/vault";
 import { z } from "zod";
 import type { QueueOutcome, StepQueue } from "./pipeline/stepQueue";
+import { type PullResult, pullTelegram, type TelegramInbox } from "./telegram";
 
 /** Контекст команд Archive: відкритий vault (`Inbox/`) і, якщо хост уміє, черги кроків конвеєра. */
 export interface InboxCtx {
   vault: Vault;
   /** Черги кроків у порядку виконання (`fetch`, далі `enrich`); немає — обробка недоступна. */
   pipeline?: () => Promise<StepQueue[]>;
+  /** Telegram-бот (Apps Script): клієнт і файлова система для тимчасових файлів; немає — не налаштовано. */
+  telegram?: () => { inbox: TelegramInbox; fs: VaultFs } | null;
 }
 
 /** Короткий вигляд запису для агента й CLI. */
@@ -210,6 +213,20 @@ export const inboxProcess = defineCommand({
   },
 });
 
+export const inboxTelegramPull = defineCommand({
+  id: "inbox.telegram.pull",
+  summary:
+    "Save posts sent to the Telegram bot into the archive (topics of a forum group become topics)",
+  input: z.object({}),
+  // Зберігає те, що власник сам надіслав боту, — так само, як Share; нічого не змінює й не видаляє.
+  mutates: false,
+  run: async (_input, ctx: InboxCtx): Promise<PullResult> => {
+    const tg = ctx.telegram?.();
+    if (!tg) throw new Error("Telegram bot is not set up: set LIFE_TG_URL and LIFE_TG_KEY");
+    return pullTelegram(tg.inbox, ctx.vault, tg.fs);
+  },
+});
+
 export const inboxCommands: AnyCommand<InboxCtx>[] = [
   inboxAdd,
   inboxList,
@@ -218,6 +235,7 @@ export const inboxCommands: AnyCommand<InboxCtx>[] = [
   inboxSetTopics,
   inboxDelete,
   inboxProcess,
+  inboxTelegramPull,
   topicList,
   topicAdd,
 ];

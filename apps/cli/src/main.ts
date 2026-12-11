@@ -1,7 +1,14 @@
 import { dirname, join } from "node:path";
 import { type AnyCommand, Registry, runCli } from "@study/commands";
 import { RateLimiter } from "@study/core";
-import { EnrichRunner, FetchRunner, type InboxCtx, inboxCommands, StepQueue } from "@study/inbox";
+import {
+  EnrichRunner,
+  FetchRunner,
+  type InboxCtx,
+  inboxCommands,
+  StepQueue,
+  TelegramInbox,
+} from "@study/inbox";
 import { type MessagesCtx, messagesCommands } from "@study/messages";
 import { fetchClient, GeminiLlm, geminiLimits, PageFetcher } from "@study/providers";
 import { Queue, Vault } from "@study/vault";
@@ -33,6 +40,13 @@ const ctx: Ctx = {
       }),
       new StepQueue({ vault, retries: counters, runner: new EnrichRunner(vault, llm) }),
     ];
+  },
+  // Telegram-бот на Apps Script: адреса веб-застосунку й API_KEY — лише зі змінних середовища.
+  telegram: () => {
+    const url = process.env.LIFE_TG_URL;
+    const key = process.env.LIFE_TG_KEY;
+    if (!url || !key) return null;
+    return { inbox: new TelegramInbox({ http: fetchClient(), url, key }), fs: nodeFs };
   },
 };
 const commands: AnyCommand<Ctx>[] = [...inboxCommands, ...messagesCommands];

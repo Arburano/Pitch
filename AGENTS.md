@@ -110,6 +110,8 @@ pnpm --filter @study/archive dev          # Archive у браузері з mock-
 pnpm --filter @study/archive tauri dev    # Archive як десктоп-вікно
 pnpm life help                            # CLI агента; LIFE_INBOX=<тека Inbox> pnpm life inbox list --since today
 LIFE_GEMINI_KEY=… pnpm life inbox process # обробити нові записи на ПК: сторінки → Gemini (ключ лише в змінній середовища)
+LIFE_TG_URL=… LIFE_TG_KEY=… pnpm life inbox telegram pull  # забрати пости з Telegram-бота (services/tg-inbox)
+pnpm --filter @study/tg-inbox build       # services/tg-inbox/dist/Code.js — бот на Apps Script
 pnpm --filter @study/cli build            # apps/cli/dist/life.mjs — один файл для PATH на ПК
 node scripts/task.mjs new|open|verify|close <id>   # картки задач для субагентів (скіли delegate, port)
 pnpm --filter @study/db generate          # нова міграція після зміни packages/db/src/schema.ts
