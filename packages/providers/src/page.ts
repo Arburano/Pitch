@@ -293,3 +293,63 @@ function markdown(root: Element): string {
   // Точні повтори (меню чи підписи, відрендерені двічі) згортаються.
   return [...new Set(out)].join("\n\n");
 }
+
+// ─────────────────────────────────────────────── Instagram embed (без сесії)
+
+/** `instagram.com/p|reel|tv/<code>/embed/captioned/`: фото-пости без входу Instagram показує лише тут. */
+export function instagramEmbed(url: string): string | null {
+  if (!URL.canParse(url)) return null;
+  const u = new URL(url);
+  if (!u.hostname.toLowerCase().endsWith("instagram.com")) return null;
+  const s = u.pathname.split("/").filter(Boolean);
+  const i = s.findIndex((x) => x === "p" || x === "reel" || x === "tv");
+  const code = i >= 0 ? s[i + 1] : undefined;
+  return code ? `https://www.instagram.com/p/${code}/embed/captioned/` : null;
+}
+
+/** Підпис, автор і картинка зі сторінки Instagram embed. */
+export function extractInstagramEmbed(source: string, url: string): FetchedPage {
+  const { document } = parseHTML(source);
+  let image = document.querySelector("img.EmbeddedMediaImage")?.getAttribute("src") ?? undefined;
+  const user =
+    document.querySelector(".UsernameText")?.textContent?.trim() ||
+    document.querySelector(".CaptionUsername")?.textContent?.trim() ||
+    undefined;
+  let caption: string | undefined;
+  const cap = document.querySelector(".Caption");
+  if (cap) {
+    for (const e of [...cap.querySelectorAll(".CaptionUsername, .CaptionComments")]) e.remove();
+    for (const br of [...cap.querySelectorAll("br")]) br.replaceWith(document.createTextNode("\n"));
+    caption = (cap.textContent ?? "")
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .join("\n");
+  }
+  // Новіші embed несуть пост як (екранований) JSON.
+  const json = source.replaceAll('\\"', '"').replaceAll("\\/", "/");
+  image ??= /"display_url":"([^"]+)"/.exec(json)?.[1];
+  if (!caption) {
+    const m = /"edge_media_to_caption":\{"edges":\[\{"node":\{"text":"((?:[^"\\]|\\.)*)"/.exec(
+      json,
+    );
+    if (m?.[1] !== undefined) {
+      try {
+        caption = JSON.parse(`"${m[1]}"`) as string;
+      } catch {
+        caption = m[1];
+      }
+    }
+  }
+  const text = caption ?? "";
+  const page: FetchedPage = {
+    url,
+    title: user ? `Instagram: ${user}` : "Instagram",
+    siteName: "Instagram",
+    text,
+  };
+  if (user) page.author = user;
+  if (text) page.description = text;
+  if (image) page.imageUrl = image;
+  return page;
+}

@@ -13,8 +13,10 @@
   },
   "dependencies": {
     "@study/commands": "workspace:*",
+    "@study/core": "workspace:*",
     "@study/inbox": "workspace:*",
     "@study/messages": "workspace:*",
+    "@study/providers": "workspace:*",
     "@study/vault": "workspace:*"
   },
   "devDependencies": {

@@ -44,6 +44,10 @@ export class MemoryFs implements VaultFs {
       throw new Error(`ENOENT: ${this.parent(path)}`);
     this.files.set(this.norm(path), new TextEncoder().encode(content));
   }
+  async writeBytes(path: string, content: Uint8Array) {
+    if (!this.dirs.has(this.parent(this.norm(path)))) throw new Error(`ENOENT: ${this.parent(path)}`);
+    this.files.set(this.norm(path), new Uint8Array(content));
+  }
   async rename(from: string, to: string) {
     const src = this.norm(from);
     const dst = this.norm(to);

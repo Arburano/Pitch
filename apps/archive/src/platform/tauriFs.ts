@@ -20,6 +20,7 @@ export const tauriFs: VaultFs = {
     }
   },
   writeText: (path, content) => fs.writeTextFile(path, content),
+  writeBytes: (path, content) => fs.writeFile(path, content),
   rename: (from, to) => fs.rename(from, to),
   copy: (from, to) => fs.copyFile(from, to),
   remove: (path, options) =>

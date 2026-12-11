@@ -1,10 +1,13 @@
 import { type AnyCommand, defineCommand } from "@study/commands";
 import type { ItemEntry, Vault } from "@study/vault";
 import { z } from "zod";
+import type { QueueOutcome, StepQueue } from "./pipeline/stepQueue";
 
-/** Контекст команд Archive: відкритий vault (`Inbox/`). */
+/** Контекст команд Archive: відкритий vault (`Inbox/`) і, якщо хост уміє, черги кроків конвеєра. */
 export interface InboxCtx {
   vault: Vault;
+  /** Черги кроків у порядку виконання (`fetch`, далі `enrich`); немає — обробка недоступна. */
+  pipeline?: () => Promise<StepQueue[]>;
 }
 
 /** Короткий вигляд запису для агента й CLI. */
@@ -192,6 +195,21 @@ export const topicAdd = defineCommand({
   },
 });
 
+export const inboxProcess = defineCommand({
+  id: "inbox.process",
+  summary: "Process pending items now: download pages and videos, then summarize and tag them",
+  input: z.object({}),
+  // Пише лише похідні шари (content.md, ai, медіа з посилання); оригінал не змінюється.
+  mutates: false,
+  run: async (_input, ctx: InboxCtx) => {
+    if (!ctx.pipeline) throw new Error("Processing is not available here");
+    await ctx.vault.resolveConflicts();
+    const steps: Record<string, QueueOutcome> = {};
+    for (const q of await ctx.pipeline()) steps[q.step] = await q.run();
+    return steps;
+  },
+});
+
 export const inboxCommands: AnyCommand<InboxCtx>[] = [
   inboxAdd,
   inboxList,
@@ -199,6 +217,7 @@ export const inboxCommands: AnyCommand<InboxCtx>[] = [
   inboxPin,
   inboxSetTopics,
   inboxDelete,
+  inboxProcess,
   topicList,
   topicAdd,
 ];

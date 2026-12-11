@@ -17,6 +17,7 @@ export const nodeFs: VaultFs = {
     }
   },
   writeText: (path, content) => fs.writeFile(path, content, "utf8"),
+  writeBytes: (path, content) => fs.writeFile(path, content),
   async rename(from, to) {
     try {
       await fs.rename(from, to);

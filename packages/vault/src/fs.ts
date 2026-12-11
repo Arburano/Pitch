@@ -13,6 +13,7 @@ export interface VaultFs {
   /** Перші `maxBytes` байтів як UTF-8 (зламані послідовності замінюються). */
   readTextPrefix(path: string, maxBytes: number): Promise<string>;
   writeText(path: string, content: string): Promise<void>;
+  writeBytes(path: string, content: Uint8Array): Promise<void>;
   rename(from: string, to: string): Promise<void>;
   copy(from: string, to: string): Promise<void>;
   remove(path: string, options?: { recursive?: boolean }): Promise<void>;

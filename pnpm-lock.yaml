@@ -169,12 +169,18 @@ importers:
       '@study/commands':
         specifier: workspace:*
         version: link:../../packages/commands
+      '@study/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@study/inbox':
         specifier: workspace:*
         version: link:../../modules/inbox
       '@study/messages':
         specifier: workspace:*
         version: link:../../modules/messages
+      '@study/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
       '@study/vault':
         specifier: workspace:*
         version: link:../../packages/vault
@@ -194,6 +200,12 @@ importers:
       '@study/commands':
         specifier: workspace:*
         version: link:../../packages/commands
+      '@study/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@study/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
       '@study/vault':
         specifier: workspace:*
         version: link:../../packages/vault

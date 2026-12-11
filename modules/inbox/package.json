@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@study/commands": "workspace:*",
+    "@study/core": "workspace:*",
+    "@study/providers": "workspace:*",
     "@study/vault": "workspace:*",
     "zod": "^4.6.7"
   },

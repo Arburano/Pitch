@@ -104,3 +104,33 @@ describe("PageFetcher", () => {
     ).toBeNull();
   });
 });
+
+describe("instagram embed", () => {
+  const embed = `
+<html><body><div class="Embed">
+<div class="Header"><span class="UsernameText">stage.design</span></div>
+<div class="EmbeddedMedia"><img class="EmbeddedMediaImage" alt="Photo"
+ src="https://scontent.cdninstagram.com/v/t51/a.jpg"></div>
+<div class="Caption"><a class="CaptionUsername" href="#">stage.design</a>
+<br/>Light tunnel for the final round<br/>#stage #lighting
+<div class="CaptionComments">View all 12 comments</div></div>
+</div></body></html>`;
+
+  it("builds the embed URL for posts and reels only", async () => {
+    const { instagramEmbed } = await import("./page");
+    expect(instagramEmbed("https://www.instagram.com/reel/ABC/?igsh=1")).toBe(
+      "https://www.instagram.com/p/ABC/embed/captioned/",
+    );
+    expect(instagramEmbed("https://www.instagram.com/stage.design/")).toBeNull();
+    expect(instagramEmbed("https://example.com/p/ABC")).toBeNull();
+  });
+
+  it("reads caption, author and picture", async () => {
+    const { extractInstagramEmbed } = await import("./page");
+    const page = extractInstagramEmbed(embed, "https://www.instagram.com/p/ABC/embed/captioned/");
+    expect(page.title).toBe("Instagram: stage.design");
+    expect(page.text).toBe("Light tunnel for the final round\n#stage #lighting");
+    expect(page.imageUrl).toBe("https://scontent.cdninstagram.com/v/t51/a.jpg");
+    expect(readable(page)).toBe(true);
+  });
+});
