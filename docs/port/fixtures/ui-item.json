@@ -1,0 +1,112 @@
+{
+  "feature": "ui-item",
+  "source": "features/item/item_screen.dart, item_media.dart, video_screen.dart; tests: player_test.dart, fetch_test.dart",
+  "groups": {
+    "formatSpeed": [
+      { "name": "integer speed", "input": 1, "expected": "1x", "origin": "player_test.dart" },
+      { "name": "integer speed 2", "input": 2, "expected": "2x", "origin": "player_test.dart" },
+      { "name": "half speed", "input": 0.5, "expected": "0.5x", "origin": "player_test.dart" },
+      { "name": "quarter fraction", "input": 1.25, "expected": "1.25x", "origin": "player_test.dart" },
+      { "name": "three quarters", "input": 0.75, "expected": "0.75x", "origin": "code (speeds list)" }
+    ],
+    "formatDuration": [
+      { "name": "under a minute", "input": 0, "expected": "0:00", "origin": "code" },
+      { "name": "one minute five", "input": 65, "expected": "1:05", "origin": "code" },
+      { "name": "hours", "input": 3725, "expected": "1:02:05", "origin": "code" },
+      { "name": "rounds to next minute", "input": 59.6, "expected": "1:00", "origin": "code (round)" }
+    ],
+    "fetchedBody": [
+      { "name": "drops leading title", "input": "# Title\n\nBody", "expected": "Body", "origin": "code" },
+      { "name": "no title kept", "input": "Body only", "expected": "Body only", "origin": "code" },
+      { "name": "only first line dropped", "input": "# A\n# B", "expected": "# B", "origin": "code" }
+    ],
+    "missingVideo": [
+      {
+        "name": "youtube link, video skipped",
+        "input": { "url": "https://youtu.be/abc", "kind": "video", "media": [], "status": { "fetch": "skipped" }, "durationSec": 30 },
+        "expected": true,
+        "origin": "fetch_test.dart 'Don't download' (prefersYtDlp assumed true for youtu.be)"
+      },
+      {
+        "name": "youtube link, video mode off, description saved",
+        "input": { "url": "https://youtu.be/abc", "kind": "article", "media": [], "status": { "fetch": "done" }, "durationSec": 30 },
+        "expected": true,
+        "origin": "fetch_test.dart 'video mode off still saves the description' (durationSec set)"
+      },
+      {
+        "name": "video file present",
+        "input": { "url": "https://youtu.be/abc", "kind": "video", "media": [{ "role": "video" }], "status": { "fetch": "done" } },
+        "expected": false,
+        "origin": "code, fetch_test.dart after forced download"
+      },
+      {
+        "name": "no link",
+        "input": { "url": null, "kind": "note", "media": [], "status": { "fetch": "skipped" } },
+        "expected": false,
+        "origin": "code"
+      }
+    ],
+    "itemSummaryLine": [
+      { "name": "no status", "input": {}, "expected": "Processing: not started", "origin": "code" },
+      { "name": "all pending", "input": { "fetch": "pending", "transcribe": "pending" }, "expected": "Processing: queued", "origin": "code" },
+      { "name": "done and skipped count", "input": { "fetch": "done", "transcribe": "pending", "enrich": "skipped" }, "expected": "Processing: 2 of 3 steps done", "origin": "code" },
+      { "name": "failed counts as not done", "input": { "fetch": "failed" }, "expected": "Processing: 0 of 1 steps done", "origin": "code" }
+    ],
+    "foldedText": [
+      { "name": "short text is not folded", "input": { "text": "Hi", "lines": 6 }, "expected": { "long": false }, "origin": "code" },
+      { "name": "over 600 chars is folded", "input": { "text": "x", "length": 601, "lines": 6 }, "expected": { "long": true }, "origin": "code" },
+      { "name": "too many newlines is folded", "input": { "text": "a\nb\nc\nd\ne\nf\ng\nh", "lines": 6 }, "expected": { "long": true }, "origin": "code" },
+      { "name": "markdown max blocks 14 lines", "input": { "lines": 14, "folded": true }, "expected": { "maxBlocks": 7 }, "origin": "code" }
+    ],
+    "stepLines": [
+      {
+        "name": "fetch running with percent",
+        "input": { "status": { "fetch": "running" }, "progress": 45 },
+        "expected": { "text": "Downloading… 45%", "action": null },
+        "origin": "code"
+      },
+      {
+        "name": "fetch running, progress unknown",
+        "input": { "status": { "fetch": "running" }, "progress": -1 },
+        "expected": { "text": "Downloading…", "action": null },
+        "origin": "code"
+      },
+      {
+        "name": "fetch pending on metered network",
+        "input": { "status": { "fetch": "pending" }, "url": "https://example.com/a", "metered": true },
+        "expected": { "text": "The video waits for Wi-Fi", "action": "Download now" },
+        "origin": "code"
+      },
+      {
+        "name": "fetch pending on wifi",
+        "input": { "status": { "fetch": "pending" }, "url": "https://example.com/a", "metered": false },
+        "expected": { "text": "Download: queued", "action": null },
+        "origin": "code"
+      },
+      {
+        "name": "fetch failed generic",
+        "input": { "status": { "fetch": "failed" }, "errors": { "fetch": "timeout" } },
+        "expected": { "text": "Download failed: timeout", "action": "Retry" },
+        "origin": "code"
+      },
+      {
+        "name": "transcribe waiting quota",
+        "input": { "status": { "transcribe": "waiting_quota" } },
+        "expected": { "text": "Transcript waits for the free Groq limit to reset", "action": null },
+        "origin": "code"
+      },
+      {
+        "name": "enrich failed",
+        "input": { "status": { "enrich": "failed" }, "errors": { "enrich": "quota" } },
+        "expected": { "text": "AI processing failed: quota", "action": "Retry" },
+        "origin": "code"
+      },
+      {
+        "name": "enrich skipped for local-only topic",
+        "input": { "status": { "enrich": "skipped" }, "errors": {} },
+        "expected": { "text": "Not sent to AI: the topic is local-only", "action": null },
+        "origin": "code"
+      }
+    ]
+  }
+}

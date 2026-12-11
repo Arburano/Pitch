@@ -1,0 +1,529 @@
+{
+  "feature": "research",
+  "sources": [
+    "app/test/research_test.dart",
+    "app/test/news_test.dart (тест 'digest numbers entries and keeps valid refs only')",
+    "app/lib/pipeline/{research,fact_check,digest,evidence}.dart (origin=src: детерміновані гілки без тесту)"
+  ],
+  "notes": "Фікстури не включають системні промпти (тексти змінюються в порті). Перевірка промпту — лише підрядки даних. LLM і WebSearch — фейки з відповідями у порядку викликів. Годинник — фіксована дата. origin=test — з Dart-тесту; origin=src — з коду.",
+  "cases": [
+    {
+      "id": "refs-valid-only",
+      "origin": "src",
+      "fn": "refsIn",
+      "input": { "v": [1, 9], "length": 1 },
+      "expected": [1]
+    },
+    {
+      "id": "refs-mixed-junk",
+      "origin": "src",
+      "fn": "refsIn",
+      "input": { "v": [0, -1, 2, 3], "length": 3 },
+      "expected": [2, 3]
+    },
+    {
+      "id": "refs-not-list",
+      "origin": "src",
+      "fn": "refsIn",
+      "input": { "v": "1,2", "length": 3 },
+      "expected": []
+    },
+    {
+      "id": "refs-fraction-truncated",
+      "origin": "src",
+      "comment": "Dart: 1.5 проходить перевірку діапазону, toInt() дає 1. Порт має відтворити або явно відхилити.",
+      "fn": "refsIn",
+      "input": { "v": [1.5], "length": 2 },
+      "expected": [1]
+    },
+    {
+      "id": "queries-normalize-and-filter",
+      "origin": "src",
+      "fn": "queriesIn",
+      "input": {
+        "v": [
+          { "query": "blind auction", "language": "EN" },
+          { "query": "" },
+          { "query": "x" },
+          { "query": "y", "language": "uk" },
+          { "query": "z" }
+        ],
+        "max": 3
+      },
+      "expected": [
+        { "query": "blind auction", "language": "en" },
+        { "query": "x", "language": "en" },
+        { "query": "y", "language": "uk" }
+      ]
+    },
+    {
+      "id": "queries-not-list",
+      "origin": "src",
+      "fn": "queriesIn",
+      "input": { "v": null, "max": 3 },
+      "expected": []
+    },
+    {
+      "id": "sources-block-format",
+      "origin": "src",
+      "fn": "sourcesBlock",
+      "input": [
+        { "title": "T", "source": "wikipedia", "url": "https://w/a", "snippet": "Facts" },
+        { "title": "U", "source": "reddit", "url": "https://r/b", "snippet": "" }
+      ],
+      "expected": "[1] T (wikipedia, https://w/a)\nFacts\n\n[2] U (reddit, https://r/b)\n\n"
+    },
+    {
+      "id": "archive-block-empty",
+      "origin": "src",
+      "fn": "archiveBlock",
+      "input": [],
+      "expected": "(nothing yet)\n"
+    },
+    {
+      "id": "archive-block-ai-summary",
+      "origin": "test",
+      "fn": "archiveBlock",
+      "input": [
+        { "title": "Title a", "aiSummary": "Summary a", "preview": "Idea text" }
+      ],
+      "expected": "[A1] Title a — Summary a\n"
+    },
+    {
+      "id": "archive-block-preview-fallback-no-title",
+      "origin": "src",
+      "comment": "Без aiSummary береться preview; без title — порожній рядок перед тире.",
+      "fn": "archiveBlock",
+      "input": [
+        { "title": null, "aiSummary": null, "preview": "P" }
+      ],
+      "expected": "[A1]  — P\n"
+    },
+    {
+      "id": "archive-block-clip-500",
+      "origin": "src",
+      "fn": "archiveBlock",
+      "input": [
+        { "title": "T", "aiSummary": "x500", "preview": "" }
+      ],
+      "comment": "input aiSummary = 600 символів 'x'; очікувано 500 'x' + '…'",
+      "expected": "[A1] T — <500 x>…\n"
+    },
+    {
+      "id": "evidence-round-robin-dedupe",
+      "origin": "src",
+      "fn": "gatherEvidence",
+      "input": {
+        "queries": [
+          { "query": "q1", "language": "en" },
+          { "query": "q2", "language": "uk" }
+        ],
+        "searches": ["A", "B"],
+        "responses": {
+          "A|q1": [
+            { "title": "A1", "url": "u-a1" },
+            { "title": "A2", "url": "u-a2" }
+          ],
+          "B|q1": [ { "title": "B1", "url": "u-b1" } ],
+          "A|q2": [
+            { "title": "A1 dup", "url": "u-a1" },
+            { "title": "Q2 new", "url": "u-q2" }
+          ],
+          "B|q2": []
+        },
+        "perQuery": 3,
+        "max": 18
+      },
+      "expectedCallOrder": ["A|q1", "B|q1", "A|q2", "B|q2"],
+      "expected": ["u-a1", "u-b1", "u-a2", "u-q2"]
+    },
+    {
+      "id": "evidence-max-cap",
+      "origin": "src",
+      "fn": "gatherEvidence",
+      "input": {
+        "queries": [{ "query": "q1", "language": "en" }],
+        "searches": ["A", "B"],
+        "responses": {
+          "A|q1": [ { "title": "A1", "url": "u-a1" }, { "title": "A2", "url": "u-a2" } ],
+          "B|q1": [ { "title": "B1", "url": "u-b1" } ]
+        },
+        "perQuery": 3,
+        "max": 2
+      },
+      "expected": ["u-a1", "u-b1"]
+    },
+    {
+      "id": "evidence-drops-empty-title",
+      "origin": "src",
+      "fn": "gatherEvidence",
+      "input": {
+        "queries": [{ "query": "q1", "language": "en" }],
+        "searches": ["A"],
+        "responses": {
+          "A|q1": [ { "title": "   ", "url": "u-blank" }, { "title": "ok", "url": "u-ok" } ]
+        },
+        "perQuery": 3,
+        "max": 18
+      },
+      "expected": ["u-ok"]
+    },
+    {
+      "id": "evidence-provider-error-skipped",
+      "origin": "src",
+      "comment": "Провайдер з ProviderError (не NetworkError) пропускається; решта працює.",
+      "fn": "gatherEvidence",
+      "input": {
+        "queries": [{ "query": "q1", "language": "en" }],
+        "searches": ["A", "B"],
+        "responses": {
+          "A|q1": { "throw": "BadResponse" },
+          "B|q1": [ { "title": "B1", "url": "u-b1" } ]
+        },
+        "perQuery": 3,
+        "max": 18
+      },
+      "expected": ["u-b1"]
+    },
+    {
+      "id": "evidence-all-network-errors-throw",
+      "origin": "src",
+      "fn": "gatherEvidence",
+      "input": {
+        "queries": [{ "query": "q1", "language": "en" }],
+        "searches": ["A", "B"],
+        "responses": {
+          "A|q1": { "throw": "NetworkError" },
+          "B|q1": { "throw": "NetworkError" }
+        },
+        "perQuery": 3,
+        "max": 18
+      },
+      "expectedError": "NetworkError: No connection to search sources"
+    },
+    {
+      "id": "evidence-one-network-error-not-fatal",
+      "origin": "src",
+      "fn": "gatherEvidence",
+      "input": {
+        "queries": [{ "query": "q1", "language": "en" }],
+        "searches": ["A", "B"],
+        "responses": {
+          "A|q1": { "throw": "NetworkError" },
+          "B|q1": [ { "title": "B1", "url": "u-b1" } ]
+        },
+        "perQuery": 3,
+        "max": 18
+      },
+      "expected": ["u-b1"]
+    },
+    {
+      "id": "research-full-run",
+      "origin": "test",
+      "fn": "Researcher.run",
+      "input": {
+        "question": "How do blind auctions work?",
+        "archive": [ { "id": "a", "title": "Title a", "aiSummary": "Summary a", "preview": "Idea text" } ],
+        "llmAnswers": [
+          {
+            "gaps": ["rules"],
+            "queries": [
+              { "query": "blind auction", "language": "EN" },
+              { "query": "аукціон", "language": "uk" }
+            ]
+          },
+          {
+            "known": "You have one idea.",
+            "findings": [
+              { "text": "Bids are sealed.", "sources": [1, 9], "archive": [1] },
+              { "text": "  ", "sources": [] }
+            ],
+            "gaps": ["prize sizes"]
+          }
+        ],
+        "searchResult": "One result per query: title 'About <q>', url 'https://w/<q>', source 'wikipedia', snippet 'Facts on <q>'"
+      },
+      "expected": {
+        "searchCalls": ["en:blind auction", "uk:аукціон"],
+        "promptFirstContains": ["[A1] Title a — Summary a"],
+        "promptLastContains": ["[1] About blind auction"],
+        "stages": ["planning", "searching", "writing"],
+        "known": "You have one idea.",
+        "findings": [ { "text": "Bids are sealed.", "sources": [1], "archive": [1] } ],
+        "gaps": ["prize sizes"]
+      }
+    },
+    {
+      "id": "research-empty-queries-fallback",
+      "origin": "src",
+      "comment": "Порожній план → один запит = питання, мова en. Джерел немає → ранній вихід, LLM викликано 1 раз.",
+      "fn": "Researcher.run",
+      "input": {
+        "question": "Q?",
+        "archive": [],
+        "llmAnswers": [ { "gaps": ["g1"], "queries": [] } ],
+        "searchResult": "порожня відповідь (нуль результатів)"
+      },
+      "expected": {
+        "searchCalls": ["en:Q?"],
+        "llmCalls": 1,
+        "known": "",
+        "findings": [],
+        "gaps": ["g1"],
+        "sources": [],
+        "archiveEcho": []
+      }
+    },
+    {
+      "id": "fact-check-full-run",
+      "origin": "test",
+      "fn": "FactChecker.check",
+      "input": {
+        "text": "Storage Wars airs on A&E since 1990.",
+        "clock": "2026-12-06T00:00:00.000Z",
+        "llmAnswers": [
+          {
+            "claims": [
+              { "claim": "Storage Wars airs on A&E.", "query": "Storage Wars", "language": "en" },
+              { "claim": "It started in 1990.", "query": "Storage Wars 1990", "language": "en" },
+              { "claim": "It is popular.", "query": "Storage Wars", "language": "en" }
+            ]
+          },
+          {
+            "summary": "Mostly right.",
+            "verdicts": [
+              { "claim": 1, "verdict": "supported", "basis": "sources", "explanation": "Wikipedia says so.", "sources": [1] },
+              { "claim": 2, "verdict": "contradicted", "basis": "sources", "explanation": "It began in 2010.", "sources": [] }
+            ]
+          }
+        ],
+        "searchResult": "url 'https://w/<q>', один результат на запит"
+      },
+      "expected": {
+        "model": "fake",
+        "checkedAt": "2026-12-06T00:00:00.000Z",
+        "summary": "Mostly right.",
+        "claims": [
+          { "claim": "Storage Wars airs on A&E.", "verdict": "supported", "basis": "sources", "explanation": "Wikipedia says so.", "sources": [1] },
+          { "claim": "It started in 1990.", "verdict": "contradicted", "basis": "modelKnowledge", "explanation": "It began in 2010.", "sources": [] },
+          { "claim": "It is popular.", "verdict": "unverified", "basis": "sources", "explanation": "", "sources": [] }
+        ],
+        "sourceUrls": ["https://w/Storage Wars", "https://w/Storage Wars 1990"],
+        "llmCalls": 2
+      }
+    },
+    {
+      "id": "fact-check-no-claims",
+      "origin": "test",
+      "fn": "FactChecker.check",
+      "input": {
+        "text": "I like it.",
+        "clock": null,
+        "llmAnswers": [ { "claims": [] } ]
+      },
+      "expected": {
+        "model": "fake",
+        "summary": "",
+        "claims": [],
+        "sources": [],
+        "llmCalls": 1
+      }
+    },
+    {
+      "id": "fact-check-claims-cap-5",
+      "origin": "src",
+      "comment": "7 тверджень від моделі → 5 у звіті; пошук і суддя бачать лише 5.",
+      "fn": "FactChecker.check",
+      "input": {
+        "text": "t",
+        "llmAnswers": [
+          {
+            "claims": [
+              { "claim": "c1", "query": "q1", "language": "en" },
+              { "claim": "c2", "query": "q2", "language": "en" },
+              { "claim": "c3", "query": "q3", "language": "en" },
+              { "claim": "c4", "query": "q4", "language": "en" },
+              { "claim": "c5", "query": "q5", "language": "en" },
+              { "claim": "c6", "query": "q6", "language": "en" },
+              { "claim": "c7", "query": "q7", "language": "en" }
+            ]
+          },
+          { "summary": "", "verdicts": [] }
+        ]
+      },
+      "expected": {
+        "claimCount": 5,
+        "searchQueryCount": 5,
+        "judgePromptClaimLines": ["1. c1", "2. c2", "3. c3", "4. c4", "5. c5"],
+        "llmCalls": 2
+      }
+    },
+    {
+      "id": "fact-check-empty-claim-text-dropped",
+      "origin": "src",
+      "fn": "FactChecker.check",
+      "input": {
+        "text": "t",
+        "llmAnswers": [
+          { "claims": [ { "claim": "   ", "query": "q", "language": "en" } ] }
+        ]
+      },
+      "expected": { "claimCount": 0, "llmCalls": 1, "summary": "" }
+    },
+    {
+      "id": "fact-check-judge-no-sources-is-model-knowledge",
+      "origin": "src",
+      "comment": "Джерел немає взагалі: промпт суддівства містить '(none found)'; вердикт 'supported' без source → modelKnowledge.",
+      "fn": "FactChecker.check",
+      "input": {
+        "text": "t",
+        "llmAnswers": [
+          { "claims": [ { "claim": "c1", "query": "q1", "language": "en" } ] },
+          { "summary": "s", "verdicts": [ { "claim": 1, "verdict": "supported", "basis": "sources", "explanation": "e", "sources": [] } ] }
+        ],
+        "searchResult": "порожньо"
+      },
+      "expected": {
+        "judgePromptContains": ["(none found)"],
+        "claims": [ { "claim": "c1", "verdict": "supported", "basis": "modelKnowledge", "explanation": "e", "sources": [] } ],
+        "sourceUrls": []
+      }
+    },
+    {
+      "id": "fact-check-verdict-unknown-and-basis-defaults",
+      "origin": "src",
+      "comment": "Невідомий verdict → unverified; unverified завжди basis=sources, навіть якщо модель сказала modelKnowledge.",
+      "fn": "FactChecker.check",
+      "input": {
+        "text": "t",
+        "llmAnswers": [
+          { "claims": [ { "claim": "c1", "query": "q1", "language": "en" } ] },
+          { "summary": "s", "verdicts": [ { "claim": 1, "verdict": "maybe", "basis": "modelKnowledge", "explanation": "e", "sources": [] } ] }
+        ],
+        "searchResult": "порожньо"
+      },
+      "expected": {
+        "claims": [ { "claim": "c1", "verdict": "unverified", "basis": "sources", "explanation": "e", "sources": [] } ]
+      }
+    },
+    {
+      "id": "claim-check-from-json-defaults",
+      "origin": "src",
+      "fn": "ClaimCheck.fromJson",
+      "input": { "claim": "x", "verdict": "bogus", "basis": "other" },
+      "expected": { "claim": "x", "verdict": "unverified", "explanation": "", "basis": "sources", "sources": [] }
+    },
+    {
+      "id": "fact-check-report-roundtrip",
+      "origin": "test",
+      "fn": "FactCheckReport.toJson/fromJson",
+      "input": {
+        "checkedAt": "2026-12-06T00:00:00.000Z",
+        "model": "fake",
+        "summary": "Mostly right.",
+        "claims": [ { "claim": "c", "verdict": "contradicted", "basis": "modelKnowledge", "explanation": "It began in 2010.", "sources": [] } ],
+        "sources": [ { "title": "About Storage Wars", "url": "https://w/Storage Wars", "source": "wikipedia", "snippet": "Facts" } ]
+      },
+      "expected": {
+        "toJsonSchemaVersion": 1,
+        "claimExplanation": "It began in 2010.",
+        "firstSourceTitle": "About Storage Wars",
+        "checkedAt": "2026-12-06T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "digest-period-spans",
+      "origin": "src",
+      "fn": "DigestPeriod.span",
+      "expected": { "hours4": 14400, "day": 86400, "week": 604800, "month": 2592000 }
+    },
+    {
+      "id": "digest-full-run",
+      "origin": "test",
+      "fn": "Digester.run",
+      "input": {
+        "entries": [
+          { "sourceId": "a", "title": "Flutter 4", "url": "u1", "summary": "" },
+          { "sourceId": "b", "title": "Flutter 4 again", "url": "u2", "summary": "Same news" }
+        ],
+        "period": "day",
+        "sourceNames": { "a": "Site A", "b": "Site B" },
+        "language": "uk",
+        "clock": "2026-12-06T12:00:00.000Z",
+        "llmAnswer": {
+          "headline": "Flutter 4 is out.",
+          "sections": [
+            { "title": "Dev", "points": [ { "text": "Flutter 4 ships faster builds.", "refs": [1, 2, 7] } ] },
+            { "title": "Empty", "points": [] }
+          ]
+        }
+      },
+      "expected": {
+        "promptContains": ["Language: uk", "Period: day", "[2] Flutter 4 again (Site B)", "Same news"],
+        "headline": "Flutter 4 is out.",
+        "sections": [
+          { "title": "Dev", "points": [ { "text": "Flutter 4 ships faster builds.", "refs": [1, 2] } ] }
+        ],
+        "entryUrls": ["u1", "u2"],
+        "period": "day",
+        "generatedAt": "2026-12-06T12:00:00.000Z"
+      }
+    },
+    {
+      "id": "digest-entries-cap-80",
+      "origin": "src",
+      "comment": "85 записів → у промпт і entryUrls лише перші 80; посилання 81+ відкидаються.",
+      "fn": "Digester.run",
+      "input": { "entriesCount": 85, "llmAnswer": { "headline": "h", "sections": [] } },
+      "expected": { "entryUrlsLength": 80, "promptHasNumber": "[80]", "promptLacksNumber": "[81]", "sections": [] }
+    },
+    {
+      "id": "digest-summary-clip-300",
+      "origin": "src",
+      "fn": "Digester.run",
+      "input": {
+        "entries": [ { "sourceId": "a", "title": "T", "url": "u", "summary": "y300" } ],
+        "comment": "summary 400 символів 'y' → 300 'y' + '…'",
+        "llmAnswer": { "headline": "h", "sections": [] }
+      },
+      "expected": { "promptLineContains": "<300 y>…" }
+    },
+    {
+      "id": "digest-drops-junk-sections-and-points",
+      "origin": "src",
+      "fn": "Digester.run",
+      "input": {
+        "entries": [ { "sourceId": "a", "title": "T", "url": "u1", "summary": "" } ],
+        "llmAnswer": {
+          "headline": "h",
+          "sections": [
+            { "title": 42, "points": [ { "text": "x", "refs": [1] } ] },
+            { "title": "Blank", "points": [ { "text": "   ", "refs": [1] }, { "text": " keep ", "refs": [1, 5] } ] },
+            { "title": "Only blank", "points": [ { "text": "", "refs": [] } ] },
+            "не мапа"
+          ]
+        }
+      },
+      "expected": {
+        "sections": [ { "title": "Blank", "points": [ { "text": "keep", "refs": [1] } ] } ]
+      }
+    },
+    {
+      "id": "digest-json-roundtrip",
+      "origin": "test",
+      "fn": "Digest.toJson/fromJson",
+      "input": {
+        "period": "day",
+        "generatedAt": "2026-12-06T12:00:00.000Z",
+        "headline": "Flutter 4 is out.",
+        "sections": [ { "title": "Dev", "points": [ { "text": "Flutter 4 ships faster builds.", "refs": [1, 2] } ] } ],
+        "entryUrls": ["u1", "u2"]
+      },
+      "expected": {
+        "period": "day",
+        "headline": "Flutter 4 is out.",
+        "toJsonEqualsInput": true
+      }
+    }
+  ]
+}
