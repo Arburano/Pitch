@@ -1,7 +1,9 @@
 import { type AnyCommand, defineCommand } from "@study/commands";
+import type { Llm, WebSearch } from "@study/providers";
 import type { ItemEntry, Vault, VaultFs } from "@study/vault";
 import { z } from "zod";
 import type { QueueOutcome, StepQueue } from "./pipeline/stepQueue";
+import { FactChecker, type FactCheckReport, Researcher, type ResearchResult } from "./research";
 import { findItems, passagesFor } from "./search";
 import { type PullResult, pullTelegram, type TelegramInbox } from "./telegram";
 
@@ -12,6 +14,8 @@ export interface InboxCtx {
   pipeline?: () => Promise<StepQueue[]>;
   /** Telegram-бот (Apps Script): клієнт і файлова система для тимчасових файлів; немає — не налаштовано. */
   telegram?: () => { inbox: TelegramInbox; fs: VaultFs } | null;
+  /** LLM і веб-пошуки для research / fact-check; немає — не налаштовано. */
+  research?: () => { llm: Llm; searches: WebSearch[] } | null;
 }
 
 /** Короткий вигляд запису для агента й CLI. */
@@ -262,12 +266,71 @@ export const inboxAskPassages = defineCommand({
     })),
 });
 
+function researchDeps(ctx: InboxCtx): { llm: Llm; searches: WebSearch[] } {
+  const r = ctx.research?.();
+  if (!r) throw new Error("Research is not set up: set LIFE_GEMINI_KEY");
+  return r;
+}
+
+/** Ідентифікатори тем, закритих для зовнішніх API. */
+async function localOnlyTopics(ctx: InboxCtx): Promise<Set<string>> {
+  return new Set((await ctx.vault.listProjects()).filter((p) => p.localOnly).map((p) => p.id));
+}
+
+export const inboxResearch = defineCommand({
+  id: "inbox.research",
+  summary: "Research a question: what the archive holds, what is new on the web, what is missing",
+  input: z.object({ question: z.string().min(1) }),
+  // Лише читає архів і викликає зовнішні API; нічого не записує.
+  mutates: false,
+  run: async (input, ctx: InboxCtx): Promise<ResearchResult> => {
+    const deps = researchDeps(ctx);
+    const closed = await localOnlyTopics(ctx);
+    // Записи з local-only тем не потрапляють у запити до LLM.
+    const entries = (await ctx.vault.listItems()).filter(
+      (e) => !e.item.projectIds.some((id) => closed.has(id)),
+    );
+    const archive = passagesFor(entries, input.question).map((p) => p.entry);
+    return new Researcher(deps).run(input.question, archive);
+  },
+});
+
+export const inboxFactcheck = defineCommand({
+  id: "inbox.factcheck",
+  summary: "Fact-check an item's text or the given text against web sources",
+  input: z
+    .object({
+      id: z.string().optional().describe("item id (UUIDv7)"),
+      text: z.string().min(1).optional(),
+    })
+    .refine((v) => (v.id === undefined) !== (v.text === undefined), {
+      message: "Give either id or text",
+    }),
+  // Лише читає й викликає зовнішні API; нічого не записує.
+  mutates: false,
+  run: async (input, ctx: InboxCtx): Promise<FactCheckReport> => {
+    const deps = researchDeps(ctx);
+    let text = input.text ?? "";
+    if (input.id !== undefined) {
+      const e = await ctx.vault.readEntry(input.id);
+      if (!e) throw new Error(`Item ${input.id} not found`);
+      const closed = await localOnlyTopics(ctx);
+      if (e.item.projectIds.some((id) => closed.has(id)))
+        throw new Error(`Item ${input.id} is in a local-only topic: it is never sent to AI APIs`);
+      text = e.fullText;
+    }
+    return new FactChecker(deps).check(text);
+  },
+});
+
 export const inboxCommands: AnyCommand<InboxCtx>[] = [
   inboxAdd,
   inboxList,
   inboxShow,
   inboxSearch,
   inboxAskPassages,
+  inboxResearch,
+  inboxFactcheck,
   inboxPin,
   inboxSetTopics,
   inboxDelete,

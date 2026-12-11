@@ -10,7 +10,17 @@ import {
   TelegramInbox,
 } from "@study/inbox";
 import { type MessagesCtx, messagesCommands } from "@study/messages";
-import { fetchClient, GeminiLlm, geminiLimits, PageFetcher } from "@study/providers";
+import {
+  fetchClient,
+  GeminiLlm,
+  geminiLimits,
+  HackerNewsSearch,
+  KeenableSearch,
+  PageFetcher,
+  RedditSearch,
+  WEB_SEARCH_LIMITS,
+  WikipediaSearch,
+} from "@study/providers";
 import { Queue, Vault } from "@study/vault";
 import { nodeFs } from "@study/vault/node";
 import { configPath, loadConfig } from "./config";
@@ -47,6 +57,23 @@ const ctx: Ctx = {
     const key = process.env.LIFE_TG_KEY;
     if (!url || !key) return null;
     return { inbox: new TelegramInbox({ http: fetchClient(), url, key }), fs: nodeFs };
+  },
+  // Research і fact-check: Gemini + веб-пошуки (Keenable з ключем або публічний, Wikipedia, HN, Reddit).
+  research: () => {
+    if (!process.env.LIFE_GEMINI_KEY) return null;
+    const http = fetchClient();
+    const limiter = new RateLimiter({ ...geminiLimits(), ...WEB_SEARCH_LIMITS }, counters);
+    const llm = new GeminiLlm({ http, limiter, apiKey: async () => process.env.LIFE_GEMINI_KEY });
+    const d = { http, limiter };
+    return {
+      llm,
+      searches: [
+        new KeenableSearch({ ...d, apiKey: async () => process.env.LIFE_KEENABLE_KEY }),
+        new WikipediaSearch(d),
+        new HackerNewsSearch(d),
+        new RedditSearch(d),
+      ],
+    };
   },
 };
 const commands: AnyCommand<Ctx>[] = [...inboxCommands, ...messagesCommands];

@@ -100,3 +100,81 @@ describe("inbox search commands", () => {
     }
   });
 });
+
+describe("inbox research commands", () => {
+  const llmFor = (answers: Record<string, unknown>[]) => {
+    const prompts: string[] = [];
+    const llm = {
+      model: "fake",
+      async generateJson(req: { prompt: string }) {
+        prompts.push(req.prompt);
+        const a = answers.shift();
+        if (!a) throw new Error("no more answers");
+        return a;
+      },
+    };
+    return { llm, prompts };
+  };
+  const search = {
+    id: "fake",
+    async search(q: string) {
+      return [{ title: `About ${q}`, url: `https://w/${q}`, source: "wikipedia", snippet: "x" }];
+    },
+  };
+
+  it("researches with archive passages and refuses without setup", async () => {
+    const root = await mkdtemp(join(tmpdir(), "inbox_research"));
+    try {
+      const vault = new Vault(nodeFs, root, { deviceKind: "pc" });
+      const registry = new Registry(inboxCommands);
+      const run = (id: string, input: unknown, ctx: InboxCtx) =>
+        registry.invoke(id, input, ctx, { caller: "agent" });
+      await vault.createItem({ text: "beets soup recipe" });
+
+      await expect(run("inbox.research", { question: "beets" }, { vault })).rejects.toThrow(
+        /LIFE_GEMINI_KEY/,
+      );
+
+      const { llm, prompts } = llmFor([
+        { queries: [{ query: "beets", language: "en" }], gaps: [] },
+        { known: "soup", findings: [{ text: "new", sources: [1] }], gaps: [] },
+      ]);
+      const r = (await run(
+        "inbox.research",
+        { question: "beets" },
+        { vault, research: () => ({ llm, searches: [search] }) },
+      )) as { output: { findings: unknown[]; archive: unknown[] } };
+      expect(r.output.findings).toHaveLength(1);
+      expect(r.output.archive).toHaveLength(1);
+      expect(prompts[0]).toContain("beets soup recipe");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("fact-checks text and refuses local-only items", async () => {
+    const root = await mkdtemp(join(tmpdir(), "inbox_factcheck"));
+    try {
+      const vault = new Vault(nodeFs, root, { deviceKind: "pc" });
+      const registry = new Registry(inboxCommands);
+      const secret = await vault.createProject("Secret", { localOnly: true });
+      const closed = await vault.createItem({ text: "water boils at 100C", projectId: secret.id });
+      const open = await vault.createItem({ text: "water boils at 100C" });
+      const { llm, prompts } = llmFor([{ claims: [] }, { claims: [] }]);
+      const ctx: InboxCtx = { vault, research: () => ({ llm, searches: [search] }) };
+      const run = (input: unknown) =>
+        registry.invoke("inbox.factcheck", input, ctx, { caller: "agent" });
+
+      await expect(run({ id: closed.item.id })).rejects.toThrow(/local-only/);
+      expect(prompts).toHaveLength(0);
+      const ok = (await run({ id: open.item.id })) as { output: { claims: unknown[] } };
+      expect(ok.output.claims).toEqual([]);
+      expect(prompts[0]).toContain("water boils");
+      await run({ text: "Paris is in France" });
+      expect(prompts[1]).toContain("Paris");
+      await expect(run({})).rejects.toThrow();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
