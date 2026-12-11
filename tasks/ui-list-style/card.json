@@ -1,0 +1,42 @@
+{
+  "id": "ui-list-style",
+  "title": "Archive: Flutter-style settings list, reused across screens",
+  "agent": "worker",
+  "goal": "Archive has shared list components matching the old Flutter settings (big section headings, grey section description, rows: outline icon + title + grey subtitle + trailing grey value/status + chevron, pill Switch), the Settings screen is rebuilt with them as a pushed screen with back arrow and title, and the Topics lists use the same rows.",
+  "scope": {
+    "write": [
+      "apps/archive/src/shared/list.tsx",
+      "apps/archive/src/shared/list.test.tsx",
+      "apps/archive/src/shared/ui.tsx",
+      "apps/archive/src/features/settings/**",
+      "apps/archive/src/features/topics/**",
+      "apps/archive/src/app/App.tsx",
+      "apps/archive/src/i18n/uk.ts",
+      "apps/archive/src/i18n/en.ts",
+      "apps/archive/src/index.css"
+    ],
+    "read": [
+      "tasks/ui-list-style/ref/flutter-settings-keys.jpg",
+      "tasks/ui-list-style/ref/flutter-settings-ai.jpg",
+      "tasks/ui-list-style/ref/flutter-settings-storage.jpg",
+      "/home/user/Share-Archive/app/lib/features/settings/settings_screen.dart",
+      "/home/user/Share-Archive/app/lib/features/common/",
+      "apps/archive/src/features/settings/SettingsScreen.tsx",
+      "apps/archive/src/shared/ui.tsx",
+      "apps/archive/src/index.css",
+      "packages/ui/src/styles/tokens.css (block [data-app=\"archive\"] at the end)",
+      "AGENTS.md (UI rules: tokens only, i18n keys in uk.ts+en.ts, 44px touch targets)"
+    ]
+  },
+  "check": "pnpm biome check apps/archive && pnpm --filter @study/archive typecheck && cd apps/archive && pnpm vitest run",
+  "notes": [
+    "Look at the three reference screenshots first: that is the target look. Copy the Flutter section order and wording: Language; API keys (Gemini, Groq, Keenable instead of Mistral/Trawl, each 'Used for: …' subtitle, trailing 'Added'/'Not added'); AI processing (description, Process automatically with Switch, Model -> trailing model name, Process now with status + 'Today: N of M requests' subtitle); Telegram bot; Storage (Archive folder row with path subtitle, explanation line); Sync/Backups rows may be shown only if they already have logic — do not add rows that do nothing.",
+    "Keep every existing behaviour of SettingsScreen (folder picker, default folder, key sheets, Telegram sheet, process now, pull now, language). Only the presentation changes. Choosing language/model opens a small Sheet with options (radio-like rows with a check icon) instead of inline pills.",
+    "Components in shared/list.tsx: Section({title, description?, children}), Row({icon, title, subtitle?, value?, chevron?, onClick?, trailing?, disabled?}), Switch({checked, onChange, label}), RowLink-like usage via onClick. Rows are full-width buttons, min height 44px, icon 24px Phosphor 'light' weight, title t-title, subtitle/value text-muted. No raw hex/px in components: use tokens and the existing utilities in index.css (add utilities there if needed).",
+    "Settings becomes a pushed screen: header with ArrowLeft back button (to inbox) and title 'Settings'; it is no longer a bottom-nav tab if it currently is one (the gear can stay where it is reachable now). Keep hash route #/settings.",
+    "Topics screen: the Bookmarks / All / Without topic entries and the user's topics list use Row (icon, name, count as value, chevron).",
+    "Every new string: key in both apps/archive/src/i18n/uk.ts and en.ts.",
+    "Do not touch shared/data.tsx, shared/processing.ts, platform/**. If you need to, stop and write it in the receipt.",
+    "Finish with: node scripts/task.mjs verify ui-list-style"
+  ]
+}
