@@ -172,6 +172,9 @@ importers:
       '@study/inbox':
         specifier: workspace:*
         version: link:../../modules/inbox
+      '@study/messages':
+        specifier: workspace:*
+        version: link:../../modules/messages
       '@study/vault':
         specifier: workspace:*
         version: link:../../packages/vault
@@ -187,6 +190,22 @@ importers:
         version: 4.23.15
 
   modules/inbox:
+    dependencies:
+      '@study/commands':
+        specifier: workspace:*
+        version: link:../../packages/commands
+      '@study/vault':
+        specifier: workspace:*
+        version: link:../../packages/vault
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+
+  modules/messages:
     dependencies:
       '@study/commands':
         specifier: workspace:*

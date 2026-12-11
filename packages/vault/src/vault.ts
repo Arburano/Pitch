@@ -1,9 +1,11 @@
 import { uuidv7 } from "@study/core";
 import { type Board, boardFromJson, boardToJson, emptyBoard } from "./board";
+import { mergeByFields, mergeItem } from "./conflicts";
 import { canonicalizeUrl, type DetectedSource, detectSource, firstUrl, isBareUrl } from "./detect";
 import { basename, extension, join, stem, type VaultFs } from "./fs";
 import { Item, ItemEntry, type Json, PIPELINE_STEPS, type StepState } from "./item";
 import { Project } from "./project";
+import { SYNC_CONFLICT } from "./queue";
 import { slugify } from "./slugify";
 import { Source } from "./source";
 import { hasSpeech, vttToText } from "./vtt";
@@ -547,6 +549,40 @@ export class Vault {
   async readItemLayer(id: string, name: string): Promise<Json | null> {
     const dir = await this.findItemDir(id);
     return dir === null ? null : this.readJson(join(dir, name));
+  }
+
+  // ─────────────────────────────────────────────── sync conflicts
+
+  /**
+   * Зливає конфліктні копії Syncthing (`*.sync-conflict-…`) записів, тем, джерел і мудбордів
+   * з основними файлами й видаляє копії. Повертає кількість злитих файлів.
+   */
+  async resolveConflicts(): Promise<number> {
+    let merged = 0;
+    const dirs = [...(await this.itemDirs()), this.projectsDir, this.sourcesDir, this.boardsDir];
+    for (const t of await this.fs.list(this.trashDir))
+      if (t.isDir) dirs.push(join(this.trashDir, t.name));
+    for (const dir of dirs) {
+      for (const f of await this.fs.list(dir)) {
+        if (f.isDir || !SYNC_CONFLICT.test(f.name) || !f.name.endsWith(".json")) continue;
+        const conflictPath = join(dir, f.name);
+        const mainPath = join(dir, f.name.replace(SYNC_CONFLICT, ""));
+        const other = await this.readJson(conflictPath);
+        const main = await this.readJson(mainPath);
+        if (other) {
+          let result: Json;
+          if (!main) result = other;
+          else if (dir.startsWith(this.boardsDir)) {
+            result = String(other.updatedAt ?? "") > String(main.updatedAt ?? "") ? other : main;
+          } else if (mainPath.endsWith("/item.json")) result = mergeItem(main, other);
+          else result = mergeByFields(main, other);
+          await this.writeJson(mainPath, result);
+        }
+        await this.fs.remove(conflictPath);
+        merged++;
+      }
+    }
+    return merged;
   }
 
   // ─────────────────────────────────────────────── helpers

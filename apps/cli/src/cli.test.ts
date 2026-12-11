@@ -34,6 +34,15 @@ describe("life CLI", () => {
     expect(items[0].url).toBe("https://example.com/plan");
   }, 30_000);
 
+  it("queues a notification for the phone", async () => {
+    const sent = JSON.parse(
+      life("notify", "send", "--title", "Plan changed", "--link", "sport/plan", "--json"),
+    );
+    expect(sent).toMatchObject({ title: "Plan changed", delivered: false });
+    const files = await readdir(join(inbox, "queue"));
+    expect(files).toEqual([`${sent.id}.json`]);
+  }, 30_000);
+
   it("writes the item where the Flutter app reads it", async () => {
     life("inbox", "add", "--text", "note from pc", "--yes");
     const years = await readdir(join(inbox, "items"));
