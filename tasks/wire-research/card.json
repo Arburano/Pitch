@@ -1,0 +1,30 @@
+{
+  "id": "wire-research",
+  "title": "Expose research and fact-check as commands",
+  "agent": "worker",
+  "goal": "modules/inbox exports research/, InboxCtx gets an optional `research?: () => { llm: Llm; searches: WebSearch[] } | null`, and two commands exist — inbox.research {question} (archive context from passagesFor over vault entries, returns the ResearchResult as JSON) and inbox.factcheck {id? | text?} (checks an item's text or given text, returns the report; refuses items in private/local-only topics) — wired in the CLI `life` from env LIFE_GEMINI_KEY (+ optional LIFE_KEENABLE_KEY; keyless Keenable public endpoint otherwise, then Wikipedia, Hacker News, Reddit).",
+  "scope": {
+    "write": [
+      "modules/inbox/src/index.ts",
+      "modules/inbox/src/commands.ts",
+      "modules/inbox/src/commands.test.ts",
+      "apps/cli/src/main.ts",
+      "AGENTS.md"
+    ],
+    "read": [
+      "modules/inbox/src/research/index.ts and the Researcher / FactChecker signatures",
+      "modules/inbox/src/search.ts (passagesFor)",
+      "modules/inbox/src/commands.ts (existing commands, InboxCtx, how pipeline/telegram ctx are built)",
+      "apps/cli/src/main.ts (how LIFE_GEMINI_KEY builds the Gemini Llm)",
+      "packages/providers/src/web.ts (KeenableSearch, WikipediaSearch, HackerNewsSearch, RedditSearch constructors, rate limiting)"
+    ]
+  },
+  "check": "pnpm biome check modules/inbox apps/cli && pnpm --filter @study/inbox typecheck && pnpm --filter @study/cli typecheck && cd modules/inbox && pnpm vitest run",
+  "notes": [
+    "Both commands are mutates:false (they only read and call APIs). Missing research ctx → clear error 'Research is not set up: set LIFE_GEMINI_KEY'.",
+    "Private topics: look up the item's topics; if any project is marked local-only/private in the vault (check the project schema field name), refuse with an explicit error.",
+    "Tests with a fake Llm and fake WebSearch through the Registry; no network.",
+    "Add the two CLI lines to the Commands section of AGENTS.md (keys only via environment variables).",
+    "Finish with: node scripts/task.mjs verify wire-research"
+  ]
+}
