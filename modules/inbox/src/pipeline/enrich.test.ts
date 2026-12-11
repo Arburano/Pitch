@@ -69,7 +69,7 @@ describe("enrich", () => {
     expect(saved?.status.enrich).toBe("done");
     expect(saved?.aiTitle).toBe("Blind auction");
     expect(saved?.tags).toEqual(["auction", "game show"]);
-    expect((saved?.json.fields as Record<string, string>).ai).toBeDefined();
+    expect((saved?.json.fields as Record<string, string> | undefined)?.ai).toBeDefined();
     expect((await vault.readItem(link.id))?.status.enrich).toBe("pending");
   });
 
