@@ -2,3 +2,60 @@
 @import "@study/ui/styles.css";
 /* Tailwind має бачити класи з пакета ui */
 @source "../../../packages/ui/src";
+
+/* Onest (OFL, public/fonts/OFL.txt) — шрифт Flutter-версії Share-Archive. */
+@font-face {
+  font-family: "Onest";
+  src: url("/fonts/Onest-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+body {
+  background: var(--c-bg);
+  color: var(--c-on-surface);
+  font-family: var(--ff-ui);
+}
+
+/* Типографіка Archive (токени — tokens.css, [data-app="archive"]). */
+@utility t-day {
+  font: var(--t-day);
+  letter-spacing: var(--tracking-day);
+}
+@utility t-screen {
+  font: var(--t-screen);
+  letter-spacing: var(--tracking-screen);
+}
+@utility t-headline {
+  font: var(--t-headline);
+  letter-spacing: var(--tracking-headline);
+}
+@utility t-title {
+  font: var(--t-title);
+}
+@utility t-body {
+  font: var(--t-body);
+}
+@utility t-preview {
+  font: var(--t-preview);
+}
+@utility t-label {
+  font: var(--t-label);
+}
+@utility t-meta {
+  font: var(--t-meta);
+}
+@utility px-page {
+  padding-inline: var(--page-margin);
+}
+@utility max-w-content {
+  max-width: var(--content-w);
+}
+@utility size-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+}
+@utility size-fab {
+  width: var(--fab);
+  height: var(--fab);
+}

@@ -1,34 +1,124 @@
-import { AppShell, LayoutProvider, type NavItem, type NavLinkProps } from "@study/ui";
+import {
+  type Icon,
+  MagnifyingGlass,
+  Newspaper,
+  Plus,
+  SquaresFour,
+  Tray,
+} from "@phosphor-icons/react";
+import { cn, LayoutProvider, useLayoutClass } from "@study/ui";
+import { type ReactNode, useState } from "react";
+import { CaptureSheet } from "../features/capture/CaptureSheet";
 import { InboxScreen } from "../features/inbox/InboxScreen";
+import { NewsScreen } from "../features/news/NewsScreen";
+import { SearchScreen } from "../features/search/SearchScreen";
+import { SettingsScreen } from "../features/settings/SettingsScreen";
+import { TopicsScreen } from "../features/topics/TopicsScreen";
 import { I18nProvider, useT } from "../i18n";
+import { ArchiveProvider } from "../shared/data";
+import { href, type Route, useRoute } from "./route";
 
-function Link({ to, children, ...rest }: NavLinkProps) {
-  return (
-    <a href={`#${to}`} {...rest}>
-      {children}
-    </a>
-  );
+type Tab = "inbox" | "news" | "search" | "topics";
+
+const TABS: {
+  id: Tab;
+  icon: Icon;
+  label: "nav.inbox" | "nav.news" | "nav.search" | "nav.topics";
+}[] = [
+  { id: "inbox", icon: Tray, label: "nav.inbox" },
+  { id: "news", icon: Newspaper, label: "nav.news" },
+  { id: "search", icon: MagnifyingGlass, label: "nav.search" },
+  { id: "topics", icon: SquaresFour, label: "nav.topics" },
+];
+
+function screenFor(route: Route): ReactNode {
+  switch (route.tab) {
+    case "news":
+      return <NewsScreen />;
+    case "search":
+      return <SearchScreen />;
+    case "topics":
+      return <TopicsScreen list={route.list} />;
+    case "settings":
+      return <SettingsScreen />;
+    default:
+      return <InboxScreen />;
+  }
 }
 
+/**
+ * Оболонка як у Flutter-версії: чорне полотно, 4 вкладки з пігулкою активної,
+ * білий FAB «+». На телефоні вертикально — нижня панель, інакше — рейка ліворуч.
+ */
 function Shell() {
   const t = useT();
-  const items: NavItem[] = [
-    { id: "inbox", to: "/", icon: "inbox", label: t("nav.inbox"), active: true },
-  ];
-  return (
-    <AppShell
-      brand={
-        <span className="flex items-center gap-2">
-          <img src="/favicon.svg" alt="" className="size-7" />
-          {t("app.name")}
-        </span>
-      }
-      items={items}
-      navLabel={t("nav.label")}
-      LinkComponent={Link}
+  const route = useRoute();
+  const layout = useLayoutClass();
+  const [capture, setCapture] = useState(false);
+  const rail = layout !== "compact";
+  const active: Tab | null = route.tab === "settings" ? null : route.tab;
+  const showFab = route.tab === "inbox";
+
+  const nav = (
+    <nav
+      aria-label={t("nav.label")}
+      className={cn(
+        "flex bg-bg",
+        rail
+          ? "sticky top-0 h-dvh w-[var(--shell-rail-w)] shrink-0 flex-col items-center gap-4 pt-[calc(var(--safe-top)+var(--s-6))] pl-safe"
+          : "fixed inset-x-0 bottom-0 z-20 justify-around pt-2 pb-safe",
+      )}
     >
-      <InboxScreen />
-    </AppShell>
+      {TABS.map(({ id, icon: Glyph, label }) => {
+        const on = active === id;
+        return (
+          <a
+            key={id}
+            href={href({ tab: id })}
+            aria-current={on ? "page" : undefined}
+            className={cn(
+              "group flex min-w-16 flex-col items-center gap-1 pb-2 transition-state",
+              on ? "text-on-surface" : "text-on-surface-muted hover:text-on-surface-variant",
+            )}
+          >
+            <span
+              className={cn(
+                "flex h-10 w-16 items-center justify-center rounded-full transition-state",
+                on && "bg-surface-high",
+              )}
+            >
+              <Glyph size={26} weight={on ? "fill" : "regular"} aria-hidden />
+            </span>
+            <span className="t-label">{t(label)}</span>
+          </a>
+        );
+      })}
+    </nav>
+  );
+
+  return (
+    <div className={cn("flex min-h-dvh bg-bg text-on-surface", rail ? "flex-row" : "flex-col")}>
+      {rail && nav}
+      <main className={cn("flex min-w-0 flex-1 justify-center", !rail && "pb-24")}>
+        <div className="flex w-full max-w-content flex-col">{screenFor(route)}</div>
+      </main>
+      {!rail && nav}
+      {showFab && (
+        <button
+          type="button"
+          onClick={() => setCapture(true)}
+          title={t("capture.tooltip")}
+          aria-label={t("capture.tooltip")}
+          className={cn(
+            "fixed right-5 z-30 flex size-fab items-center justify-center rounded-full bg-primary text-on-primary transition-state hover:opacity-90",
+            rail ? "bottom-6" : "bottom-28",
+          )}
+        >
+          <Plus size={28} weight="bold" aria-hidden />
+        </button>
+      )}
+      <CaptureSheet open={capture} onOpenChange={setCapture} />
+    </div>
   );
 }
 
@@ -36,7 +126,9 @@ export function App() {
   return (
     <I18nProvider>
       <LayoutProvider>
-        <Shell />
+        <ArchiveProvider>
+          <Shell />
+        </ArchiveProvider>
       </LayoutProvider>
     </I18nProvider>
   );

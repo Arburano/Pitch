@@ -4,3 +4,4 @@ export * from "./llm";
 export * from "./page";
 export * from "./text";
 export * from "./transcriber";
+export * from "./youtubePost";

@@ -195,3 +195,46 @@
     --m-exit: 0ms linear;
   }
 }
+
+/*
+ * ── Archive: монохромна тема Flutter-версії Share-Archive ──
+ * Чорне полотно (OLED), шрифт Onest, ієрархія — розміром і яскравістю сірого.
+ * Перенесено з docs/design.md Share-Archive; стоїть в кінці файлу, щоб перекрити :root.
+ */
+[data-app="archive"] {
+  --c-bg: #000000; /* black — полотно, навбар */
+  --c-surface-lowest: #000000;
+  --c-surface-low: #000000;
+  --c-surface: #141414; /* coal — листи, діалоги */
+  --c-surface-high: #1f1f1f; /* graphite — поля, чипи, активна вкладка */
+  --c-surface-highest: #2b2b2b;
+  --c-surface-bright: #3a3a3a; /* highlight — збіг у пошуку */
+  --c-on-surface: #ededed; /* paper — основний текст */
+  --c-on-surface-variant: #a6a6a6; /* smoke — прев'ю, описи */
+  --c-on-surface-muted: #6f6f6f; /* ash — час, хост, неактивні іконки */
+  --c-outline: #6f6f6f;
+  --c-outline-variant: #2b2b2b; /* line — роздільники */
+  --c-primary: #ffffff; /* головна дія: FAB «+», «Зберегти» */
+  --c-on-primary: #000000;
+  --c-primary-container: #1f1f1f;
+  --c-error: #ff6b6b;
+
+  --ff-ui: "Onest", system-ui, sans-serif;
+  --ff-display: "Onest", system-ui, sans-serif;
+
+  --t-day: 600 34px / 38px var(--ff-ui); /* назви днів, число на діаграмі */
+  --t-screen: 600 28px / 34px var(--ff-ui); /* заголовки екранів */
+  --t-headline: 600 24px / 30px var(--ff-ui); /* «Ваші теми», діалоги */
+  --t-title: 600 16px / 22px var(--ff-ui); /* назва в рядку стрічки */
+  --t-body: 400 16px / 25px var(--ff-ui);
+  --t-preview: 400 15px / 21px var(--ff-ui);
+  --t-label: 500 15px / 20px var(--ff-ui);
+  --t-meta: 500 13px / 18px var(--ff-ui);
+  --tracking-day: -1px;
+  --tracking-screen: -0.6px;
+  --tracking-headline: -0.4px;
+  --page-margin: 20px;
+  --thumb: 64px;
+  --fab: 56px;
+  --content-w: 720px;
+}

@@ -51,12 +51,28 @@ function bareHost(url: URL): string {
   return url.hostname.toLowerCase().replace(/^(www|m)\./, "");
 }
 
+/**
+ * Id поста спільноти YouTube: `/post/<id>`, `/channel/<c>/community?lb=<id>`,
+ * `/@handle/community|posts?lb=<id>`. yt-dlp такі пости не завантажує.
+ */
+export function youtubePostId(url: URL): string | null {
+  const host = url.hostname.toLowerCase();
+  if (host !== "youtube.com" && !host.endsWith(".youtube.com")) return null;
+  const s = url.pathname.split("/").filter(Boolean);
+  if (s.length >= 2 && s[0] === "post") return s[1] ?? null;
+  const lb = url.searchParams.get("lb");
+  const last = s[s.length - 1];
+  return lb && (last === "community" || last === "posts") ? lb : null;
+}
+
 export function detectSource(url: URL): DetectedSource {
   const host = bareHost(url);
   const path = url.pathname;
   const hostIs = (h: string) => host === h || host.endsWith(`.${h}`);
 
-  if (hostIs("youtube.com") || host === "youtu.be") return { platform: "youtube", kind: "video" };
+  if (hostIs("youtube.com") || host === "youtu.be") {
+    return { platform: "youtube", kind: youtubePostId(url) ? "post" : "video" };
+  }
   if (hostIs("tiktok.com")) return { platform: "tiktok", kind: "video" };
   if (hostIs("instagram.com")) {
     return { platform: "instagram", kind: path.startsWith("/reel") ? "video" : "post" };
@@ -121,6 +137,8 @@ const YT_DLP_HOSTS = [
 
 /** Чи `fetch` має спершу пробувати yt-dlp; сторінки без відео падають на page fetcher. */
 export function prefersYtDlp(url: URL): boolean {
+  // Для постів спільноти в yt-dlp немає екстрактора: їх читаємо зі сторінки.
+  if (youtubePostId(url)) return false;
   const { platform } = detectSource(url);
   if (["youtube", "tiktok", "instagram", "x", "reddit"].includes(platform)) return true;
   const host = bareHost(url);

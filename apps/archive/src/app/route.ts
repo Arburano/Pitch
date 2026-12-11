@@ -1,0 +1,50 @@
+import { useEffect, useState } from "react";
+import type { ListId } from "../shared/lists";
+
+export type Route =
+  | { tab: "inbox" }
+  | { tab: "news" }
+  | { tab: "search" }
+  | { tab: "topics"; list?: ListId }
+  | { tab: "settings" };
+
+/** `#/topics/list/bookmarks` → `{ tab: "topics", list: "bookmarks" }`. */
+export function parseRoute(hash: string): Route {
+  const parts = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
+  switch (parts[0]) {
+    case "news":
+      return { tab: "news" };
+    case "search":
+      return { tab: "search" };
+    case "settings":
+      return { tab: "settings" };
+    case "topics": {
+      const list = parts[1] === "list" ? parts.slice(2).join("/") : "";
+      if (list === "bookmarks" || list === "all" || list === "none") return { tab: "topics", list };
+      if (list.startsWith("topic:")) return { tab: "topics", list: list as ListId };
+      return { tab: "topics" };
+    }
+    default:
+      return { tab: "inbox" };
+  }
+}
+
+export function href(route: Route): string {
+  if (route.tab === "topics" && route.list)
+    return `#/topics/list/${encodeURIComponent(route.list)}`;
+  return route.tab === "inbox" ? "#/" : `#/${route.tab}`;
+}
+
+export function useRoute(): Route {
+  const [route, setRoute] = useState(() => parseRoute(globalThis.location?.hash ?? ""));
+  useEffect(() => {
+    const on = () => setRoute(parseRoute(location.hash));
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
+  return route;
+}
+
+export function go(route: Route): void {
+  location.hash = href(route);
+}

@@ -1,4 +1,4 @@
-import type { ItemEntry } from "@study/vault";
+import type { ItemEntry, MediaFile } from "@study/vault";
 
 export interface DaySection {
   /** Локальна дата `YYYY-MM-DD`. */
@@ -28,14 +28,11 @@ export function dayLabel(
   return capitalize(new Intl.DateTimeFormat(locale, { weekday: "long" }).format(day));
 }
 
-/** «6 груд.» або «6 груд. 2025 р.» для іншого року. */
+/** «11 Dec» / «11 груд.», для іншого року — з роком (як `d MMM` у Flutter-версії). */
 export function dateLabel(day: Date, now: Date, locale: string): string {
-  const sameYear = day.getFullYear() === now.getFullYear();
-  return new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
-    ...(sameYear ? {} : { year: "numeric" }),
-  }).format(day);
+  const month = new Intl.DateTimeFormat(locale, { month: "short" }).format(day);
+  const base = `${day.getDate()} ${month}`;
+  return day.getFullYear() === now.getFullYear() ? base : `${base} ${day.getFullYear()}`;
 }
 
 export function timeLabel(d: Date): string {
@@ -73,19 +70,8 @@ export function hostOf(url: string | undefined): string | null {
   return new URL(url).hostname.replace(/^www\./, "");
 }
 
-/** Material Symbols за типом запису. */
-export function kindIcon(kind: string): string {
-  return (
-    {
-      video: "smart_display",
-      image: "image",
-      audio: "graphic_eq",
-      post: "forum",
-      article: "article",
-      link: "link",
-      answer: "smart_toy",
-      file: "description",
-      note: "sticky_note_2",
-    }[kind] ?? "notes"
-  );
+/** Мініатюра рядка: прев'ю (`role: thumbnail`), інакше перше фото. */
+export function thumbnailOf(entry: ItemEntry): MediaFile | undefined {
+  const media = entry.item.media;
+  return media.find((m) => m.role === "thumbnail") ?? media.find((m) => m.isImage);
 }

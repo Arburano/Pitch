@@ -13,12 +13,24 @@ async function inboxPath(): Promise<string> {
   return join(await documentDir(), "ShareArchive", "Inbox");
 }
 
+let toSrc: ((path: string) => string) | null = null;
+
+/** URL локального файлу для `<img>` (asset-протокол Tauri); у браузері файлів немає. */
+export function fileSrc(path: string): string | null {
+  return toSrc ? toSrc(path) : null;
+}
+
 export async function openVault(): Promise<{ vault: Vault; mock: boolean }> {
   if (!isTauri()) {
     const { createMockVault } = await import("./mock");
     return { vault: await createMockVault(), mock: true };
   }
-  const [{ tauriFs }, root] = await Promise.all([import("./tauriFs"), inboxPath()]);
+  const [{ tauriFs }, { convertFileSrc }, root] = await Promise.all([
+    import("./tauriFs"),
+    import("@tauri-apps/api/core"),
+    inboxPath(),
+  ]);
+  toSrc = convertFileSrc;
   const deviceKind = /Android|iPhone|iPad/.test(globalThis.navigator?.userAgent ?? "")
     ? "phone"
     : "pc";

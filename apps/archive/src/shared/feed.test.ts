@@ -1,6 +1,6 @@
 import { ItemEntry, MemoryFs, Vault } from "@study/vault";
 import { describe, expect, it } from "vitest";
-import { dateLabel, dayLabel, groupByDay, hostOf, kindIcon } from "./feed";
+import { dateLabel, dayLabel, groupByDay, hostOf } from "./feed";
 
 const words = { today: "Today", yesterday: "Yesterday" };
 
@@ -11,8 +11,8 @@ describe("feed", () => {
     expect(dayLabel(new Date(2026, 11, 10, 23), now, "en", words)).toBe("Yesterday");
     expect(dayLabel(new Date(2026, 11, 7), now, "en", words)).toBe("Monday");
     expect(dayLabel(new Date(2026, 11, 7), now, "uk", words)).toBe("Понеділок");
-    expect(dateLabel(new Date(2026, 11, 6), now, "en")).toBe("Dec 6");
-    expect(dateLabel(new Date(2025, 11, 6), now, "en")).toBe("Dec 6, 2025");
+    expect(dateLabel(new Date(2026, 11, 6), now, "en")).toBe("6 Dec");
+    expect(dateLabel(new Date(2025, 11, 6), now, "en")).toBe("6 Dec 2025");
   });
 
   it("groups newest-first entries into day sections", async () => {
@@ -30,10 +30,8 @@ describe("feed", () => {
     expect(sections[0]?.entries[0]).toBeInstanceOf(ItemEntry);
   });
 
-  it("derives hosts and icons", () => {
+  it("derives hosts", () => {
     expect(hostOf("https://www.youtube.com/watch?v=1")).toBe("youtube.com");
     expect(hostOf(undefined)).toBeNull();
-    expect(kindIcon("video")).toBe("smart_display");
-    expect(kindIcon("weird")).toBe("notes");
   });
 });

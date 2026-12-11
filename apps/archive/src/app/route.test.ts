@@ -1,0 +1,19 @@
+import { describe, expect, it } from "vitest";
+import { href, parseRoute } from "./route";
+
+describe("route", () => {
+  it("round-trips tabs and topic lists", () => {
+    for (const r of [
+      { tab: "inbox" },
+      { tab: "news" },
+      { tab: "search" },
+      { tab: "settings" },
+      { tab: "topics" },
+      { tab: "topics", list: "bookmarks" },
+      { tab: "topics", list: "topic:show/2" },
+    ] as const) {
+      expect(parseRoute(href(r))).toEqual(r);
+    }
+    expect(parseRoute("#/nope")).toEqual({ tab: "inbox" });
+  });
+});

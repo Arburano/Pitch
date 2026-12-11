@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { canonicalizeUrl, detectSource, firstUrl, isBareUrl, prefersYtDlp } from "./detect";
+import {
+  canonicalizeUrl,
+  detectSource,
+  firstUrl,
+  isBareUrl,
+  prefersYtDlp,
+  youtubePostId,
+} from "./detect";
 
 const platformOf = (url: string) => detectSource(new URL(url)).platform;
 
@@ -50,5 +57,18 @@ describe("urls in text", () => {
     expect(prefersYtDlp(new URL("https://vimeo.com/1"))).toBe(true);
     expect(prefersYtDlp(new URL("https://www.reddit.com/r/a"))).toBe(true);
     expect(prefersYtDlp(new URL("https://example.com/a"))).toBe(false);
+  });
+});
+
+describe("youtube community posts", () => {
+  it("are posts read without yt-dlp", () => {
+    const post = new URL("https://youtube.com/post/UgkxABC?si=x");
+    expect(youtubePostId(post)).toBe("UgkxABC");
+    expect(detectSource(post).kind).toBe("post");
+    expect(prefersYtDlp(post)).toBe(false);
+    expect(youtubePostId(new URL("https://m.youtube.com/@a/community?lb=U1"))).toBe("U1");
+    expect(youtubePostId(new URL("https://youtube.com/channel/UC1/posts?lb=U2"))).toBe("U2");
+    expect(youtubePostId(new URL("https://youtube.com/watch?v=1"))).toBeNull();
+    expect(prefersYtDlp(new URL("https://youtu.be/1"))).toBe(true);
   });
 });

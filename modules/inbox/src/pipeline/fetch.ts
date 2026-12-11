@@ -7,7 +7,10 @@ import {
   type PageFetcher,
   ProviderError,
   pageToMarkdown,
+  parseYoutubePost,
   readable,
+  youtubePostMarkdown,
+  youtubePostTitle,
 } from "@study/providers";
 import {
   type FetchedFile,
@@ -17,9 +20,13 @@ import {
   prefersYtDlp,
   type Vault,
   type VaultFs,
+  youtubePostId,
 } from "@study/vault";
 import { fetchedBody } from "./enrich";
 import { MeteredNetwork, type StepPlan, type StepRunner } from "./stepQueue";
+
+/** Скільки картинок поста зберігати (як `maxPostImages` у Flutter). */
+const MAX_POST_IMAGES = 20;
 
 /** Що повернув завантажувач відео (yt-dlp): файли вже в тимчасовій теці, метадані розібрані. */
 export interface VideoFetch {
@@ -155,6 +162,10 @@ export class FetchRunner implements StepRunner {
     await fs.remove(dir, { recursive: true });
     await fs.mkdir(dir);
     try {
+      if (youtubePostId(new URL(url))) {
+        await this.saveYoutubePost(item, url, dir);
+        return;
+      }
       const videos = this.opts.videos;
       if (videos?.available && prefersYtDlp(new URL(url))) {
         if (this.waitsForWifi(item)) throw new MeteredNetwork();
@@ -212,6 +223,44 @@ export class FetchRunner implements StepRunner {
     if (!page) throw error ?? new DownloadFailed("Nothing at this link");
     if (!readable(page)) throw new DownloadFailed("Nothing readable at this link");
     return page;
+  }
+
+  /** Пост спільноти YouTube: текст, картинки, прикріплене відео чи опитування. */
+  private async saveYoutubePost(item: Item, url: string, dir: string): Promise<void> {
+    const { html, finalUrl } = await this.opts.pages.fetchHtml(url);
+    const post = parseYoutubePost(html);
+    if (!post) {
+      throw new DownloadFailed(
+        new URL(finalUrl).hostname.startsWith("consent.")
+          ? "YouTube asked for cookie consent instead of the post"
+          : "No post at this link (removed or private)",
+      );
+    }
+    const files: FetchedFile[] = [];
+    for (const [i, image] of post.images.slice(0, MAX_POST_IMAGES).entries()) {
+      const img = await this.opts.pages.downloadImage(image);
+      if (!img) continue;
+      const ext = IMAGE_EXT[img.mime] ?? ".jpg";
+      const path = join(dir, `image${i}${ext}`);
+      await this.opts.fs.writeBytes(path, img.bytes);
+      const n = post.images.length > 1 ? String(i + 1) : "";
+      files.push({ path, name: `image${n}${ext}`, role: "image", mime: img.mime });
+    }
+    const title = youtubePostTitle(post);
+    const info: Record<string, unknown> = { url, title, images: post.images.length };
+    if (post.author) info.author = post.author;
+    if (post.text) info.description = post.text;
+    if (post.published) info.published = post.published;
+    if (post.videoId) info.videoId = post.videoId;
+    const source: Record<string, unknown> = { title };
+    if (post.author) source.author = post.author;
+    await this.opts.vault.saveFetched(item.id, {
+      files,
+      content: youtubePostMarkdown(post),
+      info,
+      source,
+      kind: "post",
+    });
   }
 
   private async savePage(item: Item, url: string, dir: string): Promise<void> {

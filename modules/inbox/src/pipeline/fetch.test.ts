@@ -21,8 +21,44 @@ const igEmbed = `<html><body><span class="UsernameText">stage.design</span>
 <img class="EmbeddedMediaImage" src="https://scontent.cdninstagram.com/a.jpg">
 <div class="Caption"><a class="CaptionUsername">stage.design</a><br/>Light tunnel for the final round</div></body></html>`;
 
+/** Сторінка поста спільноти YouTube (форма `ytInitialData` як на youtube.com). */
+const ytPost = `<html><script>var ytInitialData = ${JSON.stringify({
+  contents: {
+    backstagePostThreadRenderer: {
+      post: {
+        backstagePostRenderer: {
+          postId: "Ugkx1",
+          authorText: { runs: [{ text: "CleverMind" }] },
+          contentText: {
+            runs: [
+              { text: "Proof: " },
+              {
+                text: "https://x.org/a...",
+                navigationEndpoint: {
+                  urlEndpoint: {
+                    url: "https://www.youtube.com/redirect?q=https%3A%2F%2Fx.org%2Fa%2F1",
+                  },
+                },
+              },
+            ],
+          },
+          backstageAttachment: {
+            backstageImageRenderer: {
+              image: { thumbnails: [{ url: "https://yt3.ggpht.com/p", width: 800 }] },
+            },
+          },
+        },
+      },
+    },
+  },
+})};</script></html>`;
+
 const http: HttpClient = {
   request: async ({ url }) => {
+    if (url.includes("ggpht.com"))
+      return response(200, new Uint8Array([4, 5]), { "content-type": "image/jpeg" }, url);
+    if (url.includes("youtube.com/post/"))
+      return response(200, ytPost, { "content-type": "text/html" }, url);
     if (url.includes("cdninstagram") || url.endsWith(".png")) {
       return response(
         200,
@@ -114,6 +150,20 @@ describe("fetch", () => {
     expect(e?.fetched.startsWith("# Blind auctions explained")).toBe(true);
     expect(await fs.list("/Inbox/.cache/staging")).toEqual([]);
     expect(e && gotNothing(e)).toBe(false);
+  });
+
+  it("reads a YouTube community post from its page, never yt-dlp", async () => {
+    const videos = new FakeVideos(fs);
+    const { item } = await vault.createItem({ text: "https://www.youtube.com/post/Ugkx1" });
+    expect(item.kind).toBe("post");
+    await run(videos);
+    const e = await vault.readEntry(item.id);
+    expect(e?.item.status.fetch).toBe("done");
+    expect(e?.item.kind).toBe("post");
+    expect(e?.item.author).toBe("CleverMind");
+    expect(e?.fetched).toContain("Proof: https://x.org/a/1");
+    expect(e?.item.media.map((m) => [m.name, m.role])).toEqual([["image.jpg", "image"]]);
+    expect(videos.calls).toEqual([]);
   });
 
   it("downloads a video link with metadata and subtitles", async () => {
