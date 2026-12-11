@@ -1,0 +1,25 @@
+{
+  "id": "port-research",
+  "title": "Port research, fact-check and evidence",
+  "agent": "port-implementer",
+  "goal": "modules/inbox/src/research/ implements evidence, research and fact-check from docs/port/specs/research.md on top of the Llm interface and WebSearch/searchAll from packages/providers (Keenable first), passing the research/fact-check/evidence parity fixtures with a fake Llm and fake WebSearch.",
+  "scope": {
+    "write": ["modules/inbox/src/research/**"],
+    "read": [
+      "docs/port/specs/research.md",
+      "docs/port/fixtures/research.json",
+      "docs/port/CONVENTIONS.md",
+      "packages/providers/src/llm.ts (Llm interface only)",
+      "packages/providers/src/web.ts (WebSearch, WebResult, searchAll, KeenableSearch signatures)"
+    ]
+  },
+  "check": "pnpm biome check modules/inbox/src/research && pnpm --filter @study/inbox typecheck && cd modules/inbox && pnpm vitest run src/research",
+  "notes": [
+    "Digest is OUT of scope (it needs feeds, not ported yet): skip digest fixtures and say so in the reply.",
+    "The spec took WebSearch signatures from Dart; the real ones are in packages/providers/src/web.ts — adapt to them, do not change web.ts. If something is missing there, stop and say what.",
+    "Social search (Trawl) is not ported: drop that source; keep the result shape so it can be added later.",
+    "Export everything from modules/inbox/src/research/index.ts. Do not edit modules/inbox/src/index.ts or commands.ts (another task owns them); the orchestrator wires exports and commands afterwards.",
+    "Fixtures from Dart tests are authoritative; for derived ones that contradict the spec algorithm, follow the spec and list them in the reply.",
+    "Finish with: node scripts/task.mjs verify port-research"
+  ]
+}

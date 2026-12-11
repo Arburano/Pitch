@@ -1,0 +1,51 @@
+{
+  "id": "port-ui-item",
+  "title": "Archive item screen",
+  "agent": "port-implementer",
+  "goal": "Tapping an item in any feed opens #/item/<id>: a pushed screen in the Flutter list style that shows the item as docs/port/specs/ui-item.md describes (meta, title, link, note, summary, key points, outline, tags, cover/video, images, files, preview, downloaded text, transcript, topics, step status with Retry, Summarize) with working bookmark, copy, delete-to-trash, topic toggles, open link/file, retry and summarize, in uk and en, on the mock platform and in Tauri.",
+  "scope": {
+    "write": [
+      "apps/archive/src/features/item/**",
+      "apps/archive/src/shared/data.tsx",
+      "apps/archive/src/shared/itemView.ts",
+      "apps/archive/src/shared/itemView.test.ts",
+      "apps/archive/src/shared/Feed.tsx",
+      "apps/archive/src/shared/list.tsx",
+      "apps/archive/src/shared/processing.ts",
+      "apps/archive/src/shared/processing.test.ts",
+      "apps/archive/src/app/route.ts",
+      "apps/archive/src/app/route.test.ts",
+      "apps/archive/src/app/App.tsx",
+      "apps/archive/src/platform/index.ts",
+      "apps/archive/src/platform/mock.ts",
+      "apps/archive/src/i18n/uk.ts",
+      "apps/archive/src/i18n/en.ts",
+      "apps/archive/src/index.css",
+      "apps/archive/src-tauri/capabilities/default.json"
+    ],
+    "read": [
+      "docs/port/specs/ui-item.md",
+      "docs/port/fixtures/ui-item.json",
+      "docs/port/CONVENTIONS.md",
+      "AGENTS.md (UI rules)",
+      "apps/archive/src/shared/list.tsx (Section, Row, SwitchRow — reuse, this is the house style)",
+      "apps/archive/src/features/settings/SettingsScreen.tsx (pushed screen header with back arrow, sheets)",
+      "apps/archive/src/shared/Feed.tsx, shared/data.tsx, shared/processing.ts",
+      "packages/vault/src/vault.ts (updateItem, deleteItem, setStep, readEntry, saveFetched)",
+      "modules/inbox/src/pipeline/stepQueue.ts (retryKey), modules/inbox/src/pipeline/enrich.ts"
+    ]
+  },
+  "check": "pnpm biome check apps/archive && pnpm --filter @study/archive typecheck && cd apps/archive && pnpm vitest run",
+  "notes": [
+    "Design: same look as the settings screen (back arrow + title header; Row/Section components; monochrome tokens; t-* utilities). Header actions: Bookmark (filled when pinned), Copy text, Delete — icon buttons with aria-label, ≥44px. Fact check is OUT of scope (wired later with research).",
+    "Pure helpers go in shared/itemView.ts with tests driven by docs/port/fixtures/ui-item.json: formatDuration, formatSpeed, fetchedBody, missingVideo, stepsSummary, stepLines (data only, no JSX), folded-text decision. Fixtures referencing Instagram or metered/Wi-Fi states: implement the generic branch only (Instagram -> generic 'Download failed', no metered state on desktop) and list skipped fixtures in the reply.",
+    "Actions in the ArchiveProvider (shared/data.tsx): setPinned(id, bool), setTopics(id, ids), deleteItem(id) (vault.deleteItem -> trash), retry(id, step) (set the step back to pending, reset its retry counter in localStorage via processing.ts, then run processing), summarize(id) (force enrich for that one item even if skipped; refuse for private topics). Reload entries after each.",
+    "Delete asks for confirmation in a Sheet (Cancel / Delete) with the spec strings, then navigates back.",
+    "Video: <video controls> with fileSrc(path) and playback-speed choice is enough for now; the gesture player is a later task. Images via fileSrc; on error render nothing.",
+    "Open link: platform.openUrl. This needs the Tauri opener capability to allow any http(s) URL: extend opener:allow-open-url with https://* and http://* and update the capability description (each new permission = a reason in the description). Open file: add platform.openPath(path) using opener openPath with opener:allow-open-path scoped to $DOCUMENT/ShareArchive/** only; if the archive is elsewhere and opening fails, show the error line — do not widen fs scope.",
+    "Copy text: navigator.clipboard.writeText with the spec fallback order; show a short 'Copied' status.",
+    "Feed rows become buttons/links to #/item/<id>; route #/item/<id> is a pushed screen (no bottom nav), back goes to the previous tab (history.back when possible).",
+    "Every string in uk.ts and en.ts. States: loading, gone (spec strings).",
+    "Finish with: node scripts/task.mjs verify port-ui-item"
+  ]
+}
