@@ -58,6 +58,47 @@
   --c-scrim: rgba(0, 0, 0, 0.6);
 }
 
+/*
+ * ── Акцент додатка (екосистема LifeOS, docs/ECOSYSTEM.md) ──
+ * Кожен додаток ставить data-app на <html>. Компоненти беруть лише --c-accent*.
+ * Акцент — для основної дії, активного стану й діаграм свого додатка; решта UI монохромна.
+ * Червоний (--c-danger) не належить жодному додатку: витрати, помилки, небезпечні дії.
+ */
+:root {
+  --c-accent-blue: #3aa6ff;
+  --c-accent-purple: #9b6bff;
+  --c-accent-green: #2fd66b;
+  --c-accent-pink: #f062c0;
+  --c-accent-orange: #ff9a3c;
+  --c-accent-cyan: #3edfe0;
+  --c-danger: #f04a4a;
+  --c-on-accent: #0d0d0e; /* текст на акцентній заливці */
+
+  --c-accent: var(--c-accent-purple);
+  --c-accent-container: color-mix(in srgb, var(--c-accent) 18%, transparent);
+}
+[data-app="archive"] {
+  --c-accent: var(--c-accent-blue);
+}
+[data-app="study"] {
+  --c-accent: var(--c-accent-purple);
+}
+[data-app="finance"] {
+  --c-accent: var(--c-accent-green);
+}
+[data-app="workspace"] {
+  --c-accent: var(--c-accent-pink);
+}
+[data-app="sport"] {
+  --c-accent: var(--c-accent-orange);
+}
+[data-app="agent"] {
+  --c-accent: var(--c-accent-cyan);
+}
+[data-app] {
+  --c-accent-container: color-mix(in srgb, var(--c-accent) 18%, transparent);
+}
+
 [data-theme="light"] {
   --c-bg: #fcf9f8;
   --c-surface-lowest: #ffffff;

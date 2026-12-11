@@ -1,0 +1,6 @@
+{
+  "tasksDir": "tasks",
+  "alwaysWritable": ["tasks/**"],
+  "checkTimeoutSec": 900,
+  "tailLines": 40
+}

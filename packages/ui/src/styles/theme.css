@@ -39,6 +39,10 @@
   --color-fresh-2: var(--c-fresh-2);
   --color-fresh-3: var(--c-fresh-3);
   --color-scrim: var(--c-scrim);
+  --color-accent: var(--c-accent);
+  --color-on-accent: var(--c-on-accent);
+  --color-accent-container: var(--c-accent-container);
+  --color-danger: var(--c-danger);
 
   --font-display: var(--ff-display);
   --font-ui: var(--ff-ui);

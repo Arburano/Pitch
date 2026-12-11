@@ -19,6 +19,9 @@
 | Токени (кольори, шрифти, відступи, радіуси, рух)               | [`packages/ui/src/styles/tokens.css`](packages/ui/src/styles/tokens.css) |
 | Макети (HTML Stitch) і скріншоти                               | [`design/reference/`](design/reference)                                  |
 | Що власник має зробити / перевірити сам (ключі, пристрої)      | [`БОРГИ.md`](БОРГИ.md)                                                   |
+| Екосистема LifeOS: 6 додатків, межі, агент, акценти            | [`docs/ECOSYSTEM.md`](docs/ECOSYSTEM.md)                                 |
+| UI-бібліотеки й Dither Kit                                     | [`docs/UI_LIBRARIES.md`](docs/UI_LIBRARIES.md)                           |
+| Перенесення Share-Archive (карта, правила, рішення)            | [`docs/port/`](docs/port)                                                |
 
 Якщо твоя зміна суперечить документу — спершу онови документ (або додай ADR у `docs/adr/`) і поясни чому, потім код.
 
@@ -58,7 +61,7 @@ services/gas-connector      Google Apps Script конектор (TypeScript + cl
 ## Правила UI (обов'язково)
 
 1. **Тільки токени.** Жодних сирих hex, px-шрифтів чи `box-shadow` у компонентах. Кольори/шрифти/радіуси — з `tokens.css` через Tailwind-тему.
-2. **Колір — лише для навчальних сигналів:** статуси слів (`--c-word-learning` жовтий, `--c-word-unknown` синій + підкреслення), свіжість вузлів мапи 1/2/3, прогрес тіла. Увесь інший UI — монохромний.
+2. **Колір — лише для сигналів і акценту додатка:** статуси слів (`--c-word-learning` жовтий, `--c-word-unknown` синій + підкреслення), свіжість вузлів мапи 1/2/3, прогрес тіла, а також `--c-accent` (основна дія, активний стан, діаграми). Акцент залежить від `data-app` на `<html>` (Study — фіолетовий, див. `docs/ECOSYSTEM.md`). Увесь інший UI — монохромний.
 3. **Кожен екран — у трьох режимах.** Перед реалізацією екрана відкрий його розділ у `docs/SCREENS.md`. Екран збирається з `ScreenShell` і слотів (`header`, `context`, `primary`, `secondary`, `tertiary`); shell сам розкладає їх для `compact` / `compact-landscape` / `medium` / `expanded`. Не роби окремі «мобільні» копії компонентів.
 4. **Структура layout — у JS** (`useLayoutClass`), дрібні стилі — CSS-варіантами (`compact:`, `landscape:`, `expanded:`, `touch:`). Не рендери кілька layout-ів з `display:none`.
 5. **Тимчасові панелі** (інспектор слова, деталі вузла/органу) — через `Sheet`: колонка (expanded) → side sheet (medium / landscape) → bottom sheet (compact). Шторка ніколи не перекриває відео повністю.
