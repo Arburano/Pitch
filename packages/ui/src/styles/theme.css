@@ -175,3 +175,22 @@
     cursor: default;
   }
 }
+
+/*
+ * ── Дизеринг в акцентному кольорі (стиль Dither Kit, docs/UI_LIBRARIES.md) ──
+ * Піксельна сітка крапок поверх вертикального градієнта: зверху темніше, знизу — чистий акцент.
+ */
+@utility dither-accent {
+  background-color: var(--c-accent);
+  background-image:
+    radial-gradient(var(--c-scrim) 0.9px, transparent 1.2px),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--c-accent) 55%, var(--c-bg)),
+      var(--c-accent)
+    );
+  background-size:
+    4px 4px,
+    100% 100%;
+  image-rendering: pixelated;
+}

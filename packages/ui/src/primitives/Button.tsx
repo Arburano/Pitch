@@ -2,7 +2,7 @@ import { type ButtonHTMLAttributes, forwardRef } from "react";
 import { cn } from "../cn";
 import { Icon } from "./Icon";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "outline";
+export type ButtonVariant = "primary" | "accent" | "secondary" | "ghost" | "outline";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -13,6 +13,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export const buttonVariants: Record<ButtonVariant, string> = {
   primary: "bg-primary text-on-primary hover:opacity-90",
+  /** Основна дія додатка: дизеринговий градієнт в акцентному кольорі (docs/UI_LIBRARIES.md, Dither Kit). */
+  accent: "dither-accent text-on-surface hover:brightness-110",
   secondary: "bg-surface-high text-on-surface hover:bg-surface-highest",
   ghost: "bg-transparent text-on-surface-variant hover:bg-surface-high hover:text-on-surface",
   outline:

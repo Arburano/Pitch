@@ -38,6 +38,11 @@ apps/app/            Tauri-застосунок: src/ (React), src-tauri/ (Rust,
                      player, word-inspector, vocab, review, downloads, lesson, mindmap, body,
                      lab, settings
   src/platform/      адаптери до Tauri (db, fs, media, sync, secrets) + mock-реалізації
+apps/archive/        Archive (перенесений Share-Archive): окремий Tauri-додаток, data-app="archive", порт 1430
+apps/cli/            CLI `life` для агента на ПК: команди всіх модулів з packages/commands
+modules/inbox        команди архіву (inbox.*) поверх packages/vault — без UI
+packages/vault       файловий vault `Inbox/` (формат Share-Archive): записи, кошик, теми, джерела, VTT
+packages/commands    defineCommand, Registry, пропозиції агента, генератор CLI й інструментів
 packages/ui          дизайн-система: примітиви, ScreenShell, Sheet, useLayoutClass
 packages/core        чиста логіка без React/Tauri: субтитри, токенізація, лематизація,
                      CEFR-аналіз, FSRS, W3C-якорі, розблокування мапи, HLC, bridge-протокол
@@ -53,6 +58,7 @@ services/gas-connector      Google Apps Script конектор (TypeScript + cl
 ### Межі залежностей (порушувати не можна)
 
 - `routes → features → packages/* → platform`.
+- Інші додатки екосистеми (`apps/archive`, згодом Finance, Sport, Workspace, Agent) — за тими ж правилами; предметна логіка — у `modules/<name>` (команди через `defineCommand`), бо її викликають і UI, і CLI `life`, і агент. Карта додатків — `docs/ECOSYSTEM.md`.
 - Фічі **не імпортують одна одну**. Спільне — у `packages/*`.
 - `packages/core` — без React, Tauri, DOM-специфіки; 100% покривається unit-тестами.
 - Доступ до Tauri API (`@tauri-apps/*`) — **тільки** з `apps/app/src/platform/`. Для кожного адаптера є mock, щоб фронтенд запускався в браузері (`pnpm dev:web`) і в Playwright.
@@ -100,6 +106,11 @@ pnpm tauri android dev
 pnpm test             # vitest для всіх пакетів
 pnpm lint             # biome check + tsc для всіх пакетів
 pnpm build:web        # typecheck + vite build → apps/app/dist
+pnpm --filter @study/archive dev          # Archive у браузері з mock-vault (http://localhost:1430)
+pnpm --filter @study/archive tauri dev    # Archive як десктоп-вікно
+pnpm life help                            # CLI агента; LIFE_INBOX=<тека Inbox> pnpm life inbox list --since today
+pnpm --filter @study/cli build            # apps/cli/dist/life.mjs — один файл для PATH на ПК
+node scripts/task.mjs new|open|verify|close <id>   # картки задач для субагентів (скіли delegate, port)
 pnpm --filter @study/db generate          # нова міграція після зміни packages/db/src/schema.ts
 pnpm --filter @study/gas-connector build  # services/gas-connector/dist/Code.js для Apps Script
 node scripts/release-config.mjs           # CI: версія 0.1.<run> і ключ оновлень у tauri.conf.json

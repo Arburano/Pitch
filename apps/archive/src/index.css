@@ -1,0 +1,4 @@
+@import "tailwindcss";
+@import "@study/ui/styles.css";
+/* Tailwind має бачити класи з пакета ui */
+@source "../../../packages/ui/src";

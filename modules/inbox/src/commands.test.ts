@@ -5,7 +5,7 @@ import { Registry } from "@study/commands";
 import { Vault } from "@study/vault";
 import { nodeFs } from "@study/vault/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type InboxCtx, inboxCommands, type ItemSummary, parseSince } from "./commands";
+import { type InboxCtx, type ItemSummary, inboxCommands, parseSince } from "./commands";
 
 describe("inbox commands", () => {
   let root: string;

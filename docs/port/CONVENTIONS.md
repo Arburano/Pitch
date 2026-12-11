@@ -14,14 +14,21 @@
 export const addItem = defineCommand({
   id: "inbox.add",
   summary: "Save a URL or text to the inbox",
-  input: z.object({ url: z.string().url().optional(), text: z.string().optional(), topic: z.string().optional() }),
+  input: z.object({
+    url: z.string().url().optional(),
+    text: z.string().optional(),
+    topic: z.string().optional(),
+  }),
   output: itemSchema,
-  mutates: true,          // агент без --yes лише пропонує зміну
-  run: async (input, ctx) => { /* ... */ },
+  mutates: true, // агент без --yes лише пропонує зміну
+  run: async (input, ctx) => {
+    /* ... */
+  },
 });
 ```
 
 Реєстр команд генерує:
+
 - CLI: `life inbox add --url … --json`, `life help`, `life help inbox` (агент читає довідку поступово, а не всі схеми одразу);
 - інструменти для чату з агентом у самому додатку (function calling);
 - виклики з UI.
@@ -44,13 +51,14 @@ export const addItem = defineCommand({
 
 На Android JS у WebView пригальмовується, коли додаток згорнутий, а потім система може вбити процес. Тому:
 
-| Що | Де виконується | Коли додаток закритий |
-|---|---|---|
-| Короткі кроки (парсинг сторінки, Gemini, індексація) | TS у WebView | не виконуються; черга доробляє їх при наступному відкритті |
-| Завантаження медіа (yt-dlp), відправка аудіо на транскрипцію | `plugins/background`: Android foreground service, на десктопі потік Rust | виконуються, зі сповіщенням про прогрес |
-| Перевірка нових задач і повідомлень | WorkManager, раз на ~15 хв (мінімум Android) | виконується без WebView |
+| Що                                                           | Де виконується                                                           | Коли додаток закритий                                      |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Короткі кроки (парсинг сторінки, Gemini, індексація)         | TS у WebView                                                             | не виконуються; черга доробляє їх при наступному відкритті |
+| Завантаження медіа (yt-dlp), відправка аудіо на транскрипцію | `plugins/background`: Android foreground service, на десктопі потік Rust | виконуються, зі сповіщенням про прогрес                    |
+| Перевірка нових задач і повідомлень                          | WorkManager, раз на ~15 хв (мінімум Android)                             | виконується без WebView                                    |
 
 Правила:
+
 - Стан фонової задачі — лише у файлі `Inbox/queue/<id>.json` (`pending → claimed → done|failed`). Нативний код і TS читають той самий файл; JS після відкриття відновлює стан із файлів, а не з подій.
 - TS ставить задачу через `platform/background.enqueue({ type, itemId, params, runOn })`, нічого не запускає сам.
 - Нативний виконавець знає тільки свої типи (`download`, `transcribe_upload`, `notify`); решту ігнорує.

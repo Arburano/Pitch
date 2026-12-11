@@ -2,7 +2,14 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**", "!design/reference", "!**/src-tauri/gen", "!**/routeTree.gen.ts"]
+    "includes": [
+      "**",
+      "!design/reference",
+      "!**/src-tauri/gen",
+      "!**/routeTree.gen.ts",
+      "!.claude",
+      "!scripts/task.mjs"
+    ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "linter": {

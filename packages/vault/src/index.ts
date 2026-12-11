@@ -2,6 +2,7 @@ export * from "./board";
 export * from "./detect";
 export * from "./fs";
 export * from "./item";
+export * from "./memory";
 export * from "./project";
 export * from "./slugify";
 export * from "./source";
