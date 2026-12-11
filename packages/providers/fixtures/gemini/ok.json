@@ -1,0 +1,17 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "{\"title\": \"Аукціон наосліп\", \"summary\": \"Гравці ставлять, не бачачи лоту.\", \"keyPoints\": [\"Ставки наосліп\"], \"tags\": [\"#Аукціон\", \"механіка\", \"механіка\"], \"contentType\": \"idea\", \"language\": \"UK\"}"
+          }
+        ]
+      },
+      "finishReason": "STOP"
+    }
+  ],
+  "usageMetadata": { "promptTokenCount": 312, "candidatesTokenCount": 58, "totalTokenCount": 370 },
+  "modelVersion": "gemini-flash-latest"
+}

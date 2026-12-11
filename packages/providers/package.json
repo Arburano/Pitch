@@ -1,0 +1,20 @@
+{
+  "name": "@study/providers",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@study/core": "workspace:*",
+    "@study/vault": "workspace:*",
+    "linkedom": "^0.18.15"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
+  }
+}

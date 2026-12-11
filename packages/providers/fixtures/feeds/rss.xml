@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Example News</title>
+    <item>
+      <title>Flutter 4 &amp; Dart 4 released</title>
+      <link>https://example.com/flutter-4</link>
+      <description><![CDATA[<p>The <b>new</b> release brings faster builds.</p>]]></description>
+      <pubDate>Sat, 05 Dec 2026 18:30:00 +0200</pubDate>
+      <dc:creator>Jane Doe</dc:creator>
+      <media:thumbnail url="https://example.com/thumb.jpg"/>
+    </item>
+    <item>
+      <title>No link here</title>
+    </item>
+  </channel>
+</rss>
