@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Мінімальні дозволи головного вікна Archive. fs (читання, запис тексту й байтів — тимчасові файли кроку fetch, rename, mkdir, remove, readDir, stat, open) — лише тека архіву Documents/ShareArchive/** (типове місце `Inbox/`, як у Flutter-версії; синхронізується Syncthing). Інша тека з налаштувань потребуватиме окремого scope через діалог вибору теки.",
+  "description": "Мінімальні дозволи головного вікна Archive. fs (читання, запис тексту й байтів — тимчасові файли кроку fetch, rename, mkdir, remove, readDir, stat, open) — лише тека архіву Documents/ShareArchive/** (типове місце `Inbox/`, як у Flutter-версії; синхронізується Syncthing); іншу теку, обрану в налаштуваннях, дозволяє команда allow_inbox на час роботи. http:default — обробка записів: сторінка за посиланням запису може бути на будь-якому сайті (http/https, крім localhost і 127.0.0.1), Gemini, Keenable і Telegram-бот на Apps Script ідуть тим самим каналом. dialog:allow-open — вибір теки архіву. opener:allow-open-url — лише сторінки отримання ключів (aistudio.google.com, console.groq.com, keenable.ai) й інструкція бота на GitHub.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -106,6 +106,49 @@
       "allow": [
         {
           "path": "$DOCUMENT/ShareArchive/**"
+        }
+      ]
+    },
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://*"
+        },
+        {
+          "url": "http://*"
+        }
+      ],
+      "deny": [
+        {
+          "url": "http://localhost:*"
+        },
+        {
+          "url": "http://127.0.0.1:*"
+        },
+        {
+          "url": "https://localhost:*"
+        },
+        {
+          "url": "https://127.0.0.1:*"
+        }
+      ]
+    },
+    "dialog:allow-open",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://aistudio.google.com/*"
+        },
+        {
+          "url": "https://console.groq.com/*"
+        },
+        {
+          "url": "https://keenable.ai/*"
+        },
+        {
+          "url": "https://github.com/arburano/pitch/*"
         }
       ]
     }

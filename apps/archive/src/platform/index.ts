@@ -1,38 +1,113 @@
-import { Vault } from "@study/vault";
+import type { HttpClient } from "@study/providers";
+import { Vault, type VaultFs } from "@study/vault";
 
 /** Чи працюємо всередині Tauri (а не в браузері з mock-платформою). */
 export const isTauri = (): boolean => "__TAURI_INTERNALS__" in globalThis;
 
-const INBOX_KEY = "archive.inboxPath";
-
-/** Тека `Inbox/`: з налаштувань, інакше `Documents/ShareArchive/Inbox` (як у Flutter-версії). */
-async function inboxPath(): Promise<string> {
-  const saved = globalThis.localStorage?.getItem(INBOX_KEY);
-  if (saved) return saved;
-  const { documentDir, join } = await import("@tauri-apps/api/path");
-  return join(await documentDir(), "ShareArchive", "Inbox");
+/** Усе, що Archive бере від хоста: тека архіву, файли, ключі, мережа. Tauri або mock у браузері. */
+export interface ArchivePlatform {
+  readonly mock: boolean;
+  readonly fs: VaultFs;
+  readonly http: HttpClient;
+  /** Тека `Inbox/`, з якою працює застосунок зараз. */
+  inboxPath(): Promise<string>;
+  /** `Documents/ShareArchive/Inbox` — як у Flutter-версії. */
+  defaultInboxPath(): Promise<string>;
+  /** Зберегти обрану теку (null — повернутись до типової); повертає шлях, який тепер діє. */
+  setInboxPath(path: string | null): Promise<string>;
+  /** Системний діалог вибору теки; null — скасовано. */
+  pickFolder(): Promise<string | null>;
+  secrets: {
+    get(key: SecretKey): Promise<string | null>;
+    set(key: SecretKey, value: string | null): Promise<void>;
+  };
+  openUrl(url: string): Promise<void>;
+  /** URL локального файлу для `<img>`; у браузері файлів немає. */
+  fileSrc(path: string): string | null;
 }
 
-let toSrc: ((path: string) => string) | null = null;
+/** Ключі секретів (лише `secrets.json` у приватній теці застосунку, ніколи не в `Inbox/`). */
+export type SecretKey =
+  | "gemini.key"
+  | "groq.key"
+  | "keenable.key"
+  | "telegram.url"
+  | "telegram.key";
 
-/** URL локального файлу для `<img>` (asset-протокол Tauri); у браузері файлів немає. */
+const INBOX_KEY = "archive.inboxPath";
+
+let current: Promise<ArchivePlatform> | null = null;
+
+export function platform(): Promise<ArchivePlatform> {
+  current ??= isTauri() ? tauriPlatform() : import("./mock").then((m) => m.mockPlatform());
+  return current;
+}
+
+/** URL локального файлу для `<img>` (asset-протокол Tauri) — синхронно, після `platform()`. */
+let toSrc: ((path: string) => string) | null = null;
 export function fileSrc(path: string): string | null {
   return toSrc ? toSrc(path) : null;
 }
 
-export async function openVault(): Promise<{ vault: Vault; mock: boolean }> {
-  if (!isTauri()) {
+export async function openVault(): Promise<{
+  vault: Vault;
+  mock: boolean;
+  platform: ArchivePlatform;
+}> {
+  const p = await platform();
+  if (p.mock) {
     const { createMockVault } = await import("./mock");
-    return { vault: await createMockVault(), mock: true };
+    return { vault: await createMockVault(p.fs), mock: true, platform: p };
   }
-  const [{ tauriFs }, { convertFileSrc }, root] = await Promise.all([
-    import("./tauriFs"),
-    import("@tauri-apps/api/core"),
-    inboxPath(),
-  ]);
-  toSrc = convertFileSrc;
   const deviceKind = /Android|iPhone|iPad/.test(globalThis.navigator?.userAgent ?? "")
     ? "phone"
     : "pc";
-  return { vault: new Vault(tauriFs, root.replace(/\\/g, "/"), { deviceKind }), mock: false };
+  const root = (await p.inboxPath()).replace(/\\/g, "/");
+  return { vault: new Vault(p.fs, root, { deviceKind }), mock: false, platform: p };
+}
+
+async function tauriPlatform(): Promise<ArchivePlatform> {
+  const [{ tauriFs }, core, path, http, dialog, opener] = await Promise.all([
+    import("./tauriFs"),
+    import("@tauri-apps/api/core"),
+    import("@tauri-apps/api/path"),
+    import("@tauri-apps/plugin-http"),
+    import("@tauri-apps/plugin-dialog"),
+    import("@tauri-apps/plugin-opener"),
+  ]);
+  const { fetchClient } = await import("@study/providers");
+  toSrc = core.convertFileSrc;
+  const defaultInboxPath = async () => path.join(await path.documentDir(), "ShareArchive", "Inbox");
+  // Обрана тека дозволяється в scope заново при кожному запуску.
+  const saved = globalThis.localStorage?.getItem(INBOX_KEY);
+  let inbox = saved
+    ? await core.invoke<string>("allow_inbox", { path: saved }).catch(() => null)
+    : null;
+  return {
+    mock: false,
+    fs: tauriFs,
+    http: fetchClient((url, init) => http.fetch(url, init)),
+    inboxPath: async () => inbox ?? defaultInboxPath(),
+    defaultInboxPath,
+    async setInboxPath(p) {
+      if (p === null) {
+        globalThis.localStorage?.removeItem(INBOX_KEY);
+        inbox = null;
+        return defaultInboxPath();
+      }
+      inbox = await core.invoke<string>("allow_inbox", { path: p });
+      globalThis.localStorage?.setItem(INBOX_KEY, inbox);
+      return inbox;
+    },
+    async pickFolder() {
+      const r = await dialog.open({ directory: true, multiple: false });
+      return typeof r === "string" ? r : null;
+    },
+    secrets: {
+      get: (key) => core.invoke<string | null>("secret_get", { key }),
+      set: (key, value) => core.invoke<void>("secret_set", { key, value }),
+    },
+    openUrl: (url) => opener.openUrl(url),
+    fileSrc: core.convertFileSrc,
+  };
 }

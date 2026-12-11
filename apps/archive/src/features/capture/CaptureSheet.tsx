@@ -13,7 +13,7 @@ export function CaptureSheet({
   onOpenChange(open: boolean): void;
 }) {
   const { t } = useI18n();
-  const { state, reload } = useArchive();
+  const { state, saved } = useArchive();
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,11 +30,13 @@ export function CaptureSheet({
     setBusy(true);
     try {
       const r = await state.vault.createItem({ text, ...(note.trim() ? { note } : {}) });
-      await reload();
       setText("");
       setNote("");
       setNotice(r.type === "duplicate" ? t("capture.duplicate") : t("capture.saved"));
-      if (r.type === "created") onOpenChange(false);
+      if (r.type === "created") {
+        onOpenChange(false);
+        void saved();
+      }
     } finally {
       setBusy(false);
     }

@@ -1,21 +1,47 @@
-import { MemoryFs, Vault } from "@study/vault";
+import { fetchClient } from "@study/providers";
+import { MemoryFs, Vault, type VaultFs } from "@study/vault";
+import type { ArchivePlatform, SecretKey } from "./index";
+
+/** Браузер: файли в пам'яті, ключі в пам'яті вкладки (не в localStorage), справжній `fetch` (з CORS). */
+export function mockPlatform(): ArchivePlatform {
+  const secrets = new Map<SecretKey, string>();
+  return {
+    mock: true,
+    fs: new MemoryFs(),
+    http: fetchClient(),
+    inboxPath: async () => "/Inbox",
+    defaultInboxPath: async () => "/Inbox",
+    setInboxPath: async () => "/Inbox",
+    pickFolder: async () => null,
+    secrets: {
+      get: async (key) => secrets.get(key) ?? null,
+      set: async (key, value) => {
+        if (value === null) secrets.delete(key);
+        else secrets.set(key, value);
+      },
+    },
+    openUrl: async (url) => {
+      globalThis.open?.(url, "_blank", "noopener");
+    },
+    fileSrc: () => null,
+  };
+}
 
 /** Браузерний vault з демо-записами для `pnpm --filter @study/archive dev` і скріншотів. */
-export async function createMockVault(): Promise<Vault> {
-  const fs = new MemoryFs();
+export async function createMockVault(fs: VaultFs): Promise<Vault> {
   const day = 86_400_000;
-  let now = new Date(Date.now() - 2 * day);
-  const vault = new Vault(fs, "/Inbox", { deviceKind: "pc", clock: () => now });
+  let now: Date | null = new Date(Date.now() - 2 * day);
+  const vault = new Vault(fs, "/Inbox", { deviceKind: "pc", clock: () => now ?? new Date() });
   const seed = async (text: string, note?: string) => {
     await vault.createItem({ text, ...(note ? { note } : {}) });
-    now = new Date(now.getTime() + 5 * 3_600_000);
+    now = new Date((now ?? new Date()).getTime() + 5 * 3_600_000);
   };
   const show = await vault.createProject("Show", { description: "Ідеї для шоу" });
   const fetched = async (text: string, title: string, body: string, topic?: boolean) => {
     const r = await vault.createItem({ text });
     await vault.saveFetched(r.item.id, { content: `# ${title}\n\n${body}`, source: { title } });
     if (topic) await vault.setProjects(r.item.id, [show.id]);
-    now = new Date(now.getTime() + 2 * 3_600_000);
+    now = new Date((now ?? new Date()).getTime() + 2 * 3_600_000);
     return r.item.id;
   };
   now = new Date(Date.now() - 9 * day);
@@ -49,6 +75,6 @@ export async function createMockVault(): Promise<Vault> {
       "# 5×5: проста силова програма\n\nТри тренування на тиждень, п'ять підходів по п'ять повторень.",
     source: { title: "5×5: проста силова програма" },
   });
-  now = new Date();
+  now = null; // далі — справжній час
   return vault;
 }

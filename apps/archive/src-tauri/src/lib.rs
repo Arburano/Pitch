@@ -1,11 +1,33 @@
-//! Нативне ядро Archive. Поки що лише доступ до теки `Inbox/` через `tauri-plugin-fs`;
+//! Нативне ядро Archive: доступ до теки `Inbox/`, секрети, HTTP для обробки записів.
 //! Share-перехоплювач, yt-dlp і фонова черга з'являться як плагіни (docs/port/MAP.md, F1).
+
+mod inbox;
+mod secrets;
+
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        // Читання й запис `Inbox/`; шляхи обмежені scope у capabilities/default.json.
+        // Читання й запис `Inbox/`; статичний scope у capabilities/default.json, обрана тека — `allow_inbox`.
         .plugin(tauri_plugin_fs::init())
+        // Сторінки за посиланнями записів, Gemini, Keenable, Telegram-бот — без CORS; хости в capabilities.
+        .plugin(tauri_plugin_http::init())
+        // Вибір теки архіву в налаштуваннях.
+        .plugin(tauri_plugin_dialog::init())
+        // «Отримати ключ» відкриває сторінку сервісу в браузері; адреси в capabilities.
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            app.manage(secrets::Secrets::new(dir.join("secrets.json")));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            inbox::allow_inbox,
+            secrets::secret_get,
+            secrets::secret_set
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Archive");
 }
