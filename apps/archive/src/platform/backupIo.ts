@@ -1,18 +1,6 @@
+import type { BackupIo } from "@study/vault";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-
-/** Потоковий zip у Rust (src-tauri/src/backup.rs). `files`/`names` — posix-шляхи відносно `root`. */
-export interface BackupIo {
-  writeZip(
-    dest: string,
-    root: string,
-    files: string[],
-    onProgress?: (done: number, total: number) => void,
-  ): Promise<{ bytes: number }>;
-  listZip(path: string): Promise<{ name: string; size: number }[]>;
-  /** `names` — записи zip як у `listZip`; кожен пишеться в root/(name без `stripPrefix`). */
-  extractZip(path: string, root: string, names: string[], stripPrefix?: string): Promise<void>;
-}
 
 interface ProgressPayload {
   id: string;
@@ -40,6 +28,7 @@ async function withProgress<T>(
   }
 }
 
+/** Потоковий zip у Rust (src-tauri/src/backup.rs). `files`/`names` — posix-шляхи відносно `root`. */
 export const tauriBackupIo: BackupIo = {
   writeZip: (dest, root, files, onProgress) =>
     withProgress(onProgress, (id) =>

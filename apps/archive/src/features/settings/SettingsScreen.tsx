@@ -6,7 +6,6 @@ import {
   Cpu,
   Desktop,
   DeviceMobile,
-  DownloadSimple,
   FileX,
   FolderSimple,
   Key,
@@ -15,10 +14,8 @@ import {
   TelegramLogo,
   Translate,
   Trash,
-  UploadSimple,
 } from "@phosphor-icons/react";
 import { Sheet } from "@study/ui";
-import { backupName } from "@study/vault";
 import { type FormEvent, useEffect, useState } from "react";
 import { go } from "../../app/route";
 import { type Locale, type MessageKey, useI18n } from "../../i18n";
@@ -33,6 +30,7 @@ import {
   toggleKeep,
 } from "../../shared/processing";
 import { ScreenTitle } from "../../shared/ui";
+import { BackupSettings } from "./BackupSettings";
 
 const LOCALES: { id: Locale; label: string }[] = [
   { id: "uk", label: "Українська" },
@@ -120,7 +118,7 @@ export function SettingsScreen() {
         />
         {platform && <Folder platform={platform} mock={state.status === "ready" && state.mock} />}
         <SyncSettings />
-        <Backups />
+        <BackupSettings />
         <TrashSection />
       </div>
       {platform && editing && editing !== "telegram" && (
@@ -388,77 +386,6 @@ function SyncSettings() {
             setNotice({ kind: "error", text: errorText(t, e) });
           }
         }}
-      />
-      <NoticeLine notice={notice} />
-    </Section>
-  );
-}
-
-function Backups() {
-  const { t } = useI18n();
-  const { state, reload } = useArchive();
-  const [notice, setNotice] = useState<Notice>(null);
-  const [busy, setBusy] = useState(false);
-  if (state.status !== "ready") return null;
-  const { vault, platform } = state;
-
-  const create = async () => {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const saved = await platform.saveBackup(backupName(new Date()), await vault.createBackup());
-      // Скасування діалогу — тиха відміна.
-      if (saved) setNotice({ kind: "ok", text: t("settings.backup.done") });
-    } catch (e) {
-      setNotice({
-        kind: "error",
-        text: t("settings.backup.failed", { error: errorText(t, e) }),
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const restore = async () => {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const zip = await platform.pickBackup();
-      if (zip === null) return;
-      const count = await vault.restoreBackup(zip);
-      await reload();
-      setNotice({
-        kind: "ok",
-        text:
-          count === 0
-            ? t("settings.restore.none")
-            : count === 1
-              ? t("settings.restore.one")
-              : t("settings.restore.many", { count }),
-      });
-    } catch (e) {
-      setNotice({
-        kind: "error",
-        text: t("settings.restore.failed", { error: errorText(t, e) }),
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Section title={t("settings.backups")} description={t("settings.backups.help")}>
-      <Row
-        icon={DownloadSimple}
-        title={t("settings.backup.create")}
-        disabled={busy}
-        onClick={create}
-      />
-      <Row
-        icon={UploadSimple}
-        title={t("settings.backup.restore")}
-        disabled={busy}
-        onClick={restore}
       />
       <NoticeLine notice={notice} />
     </Section>

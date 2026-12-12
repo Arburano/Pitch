@@ -37,6 +37,8 @@ export function mockPlatform(): ArchivePlatform {
         input.oncancel = () => resolve(null);
         input.click();
       }),
+    // Без Rust: копія збирається в пам'яті й скачується (`saveBackup`), відновлення — з байтів.
+    backups: null,
     secrets: {
       get: async (key) => secrets.get(key) ?? null,
       set: async (key, value) => {

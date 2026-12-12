@@ -1,8 +1,29 @@
 import type { HttpClient } from "@study/providers";
-import { BACKUP_LIMIT_APP, BackupTooLargeError, Vault, type VaultFs } from "@study/vault";
+import {
+  BACKUP_LIMIT_APP,
+  type BackupIo,
+  BackupTooLargeError,
+  Vault,
+  type VaultFs,
+} from "@study/vault";
 
 /** Чи працюємо всередині Tauri (а не в браузері з mock-платформою). */
 export const isTauri = (): boolean => "__TAURI_INTERNALS__" in globalThis;
+
+/** Копії в теку на диску потоково (Rust-команди). У браузері (mock) немає — там копія скачується файлом. */
+export interface BackupHost {
+  readonly io: BackupIo;
+  /** `Documents/ShareArchive/Backups` — дозволена завжди. */
+  defaultDir(): Promise<string>;
+  /** Дозволити іншу теку для копій на час роботи; повертає канонічний шлях. */
+  allowDir(path: string): Promise<string>;
+  /** `share-archive-*.zip` у теці (для ротації). */
+  list(dir: string): Promise<{ name: string; size: number }[]>;
+  /** Видалити стару копію `share-archive-*.zip`. */
+  remove(path: string): Promise<void>;
+  /** Діалог вибору `.zip` для відновлення; шлях або `null` — скасовано. */
+  pickZip(): Promise<string | null>;
+}
 
 /** Усе, що Archive бере від хоста: тека архіву, файли, ключі, мережа. Tauri або mock у браузері. */
 export interface ArchivePlatform {
@@ -21,6 +42,8 @@ export interface ArchivePlatform {
   saveBackup(name: string, data: Uint8Array): Promise<boolean>;
   /** Діалог вибору `.zip`-копії; `null` — скасовано. */
   pickBackup(): Promise<Uint8Array | null>;
+  /** Потокові копії в теку (Tauri); `null` — лише `saveBackup`/`pickBackup` у пам'яті (mock). */
+  readonly backups: BackupHost | null;
   secrets: {
     get(key: SecretKey): Promise<string | null>;
     set(key: SecretKey, value: string | null): Promise<void>;
@@ -76,8 +99,9 @@ export async function openVault(): Promise<{
 }
 
 async function tauriPlatform(): Promise<ArchivePlatform> {
-  const [{ tauriFs }, core, path, http, dialog, opener] = await Promise.all([
+  const [{ tauriFs }, backupIo, core, path, http, dialog, opener] = await Promise.all([
     import("./tauriFs"),
+    import("./backupIo"),
     import("@tauri-apps/api/core"),
     import("@tauri-apps/api/path"),
     import("@tauri-apps/plugin-http"),
@@ -133,6 +157,22 @@ async function tauriPlatform(): Promise<ArchivePlatform> {
       const size = await tauriFs.size(path);
       if (size > BACKUP_LIMIT_APP) throw new BackupTooLargeError(size, BACKUP_LIMIT_APP);
       return tauriFs.readBytes(path);
+    },
+    backups: {
+      io: backupIo.tauriBackupIo,
+      defaultDir: async () => path.join(await path.documentDir(), "ShareArchive", "Backups"),
+      allowDir: backupIo.allowBackupDir,
+      list: backupIo.listBackupDir,
+      remove: backupIo.deleteBackup,
+      // Обраний файл плагін діалогу додає в fs-scope — Rust читає його потоково.
+      async pickZip() {
+        const r = await dialog.open({
+          multiple: false,
+          directory: false,
+          filters: [{ name: "Zip", extensions: ["zip"] }],
+        });
+        return typeof r === "string" ? r : null;
+      },
     },
     secrets: {
       get: (key) => core.invoke<string | null>("secret_get", { key }),

@@ -1,6 +1,7 @@
 import type { PullResult } from "@study/inbox";
 import {
   BackupFormatError,
+  type BackupPolicy,
   BackupTooLargeError,
   type ItemEntry,
   type Project,
@@ -17,6 +18,15 @@ import {
 } from "react";
 import type { TFunction } from "../i18n";
 import { type ArchivePlatform, openVault } from "../platform";
+import {
+  BackupLock,
+  type BackupResult,
+  backupToFolder,
+  downloadBackup,
+  readBackupPolicy,
+  startAutoBackup,
+  writeBackupPolicy,
+} from "./backup";
 import {
   acceptTopicSuggestion,
   dismissTopicSuggestions,
@@ -50,11 +60,30 @@ export interface Activity {
   telegram: PullResult | { error: string } | null;
 }
 
+/** Копії: чи йде зараз (з прогресом за файлами) і чим закінчилась остання автокопія. */
+export interface BackupActivity {
+  running: "backup" | "restore" | null;
+  progress: { done: number; total: number } | null;
+  /** Помилка останньої автокопії (тихе попередження в налаштуваннях); `null` — усе гаразд. */
+  autoError: unknown;
+}
+
 interface ArchiveData {
   state: ArchiveState;
   prefs: Prefs;
   setPrefs(p: Prefs): void;
   activity: Activity;
+  /** Політика бекапу цього пристрою (localStorage `archive.backup`). */
+  backupPolicy: BackupPolicy;
+  setBackupPolicy(p: BackupPolicy): void;
+  backup: BackupActivity;
+  /**
+   * Копія зараз: у Tauri — у теку політики з ротацією, у браузері — скачати файл.
+   * `"busy"` — уже йде копія чи відновлення, `null` — збереження скасовано. Помилки кидає.
+   */
+  createBackup(): Promise<BackupResult | "busy" | null>;
+  /** Відновлення з обраного `.zip`; кількість доданих записів, `null` — скасовано, `"busy"` — зайнято. */
+  restoreBackup(): Promise<number | "busy" | null>;
   /** Перечитати записи й теми (після збереження чи змін з іншого пристрою). */
   reload(): Promise<void>;
   /** Обробити записи зараз (сторінки → Gemini). */
@@ -103,9 +132,49 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     telegram: null,
   });
   const busy = useRef(false);
+  const [backupPolicy, setBackupPolicyState] = useState<BackupPolicy>(() => readBackupPolicy());
+  const policyRef = useRef(backupPolicy);
+  const [backup, setBackup] = useState<BackupActivity>({
+    running: null,
+    progress: null,
+    autoError: null,
+  });
+  const lock = useRef(new BackupLock()).current;
+  const stopAuto = useRef<(() => void) | null>(null);
   /** Запит обробки, що прийшов, поки йшов інший прохід: виконається одразу після нього. */
   const rerun = useRef(false);
   const ready = state.status === "ready" ? state : null;
+  const readyRef = useRef(ready);
+  readyRef.current = ready;
+
+  const saveBackupPolicy = useCallback((p: BackupPolicy) => {
+    policyRef.current = p;
+    writeBackupPolicy(p);
+    setBackupPolicyState(p);
+  }, []);
+
+  /** Копія в теку (Tauri) чи скачування (mock); після успіху — `lastBackupAt`. Викликати під `lock`. */
+  const writeBackupNow = useCallback(
+    async (ctx: { vault: Vault; platform: ArchivePlatform }, policy: BackupPolicy, now: Date) => {
+      setBackup((b) => ({ ...b, running: "backup", progress: null }));
+      try {
+        const host = ctx.platform.backups;
+        const r = host
+          ? await backupToFolder(ctx.vault, host, policy, now, (done, total) =>
+              setBackup((b) => ({ ...b, progress: { done, total } })),
+            )
+          : await downloadBackup(ctx.vault, ctx.platform.fs, ctx.platform.saveBackup, policy, now);
+        if (r) {
+          saveBackupPolicy({ ...policyRef.current, lastBackupAt: r.at });
+          setBackup((b) => ({ ...b, autoError: null }));
+        }
+        return r;
+      } finally {
+        setBackup((b) => ({ ...b, running: null, progress: null }));
+      }
+    },
+    [saveBackupPolicy],
+  );
 
   const read = useCallback(async (vault: Vault, platform: ArchivePlatform, mock: boolean) => {
     const [entries, projects] = await Promise.all([vault.listItems(), vault.listProjects()]);
@@ -179,12 +248,31 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
   // Запуск: відкрити vault, забрати пости з бота і (якщо ввімкнено) обробити нове.
   // biome-ignore lint/correctness/useExhaustiveDependencies: лише при першому показі
   useEffect(() => {
+    let alive = true;
     void (async () => {
       const ctx = await open();
       if (!ctx || ctx.mock) return;
+      // Автокопія: перевірка при старті й щогодини, поки додаток відкритий.
+      if (alive && ctx.platform.backups)
+        stopAuto.current = startAutoBackup({
+          lock,
+          policy: () => policyRef.current,
+          backup: async (policy, now) => {
+            await writeBackupNow(readyRef.current ?? ctx, policy, now);
+          },
+          onError: (e) => {
+            console.error("Auto backup failed", e);
+            setBackup((b) => ({ ...b, autoError: e }));
+          },
+        });
       await run("telegram", ctx, prefs);
       if (prefs.autoProcess) await run("process", ctx, prefs);
     })();
+    return () => {
+      alive = false;
+      stopAuto.current?.();
+      stopAuto.current = null;
+    };
   }, []);
 
   const value: ArchiveData = {
@@ -194,6 +282,38 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     setPrefs(p) {
       writePrefs(p);
       setPrefsState(p);
+    },
+    backupPolicy,
+    setBackupPolicy: saveBackupPolicy,
+    backup,
+    createBackup: async () => {
+      if (!ready) return null;
+      const r = await lock.run(async () => ({
+        result: await writeBackupNow(ready, policyRef.current, new Date()),
+      }));
+      return r === null ? "busy" : r.result;
+    },
+    restoreBackup: async () => {
+      if (!ready) return null;
+      const r = await lock.run(async () => {
+        setBackup((b) => ({ ...b, running: "restore" }));
+        try {
+          const host = ready.platform.backups;
+          let count: number | null;
+          if (host) {
+            const path = await host.pickZip();
+            count = path === null ? null : await ready.vault.restoreBackupFrom(host.io, path);
+          } else {
+            const zip = await ready.platform.pickBackup();
+            count = zip === null ? null : await ready.vault.restoreBackup(zip);
+          }
+          if (count !== null) await reload();
+          return { count };
+        } finally {
+          setBackup((b) => ({ ...b, running: null }));
+        }
+      });
+      return r === null ? "busy" : r.count;
     },
     reload,
     process: async () => {

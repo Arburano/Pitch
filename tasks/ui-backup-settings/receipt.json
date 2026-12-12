@@ -1,0 +1,47 @@
+{
+  "id": "ui-backup-settings",
+  "status": "PASS",
+  "base": "fdb4621c770a3d3e5c16e811c3f852a8fd579a52",
+  "changed": [
+    "apps/archive/src/app/App.tsx",
+    "apps/archive/src/app/route.test.ts",
+    "apps/archive/src/app/route.ts",
+    "apps/archive/src/features/settings/BackupSettings.tsx",
+    "apps/archive/src/features/settings/BackupTopicsScreen.tsx",
+    "apps/archive/src/features/settings/SettingsScreen.tsx",
+    "apps/archive/src/features/settings/backupView.test.ts",
+    "apps/archive/src/features/settings/backupView.ts",
+    "apps/archive/src/i18n/en.ts",
+    "apps/archive/src/i18n/uk.ts",
+    "apps/archive/src/platform/backupIo.ts",
+    "apps/archive/src/platform/index.ts",
+    "apps/archive/src/platform/mock.ts",
+    "apps/archive/src/shared/backup.test.ts",
+    "apps/archive/src/shared/backup.ts",
+    "apps/archive/src/shared/data.tsx",
+    "docs/port/specs/ui-trash-backup.md"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "pnpm biome check apps/archive && pnpm --filter @study/archive typecheck && (cd apps/archive && pnpm vitest run)",
+    "exit": 0,
+    "seconds": 3.6,
+    "tail": [
+      "",
+      "> @study/archive@0.1.0 typecheck /home/user/Pitch/apps/archive",
+      "> tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/apps/archive",
+      "",
+      "",
+      " Test Files  10 passed (10)",
+      "      Tests  97 passed (97)",
+      "   Start at  15:41:34",
+      "   Duration  1.62s (import 83%, transform 10%, tests 6%, worker 1%)",
+      "",
+      "Checked 67 files in 63ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-12T15:41:36.080Z"
+}

@@ -16,6 +16,7 @@
 | port-translate | Translate posts into a translation.json layer | done | port-implementer | 2026-12-12 | [card](port-translate/card.json) [review](port-translate/review.md) [receipt](port-translate/receipt.json) |
 | port-trash-backup | Archive: trash screen, zip backups, .stignore | done | port-implementer | 2026-12-12 | [card](port-trash-backup/card.json) [review](port-trash-backup/review.md) [receipt](port-trash-backup/receipt.json) |
 | port-ui-item | Archive item screen | done | port-implementer | 2026-12-12 | [card](port-ui-item/card.json) [review](port-ui-item/review.md) [receipt](port-ui-item/receipt.json) |
+| ui-backup-settings | Archive: backup settings (size, auto backup, interval, keep, per-topic limits) wired to the streaming backup | done | worker-hard | 2026-12-12 | [card](ui-backup-settings/card.json) [review](ui-backup-settings/review.md) [receipt](ui-backup-settings/receipt.json) |
 | ui-list-style | Archive: Flutter-style settings list, reused across screens | done | worker | 2026-12-11 | [card](ui-list-style/card.json) [review](ui-list-style/review.md) [receipt](ui-list-style/receipt.json) |
 | ui-news | Archive: News tab (sources, feed, digest, reader, save to archive) | done | port-implementer | 2026-12-12 | [card](ui-news/card.json) [review](ui-news/review.md) [receipt](ui-news/receipt.json) |
 | ui-research | Archive: Ask, Research and Fact check in the app | done | port-implementer | 2026-12-12 | [card](ui-research/card.json) [review](ui-research/review.md) [receipt](ui-research/receipt.json) |

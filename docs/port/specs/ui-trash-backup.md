@@ -27,10 +27,26 @@
 - Рядок «This device: {kind}»: `phone` на Android, `computer` на ПК. Без дії.
 - «Write .stignore» (вимкнено, якщо `Inbox` недоступний) → перезаписує `Inbox/.stignore`, snackbar «.stignore written».
 
-### Розділ «Backups»
-- Нотатка: «A .zip of the whole archive: items, files, topics. Restoring adds missing items and never overwrites existing ones.»
-- «Create backup» → тимчасовий zip → системний «зберегти як» (`share-archive-YYYYMMDD-HHmm.zip`, `application/zip`) → «Backup saved». Скасування — тиха відміна. Помилка → «Backup failed: {error}».
-- «Restore from backup» → вибір `.zip` → `restoreBackup` → invalidate `itemsProvider`, `projectsProvider`, `trashProvider` → «Nothing new in this backup» / «1 item restored» / «{count} items restored». Помилка → «Could not restore: {error}».
+### Розділ «Backups» (Pitch: політика бекапу пристрою)
+
+Політика — `BackupPolicy` з `packages/vault` у localStorage (`archive.backup`, читається `parseBackupPolicy`, тож старий чи частковий JSON дає типові значення). Ніколи не в `Inbox/`. Контракт — `docs/port/DECISIONS.md`, «Налаштування бекапу». Код: `apps/archive/src/features/settings/BackupSettings.tsx`, `BackupTopicsScreen.tsx`, `backupView.ts`, `apps/archive/src/shared/backup.ts`.
+
+Рядки розділу (стиль `Row` / `SwitchRow`, значення праворуч, варіанти — в аркуші `Sheet`):
+- **Тека для копій** — типово `Documents/ShareArchive/Backups`; тап → вибір теки → `allow_backup_dir` (Rust) → `policy.folder`. Рядок «Типова тека для копій» скидає вибір. У браузері (mock) — лише підпис «копія скачується файлом».
+- **Автоматичні копії** (перемикач) і **Як часто**: щодня / раз на 3 дні / тиждень / 30 днів (`every`), неактивний, коли автокопії вимкнено.
+- **Скільки копій зберігати**: 1 / 3 / 5 / 10 / усі (`keep`).
+- **Найбільший розмір копії**: 250 МБ, 500 МБ, 1, 2, 5, 10 ГБ або без ліміту (`maxBytes`).
+- **Теми в копії** → окремий екран `#/settings/backup-topics`; значення — «Усі повністю» або «Налаштовано: N».
+- **Остання копія** — відносний час (`Intl.RelativeTimeFormat`) або «Ще не було»; підпис — оцінка наступної копії з `vault.planBackup` і для кожної теми, з якої щось не ввійде, — кількість записів і байти. Якщо план більший за `maxBytes` — червоне попередження з розміром і лімітом.
+- **Створити копію** — у Tauri: потоково через Rust (`backup_write_zip`) у `<тека>/share-archive-YYYYMMDD-HHmmss.zip` (як у CLI), прогрес у підписі рядка (відсоток за кількістю файлів, подія `backup-progress`), далі ротація `rotateBackups(backup_list_dir, keep)` + `backup_delete`, запис `lastBackupAt`. Повідомлення: «Копію збережено» або «…Старих копій видалено: N». Завелика копія → нічого не пишеться, текст із розміром і лімітом. Ліміту 500 МБ у пам'яті в Tauri більше немає. У браузері — як раніше: zip у пам'яті (за тією ж політикою, `BACKUP_LIMIT_APP`) → скачування.
+- **Відновити з копії** — у Tauri: діалог вибору `.zip` (шлях; плагін діалогу додає файл у fs-scope) → `vault.restoreBackupFrom(tauriBackupIo, шлях)`, без читання в пам'ять. У браузері — байти через `restoreBackup`. Повідомлення ті самі («У цій копії немає нічого нового» / «Відновлено 1 запис» / «Відновлено записів: N»).
+- Копія й відновлення йдуть по одному (`BackupLock`): друга дія під час першої → «Копія чи відновлення вже йде».
+
+**Автокопія** (`startAutoBackup`): запускається з `ArchiveProvider` (`shared/data.tsx`) після відкриття архіву (лише Tauri) і перевіряє `shouldRunAuto(policy, now)` = `auto && isBackupDue(lastBackupAt, every)` одразу й щогодини, поки додаток відкритий; таймер знімається при демонтажі. Дві копії одночасно не йдуть. Помилка не ламає додаток — тихий червоний рядок «Остання автокопія не вдалася: …» у розділі, після вдалої копії зникає. Фонової копії без відкритого додатка немає (ПК — `life inbox backup --auto` у планувальнику; Android — чекає `bg-worker`).
+
+**Екран «Теми в копії»**: примітка (записи теми — від нових до старих, доки вміщаються в ліміт; теми, джерела, дошки — завжди). Для кожної теми (за назвою, разом з архівними) і «Без теми» (`NO_TOPIC`, останньою) — розділ із підписом «У копії X з Y» (розмір за тим самим планом, що й справжня копія; тема рахується за основною або першою) і рядками: **Брати в копію** (перемикач), **Ліміт теми** (без ліміту, 50, 100, 250, 500 МБ, 1, 2, 5 ГБ), **За який час** (увесь час, 7, 30, 90, 365 днів). Ліміт і період неактивні, коли тему не беруть. Правило, що збіглося з типовим (брати, без ліміту, увесь час), прибирається з `policy.topics`.
+
+Flutter-версія (джерело): один zip усього `Inbox/` через «зберегти як» (`share-archive-YYYYMMDD-HHmm.zip`), без політики й автокопій; «Restore from backup» → вибір `.zip` → `restoreBackup`.
 
 ### Розділ «Trash» у налаштуваннях
 - «Trash», підзаголовок «Deleted items are kept for 30 days», значення = кількість у кошику, тап → `/settings/trash`.

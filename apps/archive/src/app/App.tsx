@@ -14,6 +14,7 @@ import { ItemScreen } from "../features/item/ItemScreen";
 import { NewsScreen } from "../features/news/NewsScreen";
 import { SourcesScreen } from "../features/news/SourcesScreen";
 import { SearchScreen } from "../features/search/SearchScreen";
+import { BackupTopicsScreen } from "../features/settings/BackupTopicsScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { TopicsScreen } from "../features/topics/TopicsScreen";
 import { TrashScreen } from "../features/trash/TrashScreen";
@@ -43,7 +44,7 @@ function screenFor(route: Route): ReactNode {
     case "topics":
       return <TopicsScreen list={route.list} />;
     case "settings":
-      return <SettingsScreen />;
+      return route.view === "backup-topics" ? <BackupTopicsScreen /> : <SettingsScreen />;
     case "trash":
       return <TrashScreen />;
     case "item":

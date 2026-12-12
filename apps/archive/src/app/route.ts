@@ -6,7 +6,7 @@ export type Route =
   | { tab: "news"; view?: "sources" }
   | { tab: "search" }
   | { tab: "topics"; list?: ListId }
-  | { tab: "settings" }
+  | { tab: "settings"; view?: "backup-topics" }
   | { tab: "trash" }
   | { tab: "item"; id: string };
 
@@ -19,7 +19,9 @@ export function parseRoute(hash: string): Route {
     case "search":
       return { tab: "search" };
     case "settings":
-      return { tab: "settings" };
+      return parts[1] === "backup-topics"
+        ? { tab: "settings", view: "backup-topics" }
+        : { tab: "settings" };
     case "trash":
       return { tab: "trash" };
     case "item":
@@ -38,6 +40,7 @@ export function parseRoute(hash: string): Route {
 export function href(route: Route): string {
   if (route.tab === "item") return `#/item/${encodeURIComponent(route.id)}`;
   if (route.tab === "news" && route.view) return `#/news/${route.view}`;
+  if (route.tab === "settings" && route.view) return `#/settings/${route.view}`;
   if (route.tab === "topics" && route.list)
     return `#/topics/list/${encodeURIComponent(route.list)}`;
   return route.tab === "inbox" ? "#/" : `#/${route.tab}`;

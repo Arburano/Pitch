@@ -9,6 +9,7 @@ describe("route", () => {
       { tab: "news", view: "sources" },
       { tab: "search" },
       { tab: "settings" },
+      { tab: "settings", view: "backup-topics" },
       { tab: "trash" },
       { tab: "topics" },
       { tab: "topics", list: "bookmarks" },
@@ -19,5 +20,6 @@ describe("route", () => {
     }
     expect(parseRoute("#/item/")).toEqual({ tab: "inbox" });
     expect(parseRoute("#/nope")).toEqual({ tab: "inbox" });
+    expect(parseRoute("#/settings/unknown")).toEqual({ tab: "settings" });
   });
 });

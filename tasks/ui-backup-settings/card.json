@@ -45,5 +45,5 @@
     "Update docs/port/specs/ui-trash-backup.md with the new settings section (Ukrainian).",
     "Finish with: node scripts/task.mjs verify ui-backup-settings"
   ],
-  "status": "in_progress"
+  "status": "done"
 }
