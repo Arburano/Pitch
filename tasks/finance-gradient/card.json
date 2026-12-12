@@ -25,5 +25,5 @@
     "Screenshot only the phone 'Витрати' frame after the animation, deviceScaleFactor 2, to /tmp/claude-0/s/194254705858/scratchpad/finance/grad-exp.png; look at it and fix problems. Also quickly check the Доходи and desktop frames look consistent (screenshots grad-inc.png, grad-desk.png).",
     "Finish with: node scripts/task.mjs verify finance-gradient"
   ],
-  "status": "in_progress"
+  "status": "done"
 }

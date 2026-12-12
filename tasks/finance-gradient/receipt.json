@@ -1,0 +1,22 @@
+{
+  "id": "finance-gradient",
+  "status": "PASS",
+  "base": "1d3c3540dcf7118ef0b2e500673a3ab9c4687568",
+  "changed": [
+    "design/finance/README.md",
+    "design/finance/dither.js",
+    "design/finance/screens/txs-dither.html",
+    "docs/UI_LIBRARIES.md",
+    "docs/finance/SCREENS.md"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "node -e \"const fs=require('fs');const h=fs.readFileSync('design/finance/screens/txs-dither.html','utf8')+fs.readFileSync('design/finance/dither.js','utf8');if(/bayer|hatch|dotted/i.test(h))throw 'dither left';console.log('ok')\"",
+    "exit": 0,
+    "seconds": 0,
+    "tail": [
+      "ok"
+    ]
+  },
+  "at": "2026-12-12T19:01:49.347Z"
+}

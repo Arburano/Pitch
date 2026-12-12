@@ -1,17 +1,17 @@
 /*
- * dither.js — vanilla canvas renderer that reproduces the *look* of the Dither Kit charts and
- * buttons (ordered Bayer dither, pixel-stepped edges, bloom) for static file:// mockups.
- * Written from the technique; no Dither Kit code. No dependencies, no raw colours: every colour is
- * a CSS custom property name resolved at draw time (so accent overrides and themes just work).
+ * dither.js — vanilla canvas renderer that draws smooth gradient charts and buttons for static
+ * file:// mockups (the owner rejected dithered fills: too noisy on a phone). Area/line/bar charts
+ * render at full device resolution with a white->blue gradient. The file name and the DitherKit
+ * global are kept so existing pages keep working. No dependencies, no raw colours: every colour is
+ * a CSS custom property name resolved at draw time.
  *
  *   const chart = DitherKit.chart(el, {
  *     type: 'area' | 'bar',
- *     series: [{ name, data, color: '--c-accent-blue', fill: 'gradient'|'dotted'|'hatched'|'solid',
- *                stack?: bool, edgeOnTop?: bool }],
+ *     series: [{ name, data, color: '--c-accent-blue', fill: 'gradient'|'line'|'solid', stack?: bool }],
  *     yMax, yTicks: [{ v, label }], xLabels: [..], title: i => string, format: v => string,
- *     legend: true, bloom: true, cell: 3
+ *     legend: true, glow: true
  *   });
- *   DitherKit.buttons(document);   // paints every [data-dither] element
+ *   DitherKit.buttons(document);   // marks every [data-dither] element (gradient comes from CSS)
  *
  * Interactions: entrance (series grow from the baseline), gliding scrub tooltip, legend spotlight.
  * prefers-reduced-motion: no entrance animation, no tooltip glide.
@@ -20,33 +20,6 @@
   'use strict';
 
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  /* ── ordered dither threshold matrix (Bayer 8x8, values in 0..1) ── */
-  function bayerMatrix(n) {
-    var m = [[0]];
-    for (var size = 1; size < n; size *= 2) {
-      var next = [];
-      for (var y = 0; y < size * 2; y++) {
-        next.push([]);
-        for (var x = 0; x < size * 2; x++) {
-          var base = 4 * m[y % size][x % size];
-          var q = (y >= size ? 2 : 0) + (x >= size ? 1 : 0);
-          next[y][x] = base + [0, 2, 3, 1][q];
-        }
-      }
-      m = next;
-    }
-    var total = n * n;
-    return m.map(function (row) {
-      return row.map(function (v) {
-        return (v + 0.5) / total;
-      });
-    });
-  }
-  var B8 = bayerMatrix(8);
-  function bayer(x, y) {
-    return B8[y & 7][x & 7];
-  }
 
   /* ── colour helpers ── */
   var probe;
@@ -81,7 +54,7 @@
   function Chart(el, opts) {
     this.el = el;
     this.o = Object.assign(
-      { type: 'area', cell: 3, bloom: true, legend: true, gap: 0.34, duration: 600, padL: 38, padB: 24, padT: 10, padR: 8 },
+      { type: 'area', glow: true, legend: true, gap: 0.34, duration: 600, padL: 38, padB: 24, padT: 10, padR: 8 },
       opts,
     );
     this.hover = -1;
@@ -138,26 +111,20 @@
 
   Chart.prototype.measure = function () {
     var o = this.o;
-    var c = o.cell;
     var W = this.stage.clientWidth;
     var H = this.stage.clientHeight;
-    var dpr = Math.max(1, Math.round(window.devicePixelRatio || 1));
+    var dpr = Math.max(1, window.devicePixelRatio || 1);
     this.W = W;
     this.H = H;
     this.dpr = dpr;
-    this.canvas.width = W * dpr;
-    this.canvas.height = H * dpr;
+    this.canvas.width = Math.round(W * dpr);
+    this.canvas.height = Math.round(H * dpr);
     this.canvas.style.width = W + 'px';
     this.canvas.style.height = H + 'px';
-    this.LW = Math.floor(W / c);
-    this.LH = Math.floor(H / c);
-    this.px0 = Math.ceil(o.padL / c);
-    this.px1 = this.LW - Math.ceil(o.padR / c);
-    this.py0 = Math.ceil(o.padT / c);
-    this.pyB = this.LH - Math.ceil(o.padB / c);
-    this.low = document.createElement('canvas');
-    this.low.width = this.LW;
-    this.low.height = this.LH;
+    this.px0 = o.padL;
+    this.px1 = W - o.padR;
+    this.py0 = o.padT;
+    this.pyB = H - o.padB;
     this.colors = o.series.map(function (s) {
       return resolveColor(s.color, this.el);
     }, this);
@@ -166,56 +133,71 @@
     this.prepare();
   };
 
-  // Per-column geometry in units of plot height (0..1), independent of animation.
+  // Monotone cubic (Fritsch-Carlson) so curves are smooth and never overshoot the data.
+  function monotone(ys) {
+    var n = ys.length;
+    var d = [];
+    var m = new Array(n);
+    for (var i = 0; i < n - 1; i++) d.push(ys[i + 1] - ys[i]);
+    m[0] = d[0];
+    m[n - 1] = d[n - 2];
+    for (i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+    for (i = 0; i < n - 1; i++) {
+      if (d[i] === 0) {
+        m[i] = m[i + 1] = 0;
+        continue;
+      }
+      var a = m[i] / d[i];
+      var b = m[i + 1] / d[i];
+      var h = a * a + b * b;
+      if (h > 9) {
+        var t = 3 / Math.sqrt(h);
+        m[i] = t * a * d[i];
+        m[i + 1] = t * b * d[i];
+      }
+    }
+    return function (x) {
+      var k = Math.min(Math.floor(x), n - 2);
+      var f = x - k;
+      var f2 = f * f;
+      var f3 = f2 * f;
+      return (2 * f3 - 3 * f2 + 1) * ys[k] + (f3 - 2 * f2 + f) * m[k] + (-2 * f3 + 3 * f2) * ys[k + 1] + (f3 - f2) * m[k + 1];
+    };
+  }
+
+  // Per-series geometry in units of plot height (0..1), independent of animation.
   Chart.prototype.prepare = function () {
     var o = this.o;
     var n = o.series[0].data.length;
-    var cols = this.px1 - this.px0;
+    var cols = Math.max(2, Math.round(this.px1 - this.px0));
     this.cols = cols;
     this.geo = [];
-    var running = new Array(cols).fill(0);
+    var running = new Array(n).fill(0);
     for (var si = 0; si < o.series.length; si++) {
       var s = o.series[si];
-      var lo = new Array(cols);
-      var hi = new Array(cols);
-      var bar = new Array(cols).fill(-1);
-      for (var x = 0; x < cols; x++) {
-        var v;
-        if (o.type === 'bar') {
-          var slot = cols / n;
-          var bi = Math.floor(x / slot);
-          var within = (x - bi * slot) / slot;
-          var pad = o.gap / 2;
-          if (within >= pad && within < 1 - pad && bi < n) {
-            bar[x] = bi;
-            v = s.data[bi];
-          } else {
-            v = NaN;
-          }
-        } else {
-          var t = (x / (cols - 1)) * (n - 1);
-          var i0 = Math.min(Math.floor(t), n - 2);
-          var f = t - i0;
-          f = (1 - Math.cos(f * Math.PI)) / 2; // smooth, never overshoots
-          v = s.data[i0] * (1 - f) + s.data[i0 + 1] * f;
-        }
-        if (isNaN(v)) {
-          lo[x] = hi[x] = NaN;
-          continue;
-        }
-        var base = s.stack ? running[x] : 0;
-        lo[x] = base / o.yMax;
-        hi[x] = (base + v) / o.yMax;
-        if (s.stack) running[x] = base + v;
+      var base = s.data.map(function (v, i) {
+        return s.stack ? running[i] : 0;
+      });
+      var hi = s.data.map(function (v, i) {
+        return (base[i] + v) / o.yMax;
+      });
+      var lo = base.map(function (v) {
+        return v / o.yMax;
+      });
+      if (s.stack) s.data.forEach(function (v, i) { running[i] += v; });
+      var pts = null;
+      if (o.type !== 'bar') {
+        var f = monotone(s.data.map(function (v) { return v / o.yMax; }));
+        pts = [];
+        for (var x = 0; x < cols; x++) pts.push(Math.max(0, f((x / (cols - 1)) * (n - 1))));
       }
-      // keep stacked bases for the next stacked series even where this one is empty
-      this.geo.push({ lo: lo, hi: hi, bar: bar });
+      this.geo.push({ lo: lo, hi: hi, pts: pts });
     }
   };
 
   Chart.prototype.buildAxes = function () {
     var o = this.o;
-    var c = o.cell;
+    var c = 1;
     var ax = this.axes;
     ax.textContent = '';
     var plotH = (this.pyB - this.py0) * c;
@@ -251,105 +233,125 @@
   };
 
   /* ── drawing ── */
+  function rr(ctx, x, y, w, h, top) {
+    var r = Math.min(top, w / 2, h);
+    ctx.beginPath();
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h);
+    ctx.closePath();
+  }
+  function rgba(c, a) {
+    return 'rgba(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ',' + a + ')';
+  }
+
   Chart.prototype.draw = function () {
     var o = this.o;
-    var LW = this.LW;
-    var LH = this.LH;
-    var lctx = this.low.getContext('2d');
-    var img = lctx.createImageData(LW, LH);
-    var data = img.data;
-    var py0 = this.py0;
+    var ctx = this.canvas.getContext('2d');
+    var d = this.dpr;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    ctx.clearRect(0, 0, this.W, this.H);
+    ctx.imageSmoothingEnabled = true;
     var pyB = this.pyB;
-    var plotH = pyB - py0;
-    var cols = this.cols;
-    var edges = [];
+    var plotH = pyB - this.py0;
+    var n = o.series[0].data.length;
+    var slot = (this.px1 - this.px0) / n;
+    var lines = [];
 
-    function put(x, y, col, a) {
-      var k = (y * LW + x) * 4;
-      data[k] = col[0];
-      data[k + 1] = col[1];
-      data[k + 2] = col[2];
-      data[k + 3] = a;
-    }
-
-    for (var oi = 0; oi < o.series.length; oi++) {
-      var si = o.drawReverse ? o.series.length - 1 - oi : oi;
+    for (var si = 0; si < o.series.length; si++) {
       var s = o.series[si];
       var g = this.geo[si];
       var col = this.colors[si];
       var p = ease((this.prog * (1 + o.series.length * 0.12) - si * 0.12) / 1);
       var a = this.alpha[si];
-      var yTop = new Array(cols);
-      var yBot = new Array(cols);
-      for (var x = 0; x < cols; x++) {
-        if (isNaN(g.hi[x])) {
-          yTop[x] = yBot[x] = NaN;
-          continue;
-        }
-        yTop[x] = Math.floor(pyB - g.hi[x] * plotH * p);
-        yBot[x] = Math.ceil(pyB - g.lo[x] * plotH * p);
+      if (s.fill === 'line') {
+        lines.push(si);
+        continue;
       }
-      for (x = 0; x < cols; x++) {
-        if (isNaN(yTop[x])) continue;
-        var colA = a;
-        if (o.type === 'bar' && this.hover >= 0 && g.bar[x] !== this.hover) colA *= 0.5;
-        var A = Math.round(255 * colA);
-        var top = yTop[x];
-        var bot = yBot[x];
-        var h = Math.max(1, bot - top);
-        var gx = x + this.px0;
-        for (var y = top; y < bot; y++) {
-          if (y < py0 || y >= pyB) continue;
-          var rel = (y - top) / h; // 0 at the top edge, 1 at the base of this layer
-          var ink;
-          if (y === top) {
-            ink = true; // crisp edge row
-          } else if (s.fill === 'solid') {
-            ink = true;
-          } else if (s.fill === 'hatched') {
-            ink = (gx + y) % 4 < 2;
-          } else if (s.fill === 'dotted') {
-            ink = (gx + y) % 2 === 0 && bayer(gx, y) < 0.5 + 0.5 * rel;
+      if (o.type === 'bar') {
+        var bw = slot * (1 - o.gap);
+        var stackedAbove = o.series.some(function (t, k) { return k > si && t.stack; });
+        for (var i = 0; i < n; i++) {
+          var yT = pyB - g.hi[i] * plotH * p;
+          var yB = pyB - g.lo[i] * plotH * p;
+          if (yB - yT < 0.5) continue;
+          var x = this.px0 + i * slot + (slot - bw) / 2;
+          ctx.globalAlpha = a * (this.hover >= 0 && this.hover !== i ? 0.5 : 1);
+          var fillStyle;
+          if (s.fill === 'solid') {
+            fillStyle = rgba(col, 1);
           } else {
-            // gradient: density fades toward the top, solid at the base
-            ink = bayer(gx, y) < 1 - 0.4 * Math.pow(1 - rel, 1.8);
+            var gr = ctx.createLinearGradient(0, yT, 0, yB);
+            gr.addColorStop(0, rgba(this.light, 1));
+            gr.addColorStop(1, rgba(col, 1));
+            fillStyle = gr;
           }
-          if (ink) {
-            var shade = s.fill === 'gradient' ? mix(col, this.light, 0.1 * rel) : col;
-            put(gx, y, shade, A);
-          } else {
-            put(gx, y, col, 0); // knock out whatever is behind
-          }
+          rr(ctx, x, yT, bw, yB - yT, stackedAbove && g.hi[i] < 1 ? 0 : 7);
+          ctx.fillStyle = fillStyle;
+          ctx.fill();
         }
+        ctx.globalAlpha = 1;
+        continue;
       }
-      if (s.edgeOnTop) edges.push({ yTop: yTop, col: col, a: a });
-    }
-    // edge lines of comparison series stay visible above the other fills
-    var self = this;
-    edges.forEach(function (e) {
-      for (var x = 0; x < cols; x++) {
-        if (isNaN(e.yTop[x])) continue;
-        var t = e.yTop[x];
-        var nb = Math.min(isNaN(e.yTop[x - 1]) ? t : e.yTop[x - 1], isNaN(e.yTop[x + 1]) ? t : e.yTop[x + 1]);
-        var to = Math.max(t, nb);
-        for (var y = t; y <= to; y++) if (y >= py0 && y < pyB) put(x + self.px0, y, e.col, Math.round(255 * e.a));
+      // area: vertical gradient fill + crisp 2px line, white -> blue horizontally
+      var cols = this.cols;
+      var top = pyB;
+      ctx.beginPath();
+      ctx.moveTo(this.px0, pyB);
+      for (var xx = 0; xx < cols; xx++) {
+        var y = pyB - g.pts[xx] * plotH * p;
+        if (y < top) top = y;
+        ctx.lineTo(this.px0 + xx, y);
       }
-    });
-    lctx.putImageData(img, 0, 0);
-
-    var ctx = this.canvas.getContext('2d');
-    var d = this.dpr;
-    var c = this.o.cell;
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    ctx.imageSmoothingEnabled = false;
-    if (o.bloom) {
-      ctx.save();
-      ctx.filter = 'blur(' + 9 * d + 'px)';
-      ctx.globalAlpha = 0.5;
-      ctx.drawImage(this.low, 0, 0, LW * c * d, LH * c * d);
-      ctx.restore();
+      ctx.lineTo(this.px0 + cols - 1, pyB);
+      ctx.closePath();
+      var fg = ctx.createLinearGradient(0, Math.min(top, pyB - 1), 0, pyB);
+      fg.addColorStop(0, rgba(col, 0.85 * a));
+      fg.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = fg;
+      ctx.fill();
+      ctx.beginPath();
+      for (xx = 0; xx < cols; xx++) {
+        var yl = pyB - g.pts[xx] * plotH * p;
+        if (xx === 0) ctx.moveTo(this.px0, yl);
+        else ctx.lineTo(this.px0 + xx, yl);
+      }
+      var lg = ctx.createLinearGradient(this.px0, 0, this.px1, 0);
+      lg.addColorStop(0, rgba(this.light, a));
+      lg.addColorStop(1, rgba(col, a));
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = lg;
+      if (o.glow !== false) {
+        ctx.shadowColor = rgba(col, 0.45 * a);
+        ctx.shadowBlur = 6;
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.shadowColor = 'transparent';
     }
-    ctx.drawImage(this.low, 0, 0, LW * c * d, LH * c * d);
+    // comparison series: thin dashed line, no fill, always on top
+    for (var li = 0; li < lines.length; li++) {
+      var k = lines[li];
+      var gl = this.geo[k];
+      var pl = ease((this.prog * (1 + o.series.length * 0.12) - k * 0.12) / 1);
+      ctx.beginPath();
+      for (var x2 = 0; x2 < this.cols; x2++) {
+        var y2 = pyB - gl.pts[x2] * plotH * pl;
+        if (x2 === 0) ctx.moveTo(this.px0, y2);
+        else ctx.lineTo(this.px0 + x2, y2);
+      }
+      ctx.lineWidth = 1.5;
+      ctx.lineJoin = 'round';
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = rgba(this.colors[k], this.alpha[k]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
   };
 
   /* ── animation ── */
@@ -407,7 +409,7 @@
   Chart.prototype.bindPointer = function () {
     var self = this;
     var o = this.o;
-    var c = o.cell;
+    var c = 1;
     function idxAt(clientX) {
       var r = self.stage.getBoundingClientRect();
       var x = (clientX - r.left) / c - self.px0;
@@ -432,7 +434,7 @@
 
   Chart.prototype.setHover = function (i) {
     var o = this.o;
-    var c = o.cell;
+    var c = 1;
     if (i === this.hover) return;
     this.hover = i;
     this.stage.classList.toggle('scrub', i >= 0);
@@ -474,49 +476,11 @@
     this.tip.style.transform = 'translate(' + left + 'px,' + Math.max(0, yTop - this.tip.offsetHeight - 14) + 'px)';
   };
 
-  /* ── dithered buttons: paints a pixel-dither background into every [data-dither] ── */
-  function paintButton(el) {
-    var r = el.getBoundingClientRect();
-    if (!r.width || !r.height) return;
-    var c = +(el.getAttribute('data-dither') || 2) || 2;
-    var w = Math.ceil(r.width / c);
-    var h = Math.ceil(r.height / c);
-    var cv = document.createElement('canvas');
-    cv.width = w;
-    cv.height = h;
-    var ctx = cv.getContext('2d');
-    var base = resolveColor('--c-accent', el);
-    var tint = mix(base, resolveColor('--c-on-surface', el), 0.4);
-    var img = ctx.createImageData(w, h);
-    for (var y = 0; y < h; y++) {
-      var rel = y / (h - 1 || 1);
-      var density = 0.78 * Math.pow(1 - rel, 1.15); // lighter dither toward the top, plain at the bottom
-      for (var x = 0; x < w; x++) {
-        var k = (y * w + x) * 4;
-        var col = bayer(x, y) < density ? tint : base;
-        img.data[k] = col[0];
-        img.data[k + 1] = col[1];
-        img.data[k + 2] = col[2];
-        img.data[k + 3] = 255;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    el.style.backgroundColor = css(base);
-    el.style.backgroundImage = 'url(' + cv.toDataURL() + ')';
-    el.style.backgroundSize = '100% 100%';
-    el.style.imageRendering = 'pixelated';
-  }
-
+  /* ── gradient buttons: the white -> accent gradient lives in CSS; this only marks the element ── */
   function buttons(root) {
     var list = (root || document).querySelectorAll('[data-dither]');
     Array.prototype.forEach.call(list, function (el) {
-      paintButton(el);
-      if (window.ResizeObserver && !el._dk) {
-        el._dk = new ResizeObserver(function () {
-          paintButton(el);
-        });
-        el._dk.observe(el);
-      }
+      el.classList.add('grad');
     });
   }
 

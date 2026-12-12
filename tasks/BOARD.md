@@ -9,6 +9,7 @@
 | backup-policy | Backup policy in packages/vault: plan, per-topic limits, rotation, due check, streaming IO | done | worker-hard | 2026-12-12 | [card](backup-policy/card.json) [review](backup-policy/review.md) [receipt](backup-policy/receipt.json) |
 | finance-design | Finance: first design — static HTML mockups of all main screens (phone + desktop) and a screens doc | done | worker | 2026-12-12 | [card](finance-design/card.json) [receipt](finance-design/receipt.json) |
 | finance-dither | Finance: Operations page v2 — separate Expenses / Income, blue accent, Dither Kit look | done | worker | 2026-12-12 | [card](finance-dither/card.json) [receipt](finance-dither/receipt.json) |
+| finance-gradient | Finance: drop the dither look — smooth white→blue gradients on Operations v2 | done | worker | 2026-12-12 | [card](finance-gradient/card.json) [receipt](finance-gradient/receipt.json) |
 | port-classify | Classify step: auto-sort items into topics | done | port-implementer | 2026-12-12 | [card](port-classify/card.json) [review](port-classify/review.md) [receipt](port-classify/receipt.json) |
 | port-digest | News digest over feed entries | done | port-implementer | 2026-12-12 | [card](port-digest/card.json) [review](port-digest/review.md) [receipt](port-digest/receipt.json) |
 | port-feeds | Feeds reader (RSS, Atom, YouTube, Telegram preview, Reddit, HN) | done | port-implementer | 2026-12-12 | [card](port-feeds/card.json) [review](port-feeds/review.md) [receipt](port-feeds/receipt.json) |
