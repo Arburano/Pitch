@@ -1,0 +1,32 @@
+{
+  "id": "finance-design",
+  "status": "PASS",
+  "base": "6814b19ad31111e7aada1a869a90744519311d53",
+  "changed": [
+    "design/finance/README.md",
+    "design/finance/finance.css",
+    "design/finance/index.html",
+    "design/finance/screens/add.html",
+    "design/finance/screens/budget.html",
+    "design/finance/screens/budhist.html",
+    "design/finance/screens/dynamics.html",
+    "design/finance/screens/overview.html",
+    "design/finance/screens/savings.html",
+    "design/finance/screens/settings.html",
+    "design/finance/screens/structure.html",
+    "design/finance/screens/subs.html",
+    "design/finance/screens/summary.html",
+    "design/finance/screens/txs.html",
+    "docs/finance/SCREENS.md"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "node -e \"const fs=require('fs');const h=fs.readFileSync('design/finance/index.html','utf8');if(!/data-app=\\\"finance\\\"/.test(h))throw 'no data-app';const n=(h.match(/class=\\\"[^\\\"]*phone/g)||[]).length;if(n<10)throw 'phones '+n;console.log('ok',n)\" && pnpm biome format design/finance docs/finance >/dev/null 2>&1; test -s docs/finance/SCREENS.md",
+    "exit": 0,
+    "seconds": 0.3,
+    "tail": [
+      "ok 11"
+    ]
+  },
+  "at": "2026-12-12T18:04:11.579Z"
+}

@@ -31,5 +31,5 @@
     "Before finishing, screenshot design/finance/index.html with Playwright (file:// URL, full page, deviceScaleFactor 1) into /tmp/claude-0/s/194254705858/scratchpad/finance/ (one full-page shot plus one per phone screen) and look at them yourself; fix overlaps, clipped text, unreadable colors.",
     "Finish with: node scripts/task.mjs verify finance-design"
   ],
-  "status": "in_progress"
+  "status": "done"
 }
