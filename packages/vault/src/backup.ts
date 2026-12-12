@@ -1,5 +1,24 @@
-import { strFromU8, unzipSync, type Zippable, zipSync } from "fflate";
-import { basename, extension, join, type VaultFs } from "./fs";
+import {
+  BACKUP_LIMIT_APP,
+  type BackupIo,
+  BackupTooLargeError,
+  extractZipBytes,
+  listBackupFiles,
+  listZipBytes,
+  safeEntry,
+  skipInBackup,
+  zipInMemory,
+} from "./backupIo";
+import type { BackupPlan } from "./backupPolicy";
+import { basename, join, type VaultFs } from "./fs";
+
+export {
+  BACKUP_LIMIT_APP,
+  BACKUP_LIMIT_CLI,
+  type BackupIo,
+  BackupTooLargeError,
+  memoryBackupIo,
+} from "./backupIo";
 
 /** Zip не є копією Share Archive (або пошкоджений). Текст показується користувачу як є. */
 export class BackupFormatError extends Error {
@@ -9,136 +28,62 @@ export class BackupFormatError extends Error {
   }
 }
 
-/** Копія в додатку збирається в пам'яті WebView, тож ліміт скромний; CLI на ПК має більший. */
-export const BACKUP_LIMIT_APP = 500 * 1024 * 1024;
-export const BACKUP_LIMIT_CLI = 2 * 1024 * 1024 * 1024;
-
-/** Архів (або zip) завеликий для копії в пам'яті. */
-export class BackupTooLargeError extends Error {
-  constructor(
-    readonly total: number,
-    readonly limit: number,
-  ) {
-    super(`The archive is too big for a backup in memory: ${total} bytes, limit ${limit}.`);
-    this.name = "BackupTooLargeError";
-  }
-}
-
 export interface BackupOptions {
-  /** Найбільший сумарний розмір файлів (створення) або zip (відновлення); типово `BACKUP_LIMIT_APP`. */
+  /** Ліміт копії в пам'яті (сума файлів або розмір zip); типово `BACKUP_LIMIT_APP`. */
   maxBytes?: number;
 }
 
-/** `share-archive-YYYYMMDD-HHmm.zip` за місцевим часом пристрою. */
-export function backupName(now: Date): string {
+/**
+ * `share-archive-YYYYMMDD-HHmm.zip` за місцевим часом пристрою (формат Share Archive);
+ * з `seconds` — `…-HHmmss.zip`, щоб дві копії за одну хвилину не мали однакового імені.
+ */
+export function backupName(now: Date, options: { seconds?: boolean } = {}): string {
   const p = (n: number, len = 2) => String(n).padStart(len, "0");
   const date = `${p(now.getFullYear(), 4)}${p(now.getMonth() + 1)}${p(now.getDate())}`;
-  return `share-archive-${date}-${p(now.getHours())}${p(now.getMinutes())}.zip`;
-}
-
-/** Файли, яких немає в копії: тимчасові, недокачані й кеші (їх же ігнорує `.stignore`). */
-function skipInBackup(name: string): boolean {
-  return name.endsWith(".tmp") || name.endsWith(".partial") || name === ".cache";
-}
-
-/** Уже стиснені формати не стискаємо вдруге. */
-const STORED = new Set([
-  ".jpg",
-  ".jpeg",
-  ".png",
-  ".webp",
-  ".gif",
-  ".heic",
-  ".mp4",
-  ".mov",
-  ".webm",
-  ".mkv",
-  ".mp3",
-  ".m4a",
-  ".ogg",
-  ".opus",
-  ".zip",
-  ".docx",
-  ".epub",
-]);
-
-/** Відносні шляхи всіх файлів копії (рекурсивно). */
-async function collect(fs: VaultFs, root: string, rel: string, out: string[]): Promise<void> {
-  for (const e of await fs.list(rel === "" ? root : join(root, rel))) {
-    if (skipInBackup(e.name)) continue;
-    const path = rel === "" ? e.name : `${rel}/${e.name}`;
-    if (e.isDir) await collect(fs, root, path, out);
-    else out.push(path);
-  }
+  const time = `${p(now.getHours())}${p(now.getMinutes())}${options.seconds ? p(now.getSeconds()) : ""}`;
+  return `share-archive-${date}-${time}.zip`;
 }
 
 /**
- * Zip усієї теки `Inbox/` (записи, файли, кошик, теми): шляхи відносні до `Inbox/`,
- * без `*.tmp`, `*.partial` і `.cache/`. Збирається в пам'яті.
+ * Пише копію за планом (`planBackup`) через `io`. Кидає `BackupTooLargeError`, якщо план
+ * більший за `policy.maxBytes`; тоді нічого не пишеться.
+ */
+export async function writeBackup(
+  io: BackupIo,
+  root: string,
+  dest: string,
+  plan: BackupPlan,
+  onProgress?: (done: number, total: number) => void,
+): Promise<{ bytes: number }> {
+  if (plan.tooLarge) throw new BackupTooLargeError(plan.tooLarge.total, plan.tooLarge.limit);
+  return io.writeZip(dest, root, plan.files, onProgress);
+}
+
+/**
+ * Zip усієї теки `Inbox/` у пам'яті (без політики): шляхи відносні до `Inbox/`,
+ * без `*.tmp`, `*.partial` і `.cache/`. Для великих архівів — `writeBackup` з потоковим IO.
  */
 export async function createBackup(
   fs: VaultFs,
   root: string,
   options: BackupOptions = {},
 ): Promise<Uint8Array> {
-  const limit = options.maxBytes ?? BACKUP_LIMIT_APP;
-  const paths: string[] = [];
-  await collect(fs, root, "", paths);
-  // Розміри рахуються до читання: завеликий архів не потрапляє в пам'ять.
-  let total = 0;
-  for (const p of paths) total += await fs.size(join(root, p));
-  if (total > limit) throw new BackupTooLargeError(total, limit);
-  const files: Zippable = {};
-  for (const p of paths) {
-    files[p] = [await fs.readBytes(join(root, p)), { level: STORED.has(extension(p)) ? 0 : 6 }];
-  }
-  return zipSync(files);
+  const files = (await listBackupFiles(fs, root)).map((f) => f.path);
+  return zipInMemory(fs, root, files, options.maxBytes ?? BACKUP_LIMIT_APP);
 }
 
-/** Шлях із zip безпечний: відносний, без `..`, порожніх сегментів і літери диска. */
-function safeEntry(name: string): boolean {
-  if (name.startsWith("/") || name.includes("\\") || /^[a-zA-Z]:/.test(name)) return false;
-  return name
-    .split("/")
-    .every((s, i, all) => s !== ".." && s !== "." && (s !== "" || i === all.length - 1));
-}
-
-/** Файли архіву за шляхами, відносними до `Inbox/` (корінь розпізнається за `items/` чи `projects/`). */
-function openBackup(zip: Uint8Array): Map<string, Uint8Array> {
-  let raw: Record<string, Uint8Array>;
+function jsonOf(text: string | null): Record<string, unknown> | null {
+  if (text === null) return null;
   try {
-    raw = unzipSync(zip);
-  } catch {
-    throw new BackupFormatError();
-  }
-  // Те, що сама копія не пише (`*.tmp`, `*.partial`, `.cache/`), зі стороннього zip теж не відновлюється.
-  const entries = Object.entries(raw).filter(
-    ([n]) => !n.endsWith("/") && safeEntry(n) && !n.split("/").some(skipInBackup),
-  );
-  const has = (prefix: string) =>
-    entries.some(([n]) => n.startsWith(`${prefix}items/`) || n.startsWith(`${prefix}projects/`));
-  const prefix = has("") ? "" : has("Inbox/") ? "Inbox/" : null;
-  if (prefix === null) throw new BackupFormatError();
-  return new Map(
-    entries.filter(([n]) => n.startsWith(prefix)).map(([n, d]) => [n.slice(prefix.length), d]),
-  );
-}
-
-function jsonOf(data: Uint8Array | undefined): Record<string, unknown> | null {
-  if (!data) return null;
-  try {
-    const j: unknown = JSON.parse(strFromU8(data));
+    const j: unknown = JSON.parse(text);
     return j && typeof j === "object" && !Array.isArray(j) ? (j as Record<string, unknown>) : null;
   } catch {
     return null;
   }
 }
 
-async function writeNew(fs: VaultFs, path: string, data: Uint8Array): Promise<void> {
-  await fs.mkdir(path.slice(0, path.lastIndexOf("/")));
-  const tmp = `${path}.tmp`;
-  await fs.writeBytes(tmp, data);
-  await fs.rename(tmp, path);
+async function readJson(fs: VaultFs, path: string): Promise<Record<string, unknown> | null> {
+  return jsonOf(await fs.readText(path).catch(() => null));
 }
 
 /** Імена тек записів у `items/YYYY/MM/` і `trash/` (id запису = ім'я теки). */
@@ -156,12 +101,109 @@ async function existingIds(fs: VaultFs, root: string): Promise<Set<string>> {
   return ids;
 }
 
+/** Корінь копії в zip: `""` (наші копії) або `Inbox/` (сторонні zip теки); `null` — не копія. */
+function archivePrefix(names: string[]): string | null {
+  const has = (prefix: string) =>
+    names.some((n) => n.startsWith(`${prefix}items/`) || n.startsWith(`${prefix}projects/`));
+  return has("") ? "" : has("Inbox/") ? "Inbox/" : null;
+}
+
+/** Імена, які відновлення взагалі розглядає: файли, без zip-slip, `.tmp`, `.partial`, `.cache/`. */
+function restorable(names: string[]): string[] {
+  return names.filter((n) => !n.endsWith("/") && safeEntry(n) && !n.split("/").some(skipInBackup));
+}
+
 /**
- * Додає з копії те, чого в `root` немає, і ніколи нічого не перезаписує.
- * Запис пропускається, якщо така тека вже є або id уже є в `items/` чи `trash/`;
- * тема — якщо є файл із тим самим `id` (з `project.json`) чи ім'ям. Повертає кількість доданих записів.
- * Кидає `BackupFormatError`, якщо це не копія Share Archive; тоді нічого не змінено.
+ * Додає з копії те, чого в `root` немає, і ніколи нічого не перезаписує:
+ * `listZip` → вибір у TS (лише відсутнє, без zip-slip, `.tmp`, `.partial`, `.cache/`) →
+ * `extractZip(zipPath, root, імена в zip, префікс)` прямо в `Inbox/` (IO знімає префікс,
+ * пише кожен файл через `.partial` і пропускає наявні). Корінь копії — верхній рівень zip або
+ * тека `Inbox/` усередині (docs/port/fixtures/ui-trash-backup.json, `zipRootDetection`). Запис пропускається, якщо його тека вже є або ім'я теки (id) є в `items/`
+ * чи `trash/`; тема — якщо є файл із тим самим ім'ям. Після розпакування щойно створені запис чи
+ * тема, чий `id` з JSON уже є в архіві під іншим ім'ям, видаляються. Повертає кількість доданих
+ * записів. Не копія Share Archive → `BackupFormatError`, нічого не змінено.
  */
+export async function restoreBackupWith(
+  fs: VaultFs,
+  root: string,
+  io: BackupIo,
+  zipPath: string,
+): Promise<number> {
+  let listed: { name: string; size: number }[];
+  try {
+    listed = await io.listZip(zipPath);
+  } catch (e) {
+    if (e instanceof BackupTooLargeError) throw e;
+    throw new BackupFormatError();
+  }
+  const prefix = archivePrefix(restorable(listed.map((e) => e.name)));
+  if (prefix === null) throw new BackupFormatError();
+  // Рішення приймаються на шляхах без префікса; zip-slip перевіряється вже після його зняття.
+  const rels = restorable(
+    listed.filter((e) => e.name.startsWith(prefix)).map((e) => e.name.slice(prefix.length)),
+  );
+
+  const ids = await existingIds(fs, root);
+  const itemDirs = rels
+    .filter((p) => /^(items|trash)\/.+\/item\.json$/.test(p))
+    .map((p) => p.slice(0, -"/item.json".length))
+    .sort();
+  const candidates: string[] = [];
+  for (const rel of itemDirs) {
+    if (ids.has(basename(rel)) || (await fs.exists(join(root, rel)))) continue;
+    if (candidates.some((c) => rel.startsWith(`${c}/`) || c.startsWith(`${rel}/`))) continue;
+    candidates.push(rel);
+  }
+  const projectFiles: string[] = [];
+  for (const p of rels) {
+    if (/^projects\/[^/]+\.json$/.test(p) && !(await fs.exists(join(root, p))))
+      projectFiles.push(p);
+  }
+  const projectIds = new Set<string>();
+  const projectsDir = join(root, "projects");
+  for (const f of await fs.list(projectsDir)) {
+    if (f.isDir || !f.name.endsWith(".json")) continue;
+    // Зламаний файл (напр. конфлікт синхронізації) не заважає відновленню інших тем.
+    const id = (await readJson(fs, join(projectsDir, f.name)))?.id;
+    if (typeof id === "string") projectIds.add(id);
+  }
+
+  const chosen = rels.filter(
+    (p) => projectFiles.includes(p) || candidates.some((rel) => p.startsWith(`${rel}/`)),
+  );
+  if (chosen.length === 0) return 0;
+  await io.extractZip(
+    zipPath,
+    root,
+    chosen.map((p) => prefix + p),
+    prefix,
+  );
+
+  let added = 0;
+  for (const rel of candidates) {
+    const dir = join(root, rel);
+    const id = (await readJson(fs, join(dir, "item.json")))?.id;
+    // Той самий запис уже є під іншою текою: прибираємо лише щойно створене.
+    if (typeof id === "string" && id !== basename(rel) && ids.has(id)) {
+      await fs.remove(dir, { recursive: true });
+      continue;
+    }
+    if (typeof id === "string") ids.add(id);
+    ids.add(basename(rel));
+    added++;
+  }
+  // Теми зіставляються за id з project.json; дубль під іншим іменем файлу прибирається.
+  for (const p of projectFiles) {
+    const target = join(root, p);
+    const id = (await readJson(fs, target))?.id;
+    if (typeof id !== "string") continue;
+    if (projectIds.has(id)) await fs.remove(target);
+    else projectIds.add(id);
+  }
+  return added;
+}
+
+/** Відновлення з zip у пам'яті (додаток без Rust-команд); ліміт `maxBytes`, типово `BACKUP_LIMIT_APP`. */
 export async function restoreBackup(
   fs: VaultFs,
   root: string,
@@ -170,46 +212,16 @@ export async function restoreBackup(
 ): Promise<number> {
   const limit = options.maxBytes ?? BACKUP_LIMIT_APP;
   if (zip.length > limit) throw new BackupTooLargeError(zip.length, limit);
-  const files = openBackup(zip);
-  const ids = await existingIds(fs, root);
-  let added = 0;
-
-  const itemDirs = [...files.keys()]
-    .filter((p) => /^(items|trash)\/.+\/item\.json$/.test(p))
-    .map((p) => p.slice(0, -"/item.json".length))
-    .sort();
-  for (const rel of itemDirs) {
-    const id = String(jsonOf(files.get(`${rel}/item.json`))?.id ?? basename(rel));
-    if (ids.has(id) || ids.has(basename(rel)) || (await fs.exists(join(root, rel)))) continue;
-    for (const [path, data] of files) {
-      if (path.startsWith(`${rel}/`) && !path.endsWith(".tmp"))
-        await writeNew(fs, join(root, path), data);
-    }
-    ids.add(id);
-    ids.add(basename(rel));
-    added++;
+  let listed: { name: string; size: number }[];
+  try {
+    listed = listZipBytes(zip);
+  } catch {
+    throw new BackupFormatError();
   }
-
-  // Теми зіставляються за id з project.json, а не за іменем файлу; існуюча тема не перезаписується.
-  const projectIds = new Set<string>();
-  const projectsDir = join(root, "projects");
-  for (const f of await fs.list(projectsDir)) {
-    if (f.isDir || !f.name.endsWith(".json")) continue;
-    try {
-      const j: unknown = JSON.parse(await fs.readText(join(projectsDir, f.name)));
-      const id = (j as { id?: unknown } | null)?.id;
-      if (typeof id === "string") projectIds.add(id);
-    } catch {
-      // Зламаний файл (напр. конфлікт синхронізації) не заважає відновленню інших тем.
-    }
-  }
-  for (const [path, data] of files) {
-    if (!/^projects\/[^/]+\.json$/.test(path)) continue;
-    const id = jsonOf(data)?.id;
-    const target = join(root, path);
-    if ((typeof id === "string" && projectIds.has(id)) || (await fs.exists(target))) continue;
-    await writeNew(fs, target, data);
-    if (typeof id === "string") projectIds.add(id);
-  }
-  return added;
+  const io: BackupIo = {
+    writeZip: () => Promise.reject(new Error("read-only")),
+    listZip: async () => listed,
+    extractZip: (_path, to, names, stripPrefix) => extractZipBytes(fs, zip, to, names, stripPrefix),
+  };
+  return restoreBackupWith(fs, root, io, "");
 }

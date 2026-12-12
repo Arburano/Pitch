@@ -1,4 +1,6 @@
 export * from "./backup";
+export * from "./backupIo";
+export * from "./backupPolicy";
 export * from "./board";
 export * from "./conflicts";
 export * from "./detect";

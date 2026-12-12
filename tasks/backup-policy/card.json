@@ -39,5 +39,6 @@
     "Node streaming IO: use fflate's streaming Zip/Unzip with node fs streams (no whole-archive buffers). Test with a few MB of generated files in a tmp dir.",
     "CLI: `life inbox backup [--path p] [--auto]`: --auto reads policy from config, writes into policy.folder only when due, rotates, records lastBackupAt back to the config. Document in AGENTS.md (Windows Task Scheduler / cron example one-liner).",
     "Finish with: node scripts/task.mjs verify backup-policy"
-  ]
+  ],
+  "status": "done"
 }

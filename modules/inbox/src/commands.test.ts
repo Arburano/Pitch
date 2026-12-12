@@ -1,9 +1,9 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Registry } from "@study/commands";
-import { Vault } from "@study/vault";
-import { nodeFs } from "@study/vault/node";
+import { type BackupPolicy, DEFAULT_BACKUP_POLICY, Vault } from "@study/vault";
+import { nodeBackupIo, nodeFs } from "@study/vault/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type InboxCtx, type ItemSummary, inboxCommands, parseSince } from "./commands";
 import { emptyNewsCache, type NewsCache } from "./news";
@@ -97,6 +97,50 @@ describe("inbox commands", () => {
       await expect(user("inbox.backup", { path: zip })).rejects.toThrow(/not available/);
     } finally {
       await rm(zip, { force: true });
+    }
+  });
+
+  it("--auto backs up into the policy folder only when due, rotates and records the time", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "inbox_backups"));
+    try {
+      await mkdir(folder, { recursive: true });
+      for (const old of ["share-archive-20200101-0000.zip", "share-archive-20200102-0000.zip"])
+        await writeFile(join(folder, old), "old");
+      await writeFile(join(folder, "notes.txt"), "mine");
+      let policy: BackupPolicy = { ...DEFAULT_BACKUP_POLICY, folder, keep: 1 };
+      const withBackup: InboxCtx = {
+        ...ctx,
+        fs: nodeFs,
+        backup: {
+          io: nodeBackupIo,
+          defaultFolder: "/nowhere",
+          loadPolicy: async () => policy,
+          savePolicy: async (p) => {
+            policy = p;
+          },
+        },
+      };
+      const run = (input: unknown) =>
+        registry.invoke("inbox.backup", input, withBackup, { caller: "user" });
+      await registry.invoke("inbox.add", { text: "keep this" }, withBackup, { caller: "user" });
+
+      expect(await run({ auto: true })).toMatchObject({ output: { skipped: /off/ } });
+      policy = { ...policy, auto: true };
+      const first = (await run({ auto: true })) as {
+        output: { path: string; rotated: string[] };
+      };
+      expect(first.output.path.startsWith(folder)).toBe(true);
+      expect(first.output.rotated).toEqual([
+        "share-archive-20200101-0000.zip",
+        "share-archive-20200102-0000.zip",
+      ]);
+      expect(policy.lastBackupAt).toBeDefined();
+      expect((await readdir(folder)).sort()).toEqual(
+        ["notes.txt", first.output.path.split("/").pop()].sort(),
+      );
+      expect(await run({ auto: true })).toMatchObject({ output: { skipped: "not due yet" } });
+    } finally {
+      await rm(folder, { recursive: true, force: true });
     }
   });
 

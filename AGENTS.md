@@ -22,6 +22,7 @@
 | Екосистема LifeOS: 6 додатків, межі, агент, акценти            | [`docs/ECOSYSTEM.md`](docs/ECOSYSTEM.md)                                 |
 | UI-бібліотеки й Dither Kit                                     | [`docs/UI_LIBRARIES.md`](docs/UI_LIBRARIES.md)                           |
 | Перенесення Share-Archive (карта, правила, рішення)            | [`docs/port/`](docs/port)                                                |
+| Задачі для агентів-виконавців: картки, звіти, рев'ю, дошка     | [`docs/AGENT_WORKFLOW.md`](docs/AGENT_WORKFLOW.md), [`tasks/README.md`](tasks/README.md), [`tasks/BOARD.md`](tasks/BOARD.md) |
 
 Якщо твоя зміна суперечить документу — спершу онови документ (або додай ADR у `docs/adr/`) і поясни чому, потім код.
 
@@ -116,7 +117,10 @@ LIFE_GEMINI_KEY=… pnpm life inbox research --question "…"   # що архі�
 LIFE_GEMINI_KEY=… pnpm life inbox factcheck --id <id>      # перевірка фактів запису (або --text "…"); теми local-only відхиляються
 pnpm life inbox news refresh [--force]                    # прочитати джерела новин у локальний кеш (~/.config/lifeos/news.json, не Inbox/); свіжий кеш (<30 хв) пропускається
 LIFE_GEMINI_KEY=… pnpm life inbox digest --period day [--language uk] [--refresh]  # AI-дайджест новин за період: hours4|day|week|month
-pnpm life inbox backup --path ~/share-archive.zip          # zip усього Inbox/ (без *.tmp, *.partial, .cache/); restore лише додає відсутнє
+pnpm life inbox backup --path ~/share-archive.zip --yes    # zip Inbox/ за політикою пристрою (розділ backup у ~/.config/lifeos/config.json: теми, ліміти, maxBytes), потоково; без *.tmp, *.partial, .cache/
+pnpm life inbox backup --auto --yes                       # для планувальника: лише якщо backup.auto і минув backup.every; пише в backup.folder (типово ~/Documents/ShareArchive/Backups), лишає backup.keep копій, записує lastBackupAt
+# cron (щогодини): 0 * * * * cd ~/Pitch && pnpm life inbox backup --auto --yes
+# Windows: schtasks /Create /SC HOURLY /TN LifeBackup /TR "cmd /c cd /d %USERPROFILE%\Pitch && pnpm life inbox backup --auto --yes"
 pnpm life inbox restore --path ~/share-archive.zip         # відновити з zip: нічого не перезаписує
 pnpm life inbox trash list|restore --id <id>|empty [--olderThanDays 30]  # кошик (записи живуть 30 днів)
 pnpm --filter @study/tg-inbox build       # services/tg-inbox/dist/Code.js — бот на Apps Script

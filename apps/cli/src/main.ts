@@ -1,4 +1,5 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { type AnyCommand, Registry, runCli } from "@study/commands";
 import { RateLimiter } from "@study/core";
@@ -35,8 +36,8 @@ import {
   WEB_SEARCH_LIMITS,
   WikipediaSearch,
 } from "@study/providers";
-import { Queue, Vault } from "@study/vault";
-import { nodeFs } from "@study/vault/node";
+import { type BackupPolicy, parseBackupPolicy, Queue, Vault } from "@study/vault";
+import { nodeBackupIo, nodeFs } from "@study/vault/node";
 import { configPath, loadConfig } from "./config";
 import { FileCounterStore } from "./counters";
 import { FileProposalStore } from "./fileProposals";
@@ -73,6 +74,34 @@ const newsStore = {
   },
 };
 
+/** Політика бекапу — розділ `backup` у `config.json` (поза `Inbox/`); запис зберігає решту полів. */
+async function readConfigJson(): Promise<Record<string, unknown>> {
+  try {
+    const j: unknown = JSON.parse(await readFile(configPath(), "utf8"));
+    return j && typeof j === "object" && !Array.isArray(j) ? (j as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+const backupHost = {
+  io: nodeBackupIo,
+  defaultFolder: join(homedir(), "Documents", "ShareArchive", "Backups"),
+  loadPolicy: async () => parseBackupPolicy((await readConfigJson()).backup),
+  async savePolicy(policy: BackupPolicy) {
+    const path = configPath();
+    const current = await readConfigJson();
+    // Невідомі ключі розділу `backup` (новіші версії, нотатки власника) не губимо.
+    const prev =
+      current.backup && typeof current.backup === "object" && !Array.isArray(current.backup)
+        ? current.backup
+        : {};
+    const json = { ...current, backup: { ...prev, ...policy } };
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(`${path}.tmp`, `${JSON.stringify(json, null, 2)}\n`);
+    await rename(`${path}.tmp`, path);
+  },
+};
+
 const geminiKey = async () => process.env.LIFE_GEMINI_KEY;
 const groqKey = async () => process.env.LIFE_GROQ_KEY;
 /** Ключ ліміту Groq залежить від моделі, тому беремо його в самого транскрайбера. */
@@ -85,6 +114,7 @@ const groqLimiterKey = new GroqTranscriber({
 const ctx: Ctx = {
   vault,
   fs: nodeFs,
+  backup: backupHost,
   queue: new Queue(nodeFs, root, { deviceId: config.deviceId, deviceKind: "pc" }),
   // Ключі — лише зі змінних середовища цього ПК (LIFE_GEMINI_KEY); у файли й Inbox/ вони не пишуться.
   pipeline: async () => {

@@ -1,5 +1,13 @@
 import { uuidv7 } from "@study/core";
-import { type BackupOptions, createBackup, restoreBackup } from "./backup";
+import {
+  type BackupOptions,
+  createBackup,
+  restoreBackup,
+  restoreBackupWith,
+  writeBackup,
+} from "./backup";
+import type { BackupIo } from "./backupIo";
+import { type BackupPlan, type BackupPolicy, planBackup } from "./backupPolicy";
 import { type Board, boardFromJson, boardToJson, emptyBoard } from "./board";
 import { mergeByFields, mergeItem } from "./conflicts";
 import { canonicalizeUrl, type DetectedSource, detectSource, firstUrl, isBareUrl } from "./detect";
@@ -441,6 +449,38 @@ export class Vault {
   /** Додає з zip відсутні записи й теми, нічого не перезаписує; повертає кількість доданих записів. */
   restoreBackup(zip: Uint8Array, options?: BackupOptions): Promise<number> {
     return restoreBackup(this.fs, this.root, zip, options);
+  }
+
+  /** Які файли піде в копію за політикою пристрою (див. `planBackup`). */
+  async planBackup(policy: BackupPolicy, now: Date = this.clock()): Promise<BackupPlan> {
+    return planBackup(
+      this.fs,
+      this.root,
+      await this.listItems(),
+      await this.listProjects(),
+      policy,
+      now,
+    );
+  }
+
+  /**
+   * Копія за політикою через `io` (потоково в CLI / Rust). Кидає `BackupTooLargeError`, якщо
+   * план більший за `policy.maxBytes` — тоді нічого не пишеться.
+   */
+  async writeBackup(
+    io: BackupIo,
+    dest: string,
+    policy: BackupPolicy,
+    options: { now?: Date; onProgress?: (done: number, total: number) => void } = {},
+  ): Promise<{ bytes: number; plan: BackupPlan }> {
+    const plan = await this.planBackup(policy, options.now ?? this.clock());
+    const { bytes } = await writeBackup(io, this.root, dest, plan, options.onProgress);
+    return { bytes, plan };
+  }
+
+  /** Відновлення з файлу `zipPath` через `io`: лише відсутнє, нічого не перезаписує. */
+  restoreBackupFrom(io: BackupIo, zipPath: string): Promise<number> {
+    return restoreBackupWith(this.fs, this.root, io, zipPath);
   }
 
   /** Перезаписує `Inbox/.stignore` для Syncthing. */

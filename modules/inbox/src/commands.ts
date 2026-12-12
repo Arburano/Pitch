@@ -2,9 +2,15 @@ import { type AnyCommand, defineCommand } from "@study/commands";
 import type { FeedReader, Llm, WebSearch } from "@study/providers";
 import {
   BACKUP_LIMIT_CLI,
-  BackupTooLargeError,
+  type BackupIo,
+  type BackupPolicy,
   backupName,
+  DEFAULT_BACKUP_POLICY,
   type ItemEntry,
+  isBackupDue,
+  join,
+  memoryBackupIo,
+  rotateBackups,
   type Vault,
   type VaultFs,
 } from "@study/vault";
@@ -17,11 +23,22 @@ import { DIGEST_PERIODS } from "./research/digest";
 import { findItems, passagesFor } from "./search";
 import { type PullResult, pullTelegram, type TelegramInbox } from "./telegram";
 
+/** Бекап на цьому пристрої: потоковий IO і політика поза `Inbox/` (у CLI — `config.json`). */
+export interface BackupHost {
+  io: BackupIo;
+  loadPolicy(): Promise<BackupPolicy>;
+  savePolicy(policy: BackupPolicy): Promise<void>;
+  /** Тека копій, коли `policy.folder` не задано. */
+  defaultFolder: string;
+}
+
 /** Контекст команд Archive: відкритий vault (`Inbox/`) і, якщо хост уміє, черги кроків конвеєра. */
 export interface InboxCtx {
   vault: Vault;
   /** Файлова система для `inbox.backup` / `inbox.restore` (zip поза `Inbox/`); немає — недоступно. */
   fs?: VaultFs;
+  /** Політика й потоковий IO бекапу; немає — копія в пам'яті з типовою політикою. */
+  backup?: BackupHost;
   /** Черги кроків у порядку виконання (`fetch`, далі `enrich`); немає — обробка недоступна. */
   pipeline?: () => Promise<StepQueue[]>;
   /** Модель і налаштування перекладу; немає — переклад не налаштовано. */
@@ -189,21 +206,49 @@ export const inboxDelete = defineCommand({
 
 export const inboxBackup = defineCommand({
   id: "inbox.backup",
-  summary: "Write a .zip backup of the whole archive (items, files, trash, topics)",
+  summary:
+    "Write a .zip backup of the archive by the device backup policy (topics, limits); --auto only when due, then rotate",
   input: z.object({
     path: z
       .string()
       .optional()
-      .describe("where to write the .zip; default share-archive-YYYYMMDD-HHmm.zip in the cwd"),
+      .describe(
+        "where to write the .zip (with --auto: the folder); default share-archive-YYYYMMDD-HHmmss.zip in the cwd, or the policy folder with --auto",
+      ),
+    auto: z
+      .boolean()
+      .optional()
+      .describe("scheduled run: only if auto backups are on and the interval has passed"),
   }),
-  // Пише новий файл поза архівом (за вказаним шляхом); сам архів не змінюється.
+  // Пише новий файл поза архівом; з --auto ще й видаляє найстаріші копії в теці й оновлює час у конфігурації.
   mutates: true,
   run: async (input, ctx: InboxCtx) => {
-    if (!ctx.fs) throw new Error("Backups are not available here");
-    const path = input.path ?? backupName(new Date());
-    const zip = await ctx.vault.createBackup({ maxBytes: BACKUP_LIMIT_CLI });
-    await ctx.fs.writeBytes(path, zip);
-    return { path, bytes: zip.length };
+    const fs = ctx.fs;
+    if (!fs) throw new Error("Backups are not available here");
+    const now = new Date();
+    const policy = (await ctx.backup?.loadPolicy()) ?? DEFAULT_BACKUP_POLICY;
+    const io = ctx.backup?.io ?? memoryBackupIo(fs, { maxBytes: BACKUP_LIMIT_CLI });
+    let path: string;
+    let folder: string | null = null;
+    if (input.auto) {
+      if (!policy.auto) return { skipped: "auto backups are off in the backup policy" };
+      if (!isBackupDue(policy.lastBackupAt, policy.every, now))
+        return { skipped: "not due yet", lastBackupAt: policy.lastBackupAt ?? null };
+      folder = input.path ?? policy.folder ?? ctx.backup?.defaultFolder ?? ".";
+      path = join(folder, backupName(now, { seconds: true }));
+    } else path = input.path ?? backupName(now, { seconds: true });
+
+    const { bytes, plan } = await ctx.vault.writeBackup(io, path, policy, { now });
+    const rotated: string[] = [];
+    if (folder !== null) {
+      const names = (await fs.list(folder)).filter((e) => !e.isDir).map((e) => e.name);
+      for (const name of rotateBackups(names, policy.keep)) {
+        await fs.remove(join(folder, name));
+        rotated.push(name);
+      }
+    }
+    await ctx.backup?.savePolicy({ ...policy, lastBackupAt: now.toISOString() });
+    return { path, bytes, files: plan.files.length, skipped: plan.skipped, rotated };
   },
 });
 
@@ -214,12 +259,8 @@ export const inboxRestore = defineCommand({
   mutates: true,
   run: async (input, ctx: InboxCtx) => {
     if (!ctx.fs) throw new Error("Backups are not available here");
-    const size = await ctx.fs.size(input.path);
-    if (size > BACKUP_LIMIT_CLI) throw new BackupTooLargeError(size, BACKUP_LIMIT_CLI);
-    const restored = await ctx.vault.restoreBackup(await ctx.fs.readBytes(input.path), {
-      maxBytes: BACKUP_LIMIT_CLI,
-    });
-    return { restored };
+    const io = ctx.backup?.io ?? memoryBackupIo(ctx.fs, { maxBytes: BACKUP_LIMIT_CLI });
+    return { restored: await ctx.vault.restoreBackupFrom(io, input.path) };
   },
 });
 
