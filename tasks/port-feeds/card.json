@@ -1,0 +1,30 @@
+{
+  "id": "port-feeds",
+  "title": "Feeds reader (RSS, Atom, YouTube, Telegram preview, Reddit, HN)",
+  "agent": "port-implementer",
+  "goal": "packages/providers/src/feeds.ts implements FeedEntry and the feed reader per docs/port/specs/feeds.md over the HttpClient interface (no DOM-only parsing that breaks in Node), passing docs/port/fixtures/feeds.json except the Digester and NewsNotifier cases, exported from packages/providers/src/index.ts.",
+  "scope": {
+    "write": [
+      "packages/providers/src/feeds.ts",
+      "packages/providers/src/feeds.test.ts",
+      "packages/providers/src/index.ts",
+      "packages/providers/package.json"
+    ],
+    "read": [
+      "docs/port/specs/feeds.md",
+      "docs/port/fixtures/feeds.json",
+      "docs/port/CONVENTIONS.md",
+      "packages/providers/src/web.ts (style: HttpClient, rate limiter keys, error mapping, WEB_USER_AGENT)",
+      "packages/providers/src/http.ts, errors.ts",
+      "packages/vault/src/source.ts (Source model)"
+    ]
+  },
+  "check": "pnpm biome check packages/providers && pnpm --filter @study/providers typecheck && cd packages/providers && pnpm vitest run",
+  "notes": [
+    "XML parsing must work in Node (CLI, tests) and in the WebView: write a small tolerant parser or add one dependency with a permissive license (state it in the reply, e.g. fast-xml-parser MIT). No DOMParser.",
+    "Add feed limits for every host the reader calls (reddit, hackernews included) next to WEB_SEARCH_LIMITS style.",
+    "FeedEntry.id: SHA-1 as in Dart — compute it in the test from the same input instead of trusting a hardcoded hex; use a pure-JS or Web Crypto implementation available in both Node and WebView (crypto.subtle).",
+    "Digester (research/digest) and NewsNotifier.merge are out of scope: skip those fixtures and say so.",
+    "Finish with: node scripts/task.mjs verify port-feeds"
+  ]
+}

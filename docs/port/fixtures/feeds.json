@@ -1,0 +1,161 @@
+{
+  "id": "feeds",
+  "source": "Share-Archive: app/test/news_test.dart, app/test/fixtures/feeds/{rss.xml,youtube.xml,telegram.html} (inline). Дати — ISO 8601 UTC (Dart toIso8601String для DateTime.utc). Поля, яких тест не асертить, позначено _note.",
+  "cases": [
+    {
+      "id": "rss_basic_rfc822_cdata_media",
+      "fn": "parseXmlFeed",
+      "input": {
+        "sourceId": "src",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:media=\"http://search.yahoo.com/mrss/\">\n  <channel>\n    <title>Example News</title>\n    <item>\n      <title>Flutter 4 &amp; Dart 4 released</title>\n      <link>https://example.com/flutter-4</link>\n      <description><![CDATA[<p>The <b>new</b> release brings faster builds.</p>]]></description>\n      <pubDate>Sat, 05 Dec 2026 18:30:00 +0200</pubDate>\n      <dc:creator>Jane Doe</dc:creator>\n      <media:thumbnail url=\"https://example.com/thumb.jpg\"/>\n    </item>\n    <item>\n      <title>No link here</title>\n    </item>\n  </channel>\n</rss>\n"
+      },
+      "expected": [
+        {
+          "sourceId": "src",
+          "title": "Flutter 4 & Dart 4 released",
+          "url": "https://example.com/flutter-4",
+          "summary": "The new release brings faster builds.",
+          "publishedAt": "2026-12-05T16:30:00.000Z",
+          "author": "Jane Doe",
+          "image": "https://example.com/thumb.jpg"
+        }
+      ],
+      "_note": "Другий item без <link> і <guid> пропущено (length 1)."
+    },
+    {
+      "id": "rss_bom_content_encoded_empty_description",
+      "fn": "parseXmlFeed",
+      "input": {
+        "sourceId": "up",
+        "body": "﻿\n<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\"><channel><item><title>Поліція пояснила</title><link>https://www.pravda.com.ua/news/1/</link><pubDate>Mon, 07 Dec 2026 12:04:00 +0200</pubDate><content:encoded><![CDATA[<p>Поліцейські &laquo;наголошують&raquo;&#33;</p>]]></content:encoded><description/></item></channel></rss>"
+      },
+      "expected": [
+        {
+          "sourceId": "up",
+          "title": "Поліція пояснила",
+          "url": "https://www.pravda.com.ua/news/1/",
+          "summary": "Поліцейські «наголошують»!",
+          "publishedAt": "2026-12-07T10:04:00.000Z"
+        }
+      ],
+      "_note": "author/image тестом не асертяться."
+    },
+    {
+      "id": "atom_youtube_channel",
+      "fn": "parseXmlFeed",
+      "input": {
+        "sourceId": "yt",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<feed xmlns:yt=\"http://www.youtube.com/xml/schemas/2015\" xmlns:media=\"http://search.yahoo.com/mrss/\" xmlns=\"http://www.w3.org/2005/Atom\">\n  <title>Some Channel</title>\n  <entry>\n    <id>yt:video:abc123</id>\n    <title>How containers changed shipping</title>\n    <link rel=\"alternate\" href=\"https://www.youtube.com/watch?v=abc123\"/>\n    <author><name>Some Channel</name></author>\n    <published>2026-12-04T15:00:00+00:00</published>\n    <media:group>\n      <media:title>How containers changed shipping</media:title>\n      <media:thumbnail url=\"https://i.ytimg.com/vi/abc123/hqdefault.jpg\" width=\"480\" height=\"360\"/>\n      <media:description>A short history of the box.</media:description>\n    </media:group>\n  </entry>\n</feed>\n"
+      },
+      "expected": [
+        {
+          "sourceId": "yt",
+          "title": "How containers changed shipping",
+          "url": "https://www.youtube.com/watch?v=abc123",
+          "summary": "A short history of the box.",
+          "publishedAt": "2026-12-04T15:00:00.000Z",
+          "author": "Some Channel",
+          "image": "https://i.ytimg.com/vi/abc123/hqdefault.jpg"
+        }
+      ],
+      "_note": "image виведено з коду (media:thumbnail), тестом не асертиться."
+    },
+    {
+      "id": "telegram_preview_newest_first",
+      "fn": "parseTelegram",
+      "input": {
+        "sourceId": "tg",
+        "channel": "testchan",
+        "html": "<html><body><section class=\"tgme_channel_history\">\n<div class=\"tgme_widget_message_wrap js-widget_message_wrap\"><div class=\"tgme_widget_message\" data-post=\"testchan/101\">\n<div class=\"tgme_widget_message_text js-message_text\" dir=\"auto\">First post. With more text<br/>on a second line.</div>\n<div class=\"tgme_widget_message_info\"><a class=\"tgme_widget_message_date\" href=\"https://t.me/testchan/101\"><time datetime=\"2026-12-05T08:00:00+00:00\" class=\"time\">08:00</time></a></div>\n</div></div>\n<div class=\"tgme_widget_message_wrap js-widget_message_wrap\"><div class=\"tgme_widget_message\" data-post=\"testchan/102\">\n<div class=\"tgme_widget_message_text js-message_text\" dir=\"auto\">Second &amp; newer post!</div>\n<div class=\"tgme_widget_message_info\"><time datetime=\"2026-12-06T09:30:00+00:00\" class=\"time\">09:30</time></div>\n</div></div>\n</section></body></html>\n"
+      },
+      "expected": [
+        {
+          "sourceId": "tg",
+          "title": "Second & newer post!",
+          "url": "https://t.me/testchan/102",
+          "summary": "Second & newer post!",
+          "publishedAt": "2026-12-06T09:30:00.000Z",
+          "author": "@testchan"
+        },
+        {
+          "sourceId": "tg",
+          "title": "First post.",
+          "url": "https://t.me/testchan/101",
+          "summary": "First post. With more text on a second line.",
+          "publishedAt": "2026-12-05T08:00:00.000Z",
+          "author": "@testchan"
+        }
+      ]
+    },
+    {
+      "id": "html_detection_and_site_feed_discovery",
+      "fn": "looksLikeHtml+discoverFeed",
+      "cases": [
+        {
+          "input": { "body": "<!DOCTYPE html><html><head><link rel=\"stylesheet\" href=\"/a.css\"><link rel=\"alternate\" type=\"application/rss+xml\" title=\"Feed\" href=\"/feed/?a=1&amp;b=2\"></head><body></body></html>" },
+          "looksLikeHtml": true
+        },
+        {
+          "input": { "body": "<?xml version=\"1.0\"?><rss/>" },
+          "looksLikeHtml": false
+        }
+      ],
+      "discoverFeed": {
+        "page": "https://dou.ua/lenta/",
+        "html": "<!DOCTYPE html><html><head><link rel=\"stylesheet\" href=\"/a.css\"><link rel=\"alternate\" type=\"application/rss+xml\" title=\"Feed\" href=\"/feed/?a=1&amp;b=2\"></head><body></body></html>",
+        "expected": "https://dou.ua/feed/?a=1&b=2"
+      }
+    },
+    {
+      "id": "digest_consumes_feed_entries",
+      "fn": "Digester.run (consumer of FeedEntry)",
+      "input": {
+        "entries": [
+          { "sourceId": "a", "title": "Flutter 4", "url": "u1", "publishedAt": "2026-12-06T12:00:00.000Z" },
+          { "sourceId": "b", "title": "Flutter 4 again", "url": "u2", "summary": "Same news", "publishedAt": "2026-12-06T12:00:00.000Z" }
+        ],
+        "period": "day",
+        "sourceNames": { "a": "Site A", "b": "Site B" },
+        "language": "uk",
+        "llmMock": {
+          "headline": "Flutter 4 is out.",
+          "sections": [
+            { "title": "Dev", "points": [ { "text": "Flutter 4 ships faster builds.", "refs": [1, 2, 7] } ] },
+            { "title": "Empty", "points": [] }
+          ]
+        }
+      },
+      "expected": {
+        "promptContains": ["Language: uk", "[2] Flutter 4 again (Site B)"],
+        "headline": "Flutter 4 is out.",
+        "sections": [
+          { "title": "Dev", "points": [ { "text": "Flutter 4 ships faster builds.", "refs": [1, 2] } ] }
+        ],
+        "entryUrls": ["u1", "u2"]
+      },
+      "_note": "refs 7 відкинуто (поза used.length); секція Empty без пунктів відкинута. period.name = 'day'."
+    },
+    {
+      "id": "news_merge_keeps_old_dates_drops_stale",
+      "fn": "NewsNotifier.merge (features/news; консумер FeedEntry)",
+      "input": {
+        "now": "2026-12-06T12:00:00.000Z",
+        "old": [
+          { "url": "old", "publishedAt": "2026-12-04T12:00:00.000Z" },
+          { "url": "stale", "publishedAt": "2026-10-26T12:00:00.000Z" },
+          { "url": "kept-date", "publishedAt": "2026-12-06T09:00:00.000Z" }
+        ],
+        "fresh": [
+          { "url": "new", "publishedAt": null },
+          { "url": "kept-date", "publishedAt": null }
+        ]
+      },
+      "expected": {
+        "urls": ["new", "kept-date", "old"],
+        "newPublishedAt": "2026-12-06T12:00:00.000Z",
+        "keptDatePublishedAt": "2026-12-06T09:00:00.000Z"
+      },
+      "_note": "stale (40 днів) відкинуто; поріг давності — у features/news/news_state.dart, уточнити при портуванні news."
+    }
+  ]
+}

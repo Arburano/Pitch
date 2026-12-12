@@ -1,0 +1,30 @@
+{
+  "id": "port-transcribe",
+  "title": "Transcribe step (subtitles → VTT, local audio/video → Groq Whisper)",
+  "agent": "port-implementer",
+  "goal": "modules/inbox/src/pipeline/transcribe.ts has a TranscribeRunner (StepRunner, step 'transcribe', skipsPrivate, marksRunning) implementing plan/run as docs/port/specs/transcribe.md describes, passing docs/port/fixtures/transcribe.json, with yt-dlp hidden behind an optional `videos` interface that is unavailable on this platform for now.",
+  "scope": {
+    "write": [
+      "modules/inbox/src/pipeline/transcribe.ts",
+      "modules/inbox/src/pipeline/transcribe.test.ts"
+    ],
+    "read": [
+      "docs/port/specs/transcribe.md",
+      "docs/port/fixtures/transcribe.json",
+      "modules/inbox/src/pipeline/stepQueue.ts (StepRunner, StepPlan)",
+      "modules/inbox/src/pipeline/enrich.ts and fetch.ts (EnrichRunner/FetchRunner as style examples)",
+      "packages/providers/src/transcriber.ts (Transcriber, AudioFile, GroqTranscriber.maxBytes/extensions)",
+      "packages/vault/src/vtt.ts (parseVtt, toVtt, hasSpeech), packages/vault/src/vault.ts (saveTranscript, setStep), packages/vault/src/fs.ts (VaultFs readBytes/stat)"
+    ]
+  },
+  "check": "pnpm biome check modules/inbox/src/pipeline && pnpm --filter @study/inbox typecheck && cd modules/inbox && pnpm vitest run src/pipeline",
+  "notes": [
+    "Export constants TRANSCRIBE_NO_KEY and TRANSCRIBE_NO_SPEECH with the exact Dart English texts (they are written to item.json and the UI matches on them).",
+    "VideoSource interface: { available: boolean; audioForTranscript(source: string, dir: string, onProgress?): Promise<AudioFile> }. Default when not provided: available=false. Throw a typed TranscribeFailed(message) for 'too large'/'too long'; it must end up as a failed step with that message (check how StepQueue treats non-provider errors; if it cannot, stop and report).",
+    "Read local media through the vault's fs (bytes) — no node:fs; cap at maxBytes before reading (use stat size).",
+    "Staging dir via the same VaultFs under the vault's .cache (see how FetchRunner stages files); always cleaned in finally.",
+    "Cover with tests the uncovered spec branches too: maxBytes rejection, empty transcript → skipped noSpeech, audio choice by size, Wait while fetch busy, quota → error propagates as QuotaExceeded.",
+    "Do NOT edit pipeline/index.ts (another task holds it); the orchestrator adds the export.",
+    "Finish with: node scripts/task.mjs verify port-transcribe"
+  ]
+}

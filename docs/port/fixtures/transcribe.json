@@ -1,0 +1,122 @@
+{
+  "feature": "transcribe",
+  "sources": [
+    "app/test/round5_test.dart",
+    "app/test/fetch_test.dart"
+  ],
+  "cases": [
+    {
+      "id": "has_speech_hallucination_ah_you",
+      "kind": "hasSpeech",
+      "origin": "round5_test.dart: 'no speech' / hasSpeech",
+      "input": "Ah\n\nyou",
+      "expected": false
+    },
+    {
+      "id": "has_speech_music_markers",
+      "kind": "hasSpeech",
+      "origin": "round5_test.dart: 'no speech' / hasSpeech",
+      "input": "[Music] ♪ la la ♪ Thank you.",
+      "expected": false
+    },
+    {
+      "id": "has_speech_ru_to_be_continued",
+      "kind": "hasSpeech",
+      "origin": "round5_test.dart: 'no speech' / hasSpeech",
+      "input": "Продолжение следует...",
+      "expected": false
+    },
+    {
+      "id": "has_speech_uk_sentence",
+      "kind": "hasSpeech",
+      "origin": "round5_test.dart: 'no speech' / hasSpeech",
+      "input": "як зрозуміти чи підходить він для шлюбу",
+      "expected": true
+    },
+    {
+      "id": "groq_verbose_json_to_cues",
+      "kind": "groqParse",
+      "origin": "fetch_test.dart: 'Groq verbose_json becomes cues with an ISO language'",
+      "input": {
+        "language": "Ukrainian",
+        "segments": [
+          { "start": 0.0, "end": 1.5, "text": " Привіт " },
+          { "start": 1.5, "end": 2.0, "text": "  " }
+        ]
+      },
+      "expected": {
+        "language": "uk",
+        "cues": [
+          { "start_ms": 0, "end_ms": 1500, "text": "Привіт" }
+        ]
+      }
+    },
+    {
+      "id": "groq_drops_noise_segments",
+      "kind": "groqParse",
+      "origin": "round5_test.dart: 'Groq drops segments Whisper heard as noise'",
+      "input": {
+        "text": "Ah you",
+        "segments": [
+          { "start": 0, "end": 2, "text": "Ah", "no_speech_prob": 0.8, "avg_logprob": -0.9 },
+          { "start": 2, "end": 4, "text": "you", "no_speech_prob": 0.95, "avg_logprob": -0.2 }
+        ]
+      },
+      "expected": {
+        "cues": []
+      }
+    },
+    {
+      "id": "subtitles_become_transcript_no_speech_call",
+      "kind": "runStep",
+      "origin": "fetch_test.dart: 'a video link is downloaded with metadata, then subtitles become the transcript'",
+      "input": {
+        "url": "https://www.tiktok.com/@a/video/1",
+        "subtitles_vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nПривіт усім\n\n00:00:02.000 --> 00:00:04.000\nПривіт усім\nсьогодні про аукціон наосліп\n",
+        "hasKey": true
+      },
+      "expected": {
+        "status_transcribe": "done",
+        "transcript_text": "Привіт усім сьогодні про аукціон наосліп",
+        "transcriber_calls": 0
+      }
+    },
+    {
+      "id": "no_key_skip_then_key_transcribes",
+      "kind": "runStep",
+      "origin": "fetch_test.dart: 'without subtitles speech goes to the transcriber; without a key the step is skipped with a hint'",
+      "input": {
+        "url": "https://youtu.be/abc",
+        "kind": "video",
+        "source": { "durationSec": 30 },
+        "content": "# A video",
+        "steps": [
+          { "hasKey": false },
+          { "hasKey": true }
+        ]
+      },
+      "expected": [
+        {
+          "status_transcribe": "skipped",
+          "error_transcribe": "Add a Groq key in Settings to transcribe"
+        },
+        {
+          "status_transcribe": "done",
+          "transcriber_calls": 1,
+          "transcript_text": "Hello there, today we talk about auctions",
+          "source_language": "en"
+        }
+      ]
+    },
+    {
+      "id": "no_link_skips_fetch_and_transcribe",
+      "kind": "createItem",
+      "origin": "fetch_test.dart: 'items without a link skip fetch and transcribe'",
+      "input": { "text": "just a note" },
+      "expected": {
+        "status_fetch": "skipped",
+        "status_transcribe": "skipped"
+      }
+    }
+  ]
+}
