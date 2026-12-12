@@ -1,0 +1,48 @@
+{
+  "id": "ui-news",
+  "title": "Archive: News tab (sources, feed, digest, reader, save to archive)",
+  "agent": "port-implementer",
+  "goal": "The News tab works as docs/port/specs/ui-news.md describes, adjusted by the 'Новини (ui-news)' entry in docs/port/DECISIONS.md: sources from the vault (add/edit/turn off/remove, presets), refresh through HttpFeedReader with the platform http, merged local cache, period chips 4 h/Day/Week/Month, AI digest card (Digester, entries newest first), reader view (page text via the existing page fetcher), Save to archive with duplicate check; plus CLI commands inbox.news.refresh and inbox.digest.",
+  "scope": {
+    "write": [
+      "apps/archive/src/features/news/**",
+      "apps/archive/src/shared/news.ts",
+      "apps/archive/src/shared/news.test.ts",
+      "apps/archive/src/shared/data.tsx",
+      "apps/archive/src/app/route.ts",
+      "apps/archive/src/app/route.test.ts",
+      "apps/archive/src/app/App.tsx",
+      "apps/archive/src/platform/mock.ts",
+      "apps/archive/src/i18n/uk.ts",
+      "apps/archive/src/i18n/en.ts",
+      "apps/archive/src/index.css",
+      "modules/inbox/src/news.ts",
+      "modules/inbox/src/news.test.ts",
+      "modules/inbox/src/index.ts",
+      "modules/inbox/src/commands.ts",
+      "modules/inbox/src/commands.test.ts",
+      "apps/cli/src/main.ts",
+      "AGENTS.md"
+    ],
+    "read": [
+      "docs/port/specs/ui-news.md",
+      "docs/port/fixtures/ui-news.json",
+      "docs/port/DECISIONS.md (Новини entry wins)",
+      "/home/user/Share-Archive/app/lib/features/news/ (UI reference)",
+      "packages/providers/src/feeds.ts (FeedEntry, HttpFeedReader, feedLimits), packages/providers/src/page.ts (page fetcher)",
+      "packages/vault/src/source.ts + vault.ts (listSources/addSource/updateSource/deleteSource, findByUrl, createItem)",
+      "modules/inbox/src/research/digest.ts",
+      "apps/archive/src/shared/list.tsx, shared/Feed.tsx, shared/research.ts (Llm from secrets, error mapping), features/settings/SettingsScreen.tsx (sheets)"
+    ]
+  },
+  "check": "pnpm biome check apps/archive modules/inbox apps/cli && pnpm --filter @study/inbox typecheck && pnpm --filter @study/cli typecheck && pnpm --filter @study/archive typecheck && (cd modules/inbox && pnpm vitest run) && (cd apps/archive && pnpm vitest run)",
+  "notes": [
+    "Pure news logic (merge with stale window, period filtering, cache trim to 500 entries / 30 days, save-to-archive decision) goes in modules/inbox/src/news.ts so the CLI shares it; tests from the merge fixtures.",
+    "Cache in the app: localStorage key 'archive.news' (JSON); CLI: a file in the user config dir (~/.config/lifeos/news.json) — never inside Inbox/.",
+    "Digest entries must be passed newest first (the Digester caps at 80 in call order).",
+    "Save to archive: findByUrl(canonical) → 'Already in the archive' with a link to #/item/<id>; else createItem with the URL + title, then the normal processing (saved()).",
+    "Mock: seed 3 sources and canned feed entries (fake http) so the tab, digest (fake Llm) and reader are visible without network.",
+    "House style: Section/Row, big day/period headers like the Inbox feed, monochrome tokens; strings in uk+en.",
+    "Finish with: node scripts/task.mjs verify ui-news"
+  ]
+}
