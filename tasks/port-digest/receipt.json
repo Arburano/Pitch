@@ -1,0 +1,33 @@
+{
+  "id": "port-digest",
+  "status": "PASS",
+  "base": "379eb49b978b8d0ee948be79713e5f2495221885",
+  "changed": [
+    "modules/inbox/src/research/digest.test.ts",
+    "modules/inbox/src/research/digest.ts",
+    "modules/inbox/src/research/index.ts"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "pnpm biome check modules/inbox/src/research && pnpm --filter @study/inbox typecheck && cd modules/inbox && pnpm vitest run src/research",
+    "exit": 0,
+    "seconds": 2.8,
+    "tail": [
+      "",
+      "> @study/inbox@0.0.0 typecheck /home/user/Pitch/modules/inbox",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/modules/inbox",
+      "",
+      "",
+      " Test Files  2 passed (2)",
+      "      Tests  43 passed (43)",
+      "   Start at  10:03:06",
+      "   Duration  420ms (import 75%, transform 17%, tests 6%, worker 2%)",
+      "",
+      "Checked 7 files in 22ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-12T10:03:07.356Z"
+}
