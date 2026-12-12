@@ -1,0 +1,35 @@
+{
+  "id": "finance-design",
+  "title": "Finance: first design — static HTML mockups of all main screens (phone + desktop) and a screens doc",
+  "agent": "worker",
+  "goal": "A static, clickable-free design of the LifeOS Finance app the owner can look at in a browser: design/finance/index.html shows every screen in a phone frame (390x844) and the main ones as desktop (1440x900), using the LifeOS tokens with data-app=\"finance\" (green accent) in the same monochrome OLED family as Archive (Onest, black canvas, ranks of grey). docs/finance/SCREENS.md describes each screen in compact / landscape / expanded, in Ukrainian.",
+  "scope": {
+    "write": [
+      "design/finance/index.html",
+      "design/finance/finance.css",
+      "design/finance/screens/*.html",
+      "design/finance/README.md",
+      "docs/finance/SCREENS.md"
+    ],
+    "read": [
+      "docs/ECOSYSTEM.md (section 'Finance — вимоги': the product requirements — follow them)",
+      "packages/ui/src/styles/tokens.css (tokens; the [data-app=\"archive\"] block is the visual family to reuse; [data-app=\"finance\"] gives the green accent; red = expenses/danger across all apps)",
+      "docs/DESIGN_SYSTEM.md (chart rules, Sheet, three layouts, 44px touch), docs/SCREENS.md (how a screen spec is written)",
+      "apps/archive/src/shared/list.tsx and apps/archive/src/features/settings/* (Section/Row look the owner likes — reuse it for lists and settings)",
+      "The owner's reference screenshots (other finance apps — ideas only): /root/.claude/uploads/a8452cbb-62b4-5e68-adb9-bf279e853e93/*.jpg"
+    ]
+  },
+  "check": "node -e \"const fs=require('fs');const h=fs.readFileSync('design/finance/index.html','utf8');if(!/data-app=\\\"finance\\\"/.test(h))throw 'no data-app';const n=(h.match(/class=\\\"[^\\\"]*phone/g)||[]).length;if(n<10)throw 'phones '+n;console.log('ok',n)\" && pnpm biome format design/finance docs/finance >/dev/null 2>&1; test -s docs/finance/SCREENS.md",
+  "notes": [
+    "References are other companies' apps: take the IDEAS (what is shown, how it is grouped), never their look, colors, illustrations, mascots, copy or branding. The result must read as a LifeOS app (Archive's monochrome family), not as any of those apps.",
+    "Screens (phone, Ukrainian UI, currency ₴ with a second currency subline where natural, realistic but invented data): 1) Огляд — total of all accounts in base currency + change this month, savings line chart with two callouts ('+12% з 1 квітня', '≈3 місяці можна прожити на заощадження'), horizontal carousel of accounts (картка, готівка, депозит, брокер, крипта), quick actions (Витрата, Дохід, Переказ, Ще), next 3 regular payments; 2) Операції — month tabs, summary strip (−витрати, +доходи, = різниця), list grouped by day with day totals, category marker, tag chip (e.g. 'Відпустка'), original-currency subline, FAB +; 3) Додати операцію — bottom sheet: amount with +/− toggle, keypad, category grid, account, date, note; 4) Бюджет місяця — left of limit, progress with a 'Сьогодні' marker, per-day allowance, donut by category, category rows with spent/limit bar and count; 5) Структура витрат — donut (categories outside, subcategories inside) with %, month bars selector under it, category list; 6) Динаміка витрат — multi-line per category, period chips 3 міс/6 міс/1 рік/Увесь час, legend with values, 'Зросли' list with sparklines and +%; 7) Підсумок — Зараз/Історія segmented, net worth, витрати vs доходи with counts, cumulative balance chart, stacked bars by category; 8) Підписки — month calendar with charge days marked, list (name, account, amount, 'Сьогодні'/'Завтра'/date, period), reminder note; 9) Історія бюджетів — monthly spending lines per top categories, past periods with % rings (over 100% in red); 10) Заощадження й інвестиції — portfolio total, change, line chart, actions, holdings list with quotes (Yahoo Finance data, show 'дані на <дата>'), deposits and crypto; 11) Налаштування — Archive list style: базова валюта, рахунки, категорії, нагадування, синхронізація, експорт.",
+    "Desktop (1440x900): Огляд, Операції and Аналітика as multi-column layouts with a left nav rail, like the LifeOS shells (expanded: list + detail / dashboard grid).",
+    "Color: UI stays monochrome; green accent = main action, active state, income and the highlighted series; red token = expenses / over-limit. Charts need categories: propose a small categorical palette (6–8 hues readable on black, distinct for colour-blind users, not neon) as --c-cat-1..8 in design/finance/finance.css ONLY, used only for category markers and chart series. Document it in README.md as a proposal for tokens.css (it extends DESIGN_SYSTEM rule 2 for Finance). Category markers: a coloured dot or small circle with a monochrome line icon (inline SVG, no emoji, no clip-art).",
+    "Charts are hand-written inline SVG following DESIGN_SYSTEM chart rules (2px lines, quiet dashed grid, ≤6 x labels, text in text tokens). No chart libraries, no external images. Fonts: Onest from Google Fonts is fine for the mockup; link ../../packages/ui/src/styles/tokens.css relatively and put extra mockup-only styles in finance.css (no raw hex outside finance.css).",
+    "index.html: a dark gallery page — title, short legend of the palette, then phones in a responsive grid with the screen name above each, then the desktop frames. Each screen may live in screens/*.html and be embedded via iframe, or inline — your choice, but index.html alone must show everything when opened from disk.",
+    "docs/finance/SCREENS.md in Ukrainian: per screen — purpose, data shown, actions, compact / compact-landscape / expanded layout, empty/loading/error states.",
+    "Before finishing, screenshot design/finance/index.html with Playwright (file:// URL, full page, deviceScaleFactor 1) into /tmp/claude-0/s/194254705858/scratchpad/finance/ (one full-page shot plus one per phone screen) and look at them yourself; fix overlaps, clipped text, unreadable colors.",
+    "Finish with: node scripts/task.mjs verify finance-design"
+  ],
+  "status": "in_progress"
+}
