@@ -78,6 +78,46 @@ export async function createMockVault(fs: VaultFs): Promise<Vault> {
       "# 5×5: проста силова програма\n\nТри тренування на тиждень, п'ять підходів по п'ять повторень.",
     source: { title: "5×5: проста силова програма" },
   });
+  // Пост німецькою з готовим перекладом (перемикач «Оригінал / Переклад»).
+  const german = await vault.createItem({ text: "https://example.de/beitrag/kaltes-wasser" });
+  await vault.saveFetched(german.item.id, {
+    content:
+      "# Kaltes Wasser am Morgen\n\nEine kalte Dusche am Morgen weckt auf und stärkt die Routine.",
+    source: { title: "Kaltes Wasser am Morgen" },
+  });
+  await vault.updateItem(german.item.id, {
+    ai: {
+      language: "de",
+      title: "Kaltes Wasser am Morgen",
+      summary: "Eine kalte Dusche am Morgen kann Wachheit und Routine stärken.",
+      keyPoints: ["Kurz und kalt duschen", "Jeden Tag zur gleichen Zeit"],
+    },
+  });
+  await vault.writeItemLayer(german.item.id, "translation.json", {
+    schemaVersion: 1,
+    from: "de",
+    to: "uk",
+    title: "Холодна вода зранку",
+    summary: "Холодний душ зранку може підсилити бадьорість і звичку.",
+    keyPoints: ["Приймати душ коротко і холодно", "Щодня в той самий час"],
+    text: "Холодний душ зранку будить і зміцнює режим.",
+    model: "mock",
+    translatedAt: new Date().toISOString(),
+  });
+  // Запис без теми, де AI вагається: пропозиції тем у «Без теми» й на екрані запису.
+  const fitness = await vault.createProject("Fitness");
+  const unsure = await vault.createItem({
+    text: "Ідея: тренування вдома з гумкою, три рази на тиждень.",
+  });
+  await vault.setStep(unsure.item.id, "classify", "needs_review", {
+    changes: {
+      candidates: [
+        { id: fitness.id, p: 0.55 },
+        { id: show.id, p: 0.3 },
+        { id: "__new__", p: 0.1 },
+      ],
+    },
+  });
   now = null; // далі — справжній час
   return vault;
 }

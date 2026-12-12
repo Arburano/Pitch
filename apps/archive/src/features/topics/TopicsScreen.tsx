@@ -215,7 +215,7 @@ function ListScreen({
       {items.length === 0 ? (
         <Empty icon={Stack} title={t("topics.list.empty")} />
       ) : (
-        <Feed entries={items} />
+        <Feed entries={items} suggestions={list === "none"} />
       )}
     </>
   );

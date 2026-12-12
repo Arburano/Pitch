@@ -14,19 +14,23 @@ import { enrichReadiness } from "@study/inbox";
 import { MissingKey } from "@study/providers";
 import { Sheet, Skeleton } from "@study/ui";
 import type { ItemEntry } from "@study/vault";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { back } from "../../app/route";
 import { type MessageKey, useI18n } from "../../i18n";
 import { useArchive } from "../../shared/data";
+import { TopicSuggestions } from "../../shared/Feed";
 import { dateLabel, dayLabel, hostOf, timeLabel } from "../../shared/feed";
 import { kindIcon } from "../../shared/icons";
 import {
   fetchedBody,
   gotNothing,
   missingVideo,
+  parseTranslation,
   previewDuplicatesFetched,
   stepLines,
   stepsSummary,
+  type TranslationLayer,
+  translationByDefault,
 } from "../../shared/itemView";
 import { Row } from "../../shared/list";
 import { NewTopicSheet } from "../../shared/NewTopicSheet";
@@ -86,6 +90,33 @@ function Loaded({ entry }: { entry: ItemEntry }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [newTopic, setNewTopic] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
+  const vault = state.status === "ready" ? state.vault : null;
+  const [layer, setLayer] = useState<TranslationLayer | null>(null);
+  const [mode, setMode] = useState<"original" | "translation" | null>(null);
+  const targetLang = archive.prefs.translateTo;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: перечитати шар, коли змінились запис, мова чи стан кроків
+  useEffect(() => {
+    let live = true;
+    void vault
+      ?.readItemLayer(item.id, "translation.json")
+      .then((json) => live && setLayer(parseTranslation(json, targetLang)))
+      .catch(() => live && setLayer(null));
+    return () => {
+      live = false;
+    };
+  }, [vault, item.id, targetLang, entry]);
+  const language =
+    typeof item.json.ai === "object" && item.json.ai !== null
+      ? String((item.json.ai as Record<string, unknown>).language ?? "")
+      : "";
+  const shown =
+    layer !== null &&
+    (mode ??
+      (translationByDefault(language, archive.prefs.translateKeep)
+        ? "translation"
+        : "original")) === "translation"
+      ? layer
+      : null;
 
   const fail = (key: MessageKey) => (e: unknown) => setNotice(t(key, { message: message(e) }));
   const openPath = (path: string) => void platform?.openPath(path).catch(fail("item.openFailed"));
@@ -160,6 +191,8 @@ function Loaded({ entry }: { entry: ItemEntry }) {
   const factCheck = useItemFactCheck(item.id, priv);
   const summary = stepsSummary(item.status);
   const hasSummary = item.aiSummary !== undefined && item.aiSummary !== "";
+  const shownSummary = shown?.summary || item.aiSummary || "";
+  const shownPoints = shown && shown.keyPoints.length > 0 ? shown.keyPoints : item.keyPoints;
 
   return (
     <>
@@ -199,7 +232,34 @@ function Loaded({ entry }: { entry: ItemEntry }) {
             time: timeLabel(created),
           })}
         </p>
-        {entry.title && <h2 className="t-headline px-page text-on-surface">{entry.title}</h2>}
+        {layer !== null && (
+          <fieldset
+            aria-label={t("translation.switch")}
+            className="mx-page flex self-start rounded-full border border-outline-variant p-1"
+          >
+            {(["original", "translation"] as const).map((m) => {
+              const on = (shown !== null ? "translation" : "original") === m;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setMode(m)}
+                  className={
+                    on
+                      ? "t-label min-h-11 rounded-full bg-surface-high px-4 text-on-surface"
+                      : "t-label min-h-11 rounded-full px-4 text-on-surface-variant transition-state hover:text-on-surface"
+                  }
+                >
+                  {t(m === "original" ? "translation.original" : "translation.translated")}
+                </button>
+              );
+            })}
+          </fieldset>
+        )}
+        {(shown?.title || entry.title) && (
+          <h2 className="t-headline px-page text-on-surface">{shown?.title || entry.title}</h2>
+        )}
         {item.url && (
           <div>
             <Row
@@ -216,12 +276,12 @@ function Loaded({ entry }: { entry: ItemEntry }) {
             {item.userNote}
           </p>
         )}
-        {hasSummary && <p className="t-body px-page text-on-surface">{item.aiSummary}</p>}
-        {item.keyPoints.length > 0 && (
+        {shownSummary !== "" && <p className="t-body px-page text-on-surface">{shownSummary}</p>}
+        {shownPoints.length > 0 && (
           <section className="flex flex-col gap-2 px-page">
             <h2 className="t-title text-on-surface">{t("item.keyPoints")}</h2>
             <ul className="t-body flex list-disc flex-col gap-1 pl-5 text-on-surface-variant">
-              {item.keyPoints.map((k) => (
+              {shownPoints.map((k) => (
                 <li key={k}>{k}</li>
               ))}
             </ul>
@@ -245,8 +305,12 @@ function Loaded({ entry }: { entry: ItemEntry }) {
         <ItemCover entry={entry} onOpen={openPath} />
         <ItemImages entry={entry} />
         <ItemFiles entry={entry} onOpen={openPath} />
-        {showBody && <FoldedText title="" text={body} lines={bodyFromFetched ? 14 : 8} />}
-        {fetched !== "" && (
+        {shown?.text ? (
+          <FoldedText title="" text={shown.text} lines={14} />
+        ) : (
+          showBody && <FoldedText title="" text={body} lines={bodyFromFetched ? 14 : 8} />
+        )}
+        {!shown?.text && fetched !== "" && (
           <FoldedText
             title={isVideoKind ? t("item.videoDescription") : t("item.downloadedText")}
             text={fetched}
@@ -292,6 +356,7 @@ function Loaded({ entry }: { entry: ItemEntry }) {
             <Plus size={16} aria-hidden />
             {t("topics.new")}
           </button>
+          <TopicSuggestions entry={entry} />
           {priv && <p className="t-meta text-on-surface-muted">{t("item.private")}</p>}
         </section>
         <FactCheckSection fc={factCheck} onOpen={openUrl} />

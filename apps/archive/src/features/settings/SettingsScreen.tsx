@@ -6,6 +6,7 @@ import {
   Cpu,
   FolderSimple,
   Key,
+  Prohibit,
   Sparkle,
   TelegramLogo,
   Translate,
@@ -16,7 +17,13 @@ import { type Locale, type MessageKey, useI18n } from "../../i18n";
 import type { ArchivePlatform, SecretKey } from "../../platform";
 import { type Activity, useArchive } from "../../shared/data";
 import { Row, Section, SwitchRow } from "../../shared/list";
-import { geminiUsage, isScriptUrl } from "../../shared/processing";
+import {
+  geminiUsage,
+  isScriptUrl,
+  keepOptions,
+  languageName,
+  toggleKeep,
+} from "../../shared/processing";
 import { ScreenTitle } from "../../shared/ui";
 
 const LOCALES: { id: Locale; label: string }[] = [
@@ -96,6 +103,7 @@ export function SettingsScreen() {
             />
           ))}
         </Section>
+        <TranslationSettings />
         <Processing hasGemini={Boolean(secrets["gemini.key"])} />
         <Telegram
           configured={Boolean(secrets["telegram.url"] && secrets["telegram.key"])}
@@ -184,6 +192,97 @@ function Language() {
           selected={locale}
           onSelect={setLocale}
           onClose={() => setOpen(false)}
+        />
+      )}
+    </Section>
+  );
+}
+
+/** Мультивибір: рядки з галочкою, аркуш лишається відкритим. */
+function MultiSheet({
+  title,
+  options,
+  selected,
+  onToggle,
+  onClose,
+}: {
+  title: string;
+  options: { id: string; label: string }[];
+  selected: string[];
+  onToggle(id: string): void;
+  onClose(): void;
+}) {
+  const { t } = useI18n();
+  return (
+    <Sheet open onOpenChange={(o) => !o && onClose()} title={title} closeLabel={t("common.close")}>
+      <div className="-mx-page flex max-h-[60vh] flex-col overflow-y-auto">
+        {options.map((o) => {
+          const on = selected.includes(o.id);
+          return (
+            <button
+              key={o.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onToggle(o.id)}
+              className="flex min-h-11 items-center gap-4 px-page py-3 text-left transition-state hover:bg-surface"
+            >
+              <span className="t-title flex-1 text-on-surface">{o.label}</span>
+              {on && <Check size={24} weight="light" aria-hidden />}
+            </button>
+          );
+        })}
+      </div>
+    </Sheet>
+  );
+}
+
+function TranslationSettings() {
+  const { t, locale } = useI18n();
+  const { prefs, setPrefs } = useArchive();
+  const [picking, setPicking] = useState<"keep" | "to" | null>(null);
+  const options = keepOptions(prefs.translateKeep).map((id) => ({
+    id,
+    label: languageName(id, locale),
+  }));
+  const value =
+    prefs.translateKeep.length === 0
+      ? t("settings.translate.none")
+      : keepOptions(prefs.translateKeep)
+          .filter((c) => prefs.translateKeep.includes(c))
+          .map((c) => languageName(c, locale))
+          .join(", ");
+  return (
+    <Section title={t("settings.translate")} description={t("settings.translate.note")}>
+      <Row
+        icon={Prohibit}
+        title={t("settings.translate.keep")}
+        subtitle={value}
+        onClick={() => setPicking("keep")}
+      />
+      <Row
+        icon={Translate}
+        title={t("settings.translate.to")}
+        value={LOCALES.find((l) => l.id === prefs.translateTo)?.label}
+        onClick={() => setPicking("to")}
+      />
+      {picking === "keep" && (
+        <MultiSheet
+          title={t("settings.translate.keep")}
+          options={options}
+          selected={prefs.translateKeep}
+          onToggle={(id) =>
+            setPrefs({ ...prefs, translateKeep: toggleKeep(prefs.translateKeep, id) })
+          }
+          onClose={() => setPicking(null)}
+        />
+      )}
+      {picking === "to" && (
+        <OptionSheet
+          title={t("settings.translate.to")}
+          options={LOCALES}
+          selected={prefs.translateTo}
+          onSelect={(translateTo) => setPrefs({ ...prefs, translateTo })}
+          onClose={() => setPicking(null)}
         />
       )}
     </Section>

@@ -11,6 +11,8 @@ import {
 } from "react";
 import { type ArchivePlatform, openVault } from "../platform";
 import {
+  acceptTopicSuggestion,
+  dismissTopicSuggestions,
   type Prefs,
   type ProcessSummary,
   processAll,
@@ -58,6 +60,10 @@ interface ArchiveData {
   setPinned(id: string, pinned: boolean): Promise<void>;
   /** Замінити теми запису. */
   setTopics(id: string, projectIds: string[]): Promise<void>;
+  /** Прийняти пропозицію AI: тема стає вибором користувача, `classify` → `done`. */
+  acceptSuggestion(id: string, topicId: string): Promise<void>;
+  /** Відхилити пропозиції AI: `candidates` очищено, `classify` → `skipped`. */
+  dismissSuggestions(id: string): Promise<void>;
   /** Перенести запис у кошик. */
   deleteItem(id: string): Promise<void>;
   /** Повторити крок: стан → `pending`, лічильник спроб скинуто, обробка запускається. */
@@ -189,6 +195,16 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     setTopics: async (id, projectIds) => {
       if (!ready) return;
       await ready.vault.setProjects(id, projectIds);
+      await reload();
+    },
+    acceptSuggestion: async (id, topicId) => {
+      if (!ready) return;
+      await acceptTopicSuggestion(ready.vault, id, topicId);
+      await reload();
+    },
+    dismissSuggestions: async (id) => {
+      if (!ready) return;
+      await dismissTopicSuggestions(ready.vault, id);
       await reload();
     },
     deleteItem: async (id) => {

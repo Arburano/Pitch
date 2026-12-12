@@ -210,3 +210,88 @@ function readinessKey(r: EnrichReadiness | undefined): MessageKey | null {
       return null;
   }
 }
+
+/** Шар `translation.json` (лише потрібні поля). */
+export interface TranslationLayer {
+  from: string;
+  to: string;
+  title: string;
+  summary: string;
+  keyPoints: string[];
+  text: string;
+}
+
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/** Шар перекладу для поточної цільової мови; інакше (немає шару, інша мова) — `null`. */
+export function parseTranslation(json: unknown, target: string): TranslationLayer | null {
+  if (typeof json !== "object" || json === null) return null;
+  const o = json as Record<string, unknown>;
+  if (o.to !== target) return null;
+  return {
+    from: text(o.from),
+    to: target,
+    title: text(o.title),
+    summary: text(o.summary),
+    keyPoints: Array.isArray(o.keyPoints) ? o.keyPoints.filter((p) => typeof p === "string") : [],
+    text: text(o.text),
+  };
+}
+
+/** Переклад показується одразу, якщо мова запису відома й не входить у «Мови без перекладу». */
+export function translationByDefault(language: string, keep: readonly string[]): boolean {
+  const l = language.trim().toLowerCase();
+  return l !== "" && !keep.some((k) => k.toLowerCase() === l);
+}
+
+/** Тема-пропозиція AI для чипа. */
+export interface TopicSuggestion {
+  id: string;
+  name: string;
+}
+
+export const SUGGESTIONS_MAX = 3;
+
+/**
+ * Пропозиції для запису з `classify = needs_review`: до 3 відомих відкритих тем за спаданням
+ * імовірності; `__new__`, невідомі, архівні й уже поставлені теми не показуються.
+ */
+export function topicSuggestions(
+  item: {
+    status: { classify?: string | undefined };
+    json: Record<string, unknown>;
+    projectIds: readonly string[];
+  },
+  projects: readonly { id: string; name: string; archived?: boolean }[],
+): TopicSuggestion[] {
+  if (item.status.classify !== "needs_review") return [];
+  const raw = Array.isArray(item.json.candidates) ? item.json.candidates : [];
+  const ranked = raw
+    .filter(
+      (c): c is { id: string; p: number } =>
+        typeof c === "object" && c !== null && typeof (c as { id?: unknown }).id === "string",
+    )
+    .map((c) => ({ id: c.id, p: typeof c.p === "number" ? c.p : 0 }))
+    .sort((a, b) => b.p - a.p);
+  const out: TopicSuggestion[] = [];
+  for (const c of ranked) {
+    const p = projects.find((x) => x.id === c.id);
+    if (!p || p.archived || item.projectIds.includes(c.id)) continue;
+    if (out.some((o) => o.id === c.id)) continue;
+    out.push({ id: p.id, name: p.name });
+    if (out.length === SUGGESTIONS_MAX) break;
+  }
+  return out;
+}
+
+/** Нові `projects` після прийняття пропозиції: вибрана тема головна, чужі `by:user` лишаються. */
+export function acceptedProjects(current: unknown, topicId: string): Record<string, unknown>[] {
+  const kept = (Array.isArray(current) ? current : []).filter(
+    (p): p is Record<string, unknown> =>
+      typeof p === "object" && p !== null && (p as { by?: unknown }).by === "user",
+  );
+  return [
+    { id: topicId, primary: true, by: "user" },
+    ...kept.filter((p) => p.id !== topicId).map((p) => ({ ...p, primary: false })),
+  ];
+}

@@ -1,0 +1,52 @@
+{
+  "id": "ui-translate-topics",
+  "status": "PASS",
+  "base": "09e2291d47f4c37eab8e80c6bd655fcf88a48702",
+  "changed": [
+    "apps/archive/src/features/settings/SettingsScreen.tsx",
+    "apps/archive/src/i18n/en.ts",
+    "apps/archive/src/i18n/uk.ts",
+    "apps/archive/src/shared/Feed.tsx",
+    "apps/archive/src/shared/data.tsx",
+    "apps/archive/src/shared/processing.test.ts",
+    "apps/archive/src/shared/processing.ts",
+    "modules/inbox/src/pipeline/classify.test.ts",
+    "modules/inbox/src/pipeline/classify.ts"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "pnpm biome check apps/archive modules/inbox/src/pipeline && pnpm --filter @study/inbox typecheck && (cd modules/inbox && pnpm vitest run src/pipeline/classify) && pnpm --filter @study/archive typecheck && cd apps/archive && pnpm vitest run",
+    "exit": 0,
+    "seconds": 6.5,
+    "tail": [
+      "",
+      "> @study/inbox@0.0.0 typecheck /home/user/Pitch/modules/inbox",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/modules/inbox",
+      "",
+      "",
+      " Test Files  1 passed (1)",
+      "      Tests  23 passed (23)",
+      "   Start at  09:59:05",
+      "   Duration  415ms (import 53%, transform 36%, tests 10%, worker 1%)",
+      "",
+      "",
+      "> @study/archive@0.1.0 typecheck /home/user/Pitch/apps/archive",
+      "> tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/apps/archive",
+      "",
+      "",
+      " Test Files  7 passed (7)",
+      "      Tests  76 passed (76)",
+      "   Start at  09:59:07",
+      "   Duration  2.16s (import 84%, transform 10%, tests 5%, worker 1%)",
+      "",
+      "Checked 62 files in 75ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-12T09:59:10.101Z"
+}

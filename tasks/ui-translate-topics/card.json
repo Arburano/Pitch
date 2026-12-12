@@ -19,7 +19,9 @@
       "apps/archive/src/platform/mock.ts",
       "apps/archive/src/i18n/uk.ts",
       "apps/archive/src/i18n/en.ts",
-      "apps/archive/src/index.css"
+      "apps/archive/src/index.css",
+      "modules/inbox/src/pipeline/classify.ts",
+      "modules/inbox/src/pipeline/classify.test.ts"
     ],
     "read": [
       "docs/port/DECISIONS.md (translate and auto-topics entries)",
@@ -29,7 +31,7 @@
       "packages/vault/src/vault.ts (readItemLayer, setProjects or updateItem for projects with by:user)"
     ]
   },
-  "check": "pnpm biome check apps/archive && pnpm --filter @study/archive typecheck && cd apps/archive && pnpm vitest run",
+  "check": "pnpm biome check apps/archive modules/inbox/src/pipeline && pnpm --filter @study/inbox typecheck && (cd modules/inbox && pnpm vitest run src/pipeline/classify) && pnpm --filter @study/archive typecheck && cd apps/archive && pnpm vitest run",
   "notes": [
     "Settings rows: 'Do not translate' → sheet with checkable language rows (names in the UI language), value shows e.g. 'Українська, English, Русский'; 'Translate into' → sheet Українська / English. Changing them takes effect at the next processing run; add a one-line explanation under the section title.",
     "Item: the switch appears only if the layer exists and its `to` equals the current target; default shows the translation when the item language is not in keep. Never modify the original.",

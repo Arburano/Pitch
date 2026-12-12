@@ -18,6 +18,8 @@ export const CLASSIFY_THRESHOLDS = {
 export const CLASSIFY_TEXT_CHARS = 2000;
 
 export const USER_TOPIC_SKIP = "Topic set by user";
+/** Користувач відхилив пропозиції тем: крок не запускається, поки не натиснуто «Повторити». */
+export const CLASSIFY_DISMISSED = "Suggestions dismissed by user";
 
 export interface ClassifyOption {
   id: string;
@@ -236,6 +238,12 @@ export class ClassifyRunner implements StepRunner {
   plan(entry: ItemEntry): StepPlan {
     if (projectRefs(entry).some((p) => p.by === "user")) {
       return { kind: "skip", reason: USER_TOPIC_SKIP };
+    }
+    if (
+      entry.item.status.classify === "skipped" &&
+      entry.item.errors.classify === CLASSIFY_DISMISSED
+    ) {
+      return { kind: "skip", reason: CLASSIFY_DISMISSED };
     }
     const enrich = (entry.item.status as Record<string, string | undefined>).enrich ?? "pending";
     if (enrich !== "done" && enrich !== "skipped") return { kind: "wait" };

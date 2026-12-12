@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import fixtures from "../../../../docs/port/fixtures/ui-item.json";
 import { en } from "../i18n/en";
 import {
+  acceptedProjects,
   fetchedBody,
   formatDuration,
   formatSpeed,
@@ -9,10 +10,13 @@ import {
   isLongText,
   markdownMaxBlocks,
   missingVideo,
+  parseTranslation,
   previewDuplicatesFetched,
   type StepInput,
   stepLines,
   stepsSummary,
+  topicSuggestions,
+  translationByDefault,
   type VideoProbe,
 } from "./itemView";
 
@@ -92,5 +96,69 @@ describe("gotNothing / preview duplicate", () => {
     expect(previewDuplicatesFetched("Інший текст", fetched)).toBe(false);
     expect(previewDuplicatesFetched("", fetched)).toBe(false);
     expect(previewDuplicatesFetched("Перший абзац.", "Перший абзац.\n\nДругий.")).toBe(true);
+  });
+});
+
+describe("translation and topic suggestions", () => {
+  const layer = { to: "uk", from: "de", title: "T", summary: "S", keyPoints: ["a", 1], text: "x" };
+
+  it("uses the layer only for the current target language", () => {
+    expect(parseTranslation(layer, "uk")?.keyPoints).toEqual(["a"]);
+    expect(parseTranslation(layer, "en")).toBeNull();
+    expect(parseTranslation(null, "uk")).toBeNull();
+  });
+
+  it("shows the translation by default only for languages not kept", () => {
+    expect(translationByDefault("de", ["uk", "en", "ru"])).toBe(true);
+    expect(translationByDefault("EN", ["uk", "en"])).toBe(false);
+    expect(translationByDefault("", ["uk"])).toBe(false);
+  });
+
+  const projects = [
+    { id: "a", name: "A" },
+    { id: "b", name: "B" },
+    { id: "c", name: "C", archived: true },
+    { id: "d", name: "D" },
+    { id: "e", name: "E" },
+  ];
+  const item = (classify: string, ids: string[] = []) => ({
+    status: { classify },
+    projectIds: ids,
+    json: {
+      candidates: [
+        { id: "b", p: 0.3 },
+        { id: "__new__", p: 0.25 },
+        { id: "a", p: 0.4 },
+        { id: "c", p: 0.2 },
+        { id: "d", p: 0.1 },
+        { id: "e", p: 0.05 },
+      ],
+    },
+  });
+
+  it("suggests at most 3 known open topics by probability", () => {
+    expect(topicSuggestions(item("needs_review"), projects).map((s) => s.id)).toEqual([
+      "a",
+      "b",
+      "d",
+    ]);
+    expect(topicSuggestions(item("done"), projects)).toEqual([]);
+    expect(topicSuggestions(item("needs_review", ["a"]), projects).map((s) => s.id)).toEqual([
+      "b",
+      "d",
+      "e",
+    ]);
+  });
+
+  it("accepting keeps other user topics and drops AI ones", () => {
+    const current = [
+      { id: "x", primary: true, by: "user" },
+      { id: "y", primary: false, by: "ai", confidence: 0.5 },
+    ];
+    expect(acceptedProjects(current, "a")).toEqual([
+      { id: "a", primary: true, by: "user" },
+      { id: "x", primary: false, by: "user" },
+    ]);
+    expect(acceptedProjects(undefined, "a")).toEqual([{ id: "a", primary: true, by: "user" }]);
   });
 });

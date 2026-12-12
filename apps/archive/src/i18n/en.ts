@@ -143,7 +143,8 @@ export const en: Record<keyof typeof uk, string> = {
   "settings.keys.note":
     "Keys are stored only on this device, in the app's private folder — never in the archive or sync.",
   "settings.keys.gemini": "titles, summaries and tags",
-  "settings.keys.groq": "speech recognition in videos (comes with the transcription port)",
+  "settings.keys.groq":
+    "speech recognition in audio and video, e.g. voice messages from the Telegram bot",
   "settings.keys.keenable": "search for research and fact checks; limited without a key",
   "settings.keys.usedFor": "Used for: {purpose}",
   "settings.key.set": "Added",
@@ -223,4 +224,15 @@ export const en: Record<keyof typeof uk, string> = {
   "item.ai.nothing": "Nothing to summarize yet",
   "item.ai.noSpeech":
     "No speech and hardly any text: not summarized. Tap Summarize to do it anyway",
+  "settings.translate": "Translation",
+  "settings.translate.note": "Changes apply the next time items are processed.",
+  "settings.translate.keep": "Do not translate",
+  "settings.translate.none": "Translate everything",
+  "settings.translate.to": "Translate into",
+  "translation.switch": "Item language",
+  "translation.original": "Original",
+  "translation.translated": "Translation",
+  "suggest.title": "Suggested topics",
+  "suggest.accept": "Add to topic “{name}”",
+  "suggest.dismiss": "None of these",
 };

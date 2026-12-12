@@ -1,16 +1,22 @@
+import { ClassifyRunner, StepQueue } from "@study/inbox";
 import { type HttpClient, NetworkError, response } from "@study/providers";
 import { MemoryFs, Vault } from "@study/vault";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArchivePlatform } from "../platform";
 import {
+  acceptTopicSuggestion,
   DEFAULT_PREFS,
+  dismissTopicSuggestions,
   inPrivateTopic,
   isScriptUrl,
+  keepOptions,
   LocalCounterStore,
+  languageName,
   processAll,
   readPrefs,
   resetRetries,
   summarizeProcess,
+  toggleKeep,
   writePrefs,
 } from "./processing";
 
@@ -221,5 +227,62 @@ describe("processAll", () => {
     expect(e?.item.status.transcribe).toBe("skipped");
     expect(e?.item.status.enrich).toBe("done");
     expect(gemCalls).toBeGreaterThan(0);
+  });
+});
+
+describe("translation language options", () => {
+  it("keeps the order of known languages and appends saved extras", () => {
+    expect(keepOptions(["uk", "xx"]).slice(0, 3)).toEqual(["uk", "en", "ru"]);
+    expect(keepOptions(["xx"])).toContain("xx");
+    expect(toggleKeep(["en", "uk"], "ru")).toEqual(["uk", "en", "ru"]);
+    expect(toggleKeep(["uk", "en"], "uk")).toEqual(["en"]);
+  });
+
+  it("names languages in the UI language", () => {
+    expect(languageName("de", "en")).toBe("German");
+    expect(languageName("zz-invalid-code-", "en")).toBe("zz-invalid-code-");
+  });
+});
+
+describe("topic suggestions end to end", () => {
+  const setup = async () => {
+    const vault = new Vault(new MemoryFs(), "/Inbox", { deviceKind: "pc" });
+    const topic = await vault.createProject("Fitness");
+    const other = await vault.createProject("Show");
+    const item = (await vault.createItem({ text: "vague idea" })).item;
+    await vault.setStep(item.id, "enrich", "done");
+    const classifier = {
+      calls: 0,
+      classify: async function (this: { calls: number }) {
+        this.calls++;
+        return { choice: { [topic.id]: 0.5, [other.id]: 0.3, __new__: 0.1 }, model: "f" };
+      },
+    };
+    const run = () => new StepQueue({ vault, runner: new ClassifyRunner(vault, classifier) }).run();
+    await run();
+    return { vault, topic, item, classifier, run };
+  };
+
+  it("dismiss clears candidates and later runs do not bring them back", async () => {
+    const { vault, item, classifier, run } = await setup();
+    expect((await vault.readItem(item.id))?.status.classify).toBe("needs_review");
+    await dismissTopicSuggestions(vault, item.id);
+    await run();
+    await run();
+    const saved = await vault.readItem(item.id);
+    expect(classifier.calls).toBe(1);
+    expect(saved?.status.classify).toBe("skipped");
+    expect(saved?.json.candidates).toEqual([]);
+  });
+
+  it("accept writes a user topic and marks classify done", async () => {
+    const { vault, topic, item, classifier, run } = await setup();
+    await acceptTopicSuggestion(vault, item.id, topic.id);
+    await run();
+    const saved = await vault.readItem(item.id);
+    expect(saved?.status.classify).toBe("done");
+    expect(saved?.json.projects).toEqual([{ id: topic.id, primary: true, by: "user" }]);
+    expect(saved?.json.candidates).toEqual([]);
+    expect(classifier.calls).toBe(1);
   });
 });

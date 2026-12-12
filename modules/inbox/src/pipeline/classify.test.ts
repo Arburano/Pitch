@@ -3,6 +3,7 @@ import { type Llm, QuotaExceeded } from "@study/providers";
 import { MemoryFs, Vault } from "@study/vault";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  CLASSIFY_DISMISSED,
   type Classifier,
   type ClassifyRequest,
   type ClassifyResult,
@@ -153,6 +154,26 @@ describe("ClassifyRunner", () => {
     const saved = await vault.readItem(item.id);
     expect(saved?.status.classify).toBe("skipped");
     expect(saved?.json.projects).toEqual([{ id: b.id, primary: true, by: "user" }]);
+  });
+
+  it("never re-runs classify for dismissed suggestions, but does after a retry", async () => {
+    const a = await vault.createProject("A");
+    const item = await enriched("vague");
+    const c = new FakeClassifier(() => ({ choice: { [a.id]: 0.5, __new__: 0.1 }, model: "f" }));
+    await queue(c).run();
+    await vault.setStep(item.id, "classify", "skipped", {
+      error: CLASSIFY_DISMISSED,
+      changes: { candidates: [] },
+    });
+    await queue(c).run();
+    await queue(c).run();
+    expect(c.calls).toHaveLength(1);
+    const saved = await vault.readItem(item.id);
+    expect(saved?.status.classify).toBe("skipped");
+    expect(saved?.json.candidates).toEqual([]);
+    await vault.setStep(item.id, "classify", "pending");
+    await queue(c).run();
+    expect(c.calls).toHaveLength(2);
   });
 
   it("marks waiting_quota on quota errors", async () => {

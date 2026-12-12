@@ -142,7 +142,8 @@ export const uk = {
   "settings.keys.note":
     "Ключі зберігаються лише на цьому пристрої, у приватній теці додатка — не в архіві й не в синхронізації.",
   "settings.keys.gemini": "назви, описи й теги записів",
-  "settings.keys.groq": "розпізнавання мовлення у відео (з'явиться з перенесенням транскрипції)",
+  "settings.keys.groq":
+    "розпізнавання мовлення в аудіо й відео, наприклад голосових з Telegram-бота",
   "settings.keys.keenable": "пошук для дошуку й факт-чеку; без ключа — з обмеженням",
   "settings.keys.usedFor": "Використовується для: {purpose}",
   "settings.key.set": "Додано",
@@ -223,4 +224,15 @@ export const uk = {
   "item.ai.nothing": "Поки нічого підсумовувати",
   "item.ai.noSpeech":
     "Немає мовлення і майже немає тексту: не підсумовано. Натисніть «Підсумувати», щоб усе одно зробити це",
+  "settings.translate": "Переклад",
+  "settings.translate.note": "Зміни діють з наступної обробки записів.",
+  "settings.translate.keep": "Не перекладати",
+  "settings.translate.none": "Перекладати все",
+  "settings.translate.to": "Перекладати на",
+  "translation.switch": "Мова запису",
+  "translation.original": "Оригінал",
+  "translation.translated": "Переклад",
+  "suggest.title": "Можливі теми",
+  "suggest.accept": "Додати до теми «{name}»",
+  "suggest.dismiss": "Не підходить",
 };

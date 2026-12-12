@@ -1,5 +1,6 @@
 import { type CounterStore, RateLimiter } from "@study/core";
 import {
+  CLASSIFY_DISMISSED,
   ClassifyRunner,
   DEFAULT_TRANSLATE_PREFS,
   EnrichRunner,
@@ -31,6 +32,7 @@ import {
 } from "@study/providers";
 import type { Project, Vault } from "@study/vault";
 import type { ArchivePlatform } from "../platform";
+import { acceptedProjects } from "./itemView";
 
 /** Налаштування без секретів — у localStorage цього пристрою (не в `Inbox/`). */
 export interface Prefs {
@@ -277,4 +279,63 @@ export async function summarizeItem(
   if (inPrivateTopic(entry.item.projectIds, await vault.listProjects())) throw new PrivateItem();
   const ai = await runEnrich(makeLlm(p, prefs), entry);
   await vault.setStep(id, "enrich", "done", { changes: { ai } });
+}
+
+/** Мови для «Мови без перекладу»: типові `uk`, `en`, `ru` і поширені інші. */
+export const KEEP_LANGUAGES = [
+  "uk",
+  "en",
+  "ru",
+  "de",
+  "fr",
+  "es",
+  "it",
+  "pl",
+  "pt",
+  "cs",
+  "tr",
+  "ja",
+  "zh",
+  "ko",
+  "ar",
+] as const;
+
+/** Назва мови (ISO 639-1) мовою інтерфейсу з великої літери; невідомий код повертається як є. */
+export function languageName(code: string, locale: string): string {
+  let name: string | undefined;
+  try {
+    name = new Intl.DisplayNames([locale], { type: "language" }).of(code);
+  } catch {
+    name = undefined;
+  }
+  if (!name) return code;
+  return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
+}
+
+/** Усі варіанти для вибору: стандартні мови й ті, що вже збережені в налаштуваннях. */
+export function keepOptions(keep: readonly string[]): string[] {
+  return [...new Set<string>([...KEEP_LANGUAGES, ...keep])];
+}
+
+/** Додає або прибирає мову зі списку; порядок — як у `keepOptions`. */
+export function toggleKeep(keep: readonly string[], code: string): string[] {
+  const next = keep.includes(code) ? keep.filter((k) => k !== code) : [...keep, code];
+  return keepOptions(next).filter((c) => next.includes(c));
+}
+
+/** Прийняти пропозицію AI: тема від користувача, `classify` → `done`, пропозиції очищено. */
+export async function acceptTopicSuggestion(vault: Vault, id: string, topicId: string) {
+  const item = await vault.readItem(id);
+  if (!item) return;
+  await vault.setStep(id, "classify", "done", {
+    changes: { projects: acceptedProjects(item.json.projects, topicId), candidates: [] },
+  });
+}
+
+/** Відхилити пропозиції: `candidates` очищено, `classify` → `skipped` з причиною, яку черга поважає. */
+export async function dismissTopicSuggestions(vault: Vault, id: string) {
+  await vault.setStep(id, "classify", "skipped", {
+    error: CLASSIFY_DISMISSED,
+    changes: { candidates: [] },
+  });
 }
