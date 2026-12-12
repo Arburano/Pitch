@@ -1,0 +1,38 @@
+{
+  "id": "agent-infra",
+  "title": "Task board, statuses and reports for an external executor agent",
+  "agent": "worker",
+  "goal": "Any coding agent (Codex, Gemini CLI, Cursor, another Claude) can take a task card, do it inside its scope, run the check and leave a human-readable report, while the orchestrator only writes cards and reads reports: cards have a status lifecycle, scripts/task.mjs has claim/report/board commands, every task folder holds report.md next to card.json/receipt.json/review.md, and tasks/BOARD.md lists all tasks with status and links.",
+  "scope": {
+    "write": [
+      "scripts/task.mjs",
+      "scripts/task.test.mjs",
+      "tasks/README.md",
+      "tasks/BOARD.md",
+      "tasks/_templates/**",
+      "docs/AGENT_WORKFLOW.md",
+      ".claude/skills/delegate/SKILL.md",
+      ".claude/skills/port/SKILL.md",
+      "package.json"
+    ],
+    "read": [
+      "scripts/task.mjs (current commands new/open/verify/close/active/allowed, receipt.json)",
+      ".claude/skills/delegate/SKILL.md, .claude/skills/port/SKILL.md, .claude/agents/*.md (current Claude-only flow)",
+      ".claude/hooks/scope-guard.mjs (Claude-only enforcement; other agents are checked by verify via git diff)",
+      "tasks/*/card.json, receipt.json, review.md (existing tasks to back-fill the board)",
+      "AGENTS.md (do not edit it — the orchestrator adds the pointer section)"
+    ]
+  },
+  "check": "node --test scripts/task.test.mjs && node scripts/task.mjs board --check && pnpm biome check scripts tasks/_templates",
+  "notes": [
+    "Status lifecycle in card.json `status`: draft → ready → in_progress → review → done | rejected (plus `blocked` with a reason). Existing cards without status: derive (closed with receipt PASS + review PASS → done) when building the board; back-fill the field in their card.json.",
+    "New commands: `claim <id> --agent <name>` (status ready → in_progress, records agent + time, runs open), `report <id>` (requires tasks/<id>/report.md filled from the template, runs verify, sets status review), `accept <id>` / `reject <id> --reason` (orchestrator: done or back to in_progress, runs close on accept), `board` (regenerates tasks/BOARD.md: table id | title | status | agent | updated | links to card/report/review/receipt; `--check` exits non-zero if BOARD.md is stale), `next` (prints the first ready task whose scope does not overlap active ones).",
+    "tasks/_templates/report.md (Ukrainian headings, filled by the executor): Що зроблено (3–10 пунктів), Відхилення від картки, Що не зроблено / ризики, Як перевірити вручну, Питання до оркестратора. tasks/_templates/review.md for the reviewer: Вердикт PASS/FAIL, Проблеми (файл:рядок), Що перевірено.",
+    "tasks/README.md: short rules for executors — read AGENTS.md + the card only; write only inside scope.write (verify fails otherwise); never commit, never push, never edit other cards; finish with `node scripts/task.mjs report <id>`; if blocked, set status blocked with the reason via `node scripts/task.mjs block <id> --reason`.",
+    "docs/AGENT_WORKFLOW.md (Ukrainian): roles (orchestrator: writes cards, reviews, commits; executor: implements; reviewer: optional second agent), the lifecycle diagram, how to run with Codex/Gemini CLI/another Claude session (prompt to paste: 'Take task <id>: read AGENTS.md and tasks/README.md, then tasks/<id>/card.json'), how commits happen (orchestrator after accept), and that .claude/agents + scope-guard hook are Claude Code extras, not required.",
+    "Update delegate and port SKILL.md to use claim/report/accept/reject and report.md.",
+    "Add `\"task\": \"node scripts/task.mjs\"` to root package.json scripts.",
+    "Tests in scripts/task.test.mjs with node:test against a temp git repo (status transitions, board generation, report requires report.md, next skips overlapping scope).",
+    "Finish with: node scripts/task.mjs verify agent-infra"
+  ]
+}
