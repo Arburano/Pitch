@@ -1,0 +1,57 @@
+{
+  "id": "port-transcribe",
+  "status": "FAIL",
+  "base": "e450749d801b79662cf5157bc12768b95b5dcee6",
+  "changed": [
+    "apps/archive/src/features/item/ItemScreen.tsx",
+    "apps/archive/src/features/topics/TopicsScreen.tsx",
+    "apps/archive/src/i18n/en.ts",
+    "apps/archive/src/i18n/uk.ts",
+    "apps/archive/src/shared/data.tsx",
+    "apps/archive/src/shared/itemView.test.ts",
+    "apps/archive/src/shared/itemView.ts",
+    "docs/port/DECISIONS.md",
+    "docs/port/fixtures/auto-topics.json",
+    "modules/inbox/src/pipeline/fetch.test.ts",
+    "modules/inbox/src/pipeline/fetch.ts",
+    "modules/inbox/src/pipeline/transcribe.test.ts",
+    "modules/inbox/src/pipeline/transcribe.ts",
+    "packages/providers/src/zz_probe.test.ts"
+  ],
+  "outOfScope": [
+    "apps/archive/src/features/item/ItemScreen.tsx",
+    "apps/archive/src/features/topics/TopicsScreen.tsx",
+    "apps/archive/src/i18n/en.ts",
+    "apps/archive/src/i18n/uk.ts",
+    "apps/archive/src/shared/data.tsx",
+    "apps/archive/src/shared/itemView.test.ts",
+    "apps/archive/src/shared/itemView.ts",
+    "docs/port/DECISIONS.md",
+    "docs/port/fixtures/auto-topics.json",
+    "modules/inbox/src/pipeline/fetch.test.ts",
+    "modules/inbox/src/pipeline/fetch.ts",
+    "packages/providers/src/zz_probe.test.ts"
+  ],
+  "check": {
+    "command": "pnpm biome check modules/inbox/src/pipeline && pnpm --filter @study/inbox typecheck && cd modules/inbox && pnpm vitest run src/pipeline",
+    "exit": 0,
+    "seconds": 3.4,
+    "tail": [
+      "",
+      "> @study/inbox@0.0.0 typecheck /home/user/Pitch/modules/inbox",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/modules/inbox",
+      "",
+      "",
+      " Test Files  5 passed (5)",
+      "      Tests  60 passed (60)",
+      "   Start at  09:41:23",
+      "   Duration  945ms (import 58%, transform 25%, tests 15%, worker 2%)",
+      "",
+      "Checked 12 files in 30ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-12T09:41:24.257Z"
+}
