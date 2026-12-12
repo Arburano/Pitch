@@ -1,0 +1,208 @@
+{
+  "feature": "ui-news",
+  "legacy": [
+    "app/test/news_test.dart",
+    "app/test/fixtures/feeds/*",
+    "app/lib/features/news/news_state.dart",
+    "app/lib/pipeline/digest.dart",
+    "app/lib/pipeline/evidence.dart (refsIn)"
+  ],
+  "notes": "Cases marked origin=test are copied from news_test.dart. Cases marked origin=derived follow directly from the Dart code, not from a test; the TS port must match them too, but they are not proven by the legacy suite. Non-deterministic data (addSource fields timestamps, cache file mtime) is excluded.",
+  "merge": {
+    "fn": "NewsNotifier.merge(old, fresh, now) -> entries",
+    "now": "2026-12-06T12:00:00Z",
+    "keepDays": 35,
+    "maxEntries": 800,
+    "cases": [
+      {
+        "name": "keeps old, dates undated, drops stale",
+        "origin": "test",
+        "old": [
+          { "sourceId": "s", "title": "old", "url": "old", "publishedAt": "2026-12-04T12:00:00Z" },
+          { "sourceId": "s", "title": "stale", "url": "stale", "publishedAt": "2026-10-27T12:00:00Z" },
+          { "sourceId": "s", "title": "kept-date", "url": "kept-date", "publishedAt": "2026-12-06T09:00:00Z" }
+        ],
+        "fresh": [
+          { "sourceId": "s", "title": "new", "url": "new", "publishedAt": null },
+          { "sourceId": "s", "title": "kept-date", "url": "kept-date", "publishedAt": null }
+        ],
+        "expectUrls": ["new", "kept-date", "old"],
+        "expect": [
+          { "url": "new", "publishedAt": "2026-12-06T12:00:00Z" },
+          { "url": "kept-date", "publishedAt": "2026-12-06T09:00:00Z" },
+          { "url": "old", "publishedAt": "2026-12-04T12:00:00Z" }
+        ]
+      },
+      {
+        "name": "fresh explicit date overrides stored date",
+        "origin": "derived",
+        "old": [
+          { "sourceId": "s", "title": "x", "url": "x", "publishedAt": "2026-12-01T12:00:00Z" }
+        ],
+        "fresh": [
+          { "sourceId": "s", "title": "x", "url": "x", "publishedAt": "2026-12-05T12:00:00Z" }
+        ],
+        "expectUrls": ["x"],
+        "expect": [{ "url": "x", "publishedAt": "2026-12-05T12:00:00Z" }]
+      },
+      {
+        "name": "stored undated entry is dropped, not dated to now",
+        "origin": "derived",
+        "old": [{ "sourceId": "s", "title": "nd", "url": "nd", "publishedAt": null }],
+        "fresh": [],
+        "expectUrls": [],
+        "expect": []
+      },
+      {
+        "name": "exactly 35 days old is kept (<= keep)",
+        "origin": "derived",
+        "old": [
+          { "sourceId": "s", "title": "edge", "url": "edge", "publishedAt": "2026-11-01T12:00:00Z" }
+        ],
+        "fresh": [],
+        "expectUrls": ["edge"],
+        "expect": [{ "url": "edge", "publishedAt": "2026-11-01T12:00:00Z" }]
+      }
+    ]
+  },
+  "digest": {
+    "promptFormat": "'Language: {language}\\nPeriod: {period.name}\\n\\nEntries:\\n' + numbered blocks",
+    "entryBlock": "'[{i}] {title} ({sourceName or empty})\\n' + (summary non-empty ? summaryTruncated300 + '\\n' : '')",
+    "maxEntries": 80,
+    "summaryMaxChars": 300,
+    "parse": [
+      {
+        "name": "numbers entries, keeps valid refs, drops empty section",
+        "origin": "test",
+        "period": "day",
+        "language": "uk",
+        "clock": "2026-12-06T12:00:00Z",
+        "sourceNames": { "a": "Site A", "b": "Site B" },
+        "entries": [
+          { "sourceId": "a", "title": "Flutter 4", "url": "u1", "summary": "", "publishedAt": "2026-12-06T12:00:00Z" },
+          { "sourceId": "b", "title": "Flutter 4 again", "url": "u2", "summary": "Same news", "publishedAt": "2026-12-06T12:00:00Z" }
+        ],
+        "llmOutput": {
+          "headline": "Flutter 4 is out.",
+          "sections": [
+            {
+              "title": "Dev",
+              "points": [{ "text": "Flutter 4 ships faster builds.", "refs": [1, 2, 7] }]
+            },
+            { "title": "Empty", "points": [] }
+          ]
+        },
+        "expectPromptExact": "Language: uk\nPeriod: day\n\nEntries:\n[1] Flutter 4 (Site A)\n[2] Flutter 4 again (Site B)\nSame news\n",
+        "expectPromptContains": ["Language: uk", "[2] Flutter 4 again (Site B)"],
+        "expectDigest": {
+          "period": "day",
+          "generatedAt": "2026-12-06T12:00:00.000Z",
+          "headline": "Flutter 4 is out.",
+          "sections": [
+            {
+              "title": "Dev",
+              "points": [{ "text": "Flutter 4 ships faster builds.", "refs": [1, 2] }]
+            }
+          ],
+          "entryUrls": ["u1", "u2"]
+        }
+      },
+      {
+        "name": "trims headline and titles, drops blank points and non-string sections",
+        "origin": "derived",
+        "period": "week",
+        "language": "en",
+        "clock": "2026-12-06T12:00:00Z",
+        "sourceNames": {},
+        "entries": [
+          { "sourceId": "a", "title": "T", "url": "t1", "publishedAt": "2026-12-06T11:00:00Z" }
+        ],
+        "llmOutput": {
+          "headline": "  Hi  ",
+          "sections": [
+            { "title": " X ", "points": [{ "text": "   ", "refs": [1] }, { "text": " P ", "refs": [1] }] },
+            { "title": 42, "points": [{ "text": "ignored", "refs": [1] }] },
+            { "title": "Blank", "points": [{ "text": "  ", "refs": [] }] }
+          ]
+        },
+        "expectDigest": {
+          "period": "week",
+          "generatedAt": "2026-12-06T12:00:00.000Z",
+          "headline": "Hi",
+          "sections": [{ "title": "X", "points": [{ "text": "P", "refs": [1] }] }],
+          "entryUrls": ["t1"]
+        }
+      }
+    ],
+    "refsIn": [
+      { "name": "invalid refs dropped", "origin": "test", "input": [1, 2, 7], "length": 2, "expect": [1, 2] },
+      { "name": "zero, negative, fractional, non-number dropped", "origin": "derived", "input": [0, 1.0, 2.7, -1, "x"], "length": 2, "expect": [1] },
+      { "name": "non-list input gives empty", "origin": "derived", "input": "1", "length": 2, "expect": [] }
+    ],
+    "periodWindow": {
+      "rule": "entry is in period when now - publishedAt <= span (entries without publishedAt excluded)",
+      "spans": { "hours4": "4h", "day": "24h", "week": "7d", "month": "30d" },
+      "origin": "derived"
+    }
+  },
+  "sources": {
+    "origin": "test",
+    "addFlow": [
+      {
+        "input": { "type": "hackernews", "handle": "front_page" },
+        "expect": { "id": "hackernews-front-page", "name": "Hacker News", "enabled": true, "watch": "daily", "file": "sources/hackernews-front-page.json" }
+      },
+      {
+        "input": { "type": "hackernews", "handle": "front_page" },
+        "expect": { "id": "hackernews-front-page-2" }
+      }
+    ],
+    "setEnabledFlow": [
+      { "id": "hackernews-front-page", "watch": "off", "expect": { "enabled": false } }
+    ],
+    "removeFlow": [
+      { "id": "hackernews-front-page-2", "expect": { "fileRemoved": true } }
+    ],
+    "listed": { "expectCount": 1, "expectEnabled": false, "expectFileExists": "sources/hackernews-front-page.json" },
+    "unknownFieldsKept": true,
+    "readableTypes": ["rss", "site", "youtube_channel", "subreddit", "hackernews", "tg_channel"],
+    "addSheetTypes": ["rss", "youtube_channel", "subreddit", "hackernews", "tg_channel"],
+    "presets": [
+      { "type": "hackernews", "handle": "front_page", "name": "Hacker News" },
+      { "type": "rss", "handle": "https://www.theverge.com/rss/index.xml", "name": "The Verge" },
+      { "type": "rss", "handle": "https://feeds.arstechnica.com/arstechnica/index", "name": "Ars Technica" },
+      { "type": "subreddit", "handle": "LocalLLaMA", "name": "r/LocalLLaMA" },
+      { "type": "rss", "handle": "https://www.pravda.com.ua/rss/", "name": "Українська правда" },
+      { "type": "rss", "handle": "https://dou.ua/feed/", "name": "DOU" }
+    ],
+    "presetRule": "preset hidden when a source with same type|handle exists"
+  },
+  "feedParse": {
+    "origin": "test",
+    "note": "Parser-level cases belong to feeds (see docs/port/fixtures/feeds.json). Listed here for traceability only.",
+    "rss": {
+      "file": "app/test/fixtures/feeds/rss.xml",
+      "expectCount": 1,
+      "title": "Flutter 4 & Dart 4 released",
+      "summary": "The new release brings faster builds.",
+      "publishedAt": "2026-12-05T16:30:00Z",
+      "author": "Jane Doe",
+      "image": "https://example.com/thumb.jpg"
+    },
+    "youtube": {
+      "file": "app/test/fixtures/feeds/youtube.xml",
+      "url": "https://www.youtube.com/watch?v=abc123",
+      "summary": "A short history of the box.",
+      "publishedAt": "2026-12-04T15:00:00Z",
+      "author": "Some Channel"
+    },
+    "telegram": {
+      "file": "app/test/fixtures/feeds/telegram.html",
+      "channel": "testchan",
+      "urlsNewestFirst": ["https://t.me/testchan/102", "https://t.me/testchan/101"],
+      "lastTitle": "First post.",
+      "lastSummary": "First post. With more text on a second line.",
+      "firstTitle": "Second & newer post!"
+    }
+  }
+}

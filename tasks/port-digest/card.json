@@ -1,0 +1,26 @@
+{
+  "id": "port-digest",
+  "title": "News digest over feed entries",
+  "agent": "port-implementer",
+  "goal": "modules/inbox/src/research/digest.ts implements the Digester (prompt copied from Dart, Digest JSON shape, refs as 1-based indexes into entryUrls, period windows 4h/day/week/month) over Llm and FeedEntry from @study/providers, passing the digest cases in docs/port/fixtures/ui-news.json and docs/port/fixtures/feeds.json, exported from research/index.ts.",
+  "scope": {
+    "write": [
+      "modules/inbox/src/research/digest.ts",
+      "modules/inbox/src/research/digest.test.ts",
+      "modules/inbox/src/research/index.ts"
+    ],
+    "read": [
+      "docs/port/specs/ui-news.md (Дайджест section)",
+      "docs/port/fixtures/ui-news.json, docs/port/fixtures/feeds.json (digest cases)",
+      "/home/user/Share-Archive/app/lib/pipeline/digest.dart (authoritative prompt and parsing)",
+      "modules/inbox/src/research/research.ts (style: Llm schema, refsIn)",
+      "packages/providers/src/feeds.ts (FeedEntry)"
+    ]
+  },
+  "check": "pnpm biome check modules/inbox/src/research && pnpm --filter @study/inbox typecheck && cd modules/inbox && pnpm vitest run src/research",
+  "notes": [
+    "No commands.ts change (another task owns it); orchestrator wires inbox.digest later.",
+    "Empty period → return null without calling the Llm. Cap entries sent to the Llm as Dart does.",
+    "Finish with: node scripts/task.mjs verify port-digest"
+  ]
+}
