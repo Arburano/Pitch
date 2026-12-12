@@ -1,0 +1,462 @@
+{
+  "_note": "Похідні з коду, а не з тестів: у legacy (app/test/) немає жодного тесту чи фікстури для share-target — немає посилань на ShareBridge, ShareHostApi, SharePayload, ShareScreen, ACTION_SEND. Випадки виведено з ShareIntents.kt, MainActivity.kt, share_bridge.dart і з рядків підключення app/lib/features/capture/share_screen.dart. Реальні значення часу й шляхів на пристрої будуть іншими.",
+  "_format": {
+    "input": "Абстрактний опис Android Intent: action — Intent.getAction(); type — Intent.getType() (читач його ігнорує); extras — android.intent.extra.TEXT / SUBJECT / STREAM (рядок або масив URI); clipData — масив URI з Intent.getClipData(). provider — відповідь ContentResolver для кожного URI: displayName і size — OpenableColumns.DISPLAY_NAME / SIZE (null = колонки немає або NULL), mime — getType(), streamBytes — довжина потоку openInputStream(), \"fail\": true — URI кидає виняток (файл пропускається).",
+    "expected": "payload — те, що повертає ShareIntents.read / takePendingShare; captureText і captureFiles — те, що з нього робить ShareScreen (text ?? subject; CaptureFile без size); createItemError — помилка Vault.createItem для такого запису (фічі ui-capture, наведено для зв'язку).",
+    "lifecycle": "Для covers = MainActivity: pendingIntent — intent, що лежить у MainActivity (той самий опис Intent); engineReady — чи викликано configureFlutterEngine (flutterApi != null); action finish = Activity.finish(), moveTaskToBack = Activity.moveTaskToBack(true). Для covers = ShareBridge: platform — Platform.isAndroid, nativeCalls — виклики до Kotlin."
+  },
+  "_placeholders": {
+    "{cacheDir}": "context.cacheDir — абсолютний шлях кешу додатка",
+    "{time}": "System.currentTimeMillis() — назва теки shared/<time>"
+  },
+  "cases": [
+    {
+      "name": "text-plain",
+      "covers": "ShareIntents.read",
+      "input": {
+        "action": "android.intent.action.SEND",
+        "type": "text/plain",
+        "extras": { "android.intent.extra.TEXT": "Blind auction: bid without seeing the lot" }
+      },
+      "expected": {
+        "payload": { "text": "Blind auction: bid without seeing the lot", "subject": null, "files": [] },
+        "captureText": "Blind auction: bid without seeing the lot",
+        "captureFiles": []
+      }
+    },
+    {
+      "name": "text-with-subject-and-html",
+      "covers": "ShareIntents.read",
+      "input": {
+        "action": "android.intent.action.SEND",
+        "type": "text/plain",
+        "extras": {
+          "android.intent.extra.TEXT": "Hello",
+          "android.intent.extra.SUBJECT": "Report",
+          "android.intent.extra.HTML_TEXT": "<p>Hello</p>"
+        }
+      },
+      "expected": {
+        "payload": { "text": "Hello", "subject": "Report", "files": [] },
+        "captureText": "Hello",
+        "captureFiles": []
+      }
+    },
+    {
+      "name": "url-in-text",
+      "covers": "ShareIntents.read",
+      "input": {
+        "action": "android.intent.action.SEND",
+        "type": "text/plain",
+        "extras": { "android.intent.extra.TEXT": "https://example.com/post/1" }
+      },
+      "expected": {
+        "payload": { "text": "https://example.com/post/1", "subject": null, "files": [] },
+        "captureText": "https://example.com/post/1",
+        "captureFiles": []
+      }
+    },
+    {
+      "name": "subject-only",
+      "covers": "ShareIntents.read",
+      "input": {
+        "action": "android.intent.action.SEND",
+        "type": "text/plain",
+        "extras": { "android.intent.extra.SUBJECT": "Report" }
+      },
+      "expected": {
+        "payload": { "text": null, "subject": "Report", "files": [] },
+        "captureText": "Report",
+        "captureFiles": []
+      }
+    },
+    {
+      "name": "empty-payload",
+      "covers": "ShareIntents.read",
+      "input": {
+        "action": "android.intent.action.SEND",
+        "type": "*/*",
+        "extras": {}
+      },
+      "expected": {
+        "payload": { "text": null, "subject": null, "files": [] },
+        "captureText": null,
+        "captureFiles": [],
+        "createItemError": "ArgumentError('Nothing to save: no text and no files.')"
+      }
+    },
+    {
+      "name": "single-image-content-uri",
+      "covers": "ShareIntents.read",
+      "input": {
+        "action": "android.intent.action.SEND",
+        "type": "image/jpeg",
+        "extras": { "android.intent.extra.STREAM": "content://media/external/images/media/42" },
+        "provider": {
+          "content://media/external/images/media/42": { "displayName": "photo.jpg", "size": 1234, "mime": "image/jpeg", "streamBytes": 1234 }
+        }
+      },
+      "expected": {
+        "payload": {
+          "text": null,
+          "subject": null,
+          "files": [
+            { "path": "{cacheDir}/shared/{time}/0-photo.jpg", "name": "photo.jpg", "mime": "image/jpeg", "size": 1234 }
+          ]
+        },
+        "captureText": null,
+        "captureFiles": [
+          { "path": "{cacheDir}/shared/{time}/0-photo.jpg", "name": "photo.jpg", "mime": "image/jpeg" }
+        ]
+      }
+    },
+    {
+      "name": "image-with-caption",
+      "covers": "ShareIntents.read",
+      "input": {
+        "action": "android.intent.action.SEND",
+        "type": "image/jpeg",
+        "extras": {
+          "android.intent.extra.TEXT": "Look at this",
+          "android.intent.extra.STREAM": "content://media/external/images/media/43"
+        },
+        "provider": {
+          "content://media/external/images/media/43": { "displayName": "Trip photo.jpg", "size": 512, "mime": "image/jpeg", "streamBytes": 512 }
+        }
+      },
+      "expected": {
+        "payload": {
+          "text": "Look at this",
+          "subject": null,
+          "files": [
+            { "path": "{cacheDir}/shared/{time}/0-Trip photo.jpg", "name": "Trip photo.jpg", "mime": "image/jpeg", "size": 512 }
+          ]
+        },
+        "captureText": "Look at this",
+        "captureFiles": [
+          { "path": "{cacheDir}/shared/{time}/0-Trip photo.jpg", "name": "Trip photo.jpg", "mime": "image/jpeg" }
+        ]
+      }
+    },
+    {
+      "name": "multiple-items",
+      "covers": "ShareIntents.read",
+      "input": {
+        "action": "android.intent.action.SEND_MULTIPLE",
+        "type": "*/*",
+        "extras": {
+          "android.intent.extra.STREAM": [
+            "content://media/external/images/media/7",
+            "content://downloads/document/12"
+          ]
+        },
+        "provider": {
+          "content://media/external/images/media/7": { "displayName": "Photo 1.jpg", "size": 2048, "mime": "image/jpeg", "streamBytes": 2048 },
+          "content://downloads/document/12": { "displayName": "Report: Q1 <draft>?.pdf", "size": null, "mime": "application/pdf", "streamBytes": 4 }
+        }
+      },
+      "expected": {
+        "payload": {
+          "text": null,
+          "subject": null,
+          "files": [
+            { "path": "{cacheDir}/shared/{time}/0-Photo 1.jpg", "name": "Photo 1.jpg", "mime": "image/jpeg", "size": 2048 },
+            { "path": "{cacheDir}/shared/{time}/1-Report_ Q1 _draft__.pdf", "name": "Report_ Q1 _draft__.pdf", "mime": "application/pdf", "size": 4 }
+          ]
+        },
+        "captureText": null,
+        "captureFiles": [
+          { "path": "{cacheDir}/shared/{time}/0-Photo 1.jpg", "name": "Photo 1.jpg", "mime": "image/jpeg" },
+          { "path": "{cacheDir}/shared/{time}/1-Report_ Q1 _draft__.pdf", "name": "Report_ Q1 _draft__.pdf", "mime": "application/pdf" }
+        ]
+      }
+    },
+    {
+      "name": "clipdata-fallback",
+      "covers": "ShareIntents.read",
+      "input": {
+        "action": "android.intent.action.SEND",
+        "type": "*/*",
+        "extras": {},
+        "clipData": ["content://files.local/a.txt", "content://files.local/b.txt"],
+        "provider": {
+          "content://files.local/a.txt": { "displayName": null, "size": null, "mime": "text/plain", "streamBytes": 11 },
+          "content://files.local/b.txt": { "displayName": null, "size": null, "mime": null, "streamBytes": 0 }
+        }
+      },
+      "expected": {
+        "payload": {
+          "text": null,
+          "subject": null,
+          "files": [
+            { "path": "{cacheDir}/shared/{time}/0-a.txt", "name": "a.txt", "mime": "text/plain", "size": 11 },
+            { "path": "{cacheDir}/shared/{time}/1-b.txt", "name": "b.txt", "mime": null, "size": 0 }
+          ]
+        },
+        "captureText": null,
+        "captureFiles": [
+          { "path": "{cacheDir}/shared/{time}/0-a.txt", "name": "a.txt", "mime": "text/plain" },
+          { "path": "{cacheDir}/shared/{time}/1-b.txt", "name": "b.txt", "mime": null }
+        ]
+      }
+    },
+    {
+      "name": "send-multiple-without-stream-ignores-clipdata",
+      "covers": "ShareIntents.read",
+      "input": {
+        "action": "android.intent.action.SEND_MULTIPLE",
+        "type": "*/*",
+        "extras": {},
+        "clipData": ["content://files.local/a.txt"],
+        "provider": {
+          "content://files.local/a.txt": { "displayName": null, "size": null, "mime": "text/plain", "streamBytes": 11 }
+        }
+      },
+      "expected": {
+        "payload": { "text": null, "subject": null, "files": [] },
+        "captureText": null,
+        "captureFiles": []
+      }
+    },
+    {
+      "name": "failed-uri-skipped-indices-preserved",
+      "covers": "ShareIntents.read",
+      "input": {
+        "action": "android.intent.action.SEND_MULTIPLE",
+        "type": "image/*",
+        "extras": {
+          "android.intent.extra.STREAM": [
+            "content://files.local/a.jpg",
+            "content://files.local/b.jpg",
+            "content://files.local/c.jpg"
+          ]
+        },
+        "provider": {
+          "content://files.local/a.jpg": { "displayName": "a.jpg", "size": 1, "mime": "image/jpeg", "streamBytes": 1 },
+          "content://files.local/b.jpg": { "fail": true },
+          "content://files.local/c.jpg": { "displayName": "c.jpg", "size": 1, "mime": "image/jpeg", "streamBytes": 1 }
+        }
+      },
+      "expected": {
+        "payload": {
+          "text": null,
+          "subject": null,
+          "files": [
+            { "path": "{cacheDir}/shared/{time}/0-a.jpg", "name": "a.jpg", "mime": "image/jpeg", "size": 1 },
+            { "path": "{cacheDir}/shared/{time}/2-c.jpg", "name": "c.jpg", "mime": "image/jpeg", "size": 1 }
+          ]
+        },
+        "captureText": null,
+        "captureFiles": [
+          { "path": "{cacheDir}/shared/{time}/0-a.jpg", "name": "a.jpg", "mime": "image/jpeg" },
+          { "path": "{cacheDir}/shared/{time}/2-c.jpg", "name": "c.jpg", "mime": "image/jpeg" }
+        ]
+      }
+    },
+    {
+      "name": "name-fallbacks",
+      "covers": "ShareIntents.read",
+      "input": {
+        "action": "android.intent.action.SEND_MULTIPLE",
+        "type": "*/*",
+        "extras": {
+          "android.intent.extra.STREAM": [
+            "content://downloads/document/12",
+            "content://provider/files/a%2Fb.jpg",
+            "content://provider"
+          ]
+        },
+        "provider": {
+          "content://downloads/document/12": { "displayName": null, "size": null, "mime": "application/pdf", "streamBytes": 4 },
+          "content://provider/files/a%2Fb.jpg": { "displayName": null, "size": null, "mime": "image/jpeg", "streamBytes": 1 },
+          "content://provider": { "displayName": null, "size": null, "mime": "application/octet-stream", "streamBytes": 2 }
+        }
+      },
+      "expected": {
+        "payload": {
+          "text": null,
+          "subject": null,
+          "files": [
+            { "path": "{cacheDir}/shared/{time}/0-12", "name": "12", "mime": "application/pdf", "size": 4 },
+            { "path": "{cacheDir}/shared/{time}/1-b.jpg", "name": "b.jpg", "mime": "image/jpeg", "size": 1 },
+            { "path": "{cacheDir}/shared/{time}/2-file-2", "name": "file-2", "mime": "application/octet-stream", "size": 2 }
+          ]
+        },
+        "captureText": null,
+        "captureFiles": [
+          { "path": "{cacheDir}/shared/{time}/0-12", "name": "12", "mime": "application/pdf" },
+          { "path": "{cacheDir}/shared/{time}/1-b.jpg", "name": "b.jpg", "mime": "image/jpeg" },
+          { "path": "{cacheDir}/shared/{time}/2-file-2", "name": "file-2", "mime": "application/octet-stream" }
+        ]
+      }
+    },
+    {
+      "name": "is-share",
+      "covers": "ShareIntents.isShare",
+      "input": {
+        "actions": [
+          "android.intent.action.SEND",
+          "android.intent.action.SEND_MULTIPLE",
+          "android.intent.action.MAIN",
+          null
+        ]
+      },
+      "expected": { "isShare": [true, true, false, false] }
+    },
+    {
+      "name": "cold-start-by-share",
+      "covers": "MainActivity.configureFlutterEngine",
+      "input": {
+        "launchIntent": {
+          "action": "android.intent.action.SEND",
+          "type": "text/plain",
+          "extras": { "android.intent.extra.TEXT": "Cold" }
+        }
+      },
+      "expected": {
+        "pendingIntent": {
+          "action": "android.intent.action.SEND",
+          "type": "text/plain",
+          "extras": { "android.intent.extra.TEXT": "Cold" }
+        },
+        "createdForShare": true,
+        "onShareReceived": 0
+      }
+    },
+    {
+      "name": "cold-start-from-launcher",
+      "covers": "MainActivity.configureFlutterEngine",
+      "input": { "launchIntent": { "action": "android.intent.action.MAIN" } },
+      "expected": { "pendingIntent": null, "createdForShare": false, "onShareReceived": 0 }
+    },
+    {
+      "name": "take-pending-share-returns-and-clears",
+      "covers": "MainActivity.takePendingShare",
+      "input": {
+        "pendingIntent": {
+          "action": "android.intent.action.SEND",
+          "type": "text/plain",
+          "extras": { "android.intent.extra.TEXT": "Once" }
+        },
+        "calls": 2
+      },
+      "expected": {
+        "results": [
+          { "text": "Once", "subject": null, "files": [] },
+          null
+        ]
+      }
+    },
+    {
+      "name": "on-new-intent-share",
+      "covers": "MainActivity.onNewIntent",
+      "input": {
+        "pendingIntent": {
+          "action": "android.intent.action.SEND",
+          "type": "text/plain",
+          "extras": { "android.intent.extra.TEXT": "First" }
+        },
+        "engineReady": true,
+        "newIntent": {
+          "action": "android.intent.action.SEND",
+          "type": "text/plain",
+          "extras": { "android.intent.extra.TEXT": "Second" }
+        }
+      },
+      "expected": {
+        "intent": {
+          "action": "android.intent.action.SEND",
+          "type": "text/plain",
+          "extras": { "android.intent.extra.TEXT": "Second" }
+        },
+        "pendingIntent": {
+          "action": "android.intent.action.SEND",
+          "type": "text/plain",
+          "extras": { "android.intent.extra.TEXT": "Second" }
+        },
+        "onShareReceived": 1
+      }
+    },
+    {
+      "name": "on-new-intent-not-share",
+      "covers": "MainActivity.onNewIntent",
+      "input": {
+        "pendingIntent": {
+          "action": "android.intent.action.SEND",
+          "type": "text/plain",
+          "extras": { "android.intent.extra.TEXT": "First" }
+        },
+        "engineReady": true,
+        "newIntent": { "action": "android.intent.action.MAIN" }
+      },
+      "expected": {
+        "intent": { "action": "android.intent.action.MAIN" },
+        "pendingIntent": {
+          "action": "android.intent.action.SEND",
+          "type": "text/plain",
+          "extras": { "android.intent.extra.TEXT": "First" }
+        },
+        "onShareReceived": 0
+      }
+    },
+    {
+      "name": "on-new-intent-before-engine-ready",
+      "covers": "MainActivity.onNewIntent",
+      "input": {
+        "pendingIntent": null,
+        "engineReady": false,
+        "newIntent": {
+          "action": "android.intent.action.SEND",
+          "type": "text/plain",
+          "extras": { "android.intent.extra.TEXT": "Second" }
+        }
+      },
+      "expected": {
+        "pendingIntent": {
+          "action": "android.intent.action.SEND",
+          "type": "text/plain",
+          "extras": { "android.intent.extra.TEXT": "Second" }
+        },
+        "onShareReceived": 0
+      }
+    },
+    {
+      "name": "finish-share-after-cold-share",
+      "covers": "MainActivity.finishShare",
+      "input": { "createdForShare": true },
+      "expected": { "action": "finish", "createdForShare": false }
+    },
+    {
+      "name": "finish-share-after-warm-share",
+      "covers": "MainActivity.finishShare",
+      "input": { "createdForShare": false },
+      "expected": { "action": "moveTaskToBack", "createdForShare": false }
+    },
+    {
+      "name": "bridge-non-android-is-noop",
+      "covers": "ShareBridge",
+      "input": {
+        "platform": "ios",
+        "invocations": ["start()", "onShareReceived()", "finish()"]
+      },
+      "expected": { "supported": false, "payloads": [], "nativeCalls": [] }
+    },
+    {
+      "name": "bridge-drain-ignores-null",
+      "covers": "ShareBridge",
+      "input": {
+        "platform": "android",
+        "invocations": ["start()", "onShareReceived()", "finish()"],
+        "takePendingShareReturns": [
+          null,
+          { "text": "Once", "subject": null, "files": [] }
+        ]
+      },
+      "expected": {
+        "supported": true,
+        "payloads": [ { "text": "Once", "subject": null, "files": [] } ],
+        "nativeCalls": ["takePendingShare", "takePendingShare", "finishShare"]
+      }
+    }
+  ]
+}

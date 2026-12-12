@@ -1,0 +1,206 @@
+{
+  "_note": "Чисті рішення CaptureComposer / showCaptureSheet / ShareScreen. Лише один кейс походить з Dart-тесту (origin = dart-test, app/test/app_test.dart:67); інших тестів самого UI capture у legacy немає. Усі кейси з origin = source виведені з app/lib/features/capture/*.dart, а не з тестів — при перенесенні звірити з джерелом. Група vault.createItem походить з vault_test.dart, fetch_test.dart, enrich_test.dart і належить команді збереження (pipeline); тут вона продубльована лише як межа, у яку композер передає CaptureInput. Рядки l10n — з app/lib/l10n/app_en.arb та app_uk.arb.",
+  "feature": "ui-capture",
+  "legacySource": "app/lib/features/capture/capture_composer.dart, capture_sheet.dart, share_screen.dart",
+  "l10n": {
+    "clipboardEmpty": { "en": "Clipboard has no text.", "uk": "У буфері обміну немає тексту." },
+    "someFilesUnreadable": { "en": "Some files could not be read.", "uk": "Деякі файли не вдалося прочитати." },
+    "notSaved": { "en": "Not saved: {error}", "uk": "Не збережено: {error}" },
+    "saved": { "en": "Saved", "uk": "Збережено" },
+    "alreadySaved": { "en": "Already saved", "uk": "Вже є в архіві" },
+    "open": { "en": "Open", "uk": "Відкрити" },
+    "autoTopic": { "en": "Auto topic", "uk": "Тема автоматично" },
+    "saveToArchive": { "en": "Save to archive", "uk": "Зберегти в архів" }
+  },
+  "groups": [
+    {
+      "id": "composer.initialState",
+      "fn": "_CaptureComposerState (defaults)",
+      "source": "capture_composer.dart:29-57",
+      "origin": "source",
+      "cases": [
+        { "in": { "shell": "capture_sheet" }, "out": { "text": "", "noteShown": false, "files": [], "projectId": null, "skipVideo": false, "saving": false, "error": null, "autofocus": true, "hasLink": false, "canSave": false } },
+        { "in": { "shell": "share_screen", "payload": { "text": "https://example.com/post", "subject": "A title", "files": [] } }, "out": { "text": "https://example.com/post", "noteShown": false, "files": [], "projectId": null, "skipVideo": false, "saving": false, "error": null, "autofocus": false, "hasLink": true, "canSave": true } }
+      ]
+    },
+    {
+      "id": "composer.hasLink",
+      "fn": "_CaptureComposerState._hasLink",
+      "source": "capture_composer.dart:59-61",
+      "origin": "source",
+      "cases": [
+        { "in": { "text": "https://example.com/post" }, "out": { "hasLink": true } },
+        { "in": { "text": "HTTP://EXAMPLE.COM/post" }, "out": { "hasLink": true } },
+        { "in": { "text": "Https://youtu.be/abc" }, "out": { "hasLink": true } },
+        { "in": { "text": "just a note" }, "out": { "hasLink": false } },
+        { "in": { "text": "example.com/post" }, "out": { "hasLink": false } },
+        { "in": { "text": "ftp://example.com/file" }, "out": { "hasLink": false } },
+        { "in": { "text": "watch this https://youtu.be/abc now" }, "out": { "hasLink": true } },
+        { "in": { "text": "xhttp://example.com" }, "out": { "hasLink": true } },
+        { "in": { "text": "" }, "out": { "hasLink": false } },
+        { "in": { "text": "https://" }, "out": { "hasLink": true } },
+        { "in": { "text": "https ://example.com" }, "out": { "hasLink": false } }
+      ]
+    },
+    {
+      "id": "composer.canSave",
+      "fn": "_CaptureComposerState._canSave",
+      "source": "capture_composer.dart:63-64",
+      "origin": "source",
+      "cases": [
+        { "in": { "text": "", "fileCount": 0, "saving": false }, "out": { "canSave": false } },
+        { "in": { "text": "   \n ", "fileCount": 0, "saving": false }, "out": { "canSave": false } },
+        { "in": { "text": "hi", "fileCount": 0, "saving": false }, "out": { "canSave": true } },
+        { "in": { "text": "\n hi \n", "fileCount": 0, "saving": false }, "out": { "canSave": true } },
+        { "in": { "text": "", "fileCount": 1, "saving": false }, "out": { "canSave": true } },
+        { "in": { "text": "   ", "fileCount": 2, "saving": false }, "out": { "canSave": true } },
+        { "in": { "text": "hi", "fileCount": 0, "saving": true }, "out": { "canSave": false } },
+        { "in": { "text": "", "fileCount": 1, "saving": true }, "out": { "canSave": false } }
+      ]
+    },
+    {
+      "id": "composer.paste",
+      "fn": "_CaptureComposerState._paste",
+      "source": "capture_composer.dart:79-90",
+      "origin": "source",
+      "cases": [
+        { "in": { "current": "", "clipboard": "https://example.com/post" }, "out": { "text": "https://example.com/post", "error": null }, "origin": "dart-test", "test": "app/test/app_test.dart:67 «paste button fills the capture field» (FAB → «Paste», mock Clipboard.getData)" },
+        { "in": { "current": "", "clipboard": "  https://example.com/post\n" }, "out": { "text": "https://example.com/post", "error": null } },
+        { "in": { "current": "first", "clipboard": "second" }, "out": { "text": "first\nsecond", "error": null } },
+        { "in": { "current": "  first  ", "clipboard": "  second  " }, "out": { "text": "first\nsecond", "error": null } },
+        { "in": { "current": "   ", "clipboard": "second" }, "out": { "text": "second", "error": null } },
+        { "in": { "current": "first\nsecond", "clipboard": "a\n\nb" }, "out": { "text": "first\nsecond\na\n\nb", "error": null } },
+        { "in": { "current": "x", "clipboard": " https://a.com/1 https://b.com/2 " }, "out": { "text": "x\nhttps://a.com/1 https://b.com/2", "error": null } },
+        { "in": { "current": "first", "clipboard": null }, "out": { "text": "first", "error": "clipboardEmpty" } },
+        { "in": { "current": "first", "clipboard": "" }, "out": { "text": "first", "error": "clipboardEmpty" } },
+        { "in": { "current": "first", "clipboard": "   " }, "out": { "text": "first", "error": "clipboardEmpty" } }
+      ]
+    },
+    {
+      "id": "composer.attach",
+      "fn": "_CaptureComposerState._attach",
+      "source": "capture_composer.dart:92-112",
+      "origin": "source",
+      "cases": [
+        { "in": { "picked": [] }, "out": { "changed": false } },
+        { "in": { "picked": [true, true] }, "out": { "changed": true, "added": 2, "error": null } },
+        { "in": { "picked": [true, false] }, "out": { "changed": true, "added": 1, "error": "someFilesUnreadable" } },
+        { "in": { "picked": [false] }, "out": { "changed": true, "added": 0, "error": "someFilesUnreadable" } },
+        { "in": { "picked": [true, true], "previousError": true }, "out": { "changed": true, "added": 2, "error": null } },
+        { "in": { "picked": [], "previousError": true }, "out": { "changed": false } }
+      ]
+    },
+    {
+      "id": "composer.attachedFile",
+      "fn": "PendingFile(CaptureFile(path: local, name: f.name), f.lengthSync() ?? await File(local).length())",
+      "source": "capture_composer.dart:99-104",
+      "origin": "source",
+      "cases": [
+        { "in": { "platformFile": { "path": "/tmp/picked/1/doc.pdf", "name": "doc.pdf" } }, "out": { "file": { "path": "/tmp/picked/1/doc.pdf", "name": "doc.pdf", "mime": null }, "bytesFrom": "disk" } }
+      ]
+    },
+    {
+      "id": "composer.captureInput",
+      "fn": "_CaptureComposerState._save → CaptureInput",
+      "source": "capture_composer.dart:133-156",
+      "origin": "source",
+      "cases": [
+        { "in": { "text": "https://youtu.be/abc", "files": [], "note": "", "projectId": null, "skipSwitch": false }, "out": { "text": "https://youtu.be/abc", "files": [], "note": "", "projectId": null, "skipVideo": false } },
+        { "in": { "text": "  https://youtu.be/abc  ", "files": [], "note": "", "projectId": null, "skipSwitch": false }, "out": { "text": "  https://youtu.be/abc  ", "files": [], "note": "", "projectId": null, "skipVideo": false } },
+        { "in": { "text": "idea", "files": [], "note": "for the show", "projectId": null, "skipSwitch": false }, "out": { "text": "idea", "files": [], "note": "for the show", "projectId": null, "skipVideo": false } },
+        { "in": { "text": "idea", "files": [], "note": "   ", "projectId": null, "skipSwitch": false }, "out": { "text": "idea", "files": [], "note": "   ", "projectId": null, "skipVideo": false } },
+        { "in": { "text": "idea", "files": [], "note": "", "projectId": "secret", "skipSwitch": false }, "out": { "text": "idea", "files": [], "note": "", "projectId": "secret", "skipVideo": false } },
+        { "in": { "text": "https://youtu.be/abc", "files": [], "note": "", "projectId": null, "skipSwitch": true }, "out": { "text": "https://youtu.be/abc", "files": [], "note": "", "projectId": null, "skipVideo": true } },
+        { "in": { "text": "look https://youtu.be/abc now", "files": [], "note": "", "projectId": null, "skipSwitch": true }, "out": { "text": "look https://youtu.be/abc now", "files": [], "note": "", "projectId": null, "skipVideo": true } },
+        { "in": { "text": "just a note", "files": [], "note": "", "projectId": null, "skipSwitch": true }, "out": { "text": "just a note", "files": [], "note": "", "projectId": null, "skipVideo": false } },
+        { "in": { "text": "", "files": [ { "file": { "path": "/cache/a.jpg", "name": "a.jpg", "mime": "image/jpeg" }, "bytes": 1234 } ], "note": "", "projectId": null, "skipSwitch": false }, "out": { "text": "", "files": [ { "path": "/cache/a.jpg", "name": "a.jpg", "mime": "image/jpeg" } ], "note": "", "projectId": null, "skipVideo": false } },
+        { "in": { "text": "", "files": [ { "file": { "path": "/tmp/picked/1/doc.pdf", "name": "doc.pdf", "mime": null }, "bytes": 4 } ], "note": "", "projectId": null, "skipSwitch": false }, "out": { "text": "", "files": [ { "path": "/tmp/picked/1/doc.pdf", "name": "doc.pdf", "mime": null } ], "note": "", "projectId": null, "skipVideo": false } }
+      ]
+    },
+    {
+      "id": "composer.saveError",
+      "fn": "_CaptureComposerState._save → on Exception catch (e) → notSaved('$e')",
+      "source": "capture_composer.dart:151-155",
+      "origin": "source",
+      "cases": [
+        { "in": { "error": "Exception: disk full", "locale": "en" }, "out": { "message": "Not saved: Exception: disk full", "saving": false, "formStaysOpen": true } },
+        { "in": { "error": "Exception: disk full", "locale": "uk" }, "out": { "message": "Не збережено: Exception: disk full", "saving": false, "formStaysOpen": true } },
+        { "in": { "error": "FileSystemException: Cannot open file", "locale": "uk" }, "out": { "message": "Не збережено: FileSystemException: Cannot open file", "saving": false, "formStaysOpen": true } }
+      ]
+    },
+    {
+      "id": "composer.topicChips",
+      "fn": "_CaptureComposerState.build → _TopicChip list",
+      "source": "capture_composer.dart:231-252",
+      "origin": "source",
+      "cases": [
+        { "in": { "projects": [], "projectId": null }, "out": { "visible": false, "chips": [] } },
+        { "in": { "projects": [ { "id": "a", "name": "Alpha" }, { "id": "b", "name": "Beta" } ], "projectId": null }, "out": { "visible": true, "chips": [ { "label": "Auto topic", "selected": true }, { "label": "Alpha", "selected": false }, { "label": "Beta", "selected": false } ] } },
+        { "in": { "projects": [ { "id": "a", "name": "Alpha" }, { "id": "b", "name": "Beta" } ], "projectId": "b" }, "out": { "visible": true, "chips": [ { "label": "Auto topic", "selected": false }, { "label": "Alpha", "selected": false }, { "label": "Beta", "selected": true } ] } },
+        { "in": { "projects": [ { "id": "a", "name": "Alpha" } ], "projectId": "gone" }, "out": { "visible": true, "chips": [ { "label": "Auto topic", "selected": false }, { "label": "Alpha", "selected": false } ] } }
+      ]
+    },
+    {
+      "id": "sheet.saveResult",
+      "fn": "showCaptureSheet.onSaved → showSaveResult",
+      "source": "capture_sheet.dart:31-62",
+      "origin": "source",
+      "cases": [
+        { "in": { "result": "Created", "hasMessenger": true }, "out": { "popSheet": true, "snackbar": { "textKey": "saved", "durationMs": 4000, "persist": false, "action": { "labelKey": "open", "route": "/item/{item.id}" } } } },
+        { "in": { "result": "Duplicate", "hasMessenger": true }, "out": { "popSheet": true, "snackbar": { "textKey": "alreadySaved", "durationMs": 4000, "persist": false, "action": { "labelKey": "open", "route": "/item/{item.id}" } } } },
+        { "in": { "result": "Created", "hasMessenger": false }, "out": { "popSheet": true, "snackbar": null } }
+      ]
+    },
+    {
+      "id": "share.prefill",
+      "fn": "ShareScreen.build → CaptureComposer(initialText, initialFiles)",
+      "source": "share_screen.dart:21-28,56-58",
+      "origin": "source",
+      "cases": [
+        { "in": { "payload": { "text": "https://example.com/post", "subject": "A title", "files": [] } }, "out": { "initialText": "https://example.com/post", "initialFiles": [], "autofocus": false, "title": "Save to archive" } },
+        { "in": { "payload": { "text": null, "subject": "A title", "files": [] } }, "out": { "initialText": "A title", "initialFiles": [], "autofocus": false, "title": "Save to archive" } },
+        { "in": { "payload": { "text": "", "subject": "A title", "files": [] } }, "out": { "initialText": "", "initialFiles": [], "autofocus": false, "title": "Save to archive" } },
+        { "in": { "payload": { "text": null, "subject": null, "files": [] } }, "out": { "initialText": null, "initialFiles": [], "autofocus": false, "title": "Save to archive" } },
+        { "in": { "payload": { "text": "Look https://example.com/post", "subject": "A title", "files": [] } }, "out": { "initialText": "Look https://example.com/post", "initialFiles": [], "autofocus": false, "title": "Save to archive" } },
+        { "in": { "payload": { "text": null, "subject": null, "files": [ { "path": "/cache/share/photo.jpg", "name": "photo.jpg", "mime": "image/jpeg", "size": 1234 } ] } }, "out": { "initialText": null, "initialFiles": [ { "file": { "path": "/cache/share/photo.jpg", "name": "photo.jpg", "mime": "image/jpeg" }, "bytes": 1234 } ], "autofocus": false, "title": "Save to archive" } },
+        { "in": { "payload": { "text": "caption", "subject": null, "files": [ { "path": "/cache/share/clip.bin", "name": "clip.bin", "mime": null, "size": null } ] } }, "out": { "initialText": "caption", "initialFiles": [ { "file": { "path": "/cache/share/clip.bin", "name": "clip.bin", "mime": null }, "bytes": 0 } ], "autofocus": false, "title": "Save to archive" } }
+      ]
+    },
+    {
+      "id": "share.afterSave",
+      "fn": "ShareScreen.build → CaptureComposer.onSaved",
+      "source": "share_screen.dart:59-72",
+      "origin": "source",
+      "cases": [
+        { "in": { "result": "Created" }, "out": { "snackbar": { "textKey": "saved", "durationMs": 900, "action": null }, "delayMs": 500, "then": [ "shareBridge.finish()", "router.go('/inbox')" ] } },
+        { "in": { "result": "Duplicate" }, "out": { "snackbar": { "textKey": "alreadySaved", "durationMs": 900, "action": null }, "delayMs": 500, "then": [ "shareBridge.finish()", "router.go('/inbox')" ] } }
+      ]
+    },
+    {
+      "id": "share.cancel",
+      "fn": "ShareScreen.build → close",
+      "source": "share_screen.dart:30-33,37-41",
+      "origin": "source",
+      "cases": [
+        { "in": { "action": "X" }, "out": { "calls": [ "shareBridge.finish()", "router.go('/inbox')" ], "vaultWrites": 0 } }
+      ]
+    },
+    {
+      "id": "vault.createItem",
+      "fn": "Vault.createItem(CaptureInput)",
+      "source": "app/lib/vault/vault.dart:135-139",
+      "origin": "dart-test",
+      "owner": "pipeline (команда збереження)",
+      "cases": [
+        { "id": "bare-link-youtube", "test": "app/test/vault_test.dart:21 «saves a link with pending steps under items/YYYY/MM/<id>»", "in": { "context": { "clock": "2026-12-06T10:00:00Z", "deviceKind": "phone" }, "capture": { "text": "https://youtu.be/abc?utm_source=x" } }, "out": { "result": "Created", "item.kind": "video", "item.platform": "youtube", "item.canonicalUrl": "https://youtu.be/abc", "item.dirPath contains": "items/2026/12/{item.id}", "item.status values": "all pending", "item.json.schemaVersion": 4, "item.json.createdOn": "phone", "raw.txt": "https://youtu.be/abc?utm_source=x", "tmp files in item dir": false } },
+        { "id": "duplicate-canonical-url", "test": "app/test/vault_test.dart:48 «returns Duplicate for the same canonical URL»", "in": { "context": { "existing": [ { "text": "https://example.com/a" } ] }, "capture": { "text": "https://example.com/a?utm_medium=share#top" } }, "out": { "result": "Duplicate", "listItems.length": 1 } },
+        { "id": "two-files", "test": "app/test/vault_test.dart:57 «copies files into media/ with sha256, size and mime»", "in": { "capture": { "files": [ { "path": "<tmp>/notes.md", "name": "notes.md", "content": "# Plan\n\nRound one: blind auction." }, { "path": "<tmp>/doc.pdf", "name": "doc.pdf", "bytes": [ 37, 80, 68, 70 ] } ] } }, "out": { "result": "Created", "item.kind": "file", "media[].file": [ "media/notes.md", "media/doc.pdf" ], "media[0].mime": "text/markdown", "media[1].mime": "application/pdf", "media[1].bytes": 4, "media[0].sha256.length": 64, "listItems[0].text contains": "blind auction", "listItems[0].title": "notes.md" } },
+        { "id": "note", "test": "app/test/vault_test.dart:97 «pin and topics update the field and its timestamp»", "in": { "capture": { "text": "idea", "note": "for the show" } }, "out": { "result": "Created", "item.userNote": "for the show" } },
+        { "id": "blank-text", "test": "app/test/vault_test.dart:134 «rejects empty input»", "in": { "capture": { "text": "  " } }, "out": { "throws": "ArgumentError" } },
+        { "id": "plain-text", "test": "app/test/fetch_test.dart:675 «items without a link skip fetch and transcribe»", "in": { "capture": { "text": "just a note" } }, "out": { "result": "Created", "item.status.fetch": "skipped", "item.status.transcribe": "skipped" } },
+        { "id": "skip-video", "test": "app/test/fetch_test.dart:588 «Don't download: preview only, even on mobile data»", "in": { "capture": { "text": "https://youtu.be/abc", "skipVideo": true } }, "out": { "result": "Created", "item.skipVideo": true, "after fetch (fake fetchers)": { "item.status.fetch": "done", "video media": "none", "thumbnail": "present", "missingVideo(item)": true } } },
+        { "id": "bare-link-left-for-fetch", "test": "app/test/enrich_test.dart:70 «enriches text items and leaves bare links for fetch»", "in": { "capture": { "text": "https://example.com/post/1" } }, "out": { "after EnrichQueue.run": { "item.status.enrich": "pending" } } }
+      ]
+    }
+  ]
+}
