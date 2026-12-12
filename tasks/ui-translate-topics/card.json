@@ -1,0 +1,40 @@
+{
+  "id": "ui-translate-topics",
+  "title": "Archive: translation settings and toggle, topic suggestions review",
+  "agent": "port-implementer",
+  "goal": "Settings has a Translation section (languages kept in the original: multi-select with uk/en/ru preselected plus other common languages; 'Translate into': Ukrainian/English) stored in Prefs; the item screen shows an 'Original / Translation' switch when translation.json exists for the current target and renders the translated title/summary/key points/text; and the 'Without topic' list plus the item screen show AI topic suggestions (item.candidates for status.classify = needs_review) as chips that the user accepts (sets the topic by:user) or dismisses.",
+  "scope": {
+    "write": [
+      "apps/archive/src/features/settings/**",
+      "apps/archive/src/features/item/**",
+      "apps/archive/src/features/topics/**",
+      "apps/archive/src/shared/data.tsx",
+      "apps/archive/src/shared/processing.ts",
+      "apps/archive/src/shared/processing.test.ts",
+      "apps/archive/src/shared/itemView.ts",
+      "apps/archive/src/shared/itemView.test.ts",
+      "apps/archive/src/shared/lists.ts",
+      "apps/archive/src/shared/lists.test.ts",
+      "apps/archive/src/shared/Feed.tsx",
+      "apps/archive/src/platform/mock.ts",
+      "apps/archive/src/i18n/uk.ts",
+      "apps/archive/src/i18n/en.ts",
+      "apps/archive/src/index.css"
+    ],
+    "read": [
+      "docs/port/DECISIONS.md (translate and auto-topics entries)",
+      "modules/inbox/src/pipeline/translate.ts (layer shape, prefs) and classify.ts (candidates, statuses)",
+      "apps/archive/src/shared/list.tsx (Section, Row, SwitchRow — house style), features/settings/SettingsScreen.tsx (option sheets)",
+      "apps/archive/src/features/item/ItemScreen.tsx, shared/processing.ts (Prefs translateKeep/translateTo)",
+      "packages/vault/src/vault.ts (readItemLayer, setProjects or updateItem for projects with by:user)"
+    ]
+  },
+  "check": "pnpm biome check apps/archive && pnpm --filter @study/archive typecheck && cd apps/archive && pnpm vitest run",
+  "notes": [
+    "Settings rows: 'Do not translate' → sheet with checkable language rows (names in the UI language), value shows e.g. 'Українська, English, Русский'; 'Translate into' → sheet Українська / English. Changing them takes effect at the next processing run; add a one-line explanation under the section title.",
+    "Item: the switch appears only if the layer exists and its `to` equals the current target; default shows the translation when the item language is not in keep. Never modify the original.",
+    "Suggestions: accepting writes projects [{id, primary:true, by:'user'}] (keep other user entries) and sets status.classify to done; dismissing clears candidates for that item and sets status.classify to skipped. Show at most 3 chips with the topic name; '__new__' is not shown.",
+    "Mock: seed one item with translation.json (e.g. a German post) and one item with needs_review + candidates so both are visible in the browser.",
+    "Finish with: node scripts/task.mjs verify ui-translate-topics"
+  ]
+}
