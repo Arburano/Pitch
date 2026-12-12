@@ -1,0 +1,36 @@
+{
+  "id": "finance-dither",
+  "title": "Finance: Operations page v2 — separate Expenses / Income, blue accent, Dither Kit look",
+  "agent": "worker",
+  "goal": "One new mockup page design/finance/screens/txs-dither.html (linked from index.html as 'Операції v2 · dither') that shows how Finance looks with the owner's requested changes: Операції split into two tabs Витрати | Доходи (never mixed in one list), the accent switched from green to the electric blue of the Dither Kit reference (with purple as the second series colour), and Dither Kit–style pixel-dithered fills for charts and the main buttons. Show it as three frames on one page: phone on 'Витрати', phone on 'Доходи', desktop 1440x900 (list + detail).",
+  "scope": {
+    "write": [
+      "design/finance/screens/txs-dither.html",
+      "design/finance/dither.js",
+      "design/finance/index.html",
+      "design/finance/README.md",
+      "docs/finance/SCREENS.md"
+    ],
+    "read": [
+      "design/finance/finance.css, design/finance/screens/txs.html (current Операції v1 — keep its structure and the Archive-like list style the owner approved)",
+      "packages/ui/src/styles/tokens.css (--c-accent-blue, --c-accent-purple already exist; red = expenses/danger)",
+      "packages/ui/src/styles/theme.css (@utility dither-accent — the existing dither button fill)",
+      "docs/UI_LIBRARIES.md (Dither Kit section: how the ecosystem plans to use it)",
+      "Owner's reference image: /root/.claude/uploads/a8452cbb-62b4-5e68-adb9-bf279e853e93/2d895c9f-image.jpg (dithered area chart: blue gradient-dither fill with bloom, purple hatched series, pixel-stepped edges, mono axis labels)"
+    ]
+  },
+  "check": "node -e \"const fs=require('fs');const h=fs.readFileSync('design/finance/screens/txs-dither.html','utf8');for(const s of ['Витрати','Доходи','dither.js'])if(!h.includes(s))throw 'missing '+s;if(!fs.readFileSync('design/finance/index.html','utf8').includes('txs-dither'))throw 'not linked';console.log('ok')\"",
+  "notes": [
+    "Dither Kit (tripwire.sh/dither-kit, npm @dither-kit/cli is MIT) is React + canvas + d3 + motion and installs into a shadcn project — it cannot run in a static file:// mockup. So write a small vanilla-JS canvas renderer design/finance/dither.js that reproduces the LOOK with a standard ordered (Bayer 4x4/8x8) dither: draw at low resolution (e.g. 3px cells) with imageSmoothing off, fills 'gradient' (density fading toward the baseline), 'dotted', 'hatched' (diagonal), 'solid'; optional 'bloom' (a blurred copy underneath, low opacity). Write it yourself from the technique — do not copy Dither Kit source. Respect prefers-reduced-motion.",
+    "Interactions in the mockup: entrance animation (series grow from the baseline, ~600ms), a scrub tooltip that glides with the pointer/finger over the chart (day, amount), tapping a legend entry spotlights a series. Keep it light; no libraries.",
+    "Accent: in this page set [data-app=finance] --c-accent to var(--c-accent-blue) (add a .accent-blue override in the page or dither.js-side CSS, do NOT change tokens.css or finance.css globals used by the v1 pages). Purple = second series. Red token stays for over-limit / negative difference only.",
+    "Phone 'Витрати' tab: segmented control Витрати | Доходи under the title (active = accent), month tabs, header total of the month's expenses with +/- vs previous month, a dithered area/bar chart of spending by day (blue gradient-dither; previous month as purple hatched for comparison, legend 'Грудень' / 'Листопад'), category chips filter, then the expenses list grouped by day (same rows as v1: category marker, name, account, tag chip, amount, original currency), FAB + as a dithered button.",
+    "Phone 'Доходи' tab: same layout with incomes only (зарплата, фріланс, кешбек, переказ від…), chart of income by source as dithered bars (gradient blue, purple dotted for the second source), month total, list grouped by day.",
+    "Desktop: left rail like v1 desktop, main column = segmented tabs + chart + list, right panel = selected transaction details (amount, category, account, date, note, tags, 'Змінити' / 'Видалити'), primary button dithered.",
+    "Text: Ukrainian, ₴, realistic invented data consistent with v1 numbers where they overlap. Fonts/mono labels like the reference (axis labels in a mono font token). No raw hex outside finance.css/the page's own <style> block; no emoji.",
+    "Update README.md (what v2 changes, the blue-accent clash with Archive which is also blue — flag it as an open question) and the Операції section of docs/finance/SCREENS.md (two tabs).",
+    "Screenshot the page with Playwright (file://, deviceScaleFactor 2) into /tmp/claude-0/s/194254705858/scratchpad/finance/dither-*.png: full page, and each frame separately, after the entrance animation ends; also one shot with the scrub tooltip visible (hover mid-chart). Look at them and fix problems.",
+    "Finish with: node scripts/task.mjs verify finance-dither"
+  ],
+  "status": "in_progress"
+}
