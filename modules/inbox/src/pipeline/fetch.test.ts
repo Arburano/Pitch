@@ -224,5 +224,6 @@ describe("fetch", () => {
   it("tells a title-only page from real text", () => {
     expect(hasFetchedText("# Instagram")).toBe(false);
     expect(hasFetchedText("# Title\n\nThree real words here")).toBe(true);
+    expect(hasFetchedText("# Заголовок\n\nТри справжні слова")).toBe(true);
   });
 });

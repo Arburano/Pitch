@@ -69,7 +69,8 @@ export function hasFetchedText(markdown: string): boolean {
     .filter((l) => l.trim() !== title)
     .join(" ")
     .split(/\s+/)
-    .filter((w) => /\w/u.test(w));
+    // Any letter or digit, not only ASCII `\w`: a Cyrillic-only page has text too.
+    .filter((w) => /[\p{L}\p{N}]/u.test(w));
   return words.length >= 3;
 }
 
