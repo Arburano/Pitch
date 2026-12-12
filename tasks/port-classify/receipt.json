@@ -1,0 +1,39 @@
+{
+  "id": "port-classify",
+  "status": "FAIL",
+  "base": "f78e3f76e8369ba21f708457d552bc85c18446db",
+  "changed": [
+    "modules/inbox/src/pipeline/classify.test.ts",
+    "modules/inbox/src/pipeline/classify.ts",
+    "modules/inbox/src/pipeline/fetch.test.ts",
+    "modules/inbox/src/pipeline/fetch.ts",
+    "packages/providers/src/zz_probe.test.ts"
+  ],
+  "outOfScope": [
+    "modules/inbox/src/pipeline/fetch.test.ts",
+    "modules/inbox/src/pipeline/fetch.ts",
+    "packages/providers/src/zz_probe.test.ts"
+  ],
+  "check": {
+    "command": "pnpm biome check modules/inbox/src/pipeline && pnpm --filter @study/inbox typecheck && cd modules/inbox && pnpm vitest run src/pipeline",
+    "exit": 0,
+    "seconds": 3.1,
+    "tail": [
+      "",
+      "> @study/inbox@0.0.0 typecheck /home/user/Pitch/modules/inbox",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/modules/inbox",
+      "",
+      "",
+      " Test Files  5 passed (5)",
+      "      Tests  58 passed (58)",
+      "   Start at  09:41:14",
+      "   Duration  920ms (import 61%, transform 26%, tests 11%, worker 2%)",
+      "",
+      "Checked 12 files in 22ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-12T09:41:14.978Z"
+}
