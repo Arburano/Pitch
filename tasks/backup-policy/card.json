@@ -1,0 +1,43 @@
+{
+  "id": "backup-policy",
+  "title": "Backup policy in packages/vault: plan, per-topic limits, rotation, due check, streaming IO",
+  "agent": "worker-hard",
+  "goal": "packages/vault implements the 'Налаштування бекапу' decision (last entry of docs/port/DECISIONS.md): BackupPolicy type + zod/defaults, planBackup() choosing files by topic include/limit/period and the global maxBytes, rotation, isBackupDue(), and backup/restore that go through a BackupIo interface (stream-friendly: the IO zips a list of files to a path and extracts chosen entries) with a fflate in-memory IO (mock, tests) and a streaming Node IO (CLI); CLI `life inbox backup` honours the policy from ~/.config/lifeos/config.json and gets --auto.",
+  "scope": {
+    "write": [
+      "packages/vault/src/backup.ts",
+      "packages/vault/src/backup.test.ts",
+      "packages/vault/src/backupPolicy.ts",
+      "packages/vault/src/backupPolicy.test.ts",
+      "packages/vault/src/backupIo.ts",
+      "packages/vault/src/backupIo.test.ts",
+      "packages/vault/src/node.ts",
+      "packages/vault/src/vault.ts",
+      "packages/vault/src/vault.test.ts",
+      "packages/vault/src/index.ts",
+      "packages/vault/package.json",
+      "pnpm-lock.yaml",
+      "modules/inbox/src/commands.ts",
+      "modules/inbox/src/commands.test.ts",
+      "apps/cli/src/main.ts",
+      "AGENTS.md"
+    ],
+    "read": [
+      "docs/port/DECISIONS.md (last entry 'Налаштування бекапу' — the contract)",
+      "docs/port/specs/ui-trash-backup.md (zip layout, restore rules)",
+      "packages/vault/src/backup.ts (current in-memory implementation to refactor)",
+      "packages/vault/src/item.ts, project.ts (createdAt, projects[] with primary, media sizes)"
+    ]
+  },
+  "check": "pnpm biome check packages/vault modules/inbox apps/cli && pnpm --filter @study/vault typecheck && pnpm --filter @study/inbox typecheck && pnpm --filter @study/cli typecheck && (cd packages/vault && pnpm vitest run) && (cd modules/inbox && pnpm vitest run)",
+  "notes": [
+    "Exact BackupIo shape (a Rust implementation for the app is written in parallel against it — do not change it): interface BackupIo { writeZip(dest: string, root: string, files: string[], onProgress?: (done: number, total: number) => void): Promise<{ bytes: number }>; listZip(path: string): Promise<{ name: string; size: number }[]>; extractZip(path: string, root: string, names: string[]): Promise<void>; }. `files`/`names` are posix paths relative to root (the Inbox dir); zip entry names are those same paths.",
+    "BackupPolicy: { folder?: string; auto: boolean; every: '1d'|'3d'|'7d'|'30d'; keep: 1|3|5|10|0 (0 = all); maxBytes: number|null; topics: Record<topicId | '__none__', { include: boolean; limitBytes: number|null; periodDays: number|null }>; lastBackupAt?: string }. Topics missing from the map → include, no limit, all time. Export defaults and a parse that tolerates old/partial JSON.",
+    "planBackup(fs, root, entries, projects, policy, now) → { files: string[]; totalBytes: number; skipped: { topicId, items, bytes }[]; tooLarge?: { total, limit } }. Always include projects/, sources/, boards; exclude .cache/, *.tmp, *.partial, trash (keep current trash behaviour from the spec if it says otherwise). Items newest first per topic; an item in several topics counts against its primary (or first) topic; included if any including topic takes it.",
+    "Rotation: rotateBackups(names, keep) → names to delete (only `share-archive-*.zip`, oldest first by the timestamp in the name). isBackupDue(lastAt, every, now).",
+    "Restore with BackupIo: listZip → decide missing entries in TS (never overwrite, reject zip-slip, skip .cache/.tmp/.partial) → extractZip(chosen). Keep BackupTooLargeError but it now uses policy.maxBytes (null = no limit); remove the hard 500 MB in-memory guard from the shared path (the memory IO may keep its own guard).",
+    "Node streaming IO: use fflate's streaming Zip/Unzip with node fs streams (no whole-archive buffers). Test with a few MB of generated files in a tmp dir.",
+    "CLI: `life inbox backup [--path p] [--auto]`: --auto reads policy from config, writes into policy.folder only when due, rotates, records lastBackupAt back to the config. Document in AGENTS.md (Windows Task Scheduler / cron example one-liner).",
+    "Finish with: node scripts/task.mjs verify backup-policy"
+  ]
+}

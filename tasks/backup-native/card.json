@@ -1,0 +1,33 @@
+{
+  "id": "backup-native",
+  "title": "Archive Tauri: streaming zip commands and backup folder scope",
+  "agent": "port-native",
+  "goal": "apps/archive has Rust commands backup_write_zip, backup_list_zip, backup_extract_zip (crate `zip`, streaming file by file, progress events) and allow_backup_dir (like allow_inbox), plus a TS adapter apps/archive/src/platform/backupIo.ts implementing the BackupIo interface below by invoking them, with Rust tests.",
+  "scope": {
+    "write": [
+      "apps/archive/src-tauri/src/backup.rs",
+      "apps/archive/src-tauri/src/lib.rs",
+      "apps/archive/src-tauri/src/inbox.rs",
+      "apps/archive/src-tauri/Cargo.toml",
+      "apps/archive/src-tauri/Cargo.lock",
+      "apps/archive/src-tauri/capabilities/default.json",
+      "apps/archive/src/platform/backupIo.ts"
+    ],
+    "read": [
+      "docs/port/DECISIONS.md (last entry 'Налаштування бекапу')",
+      "apps/archive/src-tauri/src/inbox.rs (allow_inbox: checks, fs/asset scope)",
+      "apps/archive/src-tauri/src/lib.rs, capabilities/default.json",
+      "apps/archive/src/platform/index.ts (how invoke is used; do not edit it — the orchestrator wires the adapter)"
+    ]
+  },
+  "check": "cd apps/archive/src-tauri && cargo clippy -- -D warnings && cargo test && cd .. && pnpm biome check src/platform/backupIo.ts && pnpm typecheck",
+  "notes": [
+    "TS interface to implement exactly (structural; define it locally in backupIo.ts): interface BackupIo { writeZip(dest: string, root: string, files: string[], onProgress?: (done: number, total: number) => void): Promise<{ bytes: number }>; listZip(path: string): Promise<{ name: string; size: number }[]>; extractZip(path: string, root: string, names: string[]): Promise<void>; }. files/names are posix paths relative to root.",
+    "Security in Rust (do not trust the WebView): root must be the currently allowed inbox dir (keep it in managed state when allow_inbox succeeds) ; every file path must stay inside root after canonicalisation; dest must be inside an allowed backup dir (allow_backup_dir: absolute, existing dir, not root/home, not inside the inbox) or $DOCUMENT/ShareArchive/Backups; extract rejects names escaping root (zip-slip), never overwrites existing files (create_new), writes to name + '.partial' then renames.",
+    "Write the zip to dest + '.partial' and rename on success; delete the partial on error. Deflate for text, Stored for already-compressed media (jpg, png, webp, mp4, m4a, mp3, webm, zip) to save CPU.",
+    "Progress: emit a Tauri event 'backup-progress' {done, total} at most every ~200 ms; the TS adapter forwards it to onProgress via listen/unlisten.",
+    "Also a command backup_delete(path) limited to `share-archive-*.zip` inside an allowed backup dir (for rotation), and backup_list_dir(dir) → names + sizes of those zips.",
+    "Capabilities: no new fs permissions are needed for these commands (they run in Rust); if you need any, add them with a reason in the description.",
+    "Finish with: node scripts/task.mjs verify backup-native"
+  ]
+}
