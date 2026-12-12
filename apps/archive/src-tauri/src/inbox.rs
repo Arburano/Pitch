@@ -6,20 +6,20 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_fs::FsExt;
 
 /// Чи можна віддати застосунку всю теку: існує, це тека і не корінь диска чи домашня тека.
-fn check(path: &Path, home: Option<&Path>) -> Result<PathBuf, String> {
+pub(crate) fn check(path: &Path, home: Option<&Path>) -> Result<PathBuf, String> {
     if !path.is_absolute() {
-        return Err("The archive folder must be an absolute path".into());
+        return Err("The folder must be an absolute path".into());
     }
     let real = path.canonicalize().map_err(|e| e.to_string())?;
     if !real.is_dir() {
         return Err("Not a folder".into());
     }
     if real.parent().is_none() {
-        return Err("A whole drive cannot be the archive folder".into());
+        return Err("A whole drive cannot be used".into());
     }
     if let Some(home) = home.and_then(|h| h.canonicalize().ok()) {
         if real == home {
-            return Err("The home folder cannot be the archive folder".into());
+            return Err("The home folder cannot be used".into());
         }
     }
     Ok(real)
@@ -36,6 +36,9 @@ pub fn allow_inbox(app: AppHandle, path: String) -> Result<String, String> {
     app.asset_protocol_scope()
         .allow_directory(&real, true)
         .map_err(|e| e.to_string())?;
+    // Zip-копії (backup.rs) працюють лише з поточною текою архіву.
+    app.state::<crate::backup::Allowed>()
+        .set_inbox(real.clone());
     Ok(real.to_string_lossy().into_owned())
 }
 

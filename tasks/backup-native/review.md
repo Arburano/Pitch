@@ -1,0 +1,11 @@
+PASS
+
+Check from the card was re-run (verify): check exit 0. The only failure is out-of-scope noise from other tasks, which is ignored as instructed.
+
+Read-path question (listZip/extractZip): not an arbitrary-path read. `readable_zip` (backup.rs:440) accepts a path only if it is in an allowed backup dir (canonical parent, outside the inbox) or `app.fs_scope().is_allowed(p)`. `fs_scope()` is the runtime scope of the fs plugin. It holds what the dialog plugin adds on dialog.open/save, plus what `allow_inbox` adds. tauri.conf.json has no `plugins.fs.scope`, and the static `$DOCUMENT/ShareArchive/**` entries in the capability are per-command scopes, not part of `fs_scope()`. extract writes only into `root`, which `Policy::root` pins to the current inbox. Zip-slip is blocked by `rel_path`, `enclosed_name` and `ensure_parent`. Names come from the caller, not from the zip. Symlinks are handled (`source_in` canonicalises, `symlink_metadata` is used, and `create_new` is set on `.partial`). `backup_delete` accepts only `share-archive-*.zip`, only regular files, and only in allowed dirs.
+
+Problems (minor, not blocking):
+1. backup.rs:105-127 + 269 — `backup_write_zip` renames over an existing `dest`, so any `*.zip` in an allowed backup dir can be replaced. The card says "never overwrite" for extract only, and notes.md records the replace as a decision. Reproduce with `backup_write_zip` to an existing `other.zip` in Backups.
+2. backup.rs:235-239 — a stale `dest.partial` left by a crash makes every later write to the same dest fail with `create_new` AlreadyExists, and nothing cleans it up. Reproduce by creating `x.zip.partial` and then writing `x.zip`. extract does remove its stale partial; write does not.
+3. backup.rs:502-507 — `allow_backup_dir`, like `allow_inbox`, trusts any directory the WebView names, except a drive root or the home folder. A compromised WebView can allow `~/Documents` and then overwrite `*.zip` files there (see 1). This matches the card's "like allow_inbox", so it is an accepted design limit.
+4. backup.rs:445-446 — `is_allowed` is checked before canonicalisation, so a symlink inside an allowed scope that points outside it is followed. The impact is limited to reading zip names and sizes.

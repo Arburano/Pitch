@@ -29,5 +29,6 @@
     "Also a command backup_delete(path) limited to `share-archive-*.zip` inside an allowed backup dir (for rotation), and backup_list_dir(dir) → names + sizes of those zips.",
     "Capabilities: no new fs permissions are needed for these commands (they run in Rust); if you need any, add them with a reason in the description.",
     "Finish with: node scripts/task.mjs verify backup-native"
-  ]
+  ],
+  "status": "done"
 }

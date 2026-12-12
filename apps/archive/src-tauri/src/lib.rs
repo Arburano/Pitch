@@ -1,6 +1,7 @@
 //! Нативне ядро Archive: доступ до теки `Inbox/`, секрети, HTTP для обробки записів.
 //! Share-перехоплювач, yt-dlp і фонова черга з'являться як плагіни (docs/port/MAP.md, F1).
 
+mod backup;
 mod inbox;
 mod secrets;
 
@@ -21,10 +22,23 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             app.manage(secrets::Secrets::new(dir.join("secrets.json")));
+            // Дозволені теки для zip-копій: типові $DOCUMENT/ShareArchive/{Inbox,Backups} + обрані.
+            let share_archive = app
+                .path()
+                .document_dir()
+                .ok()
+                .map(|d| d.join("ShareArchive"));
+            app.manage(backup::Allowed::new(share_archive));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             inbox::allow_inbox,
+            backup::allow_backup_dir,
+            backup::backup_write_zip,
+            backup::backup_list_zip,
+            backup::backup_extract_zip,
+            backup::backup_delete,
+            backup::backup_list_dir,
             secrets::secret_get,
             secrets::secret_set
         ])

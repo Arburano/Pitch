@@ -23,6 +23,8 @@ tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Потокові zip-копії `Inbox/` (backup.rs): лише deflate (flate2 + zlib-rs), без zopfli/aes/zstd.
+zip = { version = "4.2.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [profile.release]
 codegen-units = 1
@@ -30,3 +32,6 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+[dev-dependencies]
+tempfile = "3"
