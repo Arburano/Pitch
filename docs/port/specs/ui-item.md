@@ -22,6 +22,7 @@
 ## Порядок секцій (як у коді)
 
 AppBar: Fact check · Bookmark · Copy text · Delete. Тіло (зверху вниз):
+
 1. Мета: іконка типу + `savedAt(day, date, time)`.
 2. Заголовок (`title` = `entry.title`), якщо є.
 3. Посилання (`_LinkLine`), якщо є `url` → відкриває зовнішній застосунок.
@@ -45,20 +46,20 @@ AppBar: Fact check · Bookmark · Copy text · Delete. Тіло (зверху в
 
 ## Дії і що вони пишуть
 
-| Дія | Виклик | Запис у vault |
-|---|---|---|
-| Fact check (AppBar) | якщо проєкт приватний → SnackBar `privateItemNoAi`; інакше шторка | звіт зберігається з записом (research) |
-| Bookmark | `setPinned(id, pinned: !pinned)` | `item.json` → `pinned` |
-| Copy text | `Clipboard` (текст `preview`, інакше `url`) → SnackBar `Copied` | немає |
-| Delete | діалог `deleteItemTitle`/`deleteItemBody` (Cancel / Delete) → `delete(id)`, `pop` | запис переїжджає в кошик (`trash`) |
-| Посилання | `launchUrl` externalApplication | немає |
-| Файл | `OpenFilex.open(path, mime)` | немає |
-| Теми (чіп) | `setProjects(id, ids)` ± id проєкту | `item.json` → `projectIds` |
-| New topic | `showNewTopicDialog` → додає id | `projectIds` |
-| Check again / Summarize | див. вище | AI-шари (`aiSummary`, `keyPoints`, outline) через `pipeline.summarize` |
-| Retry (крок) | `pipeline.retry(id, step: fetch|transcribe)`, для enrich — `retry(id)` | статус кроку → `pending` |
-| Download now / Download video / Download again | `pipeline.downloadNow(id)` | статус `fetch` → `pending` із примусовим відео |
-| Sign in (Instagram) | `InstagramLoginScreen` → при успіху `retryInstagram()` | cookies — приватне сховище (поза vault) |
+| Дія                                            | Виклик                                                                            | Запис у vault                                                          |
+| ---------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Fact check (AppBar)                            | якщо проєкт приватний → SnackBar `privateItemNoAi`; інакше шторка                 | звіт зберігається з записом (research)                                 |
+| Bookmark                                       | `setPinned(id, pinned: !pinned)`                                                  | `item.json` → `pinned`                                                 |
+| Copy text                                      | `Clipboard` (текст `preview`, інакше `url`) → SnackBar `Copied`                   | немає                                                                  |
+| Delete                                         | діалог `deleteItemTitle`/`deleteItemBody` (Cancel / Delete) → `delete(id)`, `pop` | запис переїжджає в кошик (`trash`)                                     |
+| Посилання                                      | `launchUrl` externalApplication                                                   | немає                                                                  |
+| Файл                                           | `OpenFilex.open(path, mime)`                                                      | немає                                                                  |
+| Теми (чіп)                                     | `setProjects(id, ids)` ± id проєкту                                               | `item.json` → `projectIds`                                             |
+| New topic                                      | `showNewTopicDialog` → додає id                                                   | `projectIds`                                                           |
+| Check again / Summarize                        | див. вище                                                                         | AI-шари (`aiSummary`, `keyPoints`, outline) через `pipeline.summarize` |
+| Retry (крок)                                   | `pipeline.retry(id, step: fetch                                                   | transcribe)`, для enrich — `retry(id)`                                 | статус кроку → `pending` |
+| Download now / Download video / Download again | `pipeline.downloadNow(id)`                                                        | статус `fetch` → `pending` із примусовим відео                         |
+| Sign in (Instagram)                            | `InstagramLoginScreen` → при успіху `retryInstagram()`                            | cookies — приватне сховище (поза vault)                                |
 
 Заборона приватних тем: `Summarize` і `Fact check` перевіряють `projectIds` проти приватних тем і не відправляють запис у AI.
 

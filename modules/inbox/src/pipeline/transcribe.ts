@@ -40,11 +40,6 @@ export interface VideoSource {
   ): Promise<AudioFile>;
 }
 
-/** `VaultFs` з читанням байтів (поточний `VaultFs` його не має — див. звіт задачі). */
-export interface BytesFs extends VaultFs {
-  readBytes(path: string): Promise<Uint8Array>;
-}
-
 const UNAVAILABLE: VideoSource = {
   available: false,
   audioForTranscript: async () => {
@@ -70,7 +65,7 @@ export class TranscribeRunner implements StepRunner {
   constructor(
     private readonly opts: {
       vault: Vault;
-      fs: BytesFs;
+      fs: VaultFs;
       transcriber: Transcriber;
       videos?: VideoSource;
       hasKey: () => Promise<boolean>;

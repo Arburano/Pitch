@@ -22,6 +22,7 @@
 - Константа `feedLimits = { feeds: {perMinute: 30, perDay: 2000} }`.
 
 Маршрутизація `read` за `source.type`:
+
 - `rss`, `site`: handle без схеми → `https://…`. Якщо відповідь HTML → `discoverFeed` → другий запит на знайдений feed. Немає feed → `BadResponse("No RSS or Atom feed found on this page")`.
 - `youtube_channel`: handle не URL → `https://www.youtube.com/feeds/videos.xml?channel_id=<handle>`.
 - `subreddit`: нормалізація імені (знімає `reddit.com`, `/r/`, `/`); спершу `https://www.reddit.com/r/<name>/top/.rss?t=day`; на `BadResponse` — fallback на `top.json?t=day&limit=25&raw_json=1` (`RedditSearch.parseListing`).

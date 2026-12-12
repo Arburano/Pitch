@@ -17,22 +17,35 @@
 ## Інтерфейс Classifier
 
 ```ts
-export interface ClassifyOption { id: string; description: string } // "__new__" зарезервовано
+export interface ClassifyOption {
+  id: string;
+  description: string;
+} // "__new__" зарезервовано
 export interface ClassifyRequest {
-  itemId: string; title?: string; summary?: string; tags?: string[]; userNote?: string;
-  text?: string; images?: Uint8Array[]; source: { platform: string; author?: string };
+  itemId: string;
+  title?: string;
+  summary?: string;
+  tags?: string[];
+  userNote?: string;
+  text?: string;
+  images?: Uint8Array[];
+  source: { platform: string; author?: string };
   options: ClassifyOption[];
 }
 export interface ClassifyResult {
-  choice: Record<string, number>;  // p для кожного option.id (включно "__new__"), 0..1; сума не обов'язково 1
-  also?: Record<string, number>;   // незалежне «чи стосується також» для id, без "__new__"; відсутнє = крок also пропущено
-  contentType?: ContentType; value?: number; // value 0..3; шар ai, не класифікація (уточнити власника)
+  choice: Record<string, number>; // p для кожного option.id (включно "__new__"), 0..1; сума не обов'язково 1
+  also?: Record<string, number>; // незалежне «чи стосується також» для id, без "__new__"; відсутнє = крок also пропущено
+  contentType?: ContentType;
+  value?: number; // value 0..3; шар ai, не класифікація (уточнити власника)
   model: string;
 }
-export interface Classifier { classify(req: ClassifyRequest): Promise<ClassifyResult>; }
+export interface Classifier {
+  classify(req: ClassifyRequest): Promise<ClassifyResult>;
+}
 ```
 
 Помилки (sealed `ClassifierError`):
+
 - `quota` → `waiting_quota`, задача чекає (не падає).
 - `unavailable` (API beta вимкнено / 404 моделі) → fallback на іншу реалізацію, якщо налаштована; інакше `failed`.
 - `bad_response` (не JSON, `p` поза [0,1], немає ключа для якогось `option.id`) → `failed`, повтор.

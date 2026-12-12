@@ -21,4 +21,14 @@ describe("MemoryFs", () => {
     await vault.restoreItem(a.item.id);
     expect(await vault.listItems()).toHaveLength(2);
   });
+
+  it("reads bytes as a copy", async () => {
+    const fs = new MemoryFs();
+    await fs.seed("/a.bin", new Uint8Array([1, 2, 3]));
+    const bytes = await fs.readBytes("/a.bin");
+    expect([...bytes]).toEqual([1, 2, 3]);
+    bytes[0] = 9;
+    expect([...(await fs.readBytes("/a.bin"))]).toEqual([1, 2, 3]);
+    await expect(fs.readBytes("/missing")).rejects.toThrow("ENOENT");
+  });
 });

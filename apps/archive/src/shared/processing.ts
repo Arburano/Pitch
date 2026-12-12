@@ -1,19 +1,29 @@
 import { type CounterStore, RateLimiter } from "@study/core";
 import {
+  ClassifyRunner,
+  DEFAULT_TRANSLATE_PREFS,
   EnrichRunner,
   FetchRunner,
+  GeminiFlashClassifier,
   type PullResult,
   pullTelegram,
   type QueueOutcome,
   retryKey,
   runEnrich,
   StepQueue,
+  type StepRunner,
   TelegramInbox,
+  TranscribeRunner,
+  type TranslateOutcome,
+  type TranslatePrefs,
+  translatePending,
 } from "@study/inbox";
 import {
   GEMINI_MODELS,
   GeminiLlm,
   type GeminiModel,
+  GROQ_LIMIT,
+  GroqTranscriber,
   geminiLimiterKey,
   geminiLimits,
   PageFetcher,
@@ -26,10 +36,19 @@ export interface Prefs {
   /** Обробляти нові записи одразу (після запуску й збереження). */
   autoProcess: boolean;
   model: keyof typeof GEMINI_MODELS;
+  /** Мови, які не перекладаємо (ISO 639-1). */
+  translateKeep: string[];
+  /** Цільова мова перекладу. */
+  translateTo: TranslatePrefs["to"];
 }
 
 const PREFS_KEY = "archive.prefs";
-export const DEFAULT_PREFS: Prefs = { autoProcess: true, model: "flash" };
+export const DEFAULT_PREFS: Prefs = {
+  autoProcess: true,
+  model: "flash",
+  translateKeep: DEFAULT_TRANSLATE_PREFS.keep,
+  translateTo: DEFAULT_TRANSLATE_PREFS.to,
+};
 
 export function readPrefs(
   storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage,
@@ -40,9 +59,17 @@ export function readPrefs(
       autoProcess:
         typeof raw.autoProcess === "boolean" ? raw.autoProcess : DEFAULT_PREFS.autoProcess,
       model: raw.model === "flashLite" || raw.model === "flash" ? raw.model : DEFAULT_PREFS.model,
+      translateKeep:
+        Array.isArray(raw.translateKeep) && raw.translateKeep.every((l) => typeof l === "string")
+          ? raw.translateKeep
+          : [...DEFAULT_PREFS.translateKeep],
+      translateTo:
+        raw.translateTo === "uk" || raw.translateTo === "en"
+          ? raw.translateTo
+          : DEFAULT_PREFS.translateTo,
     };
   } catch {
-    return DEFAULT_PREFS;
+    return { ...DEFAULT_PREFS, translateKeep: [...DEFAULT_PREFS.translateKeep] };
   }
 }
 
@@ -71,6 +98,16 @@ export class LocalCounterStore implements CounterStore {
 }
 
 const counters = () => new LocalCounterStore("archive.counters.");
+const groqProbe = (http: ArchivePlatform["http"]) =>
+  new GroqTranscriber({ http, apiKey: async () => null, limiter: new RateLimiter({}) });
+
+/** Один лімітер на Gemini і Groq: ключ Groq залежить від моделі, тому береться в транскрайбера. */
+function limiterFor(http: ArchivePlatform["http"]): RateLimiter {
+  return new RateLimiter(
+    { ...geminiLimits(), [groqProbe(http).limiterKey]: GROQ_LIMIT },
+    counters(),
+  );
+}
 export const geminiLimiter = () => new RateLimiter(geminiLimits(), counters());
 
 export const modelOf = (prefs: Prefs): GeminiModel => GEMINI_MODELS[prefs.model];
@@ -81,30 +118,43 @@ export function geminiUsage(prefs: Prefs): { used: number; limit: number } {
   return { used: geminiLimiter().usedToday(geminiLimiterKey(m)), limit: m.limit.perDay };
 }
 
-function makeLlm(p: ArchivePlatform, prefs: Prefs): GeminiLlm {
+function makeLlm(p: ArchivePlatform, prefs: Prefs, limiter: RateLimiter = geminiLimiter()) {
   return new GeminiLlm({
     http: p.http,
-    limiter: geminiLimiter(),
+    limiter,
     model: modelOf(prefs),
     apiKey: () => p.secrets.get("gemini.key"),
   });
 }
 
-/** Черги кроків як у CLI: fetch (сторінки), далі enrich (Gemini). Транскрипція — коли перенесемо. */
+/** Черги кроків як у CLI: fetch, transcribe (Groq), enrich, classify (Gemini). Відео з посилань — поки без yt-dlp. */
 export function pipeline(p: ArchivePlatform, vault: Vault, prefs: Prefs): StepQueue[] {
   const retries = new LocalCounterStore("archive.retries.");
-  const llm = makeLlm(p, prefs);
+  const limiter = limiterFor(p.http);
+  const llm = makeLlm(p, prefs, limiter);
+  const transcriber = new GroqTranscriber({
+    http: p.http,
+    limiter,
+    apiKey: () => p.secrets.get("groq.key"),
+  });
+  const queue = (runner: StepRunner) => new StepQueue({ vault, retries, runner });
   return [
-    new StepQueue({
-      vault,
-      retries,
-      runner: new FetchRunner({ vault, fs: p.fs, pages: new PageFetcher(p.http) }),
-    }),
-    new StepQueue({ vault, retries, runner: new EnrichRunner(vault, llm) }),
+    queue(new FetchRunner({ vault, fs: p.fs, pages: new PageFetcher(p.http) })),
+    queue(
+      new TranscribeRunner({
+        vault,
+        fs: p.fs,
+        transcriber,
+        hasKey: async () => Boolean(await p.secrets.get("groq.key")),
+      }),
+    ),
+    queue(new EnrichRunner(vault, llm)),
+    queue(new ClassifyRunner(vault, new GeminiFlashClassifier(llm))),
   ];
 }
 
-export type ProcessResult = Partial<Record<string, QueueOutcome>>;
+/** Підсумок черг за кроком; ключ `translate` — прохід перекладу. */
+export type ProcessResult = Partial<Record<string, QueueOutcome | TranslateOutcome>>;
 
 export async function processAll(
   p: ArchivePlatform,
@@ -114,6 +164,15 @@ export async function processAll(
   await vault.resolveConflicts();
   const out: ProcessResult = {};
   for (const q of pipeline(p, vault, prefs)) out[q.step] = await q.run();
+  // Переклад — після черг, якщо вони не зупинились на квоті, ключі чи мережі.
+  if (Object.values(out).every((o) => o?.kind === "done")) {
+    const llm = makeLlm(p, prefs);
+    out.translate = await translatePending({
+      vault,
+      llm,
+      prefs: { keep: prefs.translateKeep, to: prefs.translateTo },
+    });
+  }
   return out;
 }
 
@@ -147,22 +206,27 @@ export function isScriptUrl(url: string): boolean {
 
 /** Головний стан обробки для рядка в налаштуваннях: найважливіша причина зупинки. */
 export type ProcessSummary =
-  | { kind: "done"; processed: number }
+  | { kind: "done"; processed: number; translated: number }
   | { kind: "needs_key" }
   | { kind: "key_rejected"; message: string }
   | { kind: "waiting_quota"; until: Date }
   | { kind: "offline"; message: string };
 
 export function summarizeProcess(r: ProcessResult): ProcessSummary {
-  const all = Object.values(r).filter((o): o is QueueOutcome => o !== undefined);
-  const processed = all.reduce((n, o) => n + o.processed, 0);
+  const { translate, ...steps } = r;
+  const queues = Object.values(steps).filter((o): o is QueueOutcome => o !== undefined);
+  const tr = translate && "translated" in translate ? translate : undefined;
+  const translated = tr?.translated ?? 0;
+  // Зупинка перекладу рахується як зупинка кроку (з тим самим пріоритетом).
+  const all: QueueOutcome[] = tr ? [...queues, { ...tr, processed: tr.translated }] : queues;
+  const processed = queues.reduce((n, o) => n + o.processed, 0);
   for (const o of all)
     if (o.kind === "key_rejected") return { kind: "key_rejected", message: o.message };
   for (const o of all) if (o.kind === "needs_key") return { kind: "needs_key" };
   for (const o of all) if (o.kind === "offline") return { kind: "offline", message: o.message };
   for (const o of all)
     if (o.kind === "waiting_quota") return { kind: "waiting_quota", until: o.retryAt };
-  return { kind: "done", processed };
+  return { kind: "done", processed, translated };
 }
 
 /** Скинути лічильник автоповторів кроку (ручне «Повторити» починає спроби заново). */

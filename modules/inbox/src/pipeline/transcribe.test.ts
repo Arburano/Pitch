@@ -9,7 +9,6 @@ import { type Cue, hasSpeech, MemoryFs, Vault } from "@study/vault";
 import { beforeEach, describe, expect, it } from "vitest";
 import { StepQueue } from "./stepQueue";
 import {
-  type BytesFs,
   TRANSCRIBE_NO_KEY,
   TRANSCRIBE_NO_SPEECH,
   TRANSCRIBE_TOO_LARGE_LOCAL,
@@ -17,13 +16,6 @@ import {
   TranscribeRunner,
   type VideoSource,
 } from "./transcribe";
-
-/** `MemoryFs` з `readBytes`: вміст нулі потрібної довжини (тестам важить лише розмір). */
-class BytesMemoryFs extends MemoryFs implements BytesFs {
-  async readBytes(path: string): Promise<Uint8Array> {
-    return new Uint8Array(await this.size(path));
-  }
-}
 
 const hello: Cue[] = [
   { startMs: 0, endMs: 1500, text: "Hello there, today we talk about auctions" },
@@ -62,11 +54,11 @@ const subsVtt =
 const musicVtt = "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\n[Music]\n";
 
 describe("transcribe", () => {
-  let fs: BytesMemoryFs;
+  let fs: MemoryFs;
   let vault: Vault;
 
   beforeEach(() => {
-    fs = new BytesMemoryFs();
+    fs = new MemoryFs();
     vault = new Vault(fs, "/Inbox", { deviceKind: "phone" });
   });
 

@@ -1,0 +1,43 @@
+{
+  "id": "wire-pipeline",
+  "title": "Wire transcribe, classify and translate into processing (app + CLI)",
+  "agent": "worker",
+  "goal": "Processing runs fetch → transcribe → enrich → classify, then the translate pass, both in the Archive app (shared/processing.ts) and in the CLI `life inbox process`; VaultFs has readBytes in every implementation so TranscribeRunner takes a plain VaultFs; inbox.translate exists as a command.",
+  "scope": {
+    "write": [
+      "packages/vault/src/fs.ts",
+      "packages/vault/src/memory.ts",
+      "packages/vault/src/memory.test.ts",
+      "packages/vault/src/node.ts",
+      "modules/inbox/src/pipeline/index.ts",
+      "modules/inbox/src/pipeline/transcribe.ts",
+      "modules/inbox/src/pipeline/transcribe.test.ts",
+      "modules/inbox/src/commands.ts",
+      "modules/inbox/src/commands.test.ts",
+      "apps/cli/src/main.ts",
+      "apps/archive/src/platform/index.ts",
+      "apps/archive/src/platform/mock.ts",
+      "apps/archive/src/shared/processing.ts",
+      "apps/archive/src/shared/processing.test.ts",
+      "apps/archive/src/shared/data.tsx",
+      "AGENTS.md",
+      "apps/archive/src/platform/tauriFs.ts"
+    ],
+    "read": [
+      "modules/inbox/src/pipeline/{transcribe,classify,translate,enrich,fetch,stepQueue}.ts (exports and constructors)",
+      "packages/providers/src/transcriber.ts (GroqTranscriber, GROQ_LIMIT)",
+      "apps/archive/src/shared/processing.ts (current pipeline(), processAll, summarizeProcess, prefs, LocalCounterStore)",
+      "apps/cli/src/main.ts (how LIFE_GEMINI_KEY builds Gemini + RateLimiter)"
+    ]
+  },
+  "check": "pnpm biome check packages/vault modules/inbox apps/cli apps/archive && pnpm --filter @study/vault typecheck && pnpm --filter @study/inbox typecheck && pnpm --filter @study/cli typecheck && pnpm --filter @study/archive typecheck && cd packages/vault && pnpm vitest run && cd ../../modules/inbox && pnpm vitest run && cd ../../apps/archive && pnpm vitest run",
+  "notes": [
+    "VaultFs.readBytes(path): Promise<Uint8Array> — nodeFs via fs.readFile, MemoryFs from its store, Tauri adapter via @tauri-apps/plugin-fs readFile (fs:allow-read-file is already granted). Remove BytesFs from transcribe.ts (use VaultFs).",
+    "Transcriber in the app: GroqTranscriber with the 'groq.key' secret and http from the platform; in the CLI from LIFE_GROQ_KEY (optional — without it transcribe skips with noKey). The VideoSource stays unavailable (no yt-dlp yet).",
+    "Classifier: GeminiFlashClassifier over the same Gemini Llm and limiter as enrich.",
+    "Translate: prefs in the app (extend Prefs in processing.ts: translateKeep default ['uk','en','ru'], translateTo default 'uk'; readPrefs must accept old stored prefs without these fields); CLI flags/env: LIFE_TRANSLATE_TO (default uk), LIFE_TRANSLATE_KEEP (comma list, default uk,en,ru). The translate pass runs after the step queues if they did not stop on quota/key/offline; its outcome merges into the ProcessSummary (keep summarizeProcess priority rules; add a 'translated' count).",
+    "Command inbox.translate (mutates:false, like process) running only the translate pass.",
+    "AGENTS.md: update the `life inbox process` line to mention LIFE_GROQ_KEY and the translate env vars, add the inbox translate line. Keys only via env, never logged.",
+    "Finish with: node scripts/task.mjs verify wire-pipeline"
+  ]
+}

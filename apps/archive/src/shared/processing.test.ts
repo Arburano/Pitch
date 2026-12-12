@@ -1,9 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { type HttpClient, NetworkError, response } from "@study/providers";
+import { MemoryFs, Vault } from "@study/vault";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ArchivePlatform } from "../platform";
 import {
   DEFAULT_PREFS,
   inPrivateTopic,
   isScriptUrl,
   LocalCounterStore,
+  processAll,
   readPrefs,
   resetRetries,
   summarizeProcess,
@@ -24,8 +28,21 @@ describe("processing settings", () => {
   it("prefs default, round-trip and ignore junk", () => {
     const s = memoryStorage();
     expect(readPrefs(s)).toEqual(DEFAULT_PREFS);
-    writePrefs({ autoProcess: false, model: "flashLite" }, s);
-    expect(readPrefs(s)).toEqual({ autoProcess: false, model: "flashLite" });
+    const custom = {
+      autoProcess: false,
+      model: "flashLite" as const,
+      translateKeep: ["uk"],
+      translateTo: "en" as const,
+    };
+    writePrefs(custom, s);
+    expect(readPrefs(s)).toEqual(custom);
+    // Old stored prefs without translate fields get the defaults.
+    s.setItem("archive.prefs", '{"autoProcess":false,"model":"flashLite"}');
+    expect(readPrefs(s)).toEqual({
+      ...DEFAULT_PREFS,
+      autoProcess: false,
+      model: "flashLite",
+    });
     s.setItem("archive.prefs", '{"autoProcess":"yes","model":"pro"}');
     expect(readPrefs(s)).toEqual(DEFAULT_PREFS);
     s.setItem("archive.prefs", "{broken");
@@ -57,7 +74,19 @@ describe("processing settings", () => {
         fetch: { kind: "done", processed: 2 },
         enrich: { kind: "done", processed: 1 },
       }),
-    ).toEqual({ kind: "done", processed: 3 });
+    ).toEqual({ kind: "done", processed: 3, translated: 0 });
+    expect(
+      summarizeProcess({
+        fetch: { kind: "done", processed: 1 },
+        translate: { kind: "done", translated: 4 },
+      }),
+    ).toEqual({ kind: "done", processed: 1, translated: 4 });
+    expect(
+      summarizeProcess({
+        enrich: { kind: "done", processed: 1 },
+        translate: { kind: "needs_key", translated: 0 },
+      }),
+    ).toEqual({ kind: "needs_key" });
     expect(
       summarizeProcess({
         fetch: { kind: "offline", processed: 0, message: "no network" },
@@ -95,5 +124,102 @@ describe("item actions", () => {
     expect(inPrivateTopic(["p2", "p1"], projects)).toBe(true);
     expect(inPrivateTopic(["p2"], projects)).toBe(false);
     expect(inPrivateTopic([], projects)).toBe(false);
+  });
+});
+
+describe("processAll", () => {
+  const paragraph =
+    "The blind auction is a game show format where players bid on containers whose contents they cannot see before the hammer falls. ";
+  const page = `<html><head><meta property="og:title" content="Blind auctions explained"></head>
+<body><article><h1>Blind auctions explained</h1><p>${paragraph.repeat(5)}</p></article></body></html>`;
+  const enriched = {
+    title: "Blind auctions",
+    summary: "Players bid without seeing the lot.",
+    keyPoints: ["Bids are hidden"],
+    tags: ["auction"],
+    contentType: "idea",
+    language: "en",
+  };
+  const gemini = (text: string) =>
+    response(
+      200,
+      JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, finishReason: "STOP" }] }),
+      { "content-type": "application/json" },
+      "https://generativelanguage.googleapis.com/",
+    );
+
+  let vault: Vault;
+  let gemCalls: number;
+
+  beforeEach(() => {
+    const store = memoryStorage();
+    vi.stubGlobal("localStorage", store);
+    vault = new Vault(new MemoryFs(), "/Inbox", { deviceKind: "pc" });
+    gemCalls = 0;
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const platformWith = (
+    gem: () => Promise<ReturnType<typeof gemini>>,
+    geminiKey: string | null = "key",
+  ) => {
+    const http: HttpClient = {
+      request: async ({ url }) => {
+        if (url.includes("generativelanguage")) {
+          gemCalls++;
+          return gem();
+        }
+        return response(200, page, { "content-type": "text/html" }, url);
+      },
+    };
+    return {
+      mock: true,
+      fs: new MemoryFs(),
+      http,
+      secrets: { get: async (k: string) => (k === "gemini.key" ? geminiKey : null) },
+    } as unknown as ArchivePlatform;
+  };
+
+  const stops: [string, () => Promise<ReturnType<typeof gemini>>, string | null][] = [
+    [
+      "quota",
+      async () => response(429, JSON.stringify({ error: { message: "quota" } }), {}, "https://x/"),
+      "key",
+    ],
+    ["missing key", async () => gemini("{}"), null],
+    [
+      "offline",
+      async () => {
+        throw new NetworkError("no network");
+      },
+      "key",
+    ],
+  ];
+
+  it.each(stops)("runs steps in order and skips translate after %s", async (_n, gem, key) => {
+    const p = platformWith(gem, key);
+    await vault.createItem({ text: "https://example.com/a" });
+    const r = await processAll(p, vault, DEFAULT_PREFS);
+    expect(Object.keys(r)).toEqual(["fetch", "transcribe", "enrich", "classify"]);
+    expect(r.enrich?.kind).not.toBe("done");
+  });
+
+  it("runs translate last when every step finished", async () => {
+    const p = platformWith(async () => gemini(JSON.stringify(enriched)));
+    await vault.createItem({ text: "https://example.com/a" });
+    const r = await processAll(p, vault, DEFAULT_PREFS);
+    expect(Object.keys(r)).toEqual(["fetch", "transcribe", "enrich", "classify", "translate"]);
+    expect(r.translate).toMatchObject({ kind: "done", translated: 0 });
+  });
+
+  it("does not hold a page item back waiting for a transcript", async () => {
+    const p = platformWith(async () => gemini(JSON.stringify(enriched)));
+    const { item } = await vault.createItem({ text: "https://example.com/a" });
+    await processAll(p, vault, DEFAULT_PREFS);
+    const e = await vault.readEntry(item.id);
+    expect(e?.item.status.fetch).toBe("done");
+    expect(e?.item.status.transcribe).toBe("skipped");
+    expect(e?.item.status.enrich).toBe("done");
+    expect(gemCalls).toBeGreaterThan(0);
   });
 });

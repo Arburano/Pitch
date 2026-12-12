@@ -109,7 +109,8 @@ pnpm build:web        # typecheck + vite build → apps/app/dist
 pnpm --filter @study/archive dev          # Archive у браузері з mock-vault (http://localhost:1430)
 pnpm --filter @study/archive tauri dev    # Archive як десктоп-вікно
 pnpm life help                            # CLI агента; LIFE_INBOX=<тека Inbox> pnpm life inbox list --since today
-LIFE_GEMINI_KEY=… pnpm life inbox process # обробити нові записи на ПК: сторінки → Gemini (ключ лише в змінній середовища)
+LIFE_GEMINI_KEY=… LIFE_GROQ_KEY=… pnpm life inbox process # обробити нові записи на ПК: сторінки → транскрипція (Groq, ключ необов'язковий) → Gemini (підсумок, теми) → переклад; LIFE_TRANSLATE_TO (uk|en, типово uk), LIFE_TRANSLATE_KEEP (мови через кому, типово uk,en,ru); ключі лише в змінних середовища
+LIFE_GEMINI_KEY=… pnpm life inbox translate # лише прохід перекладу записів іншими мовами (ті самі LIFE_TRANSLATE_*)
 LIFE_TG_URL=… LIFE_TG_KEY=… pnpm life inbox telegram pull  # забрати пости з Telegram-бота (services/tg-inbox)
 LIFE_GEMINI_KEY=… pnpm life inbox research --question "…"   # що архів знає і чого бракує: веб-пошук + Gemini (LIFE_KEENABLE_KEY — необов'язковий)
 LIFE_GEMINI_KEY=… pnpm life inbox factcheck --id <id>      # перевірка фактів запису (або --text "…"); теми local-only відхиляються

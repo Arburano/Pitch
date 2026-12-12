@@ -178,3 +178,85 @@ describe("inbox research commands", () => {
     }
   });
 });
+
+describe("inbox.translate", () => {
+  it("translates foreign items and refuses without setup", async () => {
+    const root = await mkdtemp(join(tmpdir(), "inbox_translate"));
+    try {
+      const vault = new Vault(nodeFs, root, { deviceKind: "pc" });
+      const registry = new Registry(inboxCommands);
+      const r = await vault.createItem({ text: "Guten Tag, das ist ein Test" });
+      await vault.setStep(r.item.id, "enrich", "done", {
+        changes: { ai: { title: "Test", summary: "Ein Test", language: "de" } },
+      });
+      const llm = {
+        model: "fake",
+        generateJson: async () => ({ title: "Тест", summary: "Тест", keyPoints: [], text: "Тест" }),
+      };
+      const run = (ctx: InboxCtx) =>
+        registry.invoke("inbox.translate", {}, ctx, { caller: "agent" });
+
+      await expect(run({ vault })).rejects.toThrow(/not set up/);
+      const ok = await run({
+        vault,
+        translate: () => ({ llm, prefs: { keep: ["uk", "en", "ru"], to: "uk" } }),
+      });
+      expect(ok).toMatchObject({ status: "done", output: { kind: "done", translated: 1 } });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("inbox.process order", () => {
+  const outcomes = (kinds: string[]) => {
+    const ran: string[] = [];
+    const steps = ["fetch", "transcribe", "enrich", "classify"].map((step, i) => ({
+      step,
+      run: async () => {
+        ran.push(step);
+        return { kind: kinds[i] ?? "done", processed: 0, message: "m" };
+      },
+    }));
+    return { ran, steps };
+  };
+
+  it.each([["done"], ["waiting_quota"], ["needs_key"], ["offline"]])(
+    "runs queues in order; translate only after a clean run (%s)",
+    async (stop) => {
+      const root = await mkdtemp(join(tmpdir(), "inbox_order"));
+      try {
+        const vault = new Vault(nodeFs, root, { deviceKind: "pc" });
+        const { ran, steps } = outcomes(["done", "done", stop, "done"]);
+        let translated = 0;
+        const llm = {
+          model: "fake",
+          generateJson: async () => {
+            translated++;
+            return {};
+          },
+        };
+        const r = await new Registry(inboxCommands).invoke(
+          "inbox.process",
+          {},
+          {
+            vault,
+            pipeline: async () => steps as never,
+            translate: () => ({ llm, prefs: { keep: [], to: "uk" } }),
+          },
+          { caller: "user" },
+        );
+        expect(ran).toEqual(["fetch", "transcribe", "enrich", "classify"]);
+        const out = (r as { output: Record<string, unknown> }).output;
+        expect(Object.keys(out)).toEqual(
+          stop === "done"
+            ? ["fetch", "transcribe", "enrich", "classify", "translate"]
+            : ["fetch", "transcribe", "enrich", "classify"],
+        );
+        expect(translated).toBe(0);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+});

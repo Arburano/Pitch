@@ -3,6 +3,7 @@ import type { Llm, WebSearch } from "@study/providers";
 import type { ItemEntry, Vault, VaultFs } from "@study/vault";
 import { z } from "zod";
 import type { QueueOutcome, StepQueue } from "./pipeline/stepQueue";
+import { type TranslateOutcome, type TranslatePrefs, translatePending } from "./pipeline/translate";
 import { FactChecker, type FactCheckReport, Researcher, type ResearchResult } from "./research";
 import { findItems, passagesFor } from "./search";
 import { type PullResult, pullTelegram, type TelegramInbox } from "./telegram";
@@ -12,6 +13,8 @@ export interface InboxCtx {
   vault: Vault;
   /** Черги кроків у порядку виконання (`fetch`, далі `enrich`); немає — обробка недоступна. */
   pipeline?: () => Promise<StepQueue[]>;
+  /** Модель і налаштування перекладу; немає — переклад не налаштовано. */
+  translate?: () => { llm: Llm; prefs: TranslatePrefs } | null;
   /** Telegram-бот (Apps Script): клієнт і файлова система для тимчасових файлів; немає — не налаштовано. */
   telegram?: () => { inbox: TelegramInbox; fs: VaultFs } | null;
   /** LLM і веб-пошуки для research / fact-check; немає — не налаштовано. */
@@ -212,9 +215,26 @@ export const inboxProcess = defineCommand({
   run: async (_input, ctx: InboxCtx) => {
     if (!ctx.pipeline) throw new Error("Processing is not available here");
     await ctx.vault.resolveConflicts();
-    const steps: Record<string, QueueOutcome> = {};
+    const steps: Record<string, QueueOutcome | TranslateOutcome> = {};
     for (const q of await ctx.pipeline()) steps[q.step] = await q.run();
+    // Переклад — після черг, якщо вони не зупинились на квоті, ключі чи мережі.
+    const tr = ctx.translate?.();
+    if (tr && Object.values(steps).every((o) => o.kind === "done"))
+      steps.translate = await translatePending({ vault: ctx.vault, ...tr });
     return steps;
+  },
+});
+
+export const inboxTranslate = defineCommand({
+  id: "inbox.translate",
+  summary: "Translate saved items written in other languages into your language",
+  input: z.object({}),
+  // Пише лише похідний шар translation.json; оригінал не змінюється.
+  mutates: false,
+  run: async (_input, ctx: InboxCtx): Promise<TranslateOutcome> => {
+    const tr = ctx.translate?.();
+    if (!tr) throw new Error("Translation is not set up: set LIFE_GEMINI_KEY");
+    return translatePending({ vault: ctx.vault, ...tr });
   },
 });
 
@@ -335,6 +355,7 @@ export const inboxCommands: AnyCommand<InboxCtx>[] = [
   inboxSetTopics,
   inboxDelete,
   inboxProcess,
+  inboxTranslate,
   inboxTelegramPull,
   topicList,
   topicAdd,

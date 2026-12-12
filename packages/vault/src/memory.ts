@@ -39,6 +39,9 @@ export class MemoryFs implements VaultFs {
   async readTextPrefix(path: string, maxBytes: number) {
     return new TextDecoder().decode(this.requireFile(path).subarray(0, maxBytes));
   }
+  async readBytes(path: string) {
+    return new Uint8Array(this.requireFile(path));
+  }
   async writeText(path: string, content: string) {
     if (!this.dirs.has(this.parent(this.norm(path))))
       throw new Error(`ENOENT: ${this.parent(path)}`);

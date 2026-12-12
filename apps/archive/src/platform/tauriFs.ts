@@ -9,6 +9,7 @@ async function digestHex(data: Uint8Array<ArrayBuffer>): Promise<string> {
 /** `VaultFs` через `tauri-plugin-fs` (ПК і Android). Доступ обмежено scope у capabilities. */
 export const tauriFs: VaultFs = {
   readText: (path) => fs.readTextFile(path),
+  readBytes: (path) => fs.readFile(path),
   async readTextPrefix(path, maxBytes) {
     const file = await fs.open(path, { read: true });
     try {

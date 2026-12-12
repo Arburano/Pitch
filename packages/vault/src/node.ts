@@ -16,6 +16,7 @@ export const nodeFs: VaultFs = {
       await handle.close();
     }
   },
+  readBytes: async (path) => new Uint8Array(await fs.readFile(path)),
   writeText: (path, content) => fs.writeFile(path, content, "utf8"),
   writeBytes: (path, content) => fs.writeFile(path, content),
   async rename(from, to) {
