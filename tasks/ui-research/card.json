@@ -1,0 +1,40 @@
+{
+  "id": "ui-research",
+  "title": "Archive: Ask, Research and Fact check in the app",
+  "agent": "port-implementer",
+  "goal": "On the Archive search screen the modes Ask (passages from the archive + Gemini answer with references), Research (Researcher: what the archive knows, new web findings, gaps) and Fact check (FactChecker on pasted text) work on the mock and in Tauri, the item screen has a Fact check action whose report is saved in the item's factcheck.json layer and shown with 'Checked {date}' + 'Check again', and private (localOnly) items are never sent.",
+  "scope": {
+    "write": [
+      "apps/archive/src/features/search/**",
+      "apps/archive/src/features/item/**",
+      "apps/archive/src/shared/research.ts",
+      "apps/archive/src/shared/research.test.ts",
+      "apps/archive/src/shared/data.tsx",
+      "apps/archive/src/shared/processing.ts",
+      "apps/archive/src/platform/mock.ts",
+      "apps/archive/src/i18n/uk.ts",
+      "apps/archive/src/i18n/en.ts",
+      "apps/archive/src/index.css"
+    ],
+    "read": [
+      "docs/port/specs/research.md",
+      "docs/port/specs/ui-item.md (fact check sections)",
+      "/home/user/Share-Archive/app/lib/features/search/search_screen.dart and app/lib/features/research/ (UI reference: layout, stages, strings)",
+      "modules/inbox/src/research/index.ts (Researcher, FactChecker, stages, result types)",
+      "modules/inbox/src/search.ts (passagesFor)",
+      "modules/inbox/src/commands.ts (how inbox.research / inbox.factcheck build archive input and refuse private topics — reuse the same rules)",
+      "apps/archive/src/shared/processing.ts (Gemini Llm, limiter, secrets), apps/archive/src/shared/list.tsx (house style)",
+      "packages/providers/src/web.ts (KeenableSearch with 'keenable.key' secret or public endpoint, Wikipedia, HN, Reddit)"
+    ]
+  },
+  "check": "pnpm biome check apps/archive && pnpm --filter @study/archive typecheck && cd apps/archive && pnpm vitest run",
+  "notes": [
+    "Build Llm + WebSearch[] for the app in shared/research.ts from platform secrets (gemini.key, keenable.key) and the shared Gemini limiter in processing.ts; no key → show the needs-key state with a button to Settings.",
+    "Show progress stages (searching / reading / writing) while running; results render sources as links opened via platform.openUrl; errors map like ProcessSummary (quota with time, key rejected, offline).",
+    "Ask mode: passagesFor over entries, then an Llm answer using only those passages with [n] references to items (tap opens #/item/<id>); if Dart has an Ask prompt, copy it; otherwise write a short one and say so.",
+    "Mock platform: use a fake Llm and fake WebSearch with canned deterministic results so the whole flow is visible in the browser without keys.",
+    "Fact check report on the item: vault.writeItemLayer(id, 'factcheck.json', report JSON as in Flutter); 'Check again' overwrites.",
+    "House style: Section/Row from shared/list.tsx, monochrome tokens, t-* utilities, strings in uk+en.",
+    "Finish with: node scripts/task.mjs verify ui-research"
+  ]
+}
