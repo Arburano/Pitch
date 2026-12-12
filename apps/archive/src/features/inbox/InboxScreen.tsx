@@ -3,7 +3,7 @@ import { Skeleton } from "@study/ui";
 import { go } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { useArchive } from "../../shared/data";
-import { Feed } from "../../shared/Feed";
+import { Feed } from "../../shared/FeedView";
 import { Empty, IconAction, ScreenTitle } from "../../shared/ui";
 
 export function InboxScreen() {

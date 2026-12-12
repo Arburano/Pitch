@@ -13,7 +13,7 @@ import { cn, useLayoutClass } from "@study/ui";
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { type MessageKey, useI18n } from "../../i18n";
 import { useArchive } from "../../shared/data";
-import { Feed } from "../../shared/Feed";
+import { Feed } from "../../shared/FeedView";
 import { find } from "../../shared/lists";
 import {
   type AskResult,

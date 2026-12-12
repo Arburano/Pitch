@@ -14,7 +14,7 @@ import { useState } from "react";
 import { go } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { useArchive } from "../../shared/data";
-import { Feed } from "../../shared/Feed";
+import { Feed } from "../../shared/FeedView";
 import { Row } from "../../shared/list";
 import { activity, type ListId, listEntries } from "../../shared/lists";
 import { NewTopicSheet } from "../../shared/NewTopicSheet";

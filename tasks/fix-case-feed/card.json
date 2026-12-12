@@ -1,0 +1,32 @@
+{
+  "id": "fix-case-feed",
+  "title": "Archive: rename shared/Feed.tsx so Windows resolves the right module",
+  "agent": "worker",
+  "status": "done",
+  "goal": "apps/archive typechecks on a case-insensitive file system (Windows, default macOS): the component file shared/Feed.tsx is renamed so that the specifier \"shared/Feed\" can no longer resolve to shared/feed.ts, and all four importers use the new name.",
+  "scope": {
+    "write": [
+      "apps/archive/src/shared/FeedView.tsx",
+      "apps/archive/src/features/inbox/InboxScreen.tsx",
+      "apps/archive/src/features/item/ItemScreen.tsx",
+      "apps/archive/src/features/search/SearchScreen.tsx",
+      "apps/archive/src/features/topics/TopicsScreen.tsx"
+    ],
+    "read": [
+      "apps/archive/src/shared/Feed.tsx (exports Feed and TopicSuggestions — content stays byte-identical)",
+      "apps/archive/src/shared/feed.ts (day grouping and labels; must stay untouched)",
+      "AGENTS.md"
+    ]
+  },
+  "check": "pnpm --filter @study/archive typecheck && pnpm exec vitest run --project archive",
+  "notes": [
+    "Why: TypeScript probes extensions in the order .ts, .tsx. On Linux `shared/Feed.ts` does not exist, so `shared/Feed` falls through to Feed.tsx. On Windows/macOS the probe for `Feed.ts` matches feed.ts case-insensitively, so `import { Feed } from \"../../shared/Feed\"` resolves to feed.ts (TS2305 'has no exported member Feed' plus TS1261/TS1149 casing diagnostics). The Archive app cannot build there at all, and without apps/archive/dist the Rust crate does not compile either.",
+    "Do it as a rename (git mv) so history follows: Feed.tsx -> FeedView.tsx. Do not change the file's content and do not touch feed.ts.",
+    "Update exactly the four importers (InboxScreen, ItemScreen, SearchScreen, TopicsScreen): the specifier `../../shared/Feed` becomes `../../shared/FeedView`. Keep import ordering as Biome wants it (run `pnpm exec biome check --write` on the four files only).",
+    "Historical mentions of shared/Feed.tsx in other tasks' card.json/receipt.json are records of past work: leave them as they are.",
+    "Finish with: node scripts/task.mjs report fix-case-feed"
+  ],
+  "updated": "2026-12-12T18:25:05.909Z",
+  "executor": "zcode-orchestrator",
+  "claimedAt": "2026-12-12T18:22:00.427Z"
+}

@@ -18,7 +18,7 @@ import { useEffect, useState } from "react";
 import { back } from "../../app/route";
 import { type MessageKey, useI18n } from "../../i18n";
 import { useArchive } from "../../shared/data";
-import { TopicSuggestions } from "../../shared/Feed";
+import { TopicSuggestions } from "../../shared/FeedView";
 import { dateLabel, dayLabel, hostOf, timeLabel } from "../../shared/feed";
 import { kindIcon } from "../../shared/icons";
 import {
