@@ -1,3 +1,4 @@
+export * from "./backup";
 export * from "./board";
 export * from "./conflicts";
 export * from "./detect";
@@ -8,5 +9,6 @@ export * from "./project";
 export * from "./queue";
 export * from "./slugify";
 export * from "./source";
+export * from "./stignore";
 export * from "./vault";
 export * from "./vtt";

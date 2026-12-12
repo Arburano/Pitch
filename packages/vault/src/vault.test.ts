@@ -229,6 +229,40 @@ describe("Vault", () => {
     await expect(vault.writeItemLayer(r.item.id, "x.json", {})).rejects.toThrow(/Unknown layer/);
   });
 
+  it("keeps the trash scenario from the fixture: order, restore, 30-day boundary", async () => {
+    const a = await vault.createItem({ text: "a" });
+    const b = await vault.createItem({ text: "b" });
+    await vault.deleteItem(a.item.id);
+    later(10 * 24 * 60);
+    await vault.deleteItem(b.item.id);
+    expect((await vault.listTrash()).map((e) => e.item.id)).toEqual([b.item.id, a.item.id]);
+    await vault.restoreItem(b.item.id);
+    expect((await vault.listItems()).map((e) => e.item.id)).toEqual([b.item.id]);
+
+    // a was deleted exactly 30 days ago: equal to the cutoff is kept.
+    later(20 * 24 * 60);
+    expect(await vault.purgeExpiredTrash()).toBe(0);
+    later(5 * 24 * 60);
+    expect(await vault.purgeExpiredTrash()).toBe(1);
+    expect(await vault.listTrash()).toEqual([]);
+  });
+
+  it("restores into items/YYYY/MM from createdAt, empties the trash, rejects unknown ids", async () => {
+    now = new Date("2026-11-30T23:30:00.000Z");
+    const a = await vault.createItem({ text: "late" });
+    later(24 * 60);
+    await vault.deleteItem(a.item.id);
+    await vault.restoreItem(a.item.id);
+    expect((await vault.readItem(a.item.id))?.dirPath).toContain(`items/2026/11/${a.item.id}`);
+    await expect(vault.restoreItem("nope")).rejects.toThrow("Item nope is not in the trash");
+
+    const b = await vault.createItem({ text: "b" });
+    await vault.deleteItem(a.item.id);
+    await vault.deleteItem(b.item.id);
+    expect(await vault.emptyTrash()).toBe(2);
+    expect(await vault.listTrash()).toEqual([]);
+  });
+
   it("rejects empty input", async () => {
     await expect(vault.createItem({ text: "  " })).rejects.toThrow(/Nothing to save/);
   });

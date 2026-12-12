@@ -8,6 +8,7 @@ describe("route", () => {
       { tab: "news" },
       { tab: "search" },
       { tab: "settings" },
+      { tab: "trash" },
       { tab: "topics" },
       { tab: "topics", list: "bookmarks" },
       { tab: "topics", list: "topic:show/2" },

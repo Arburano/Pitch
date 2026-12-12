@@ -7,6 +7,7 @@ export type Route =
   | { tab: "search" }
   | { tab: "topics"; list?: ListId }
   | { tab: "settings" }
+  | { tab: "trash" }
   | { tab: "item"; id: string };
 
 /** `#/topics/list/bookmarks` → `{ tab: "topics", list: "bookmarks" }`. */
@@ -19,6 +20,8 @@ export function parseRoute(hash: string): Route {
       return { tab: "search" };
     case "settings":
       return { tab: "settings" };
+    case "trash":
+      return { tab: "trash" };
     case "item":
       return parts[1] ? { tab: "item", id: parts[1] } : { tab: "inbox" };
     case "topics": {

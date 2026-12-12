@@ -4,18 +4,26 @@ import {
   Check,
   ClipboardText,
   Cpu,
+  Desktop,
+  DeviceMobile,
+  DownloadSimple,
+  FileX,
   FolderSimple,
   Key,
   Prohibit,
   Sparkle,
   TelegramLogo,
   Translate,
+  Trash,
+  UploadSimple,
 } from "@phosphor-icons/react";
 import { Sheet } from "@study/ui";
+import { backupName } from "@study/vault";
 import { type FormEvent, useEffect, useState } from "react";
+import { go } from "../../app/route";
 import { type Locale, type MessageKey, useI18n } from "../../i18n";
 import type { ArchivePlatform, SecretKey } from "../../platform";
-import { type Activity, useArchive } from "../../shared/data";
+import { type Activity, errorText, useArchive } from "../../shared/data";
 import { Row, Section, SwitchRow } from "../../shared/list";
 import {
   geminiUsage,
@@ -111,6 +119,9 @@ export function SettingsScreen() {
           onGuide={() => platform?.openUrl(BOT_GUIDE)}
         />
         {platform && <Folder platform={platform} mock={state.status === "ready" && state.mock} />}
+        <SyncSettings />
+        <Backups />
+        <TrashSection />
       </div>
       {platform && editing && editing !== "telegram" && (
         <KeySheet
@@ -332,6 +343,151 @@ function Folder({ platform, mock }: { platform: ArchivePlatform; mock: boolean }
         />
       )}
       {error && <p className="t-preview px-page pt-2 text-error">{error}</p>}
+    </Section>
+  );
+}
+
+/** Результат останньої дії: успіх або зрозуміла помилка. */
+type Notice = { kind: "ok" | "error"; text: string } | null;
+
+function NoticeLine({ notice }: { notice: Notice }) {
+  if (!notice) return null;
+  return (
+    <p
+      role="status"
+      className={`t-preview px-page pt-2 ${notice.kind === "error" ? "text-error" : "text-on-surface-variant"}`}
+    >
+      {notice.text}
+    </p>
+  );
+}
+
+function SyncSettings() {
+  const { t } = useI18n();
+  const { state } = useArchive();
+  const [notice, setNotice] = useState<Notice>(null);
+  const vault = state.status === "ready" ? state.vault : null;
+  const phone = vault?.deviceKind === "phone";
+  return (
+    <Section title={t("settings.sync")} description={t("settings.sync.help")}>
+      <Row
+        icon={phone ? DeviceMobile : Desktop}
+        title={t("settings.device")}
+        value={t(phone ? "settings.device.phone" : "settings.device.pc")}
+      />
+      <Row
+        icon={FileX}
+        title={t("settings.stignore")}
+        disabled={!vault}
+        onClick={async () => {
+          if (!vault) return;
+          try {
+            await vault.writeStignore();
+            setNotice({ kind: "ok", text: t("settings.stignore.done") });
+          } catch (e) {
+            setNotice({ kind: "error", text: errorText(t, e) });
+          }
+        }}
+      />
+      <NoticeLine notice={notice} />
+    </Section>
+  );
+}
+
+function Backups() {
+  const { t } = useI18n();
+  const { state, reload } = useArchive();
+  const [notice, setNotice] = useState<Notice>(null);
+  const [busy, setBusy] = useState(false);
+  if (state.status !== "ready") return null;
+  const { vault, platform } = state;
+
+  const create = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const saved = await platform.saveBackup(backupName(new Date()), await vault.createBackup());
+      // Скасування діалогу — тиха відміна.
+      if (saved) setNotice({ kind: "ok", text: t("settings.backup.done") });
+    } catch (e) {
+      setNotice({
+        kind: "error",
+        text: t("settings.backup.failed", { error: errorText(t, e) }),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restore = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const zip = await platform.pickBackup();
+      if (zip === null) return;
+      const count = await vault.restoreBackup(zip);
+      await reload();
+      setNotice({
+        kind: "ok",
+        text:
+          count === 0
+            ? t("settings.restore.none")
+            : count === 1
+              ? t("settings.restore.one")
+              : t("settings.restore.many", { count }),
+      });
+    } catch (e) {
+      setNotice({
+        kind: "error",
+        text: t("settings.restore.failed", { error: errorText(t, e) }),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Section title={t("settings.backups")} description={t("settings.backups.help")}>
+      <Row
+        icon={DownloadSimple}
+        title={t("settings.backup.create")}
+        disabled={busy}
+        onClick={create}
+      />
+      <Row
+        icon={UploadSimple}
+        title={t("settings.backup.restore")}
+        disabled={busy}
+        onClick={restore}
+      />
+      <NoticeLine notice={notice} />
+    </Section>
+  );
+}
+
+/** Рядок «Кошик» з кількістю записів; веде на `#/trash`. */
+function TrashSection() {
+  const { t } = useI18n();
+  const { state } = useArchive();
+  const vault = state.status === "ready" ? state.vault : null;
+  const entries = state.status === "ready" ? state.entries : null;
+  const [count, setCount] = useState<number | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: кількість змінюється разом зі списком записів
+  useEffect(() => {
+    void vault?.listTrash().then(
+      (l) => setCount(l.length),
+      (e: unknown) => console.error("Could not read the trash", e),
+    );
+  }, [vault, entries]);
+  return (
+    <Section title={t("settings.trash")}>
+      <Row
+        icon={Trash}
+        title={t("settings.trash")}
+        subtitle={t("settings.trash.sub")}
+        value={count ?? undefined}
+        onClick={() => go({ tab: "trash" })}
+      />
     </Section>
   );
 }

@@ -15,6 +15,7 @@ import { NewsScreen } from "../features/news/NewsScreen";
 import { SearchScreen } from "../features/search/SearchScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { TopicsScreen } from "../features/topics/TopicsScreen";
+import { TrashScreen } from "../features/trash/TrashScreen";
 import { I18nProvider, useT } from "../i18n";
 import { ArchiveProvider } from "../shared/data";
 import { href, type Route, useRoute } from "./route";
@@ -42,6 +43,8 @@ function screenFor(route: Route): ReactNode {
       return <TopicsScreen list={route.list} />;
     case "settings":
       return <SettingsScreen />;
+    case "trash":
+      return <TrashScreen />;
     case "item":
       return <ItemScreen id={route.id} />;
     default:
@@ -60,7 +63,7 @@ function Shell() {
   const [capture, setCapture] = useState(false);
   const rail = layout !== "compact";
   // Налаштування й запис — екрани «углиб»: без нижньої панелі, лише стрілка назад.
-  const pushed = route.tab === "settings" || route.tab === "item";
+  const pushed = route.tab === "settings" || route.tab === "trash" || route.tab === "item";
   const active: Tab | null = pushed ? null : (route.tab as Tab);
   const showFab = route.tab === "inbox";
 

@@ -66,6 +66,7 @@ const groqLimiterKey = new GroqTranscriber({
 
 const ctx: Ctx = {
   vault,
+  fs: nodeFs,
   queue: new Queue(nodeFs, root, { deviceId: config.deviceId, deviceKind: "pc" }),
   // Ключі — лише зі змінних середовища цього ПК (LIFE_GEMINI_KEY); у файли й Inbox/ вони не пишуться.
   pipeline: async () => {

@@ -11,7 +11,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@study/core": "workspace:*"
+    "@study/core": "workspace:*",
+    "fflate": "^0.8.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.11"

@@ -1,5 +1,11 @@
 import type { PullResult } from "@study/inbox";
-import type { ItemEntry, Project, Vault } from "@study/vault";
+import {
+  BackupFormatError,
+  BackupTooLargeError,
+  type ItemEntry,
+  type Project,
+  type Vault,
+} from "@study/vault";
 import {
   createContext,
   type ReactNode,
@@ -9,6 +15,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { TFunction } from "../i18n";
 import { type ArchivePlatform, openVault } from "../platform";
 import {
   acceptTopicSuggestion,
@@ -76,6 +83,14 @@ interface ArchiveData {
 
 const Ctx = createContext<ArchiveData | null>(null);
 
+/** Помилка для людини: відомі причини — локалізованим текстом, решта — загальне повідомлення (деталі в журналі). */
+export function errorText(t: TFunction, e: unknown): string {
+  if (e instanceof BackupFormatError) return t("error.notBackup");
+  if (e instanceof BackupTooLargeError) return t("error.backupTooBig");
+  console.error(e);
+  return t("error.generic");
+}
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Відкриває vault один раз і тримає записи, теми, налаштування й фонову обробку для всіх вкладок. */
@@ -100,6 +115,10 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
   const open = useCallback(async () => {
     try {
       const { vault, mock, platform } = await openVault();
+      // Кошик очищається при відкритті архіву, а не за таймером; помилка не блокує запуск, але не ховається.
+      await vault.purgeExpiredTrash().catch((e: unknown) => {
+        console.error("Could not purge the expired trash", e);
+      });
       await read(vault, platform, mock);
       return { vault, platform, mock };
     } catch (e) {

@@ -1,4 +1,5 @@
 import { uuidv7 } from "@study/core";
+import { type BackupOptions, createBackup, restoreBackup } from "./backup";
 import { type Board, boardFromJson, boardToJson, emptyBoard } from "./board";
 import { mergeByFields, mergeItem } from "./conflicts";
 import { canonicalizeUrl, type DetectedSource, detectSource, firstUrl, isBareUrl } from "./detect";
@@ -8,6 +9,7 @@ import { Project } from "./project";
 import { SYNC_CONFLICT } from "./queue";
 import { slugify } from "./slugify";
 import { Source } from "./source";
+import { writeStignore } from "./stignore";
 import { hasSpeech, vttToText } from "./vtt";
 
 /**
@@ -427,6 +429,23 @@ export class Vault {
 
   purgeExpiredTrash(days = 30): Promise<number> {
     return this.emptyTrash(new Date(this.clock().getTime() - days * 86_400_000));
+  }
+
+  // ─────────────────────────────────────────────── backup, sync
+
+  /** Zip усього `Inbox/` (без `*.tmp`, `*.partial`, `.cache/`). */
+  createBackup(options?: BackupOptions): Promise<Uint8Array> {
+    return createBackup(this.fs, this.root, options);
+  }
+
+  /** Додає з zip відсутні записи й теми, нічого не перезаписує; повертає кількість доданих записів. */
+  restoreBackup(zip: Uint8Array, options?: BackupOptions): Promise<number> {
+    return restoreBackup(this.fs, this.root, zip, options);
+  }
+
+  /** Перезаписує `Inbox/.stignore` для Syncthing. */
+  writeStignore(): Promise<void> {
+    return writeStignore(this.fs, this.root);
   }
 
   // ─────────────────────────────────────────────── boards

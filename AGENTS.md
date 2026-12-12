@@ -114,6 +114,9 @@ LIFE_GEMINI_KEY=… pnpm life inbox translate # лише прохід перек
 LIFE_TG_URL=… LIFE_TG_KEY=… pnpm life inbox telegram pull  # забрати пости з Telegram-бота (services/tg-inbox)
 LIFE_GEMINI_KEY=… pnpm life inbox research --question "…"   # що архів знає і чого бракує: веб-пошук + Gemini (LIFE_KEENABLE_KEY — необов'язковий)
 LIFE_GEMINI_KEY=… pnpm life inbox factcheck --id <id>      # перевірка фактів запису (або --text "…"); теми local-only відхиляються
+pnpm life inbox backup --path ~/share-archive.zip          # zip усього Inbox/ (без *.tmp, *.partial, .cache/); restore лише додає відсутнє
+pnpm life inbox restore --path ~/share-archive.zip         # відновити з zip: нічого не перезаписує
+pnpm life inbox trash list|restore --id <id>|empty [--olderThanDays 30]  # кошик (записи живуть 30 днів)
 pnpm --filter @study/tg-inbox build       # services/tg-inbox/dist/Code.js — бот на Apps Script
 pnpm --filter @study/cli build            # apps/cli/dist/life.mjs — один файл для PATH на ПК
 node scripts/task.mjs new|open|verify|close <id>   # картки задач для субагентів (скіли delegate, port)

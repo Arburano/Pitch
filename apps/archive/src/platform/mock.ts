@@ -13,6 +13,30 @@ export function mockPlatform(): ArchivePlatform {
     defaultInboxPath: async () => "/Inbox",
     setInboxPath: async () => "/Inbox",
     pickFolder: async () => null,
+    // Браузер: zip скачується як файл, а вибирається через тимчасове поле вибору файлу.
+    saveBackup: async (name, data) => {
+      const url = URL.createObjectURL(
+        new Blob([new Uint8Array(data)], { type: "application/zip" }),
+      );
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      return true;
+    },
+    pickBackup: () =>
+      new Promise((resolve) => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".zip,application/zip";
+        input.onchange = async () => {
+          const file = input.files?.[0];
+          resolve(file ? new Uint8Array(await file.arrayBuffer()) : null);
+        };
+        input.oncancel = () => resolve(null);
+        input.click();
+      }),
     secrets: {
       get: async (key) => secrets.get(key) ?? null,
       set: async (key, value) => {

@@ -56,6 +56,49 @@ describe("inbox commands", () => {
     expect((await ctx.vault.readItem(id))?.deleted).toBe(false);
   });
 
+  it("moves items through the trash and empties it", async () => {
+    const add = async (text: string) =>
+      ((await user("inbox.add", { text })) as { output: { item: ItemSummary } }).output.item.id;
+    const a = await add("first");
+    const b = await add("second");
+    await user("inbox.delete", { id: a });
+    await user("inbox.delete", { id: b });
+    const listed = (await user("inbox.trash.list", {})) as {
+      output: (ItemSummary & { deletedAt: string })[];
+    };
+    expect(listed.output.map((i) => i.id).sort()).toEqual([a, b].sort());
+    expect(listed.output[0]?.deletedAt).toMatch(/^\d{4}-/);
+
+    await user("inbox.trash.restore", { id: a });
+    expect(await user("inbox.trash.empty", { olderThanDays: 1 })).toMatchObject({
+      output: { removed: 0 },
+    });
+    expect(await user("inbox.trash.empty", {})).toMatchObject({ output: { removed: 1 } });
+    expect((await ctx.vault.listTrash()).length).toBe(0);
+    const agent = await registry.invoke("inbox.trash.empty", {}, ctx, { caller: "agent" });
+    expect(agent.status).toBe("proposed");
+  });
+
+  it("backs up to a zip and restores what is missing", async () => {
+    const withFs: InboxCtx = { ...ctx, fs: nodeFs };
+    const run = (id: string, input: unknown) =>
+      registry.invoke(id, input, withFs, { caller: "user" });
+    const added = (await run("inbox.add", { text: "keep this" })) as {
+      output: { item: ItemSummary };
+    };
+    const zip = join(root, "..", `${root.split("/").pop()}.zip`);
+    try {
+      await run("inbox.backup", { path: zip });
+      await run("inbox.delete", { id: added.output.item.id });
+      await run("inbox.trash.empty", {});
+      expect(await run("inbox.restore", { path: zip })).toMatchObject({ output: { restored: 1 } });
+      expect(await run("inbox.restore", { path: zip })).toMatchObject({ output: { restored: 0 } });
+      await expect(user("inbox.backup", { path: zip })).rejects.toThrow(/not available/);
+    } finally {
+      await rm(zip, { force: true });
+    }
+  });
+
   it("manages topics", async () => {
     await user("inbox.topic.add", { name: "Спорт", localOnly: true });
     expect(await user("inbox.topic.list", {})).toMatchObject({

@@ -1,5 +1,5 @@
 import type { HttpClient } from "@study/providers";
-import { Vault, type VaultFs } from "@study/vault";
+import { BACKUP_LIMIT_APP, BackupTooLargeError, Vault, type VaultFs } from "@study/vault";
 
 /** Чи працюємо всередині Tauri (а не в браузері з mock-платформою). */
 export const isTauri = (): boolean => "__TAURI_INTERNALS__" in globalThis;
@@ -17,6 +17,10 @@ export interface ArchivePlatform {
   setInboxPath(path: string | null): Promise<string>;
   /** Системний діалог вибору теки; null — скасовано. */
   pickFolder(): Promise<string | null>;
+  /** Системний діалог «зберегти як» для zip-копії; `false` — користувач скасував. */
+  saveBackup(name: string, data: Uint8Array): Promise<boolean>;
+  /** Діалог вибору `.zip`-копії; `null` — скасовано. */
+  pickBackup(): Promise<Uint8Array | null>;
   secrets: {
     get(key: SecretKey): Promise<string | null>;
     set(key: SecretKey, value: string | null): Promise<void>;
@@ -107,6 +111,28 @@ async function tauriPlatform(): Promise<ArchivePlatform> {
     async pickFolder() {
       const r = await dialog.open({ directory: true, multiple: false });
       return typeof r === "string" ? r : null;
+    },
+    // Діалоги dialog:save / dialog:open самі додають обраний файл у fs-scope (tauri-plugin-dialog 2.9).
+    async saveBackup(name, data) {
+      const path = await dialog.save({
+        defaultPath: name,
+        filters: [{ name: "Zip", extensions: ["zip"] }],
+      });
+      if (path === null) return false;
+      await tauriFs.writeBytes(path, data);
+      return true;
+    },
+    async pickBackup() {
+      const path = await dialog.open({
+        multiple: false,
+        directory: false,
+        filters: [{ name: "Zip", extensions: ["zip"] }],
+      });
+      if (typeof path !== "string") return null;
+      // Розмір перевіряється до читання: великий zip не потрапляє в пам'ять WebView.
+      const size = await tauriFs.size(path);
+      if (size > BACKUP_LIMIT_APP) throw new BackupTooLargeError(size, BACKUP_LIMIT_APP);
+      return tauriFs.readBytes(path);
     },
     secrets: {
       get: (key) => core.invoke<string | null>("secret_get", { key }),

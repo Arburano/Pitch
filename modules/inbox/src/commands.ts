@@ -1,6 +1,13 @@
 import { type AnyCommand, defineCommand } from "@study/commands";
 import type { Llm, WebSearch } from "@study/providers";
-import type { ItemEntry, Vault, VaultFs } from "@study/vault";
+import {
+  BACKUP_LIMIT_CLI,
+  BackupTooLargeError,
+  backupName,
+  type ItemEntry,
+  type Vault,
+  type VaultFs,
+} from "@study/vault";
 import { z } from "zod";
 import type { QueueOutcome, StepQueue } from "./pipeline/stepQueue";
 import { type TranslateOutcome, type TranslatePrefs, translatePending } from "./pipeline/translate";
@@ -11,6 +18,8 @@ import { type PullResult, pullTelegram, type TelegramInbox } from "./telegram";
 /** Контекст команд Archive: відкритий vault (`Inbox/`) і, якщо хост уміє, черги кроків конвеєра. */
 export interface InboxCtx {
   vault: Vault;
+  /** Файлова система для `inbox.backup` / `inbox.restore` (zip поза `Inbox/`); немає — недоступно. */
+  fs?: VaultFs;
   /** Черги кроків у порядку виконання (`fetch`, далі `enrich`); немає — обробка недоступна. */
   pipeline?: () => Promise<StepQueue[]>;
   /** Модель і налаштування перекладу; немає — переклад не налаштовано. */
@@ -171,6 +180,81 @@ export const inboxDelete = defineCommand({
   run: async (input, ctx: InboxCtx) => {
     await ctx.vault.deleteItem(input.id);
     return { deleted: input.id };
+  },
+});
+
+export const inboxBackup = defineCommand({
+  id: "inbox.backup",
+  summary: "Write a .zip backup of the whole archive (items, files, trash, topics)",
+  input: z.object({
+    path: z
+      .string()
+      .optional()
+      .describe("where to write the .zip; default share-archive-YYYYMMDD-HHmm.zip in the cwd"),
+  }),
+  // Пише новий файл поза архівом (за вказаним шляхом); сам архів не змінюється.
+  mutates: true,
+  run: async (input, ctx: InboxCtx) => {
+    if (!ctx.fs) throw new Error("Backups are not available here");
+    const path = input.path ?? backupName(new Date());
+    const zip = await ctx.vault.createBackup({ maxBytes: BACKUP_LIMIT_CLI });
+    await ctx.fs.writeBytes(path, zip);
+    return { path, bytes: zip.length };
+  },
+});
+
+export const inboxRestore = defineCommand({
+  id: "inbox.restore",
+  summary: "Restore a .zip backup: adds missing items and topics, never overwrites existing ones",
+  input: z.object({ path: z.string().min(1).describe("the .zip made by inbox.backup") }),
+  mutates: true,
+  run: async (input, ctx: InboxCtx) => {
+    if (!ctx.fs) throw new Error("Backups are not available here");
+    const size = await ctx.fs.size(input.path);
+    if (size > BACKUP_LIMIT_CLI) throw new BackupTooLargeError(size, BACKUP_LIMIT_CLI);
+    const restored = await ctx.vault.restoreBackup(await ctx.fs.readBytes(input.path), {
+      maxBytes: BACKUP_LIMIT_CLI,
+    });
+    return { restored };
+  },
+});
+
+export const inboxTrashList = defineCommand({
+  id: "inbox.trash.list",
+  summary: "List items in the trash, most recently deleted first (kept for 30 days)",
+  input: z.object({}),
+  mutates: false,
+  run: async (_input, ctx: InboxCtx) =>
+    (await ctx.vault.listTrash()).map((e) => ({
+      ...summarize(e),
+      deletedAt: typeof e.item.json.deletedAt === "string" ? e.item.json.deletedAt : null,
+    })),
+});
+
+export const inboxTrashRestore = defineCommand({
+  id: "inbox.trash.restore",
+  summary: "Move an item from the trash back to the archive",
+  input: idInput,
+  mutates: true,
+  run: async (input, ctx: InboxCtx) => {
+    await ctx.vault.restoreItem(input.id);
+    return { restored: input.id };
+  },
+});
+
+export const inboxTrashEmpty = defineCommand({
+  id: "inbox.trash.empty",
+  summary: "Delete trashed items for good (all, or only those deleted more than N days ago)",
+  input: z.object({
+    olderThanDays: z.number().positive().optional().describe("omit to empty the whole trash"),
+  }),
+  mutates: true,
+  run: async (input, ctx: InboxCtx) => {
+    const cutoff =
+      input.olderThanDays === undefined
+        ? undefined
+        : new Date(Date.now() - input.olderThanDays * 86_400_000);
+    return { removed: await ctx.vault.emptyTrash(cutoff) };
   },
 });
 
@@ -354,6 +438,11 @@ export const inboxCommands: AnyCommand<InboxCtx>[] = [
   inboxPin,
   inboxSetTopics,
   inboxDelete,
+  inboxTrashList,
+  inboxTrashRestore,
+  inboxTrashEmpty,
+  inboxBackup,
+  inboxRestore,
   inboxProcess,
   inboxTranslate,
   inboxTelegramPull,
