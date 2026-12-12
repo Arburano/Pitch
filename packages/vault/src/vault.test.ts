@@ -224,6 +224,8 @@ describe("Vault", () => {
     const r = await vault.createItem({ text: "claim" });
     await vault.writeItemLayer(r.item.id, "factcheck.json", { verdict: "ok" });
     expect(await vault.readItemLayer(r.item.id, "factcheck.json")).toEqual({ verdict: "ok" });
+    await vault.writeItemLayer(r.item.id, "translation.json", { to: "uk" });
+    expect(await vault.readItemLayer(r.item.id, "translation.json")).toEqual({ to: "uk" });
     await expect(vault.writeItemLayer(r.item.id, "x.json", {})).rejects.toThrow(/Unknown layer/);
   });
 

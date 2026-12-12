@@ -1,0 +1,57 @@
+{
+  "id": "port-translate",
+  "status": "FAIL",
+  "base": "e450749d801b79662cf5157bc12768b95b5dcee6",
+  "changed": [
+    "docs/port/fixtures/feeds.json",
+    "docs/port/fixtures/transcribe.json",
+    "docs/port/specs/feeds.md",
+    "docs/port/specs/transcribe.md",
+    "modules/inbox/src/pipeline/index.ts",
+    "modules/inbox/src/pipeline/translate.test.ts",
+    "modules/inbox/src/pipeline/translate.ts",
+    "packages/vault/src/vault.test.ts",
+    "packages/vault/src/vault.ts"
+  ],
+  "outOfScope": [
+    "docs/port/fixtures/feeds.json",
+    "docs/port/fixtures/transcribe.json",
+    "docs/port/specs/feeds.md",
+    "docs/port/specs/transcribe.md"
+  ],
+  "check": {
+    "command": "pnpm biome check modules/inbox/src/pipeline packages/vault && pnpm --filter @study/vault typecheck && pnpm --filter @study/inbox typecheck && cd modules/inbox && pnpm vitest run src/pipeline && cd ../../packages/vault && pnpm vitest run",
+    "exit": 0,
+    "seconds": 4.3,
+    "tail": [
+      "",
+      "> @study/vault@0.0.0 typecheck /home/user/Pitch/packages/vault",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      "> @study/inbox@0.0.0 typecheck /home/user/Pitch/modules/inbox",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/modules/inbox",
+      "",
+      "",
+      " Test Files  3 passed (3)",
+      "      Tests  21 passed (21)",
+      "   Start at  09:37:40",
+      "   Duration  481ms (import 55%, transform 32%, tests 12%, worker 2%)",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/packages/vault",
+      "",
+      "",
+      " Test Files  6 passed (6)",
+      "      Tests  34 passed (34)",
+      "   Start at  09:37:41",
+      "   Duration  491ms (transform 39%, tests 29%, import 28%, worker 4%)",
+      "",
+      "Checked 31 files in 36ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-12T09:37:42.412Z"
+}

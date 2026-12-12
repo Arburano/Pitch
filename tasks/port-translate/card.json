@@ -1,0 +1,31 @@
+{
+  "id": "port-translate",
+  "title": "Translate posts into a translation.json layer",
+  "agent": "port-implementer",
+  "goal": "modules/inbox/src/pipeline/translate.ts implements the translate pass exactly as the 'Переклад постів' entry in docs/port/DECISIONS.md describes (prefs {keep: string[], to: 'uk'|'en'}, Llm structured output, translation.json layer written through the vault, quota/key errors surfaced as a QueueOutcome-like result), the vault accepts the new layer, and a read-only + run command inbox.translate exists for the CLI.",
+  "scope": {
+    "write": [
+      "modules/inbox/src/pipeline/translate.ts",
+      "modules/inbox/src/pipeline/translate.test.ts",
+      "modules/inbox/src/pipeline/index.ts",
+      "packages/vault/src/vault.ts",
+      "packages/vault/src/vault.test.ts"
+    ],
+    "read": [
+      "docs/port/DECISIONS.md (last entries)",
+      "modules/inbox/src/pipeline/enrich.ts (how text is gathered, how Llm.generateJson + schema is used, privacy check)",
+      "modules/inbox/src/pipeline/stepQueue.ts (QueueOutcome, error mapping)",
+      "packages/providers/src/llm.ts (Llm interface)",
+      "packages/vault/src/vault.ts (LAYERS, writeItemLayer/readItemLayer)"
+    ]
+  },
+  "check": "pnpm biome check modules/inbox/src/pipeline packages/vault && pnpm --filter @study/vault typecheck && pnpm --filter @study/inbox typecheck && cd modules/inbox && pnpm vitest run src/pipeline && cd ../../packages/vault && pnpm vitest run",
+  "notes": [
+    "Only add 'translation.json' to the vault LAYERS set (+ a test); no other vault change.",
+    "API: needsTranslation(entry, layer, prefs) pure; translateEntry(llm, entry, to) -> layer json; translatePending({vault, llm, prefs, clock}) -> {kind:'done', translated} | {kind:'waiting_quota', retryAt, translated} | {kind:'needs_key'} | {kind:'key_rejected', message} | {kind:'offline', message}. Process newest first; stop on quota/key/offline like StepQueue does.",
+    "Prompt: translate faithfully into the target language, keep names, numbers, links and markdown; do not summarise. Schema fields title, summary, keyPoints, text.",
+    "Tests with a fake Llm: skip known keep-languages, skip unknown language, skip private topics, skip when layer for the same target exists, re-translate when target changes, quota stops the pass.",
+    "Do NOT touch modules/inbox/src/commands.ts (another task may own it); the orchestrator wires the command.",
+    "Finish with: node scripts/task.mjs verify port-translate"
+  ]
+}

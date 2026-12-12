@@ -55,7 +55,7 @@ export interface VaultOptions {
   clock?: () => Date;
 }
 
-const LAYERS = new Set(["factcheck.json"]);
+const LAYERS = new Set(["factcheck.json", "translation.json"]);
 
 const MIME: Record<string, string> = {
   ".pdf": "application/pdf",
