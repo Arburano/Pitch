@@ -1,11 +1,37 @@
-import { Compass, type Icon, MagnifyingGlass, SealCheck, Sparkle, X } from "@phosphor-icons/react";
+import {
+  ChatCircleText,
+  Compass,
+  type Icon,
+  MagnifyingGlass,
+  PaperPlaneRight,
+  SealCheck,
+  Sparkle,
+  X,
+} from "@phosphor-icons/react";
+import type { FactCheckReport, ResearchResult } from "@study/inbox";
 import { cn, useLayoutClass } from "@study/ui";
-import { type ReactNode, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { type MessageKey, useI18n } from "../../i18n";
 import { useArchive } from "../../shared/data";
 import { Feed } from "../../shared/Feed";
 import { find } from "../../shared/lists";
+import {
+  type AskResult,
+  askArchive,
+  researchDeps,
+  runFactCheck,
+  runResearch,
+  useAiTask,
+} from "../../shared/research";
 import { Empty } from "../../shared/ui";
+import {
+  AskView,
+  FactCheckView,
+  ProblemView,
+  ResearchView,
+  type Stage,
+  StageLine,
+} from "./Results";
 
 type Mode = "find" | "ask" | "research" | "factCheck";
 
@@ -16,26 +42,94 @@ const MODES: { id: Mode; icon: Icon; label: MessageKey; hint: MessageKey }[] = [
   { id: "factCheck", icon: SealCheck, label: "search.factCheck", hint: "search.factCheckHint" },
 ];
 
+type Outcome =
+  | { mode: "ask"; value: AskResult }
+  | { mode: "research"; value: ResearchResult }
+  | { mode: "factCheck"; value: FactCheckReport };
+
+const EMPTY: Record<Exclude<Mode, "find">, { icon: Icon; title: MessageKey; body: MessageKey }> = {
+  ask: { icon: ChatCircleText, title: "search.ask.emptyTitle", body: "search.ask.emptyBody" },
+  research: {
+    icon: Compass,
+    title: "search.research.emptyTitle",
+    body: "search.research.emptyBody",
+  },
+  factCheck: {
+    icon: SealCheck,
+    title: "search.factCheck.emptyTitle",
+    body: "search.factCheck.emptyBody",
+  },
+};
+
 /** Пошук: результати над панеллю, перемикач режимів і поле — внизу, під великим пальцем. */
 export function SearchScreen() {
   const { t } = useI18n();
-  const { state } = useArchive();
+  const { state, prefs } = useArchive();
+  const task = useAiTask<Outcome, Stage>();
   const rail = useLayoutClass() !== "compact";
   const [mode, setMode] = useState<Mode>("find");
   const [query, setQuery] = useState("");
   const current = MODES.find((m) => m.id === mode) ?? MODES[0];
   const entries = state.status === "ready" ? state.entries : [];
   const results = useMemo(() => find(entries, query), [entries, query]);
+  const ready = state.status === "ready" ? state : null;
+
+  const openUrl = (url: string) =>
+    void ready?.platform.openUrl(url).catch((e: unknown) => console.error("openUrl failed", e));
+
+  const choose = (next: Mode) => {
+    if (next === mode) return;
+    task.reset();
+    setMode(next);
+  };
+
+  /** Ask / Research / Fact check запускаються за Enter або кнопкою, не на кожну літеру. */
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
+    const text = query.trim();
+    if (mode === "find" || text === "" || !ready) return;
+    void task.start(async (onStage) => {
+      const deps = await researchDeps(ready.platform, prefs);
+      switch (mode) {
+        case "ask":
+          return {
+            mode,
+            value: await askArchive(deps.llm, text, ready.entries, ready.projects, onStage),
+          };
+        case "research":
+          return {
+            mode,
+            value: await runResearch(deps, text, ready.entries, ready.projects, onStage),
+          };
+        case "factCheck":
+          return { mode, value: await runFactCheck(deps, text, onStage) };
+      }
+    });
+  };
 
   let body: ReactNode;
   if (mode !== "find") {
-    body = (
-      <Empty
-        icon={current?.icon ?? Sparkle}
-        title={t("search.soon.title")}
-        description={t("search.soon.description")}
-      />
-    );
+    const s = task.state;
+    const e = EMPTY[mode];
+    if (s.status === "running") body = <StageLine stage={s.stage} />;
+    else if (s.status === "failed") body = <ProblemView problem={s.problem} onRetry={submit} />;
+    else if (s.status === "done" && s.value.mode === mode) {
+      const v = s.value;
+      body =
+        v.mode === "ask" ? (
+          <AskView result={v.value} />
+        ) : v.mode === "research" ? (
+          <ResearchView result={v.value} onOpen={openUrl} />
+        ) : (
+          <FactCheckView report={v.value} onOpen={openUrl} />
+        );
+    } else {
+      body = (
+        <Empty icon={e.icon} title={t(e.title)} description={t(e.body)}>
+          {ready?.mock && <p className="t-meta text-on-surface-muted">{t("search.demo")}</p>}
+        </Empty>
+      );
+    }
   } else if (query.trim() === "") {
     body = (
       <Empty
@@ -83,7 +177,7 @@ export function SearchScreen() {
               type="button"
               role="tab"
               aria-selected={mode === id}
-              onClick={() => setMode(id)}
+              onClick={() => choose(id)}
               className={cn(
                 "flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full transition-state",
                 rail ? "t-label gap-2 px-3" : "t-meta gap-1 px-1.5",
@@ -97,7 +191,10 @@ export function SearchScreen() {
             </button>
           ))}
         </div>
-        <label className="flex min-h-14 items-center gap-3 rounded-lg bg-surface-high px-4">
+        <form
+          onSubmit={submit}
+          className="flex min-h-14 items-center gap-3 rounded-lg bg-surface-high px-4"
+        >
           <MagnifyingGlass size={24} className="shrink-0 text-on-surface-muted" aria-hidden />
           <input
             type="search"
@@ -110,7 +207,10 @@ export function SearchScreen() {
           {query !== "" && (
             <button
               type="button"
-              onClick={() => setQuery("")}
+              onClick={() => {
+                setQuery("");
+                task.reset();
+              }}
               aria-label={t("search.clear")}
               title={t("search.clear")}
               className="flex size-11 items-center justify-center text-on-surface-muted"
@@ -118,7 +218,18 @@ export function SearchScreen() {
               <X size={20} aria-hidden />
             </button>
           )}
-        </label>
+          {mode !== "find" && (
+            <button
+              type="submit"
+              disabled={query.trim() === "" || task.state.status === "running"}
+              aria-label={t("search.send")}
+              title={t("search.send")}
+              className="flex size-11 items-center justify-center text-on-surface disabled:opacity-40"
+            >
+              <PaperPlaneRight size={20} aria-hidden />
+            </button>
+          )}
+        </form>
       </div>
     </div>
   );

@@ -48,6 +48,9 @@ body {
 @utility px-page {
   padding-inline: var(--page-margin);
 }
+@utility -mx-page {
+  margin-inline: calc(var(--page-margin) * -1);
+}
 @utility max-w-content {
   max-width: var(--content-w);
 }
@@ -61,4 +64,9 @@ body {
 }
 @utility max-w-half {
   max-width: 50%;
+}
+
+/* Our own clear button replaces the native one. */
+input[type="search"]::-webkit-search-cancel-button {
+  appearance: none;
 }

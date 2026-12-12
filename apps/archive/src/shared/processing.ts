@@ -27,6 +27,7 @@ import {
   geminiLimiterKey,
   geminiLimits,
   PageFetcher,
+  WEB_SEARCH_LIMITS,
 } from "@study/providers";
 import type { Project, Vault } from "@study/vault";
 import type { ArchivePlatform } from "../platform";
@@ -110,6 +111,13 @@ function limiterFor(http: ArchivePlatform["http"]): RateLimiter {
 }
 export const geminiLimiter = () => new RateLimiter(geminiLimits(), counters());
 
+/** Один лімітер на сеанс для Gemini і веб-пошуків дошуку/факт-чеку (лічильники — у localStorage). */
+let researchLimiterCache: RateLimiter | null = null;
+export function researchLimiter(): RateLimiter {
+  researchLimiterCache ??= new RateLimiter({ ...geminiLimits(), ...WEB_SEARCH_LIMITS }, counters());
+  return researchLimiterCache;
+}
+
 export const modelOf = (prefs: Prefs): GeminiModel => GEMINI_MODELS[prefs.model];
 
 /** Скільки запитів Gemini вже витрачено сьогодні для обраної моделі. */
@@ -118,7 +126,7 @@ export function geminiUsage(prefs: Prefs): { used: number; limit: number } {
   return { used: geminiLimiter().usedToday(geminiLimiterKey(m)), limit: m.limit.perDay };
 }
 
-function makeLlm(p: ArchivePlatform, prefs: Prefs, limiter: RateLimiter = geminiLimiter()) {
+export function makeLlm(p: ArchivePlatform, prefs: Prefs, limiter: RateLimiter = geminiLimiter()) {
   return new GeminiLlm({
     http: p.http,
     limiter,

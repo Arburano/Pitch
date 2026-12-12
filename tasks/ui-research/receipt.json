@@ -1,0 +1,36 @@
+{
+  "id": "ui-research",
+  "status": "PASS",
+  "base": "10d1472682fbf3f3a1e8000eda5ebc48db7e7b12",
+  "changed": [
+    "apps/archive/src/features/item/FactCheck.tsx",
+    "apps/archive/src/features/search/Results.tsx",
+    "apps/archive/src/index.css",
+    "apps/archive/src/shared/FactCheckReport.tsx",
+    "apps/archive/src/shared/research.test.ts",
+    "apps/archive/src/shared/research.ts"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "pnpm biome check apps/archive && pnpm --filter @study/archive typecheck && cd apps/archive && pnpm vitest run",
+    "exit": 0,
+    "seconds": 4.8,
+    "tail": [
+      "",
+      "> @study/archive@0.1.0 typecheck /home/user/Pitch/apps/archive",
+      "> tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/apps/archive",
+      "",
+      "",
+      " Test Files  7 passed (7)",
+      "      Tests  68 passed (68)",
+      "   Start at  09:54:41",
+      "   Duration  2.25s (import 79%, transform 16%, tests 4%, worker 1%)",
+      "",
+      "Checked 50 files in 72ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-12T09:54:44.058Z"
+}

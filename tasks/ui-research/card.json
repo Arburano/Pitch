@@ -14,7 +14,8 @@
       "apps/archive/src/platform/mock.ts",
       "apps/archive/src/i18n/uk.ts",
       "apps/archive/src/i18n/en.ts",
-      "apps/archive/src/index.css"
+      "apps/archive/src/index.css",
+      "apps/archive/src/shared/FactCheckReport.tsx"
     ],
     "read": [
       "docs/port/specs/research.md",

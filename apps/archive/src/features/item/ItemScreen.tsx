@@ -5,6 +5,7 @@ import {
   ClipboardText,
   Plus,
   Question,
+  SealCheck,
   Sparkle,
   Spinner,
   Trash,
@@ -31,6 +32,7 @@ import { Row } from "../../shared/list";
 import { NewTopicSheet } from "../../shared/NewTopicSheet";
 import { inPrivateTopic, PrivateItem } from "../../shared/processing";
 import { Empty, IconAction, ScreenTitle } from "../../shared/ui";
+import { FactCheckSection, useItemFactCheck } from "./FactCheck";
 import { FoldedText } from "./FoldedText";
 import { ItemCover, ItemFiles, ItemImages } from "./ItemMedia";
 
@@ -155,6 +157,7 @@ function Loaded({ entry }: { entry: ItemEntry }) {
     missingVideo: missingVideo(item),
     gotNothing: gotNothing({ url: item.url, fetched: entry.fetched, media: item.media }),
   });
+  const factCheck = useItemFactCheck(item.id, priv);
   const summary = stepsSummary(item.status);
   const hasSummary = item.aiSummary !== undefined && item.aiSummary !== "";
 
@@ -167,6 +170,12 @@ function Loaded({ entry }: { entry: ItemEntry }) {
         backLabel={t("common.back")}
         actions={
           <>
+            <IconAction
+              icon={SealCheck}
+              label={t("factCheck.run")}
+              disabled={factCheck.task.status === "running"}
+              onClick={factCheck.run}
+            />
             <IconAction
               icon={BookmarkSimple}
               label={item.pinned ? t("item.unbookmark") : t("item.bookmark")}
@@ -285,6 +294,7 @@ function Loaded({ entry }: { entry: ItemEntry }) {
           </button>
           {priv && <p className="t-meta text-on-surface-muted">{t("item.private")}</p>}
         </section>
+        <FactCheckSection fc={factCheck} onOpen={openUrl} />
         <div className="px-page">
           <button
             type="button"
