@@ -2,6 +2,7 @@
   "id": "ui-research",
   "title": "Archive: Ask, Research and Fact check in the app",
   "agent": "port-implementer",
+  "status": "done",
   "goal": "On the Archive search screen the modes Ask (passages from the archive + Gemini answer with references), Research (Researcher: what the archive knows, new web findings, gaps) and Fact check (FactChecker on pasted text) work on the mock and in Tauri, the item screen has a Fact check action whose report is saved in the item's factcheck.json layer and shown with 'Checked {date}' + 'Check again', and private (localOnly) items are never sent.",
   "scope": {
     "write": [

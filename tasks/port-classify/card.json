@@ -2,6 +2,7 @@
   "id": "port-classify",
   "title": "Classify step: auto-sort items into topics",
   "agent": "port-implementer",
+  "status": "done",
   "goal": "modules/inbox/src/pipeline/classify.ts has a Classifier interface, a GeminiFlashClassifier over the Llm interface, a pure decide() with the thresholds, and a ClassifyRunner (StepRunner 'classify') that writes projects[]/candidates[]/status.classify as docs/port/specs/auto-topics.md describes, adjusted by the 'Авто-сортування за темами' entry in docs/port/DECISIONS.md, passing the threshold fixtures in docs/port/fixtures/auto-topics.json.",
   "scope": {
     "write": [

@@ -2,6 +2,7 @@
   "id": "agent-infra",
   "title": "Task board, statuses and reports for an external executor agent",
   "agent": "worker",
+  "status": "done",
   "goal": "Any coding agent (Codex, Gemini CLI, Cursor, another Claude) can take a task card, do it inside its scope, run the check and leave a human-readable report, while the orchestrator only writes cards and reads reports: cards have a status lifecycle, scripts/task.mjs has claim/report/board commands, every task folder holds report.md next to card.json/receipt.json/review.md, and tasks/BOARD.md lists all tasks with status and links.",
   "scope": {
     "write": [

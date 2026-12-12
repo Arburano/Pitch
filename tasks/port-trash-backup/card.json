@@ -2,6 +2,7 @@
   "id": "port-trash-backup",
   "title": "Archive: trash screen, zip backups, .stignore",
   "agent": "port-implementer",
+  "status": "done",
   "goal": "Archive Settings gets the Storage/Sync/Backups rows from Flutter (archive folder already exists; this device, Write .stignore, Create backup, Restore from backup, Trash) working on the mock and in Tauri, with backup/restore/.stignore/trash-expiry logic in packages/vault (zip layout and 'adds missing, never overwrites' restore exactly as docs/port/specs/ui-trash-backup.md), a Trash screen (#/trash) with restore, delete forever and empty, and CLI commands inbox.backup, inbox.restore, inbox.trash.list/restore/empty.",
   "scope": {
     "write": [

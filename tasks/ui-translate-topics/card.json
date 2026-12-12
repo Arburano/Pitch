@@ -2,6 +2,7 @@
   "id": "ui-translate-topics",
   "title": "Archive: translation settings and toggle, topic suggestions review",
   "agent": "port-implementer",
+  "status": "done",
   "goal": "Settings has a Translation section (languages kept in the original: multi-select with uk/en/ru preselected plus other common languages; 'Translate into': Ukrainian/English) stored in Prefs; the item screen shows an 'Original / Translation' switch when translation.json exists for the current target and renders the translated title/summary/key points/text; and the 'Without topic' list plus the item screen show AI topic suggestions (item.candidates for status.classify = needs_review) as chips that the user accepts (sets the topic by:user) or dismisses.",
   "scope": {
     "write": [

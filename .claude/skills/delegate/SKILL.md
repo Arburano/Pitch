@@ -16,17 +16,19 @@ description: Splits work into scoped task cards and hands each to a subagent wit
 ## Цикл задачі
 
 ```bash
-node scripts/task.mjs new <id> "<назва>"   # створює tasks/<id>/card.json
-# заповни goal, scope.write, scope.read, check, agent
-node scripts/task.mjs open <id>            # фіксує базовий коміт, вмикає scope
+node scripts/task.mjs new <id> "<назва>"   # створює tasks/<id>/card.json (status: draft)
+# заповни goal, scope.write, scope.read, check, agent; status → ready
+node scripts/task.mjs claim <id> --agent <імʼя>   # ready → in_progress, фіксує базовий коміт, вмикає scope
 ```
 
+Статуси: `draft → ready → in_progress → review → done | rejected` (+ `blocked`). Дошка — `tasks/BOARD.md` (`node scripts/task.mjs board`), наступна задача — `node scripts/task.mjs next`. Правила виконавця — `tasks/README.md`, процес — `docs/AGENT_WORKFLOW.md`.
+
 1. Якщо контексту бракує — спершу `scout` пише `tasks/<id>/brief.md` (що треба знати, без коду).
-2. Виконавець (`worker` або `worker-hard`) отримує ТІЛЬКИ: id задачі. Усе інше він читає з `tasks/<id>/card.json` і `brief.md`.
-3. Виконавець завершує через `node scripts/task.mjs verify <id>`.
-4. `reviewer` з чистим контекстом читає картку, бриф, квитанцію і diff, сам перезапускає `verify` і пише `tasks/<id>/review.md` (PASS/FAIL + проблеми).
-5. FAIL → назад до виконавця з посиланням на `review.md`. Не більше 2 кіл, далі питання користувачу.
-6. `node scripts/task.mjs close <id>` → коміт `<type>(<id>): …`.
+2. Виконавець (`worker` або `worker-hard`, або зовнішній агент) отримує ТІЛЬКИ: id задачі. Усе інше він читає з `tasks/<id>/card.json` і `brief.md`.
+3. Виконавець заповнює `tasks/<id>/report.md` (шаблон `tasks/_templates/report.md`) і завершує через `node scripts/task.mjs report <id>` (він запускає `verify` і ставить `review`).
+4. `reviewer` з чистим контекстом читає картку, звіт, квитанцію і diff, сам перезапускає `verify` і пише `tasks/<id>/review.md` (перший рядок PASS/FAIL + проблеми).
+5. FAIL → `node scripts/task.mjs reject <id> --reason "…"` і назад до виконавця. Не більше 2 кіл, далі питання користувачу.
+6. PASS → `node scripts/task.mjs accept <id>` (done, знімає scope) → `node scripts/task.mjs board` → коміт `<type>(<id>): …`.
 
 ## Вибір агента
 

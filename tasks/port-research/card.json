@@ -2,9 +2,12 @@
   "id": "port-research",
   "title": "Port research, fact-check and evidence",
   "agent": "port-implementer",
+  "status": "done",
   "goal": "modules/inbox/src/research/ implements evidence, research and fact-check from docs/port/specs/research.md on top of the Llm interface and WebSearch/searchAll from packages/providers (Keenable first), passing the research/fact-check/evidence parity fixtures with a fake Llm and fake WebSearch.",
   "scope": {
-    "write": ["modules/inbox/src/research/**"],
+    "write": [
+      "modules/inbox/src/research/**"
+    ],
     "read": [
       "docs/port/specs/research.md",
       "docs/port/fixtures/research.json",

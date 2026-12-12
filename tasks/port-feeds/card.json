@@ -2,6 +2,7 @@
   "id": "port-feeds",
   "title": "Feeds reader (RSS, Atom, YouTube, Telegram preview, Reddit, HN)",
   "agent": "port-implementer",
+  "status": "done",
   "goal": "packages/providers/src/feeds.ts implements FeedEntry and the feed reader per docs/port/specs/feeds.md over the HttpClient interface (no DOM-only parsing that breaks in Node), passing docs/port/fixtures/feeds.json except the Digester and NewsNotifier cases, exported from packages/providers/src/index.ts.",
   "scope": {
     "write": [

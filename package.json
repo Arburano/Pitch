@@ -15,7 +15,8 @@
     "lint": "biome check . && pnpm typecheck",
     "format": "biome format --write .",
     "screenshots": "node scripts/screenshots.mjs",
-    "life": "pnpm --silent --filter @study/cli life"
+    "life": "pnpm --silent --filter @study/cli life",
+    "task": "node scripts/task.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

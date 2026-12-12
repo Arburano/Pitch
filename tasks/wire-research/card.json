@@ -2,6 +2,7 @@
   "id": "wire-research",
   "title": "Expose research and fact-check as commands",
   "agent": "worker",
+  "status": "done",
   "goal": "modules/inbox exports research/, InboxCtx gets an optional `research?: () => { llm: Llm; searches: WebSearch[] } | null`, and two commands exist — inbox.research {question} (archive context from passagesFor over vault entries, returns the ResearchResult as JSON) and inbox.factcheck {id? | text?} (checks an item's text or given text, returns the report; refuses items in private/local-only topics) — wired in the CLI `life` from env LIFE_GEMINI_KEY (+ optional LIFE_KEENABLE_KEY; keyless Keenable public endpoint otherwise, then Wikipedia, Hacker News, Reddit).",
   "scope": {
     "write": [

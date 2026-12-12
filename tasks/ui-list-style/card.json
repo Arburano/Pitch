@@ -2,6 +2,7 @@
   "id": "ui-list-style",
   "title": "Archive: Flutter-style settings list, reused across screens",
   "agent": "worker",
+  "status": "done",
   "goal": "Archive has shared list components matching the old Flutter settings (big section headings, grey section description, rows: outline icon + title + grey subtitle + trailing grey value/status + chevron, pill Switch), the Settings screen is rebuilt with them as a pushed screen with back arrow and title, and the Topics lists use the same rows.",
   "scope": {
     "write": [

@@ -2,6 +2,7 @@
   "id": "port-transcribe",
   "title": "Transcribe step (subtitles → VTT, local audio/video → Groq Whisper)",
   "agent": "port-implementer",
+  "status": "done",
   "goal": "modules/inbox/src/pipeline/transcribe.ts has a TranscribeRunner (StepRunner, step 'transcribe', skipsPrivate, marksRunning) implementing plan/run as docs/port/specs/transcribe.md describes, passing docs/port/fixtures/transcribe.json, with yt-dlp hidden behind an optional `videos` interface that is unavailable on this platform for now.",
   "scope": {
     "write": [

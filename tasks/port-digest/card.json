@@ -2,6 +2,7 @@
   "id": "port-digest",
   "title": "News digest over feed entries",
   "agent": "port-implementer",
+  "status": "done",
   "goal": "modules/inbox/src/research/digest.ts implements the Digester (prompt copied from Dart, Digest JSON shape, refs as 1-based indexes into entryUrls, period windows 4h/day/week/month) over Llm and FeedEntry from @study/providers, passing the digest cases in docs/port/fixtures/ui-news.json and docs/port/fixtures/feeds.json, exported from research/index.ts.",
   "scope": {
     "write": [

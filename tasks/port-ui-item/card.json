@@ -2,6 +2,7 @@
   "id": "port-ui-item",
   "title": "Archive item screen",
   "agent": "port-implementer",
+  "status": "done",
   "goal": "Tapping an item in any feed opens #/item/<id>: a pushed screen in the Flutter list style that shows the item as docs/port/specs/ui-item.md describes (meta, title, link, note, summary, key points, outline, tags, cover/video, images, files, preview, downloaded text, transcript, topics, step status with Retry, Summarize) with working bookmark, copy, delete-to-trash, topic toggles, open link/file, retry and summarize, in uk and en, on the mock platform and in Tauri.",
   "scope": {
     "write": [

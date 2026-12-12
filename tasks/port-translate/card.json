@@ -2,6 +2,7 @@
   "id": "port-translate",
   "title": "Translate posts into a translation.json layer",
   "agent": "port-implementer",
+  "status": "done",
   "goal": "modules/inbox/src/pipeline/translate.ts implements the translate pass exactly as the 'Переклад постів' entry in docs/port/DECISIONS.md describes (prefs {keep: string[], to: 'uk'|'en'}, Llm structured output, translation.json layer written through the vault, quota/key errors surfaced as a QueueOutcome-like result), the vault accepts the new layer, and a read-only + run command inbox.translate exists for the CLI.",
   "scope": {
     "write": [

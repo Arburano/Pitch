@@ -16,7 +16,7 @@ description: Orchestrates porting Share-Archive (Flutter) into the TS+Tauri mono
    - `scope.write`: колонка «Ціль» з MAP + тести поруч; для native — `plugins/<name>/**` і `apps/app/src-tauri/` лише якщо треба зареєструвати плагін;
    - `scope.read`: специфікація, фікстури, CONVENTIONS;
    - `check`: тести + typecheck зачепленого пакета (`cargo check -p <plugin>` для native).
-4. `open` → агент → `port-reviewer` → FAIL: назад (макс. 2 кола) → `close`.
+4. Статус `ready` → `claim <id> --agent <імʼя>` → агент пише `report.md` і робить `report <id>` → `port-reviewer` → FAIL: `reject <id> --reason` (макс. 2 кола) → PASS: `accept <id>`.
 5. Онови рядок MAP (`done`, коміт), перенеси «Перевірити власнику» в `БОРГИ.md`, коміт `port(<feature>): …`.
 
 Незалежні фічі з непересічним scope запускай паралельно.

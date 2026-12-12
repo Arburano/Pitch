@@ -2,6 +2,7 @@
   "id": "port-search",
   "title": "Port local search to modules/inbox/search",
   "agent": "port-implementer",
+  "status": "done",
   "goal": "modules/inbox/src/search.ts implements tokenize, findItems and passagesFor exactly as docs/port/specs/search.md describes, passes the parity fixtures, and is exposed as read-only commands inbox.search (find) and inbox.ask.passages (passages) for the CLI and agent.",
   "scope": {
     "write": [

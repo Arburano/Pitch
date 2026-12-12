@@ -1,0 +1,24 @@
+# Дошка задач
+
+Генерується командою `node scripts/task.mjs board`; не редагуй вручну.
+
+| id | назва | статус | агент | оновлено | файли |
+| --- | --- | --- | --- | --- | --- |
+| agent-infra | Task board, statuses and reports for an external executor agent | done | worker | 2026-12-12 | [card](agent-infra/card.json) [receipt](agent-infra/receipt.json) |
+| backup-native | Archive Tauri: streaming zip commands and backup folder scope | in_progress | port-native |  | [card](backup-native/card.json) |
+| backup-policy | Backup policy in packages/vault: plan, per-topic limits, rotation, due check, streaming IO | in_progress | worker-hard |  | [card](backup-policy/card.json) |
+| port-classify | Classify step: auto-sort items into topics | done | port-implementer | 2026-12-12 | [card](port-classify/card.json) [review](port-classify/review.md) [receipt](port-classify/receipt.json) |
+| port-digest | News digest over feed entries | done | port-implementer | 2026-12-12 | [card](port-digest/card.json) [review](port-digest/review.md) [receipt](port-digest/receipt.json) |
+| port-feeds | Feeds reader (RSS, Atom, YouTube, Telegram preview, Reddit, HN) | done | port-implementer | 2026-12-12 | [card](port-feeds/card.json) [review](port-feeds/review.md) [receipt](port-feeds/receipt.json) |
+| port-research | Port research, fact-check and evidence | done | port-implementer | 2026-12-11 | [card](port-research/card.json) [review](port-research/review.md) [receipt](port-research/receipt.json) |
+| port-search | Port local search to modules/inbox/search | done | port-implementer | 2026-12-11 | [card](port-search/card.json) [review](port-search/review.md) [receipt](port-search/receipt.json) |
+| port-transcribe | Transcribe step (subtitles → VTT, local audio/video → Groq Whisper) | done | port-implementer | 2026-12-12 | [card](port-transcribe/card.json) [review](port-transcribe/review.md) [receipt](port-transcribe/receipt.json) |
+| port-translate | Translate posts into a translation.json layer | done | port-implementer | 2026-12-12 | [card](port-translate/card.json) [review](port-translate/review.md) [receipt](port-translate/receipt.json) |
+| port-trash-backup | Archive: trash screen, zip backups, .stignore | done | port-implementer | 2026-12-12 | [card](port-trash-backup/card.json) [review](port-trash-backup/review.md) [receipt](port-trash-backup/receipt.json) |
+| port-ui-item | Archive item screen | done | port-implementer | 2026-12-12 | [card](port-ui-item/card.json) [review](port-ui-item/review.md) [receipt](port-ui-item/receipt.json) |
+| ui-list-style | Archive: Flutter-style settings list, reused across screens | done | worker | 2026-12-11 | [card](ui-list-style/card.json) [review](ui-list-style/review.md) [receipt](ui-list-style/receipt.json) |
+| ui-news | Archive: News tab (sources, feed, digest, reader, save to archive) | done | port-implementer | 2026-12-12 | [card](ui-news/card.json) [review](ui-news/review.md) [receipt](ui-news/receipt.json) |
+| ui-research | Archive: Ask, Research and Fact check in the app | done | port-implementer | 2026-12-12 | [card](ui-research/card.json) [review](ui-research/review.md) [receipt](ui-research/receipt.json) |
+| ui-translate-topics | Archive: translation settings and toggle, topic suggestions review | done | port-implementer | 2026-12-12 | [card](ui-translate-topics/card.json) [review](ui-translate-topics/review.md) [receipt](ui-translate-topics/receipt.json) |
+| wire-pipeline | Wire transcribe, classify and translate into processing (app + CLI) | done | worker | 2026-12-12 | [card](wire-pipeline/card.json) [review](wire-pipeline/review.md) [receipt](wire-pipeline/receipt.json) |
+| wire-research | Expose research and fact-check as commands | done | worker | 2026-12-11 | [card](wire-research/card.json) [receipt](wire-research/receipt.json) |

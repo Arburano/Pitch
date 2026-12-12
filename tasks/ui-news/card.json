@@ -2,6 +2,7 @@
   "id": "ui-news",
   "title": "Archive: News tab (sources, feed, digest, reader, save to archive)",
   "agent": "port-implementer",
+  "status": "done",
   "goal": "The News tab works as docs/port/specs/ui-news.md describes, adjusted by the 'Новини (ui-news)' entry in docs/port/DECISIONS.md: sources from the vault (add/edit/turn off/remove, presets), refresh through HttpFeedReader with the platform http, merged local cache, period chips 4 h/Day/Week/Month, AI digest card (Digester, entries newest first), reader view (page text via the existing page fetcher), Save to archive with duplicate check; plus CLI commands inbox.news.refresh and inbox.digest.",
   "scope": {
     "write": [

@@ -2,6 +2,7 @@
   "id": "wire-pipeline",
   "title": "Wire transcribe, classify and translate into processing (app + CLI)",
   "agent": "worker",
+  "status": "done",
   "goal": "Processing runs fetch → transcribe → enrich → classify, then the translate pass, both in the Archive app (shared/processing.ts) and in the CLI `life inbox process`; VaultFs has readBytes in every implementation so TranscribeRunner takes a plain VaultFs; inbox.translate exists as a command.",
   "scope": {
     "write": [
