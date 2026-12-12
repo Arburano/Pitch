@@ -1,0 +1,45 @@
+{
+  "id": "port-ui-item",
+  "status": "FAIL",
+  "base": "e450749d801b79662cf5157bc12768b95b5dcee6",
+  "changed": [
+    "apps/archive/src/features/item/ItemScreen.tsx",
+    "apps/archive/src/features/topics/TopicsScreen.tsx",
+    "apps/archive/src/i18n/en.ts",
+    "apps/archive/src/i18n/uk.ts",
+    "apps/archive/src/shared/NewTopicSheet.tsx",
+    "apps/archive/src/shared/data.tsx",
+    "apps/archive/src/shared/itemView.test.ts",
+    "apps/archive/src/shared/itemView.ts",
+    "docs/port/fixtures/auto-topics.json",
+    "docs/port/specs/auto-topics.md",
+    "docs/port/specs/feeds.md"
+  ],
+  "outOfScope": [
+    "docs/port/fixtures/auto-topics.json",
+    "docs/port/specs/auto-topics.md",
+    "docs/port/specs/feeds.md"
+  ],
+  "check": {
+    "command": "pnpm biome check apps/archive && pnpm --filter @study/archive typecheck && cd apps/archive && pnpm vitest run",
+    "exit": 0,
+    "seconds": 4.6,
+    "tail": [
+      "",
+      "> @study/archive@0.1.0 typecheck /home/user/Pitch/apps/archive",
+      "> tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/apps/archive",
+      "",
+      "",
+      " Test Files  6 passed (6)",
+      "      Tests  54 passed (54)",
+      "   Start at  09:38:23",
+      "   Duration  1.47s (import 77%, transform 17%, tests 5%, worker 2%)",
+      "",
+      "Checked 45 files in 74ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-12T09:38:25.104Z"
+}

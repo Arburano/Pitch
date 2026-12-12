@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PREFS,
+  inPrivateTopic,
   isScriptUrl,
   LocalCounterStore,
   readPrefs,
+  resetRetries,
   summarizeProcess,
   writePrefs,
 } from "./processing";
@@ -73,5 +75,25 @@ describe("processing settings", () => {
         enrich: { kind: "key_rejected", processed: 0, message: "API key not valid" },
       }),
     ).toEqual({ kind: "key_rejected", message: "API key not valid" });
+  });
+});
+
+describe("item actions", () => {
+  it("resetRetries zeroes only that step counter", () => {
+    const s = memoryStorage();
+    s.setItem("archive.retries.retry.fetch.a", "3");
+    s.setItem("archive.retries.retry.enrich.a", "2");
+    resetRetries("fetch", "a", s);
+    expect(s.m.has("archive.retries.retry.fetch.a")).toBe(false);
+    expect(s.m.get("archive.retries.retry.enrich.a")).toBe("2");
+  });
+  it("inPrivateTopic checks local-only topics", () => {
+    const projects = [
+      { id: "p1", localOnly: true },
+      { id: "p2", localOnly: false },
+    ] as never;
+    expect(inPrivateTopic(["p2", "p1"], projects)).toBe(true);
+    expect(inPrivateTopic(["p2"], projects)).toBe(false);
+    expect(inPrivateTopic([], projects)).toBe(false);
   });
 });

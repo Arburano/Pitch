@@ -6,7 +6,8 @@ export type Route =
   | { tab: "news" }
   | { tab: "search" }
   | { tab: "topics"; list?: ListId }
-  | { tab: "settings" };
+  | { tab: "settings" }
+  | { tab: "item"; id: string };
 
 /** `#/topics/list/bookmarks` → `{ tab: "topics", list: "bookmarks" }`. */
 export function parseRoute(hash: string): Route {
@@ -18,6 +19,8 @@ export function parseRoute(hash: string): Route {
       return { tab: "search" };
     case "settings":
       return { tab: "settings" };
+    case "item":
+      return parts[1] ? { tab: "item", id: parts[1] } : { tab: "inbox" };
     case "topics": {
       const list = parts[1] === "list" ? parts.slice(2).join("/") : "";
       if (list === "bookmarks" || list === "all" || list === "none") return { tab: "topics", list };
@@ -30,6 +33,7 @@ export function parseRoute(hash: string): Route {
 }
 
 export function href(route: Route): string {
+  if (route.tab === "item") return `#/item/${encodeURIComponent(route.id)}`;
   if (route.tab === "topics" && route.list)
     return `#/topics/list/${encodeURIComponent(route.list)}`;
   return route.tab === "inbox" ? "#/" : `#/${route.tab}`;
@@ -47,4 +51,10 @@ export function useRoute(): Route {
 
 export function go(route: Route): void {
   location.hash = href(route);
+}
+
+/** Назад до попередньої вкладки; без історії (відкрито за прямим посиланням) — у «Вхідні». */
+export function back(): void {
+  if (history.length > 1) history.back();
+  else go({ tab: "inbox" });
 }

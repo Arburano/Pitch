@@ -21,7 +21,9 @@
       "apps/archive/src/i18n/uk.ts",
       "apps/archive/src/i18n/en.ts",
       "apps/archive/src/index.css",
-      "apps/archive/src-tauri/capabilities/default.json"
+      "apps/archive/src-tauri/capabilities/default.json",
+      "apps/archive/src/features/topics/**",
+      "apps/archive/src/shared/NewTopicSheet.tsx"
     ],
     "read": [
       "docs/port/specs/ui-item.md",
@@ -32,7 +34,8 @@
       "apps/archive/src/features/settings/SettingsScreen.tsx (pushed screen header with back arrow, sheets)",
       "apps/archive/src/shared/Feed.tsx, shared/data.tsx, shared/processing.ts",
       "packages/vault/src/vault.ts (updateItem, deleteItem, setStep, readEntry, saveFetched)",
-      "modules/inbox/src/pipeline/stepQueue.ts (retryKey), modules/inbox/src/pipeline/enrich.ts"
+      "modules/inbox/src/pipeline/stepQueue.ts (retryKey), modules/inbox/src/pipeline/enrich.ts",
+      "modules/inbox/src/pipeline/enrich.ts (enrichReadiness, NO_SPEECH) and fetch.ts (what 'got nothing' means)"
     ]
   },
   "check": "pnpm biome check apps/archive && pnpm --filter @study/archive typecheck && cd apps/archive && pnpm vitest run",

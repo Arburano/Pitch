@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Мінімальні дозволи головного вікна Archive. fs (читання, запис тексту й байтів — тимчасові файли кроку fetch, rename, mkdir, remove, readDir, stat, open) — лише тека архіву Documents/ShareArchive/** (типове місце `Inbox/`, як у Flutter-версії; синхронізується Syncthing); іншу теку, обрану в налаштуваннях, дозволяє команда allow_inbox на час роботи. http:default — обробка записів: сторінка за посиланням запису може бути на будь-якому сайті (http/https, крім localhost і 127.0.0.1), Gemini, Keenable і Telegram-бот на Apps Script ідуть тим самим каналом. dialog:allow-open — вибір теки архіву. opener:allow-open-url — лише сторінки отримання ключів (aistudio.google.com, console.groq.com, keenable.ai) й інструкція бота на GitHub.",
+  "description": "Мінімальні дозволи головного вікна Archive. fs (читання, запис тексту й байтів — тимчасові файли кроку fetch, rename, mkdir, remove, readDir, stat, open) — лише тека архіву Documents/ShareArchive/** (типове місце `Inbox/`, як у Flutter-версії; синхронізується Syncthing); іншу теку, обрану в налаштуваннях, дозволяє команда allow_inbox на час роботи. http:default — обробка записів: сторінка за посиланням запису може бути на будь-якому сайті (http/https, крім localhost і 127.0.0.1), Gemini, Keenable і Telegram-бот на Apps Script ідуть тим самим каналом. dialog:allow-open — вибір теки архіву. opener:allow-open-url — сторінки отримання ключів і інструкція бота, а також будь-яке http(s)-посилання: екран запису відкриває збережене посилання у браузері (як url_launcher у Flutter-версії). opener:allow-open-path — лише Documents/ShareArchive/**: файли запису відкриваються системним застосунком; fs-доступ не розширено.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -149,6 +149,20 @@
         },
         {
           "url": "https://github.com/arburano/pitch/*"
+        },
+        {
+          "url": "https://*"
+        },
+        {
+          "url": "http://*"
+        }
+      ]
+    },
+    {
+      "identifier": "opener:allow-open-path",
+      "allow": [
+        {
+          "path": "$DOCUMENT/ShareArchive/**"
         }
       ]
     }

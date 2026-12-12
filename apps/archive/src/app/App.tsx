@@ -10,6 +10,7 @@ import { cn, LayoutProvider, useLayoutClass } from "@study/ui";
 import { type ReactNode, useState } from "react";
 import { CaptureSheet } from "../features/capture/CaptureSheet";
 import { InboxScreen } from "../features/inbox/InboxScreen";
+import { ItemScreen } from "../features/item/ItemScreen";
 import { NewsScreen } from "../features/news/NewsScreen";
 import { SearchScreen } from "../features/search/SearchScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
@@ -41,6 +42,8 @@ function screenFor(route: Route): ReactNode {
       return <TopicsScreen list={route.list} />;
     case "settings":
       return <SettingsScreen />;
+    case "item":
+      return <ItemScreen id={route.id} />;
     default:
       return <InboxScreen />;
   }
@@ -56,9 +59,9 @@ function Shell() {
   const layout = useLayoutClass();
   const [capture, setCapture] = useState(false);
   const rail = layout !== "compact";
-  // Налаштування — екран «углиб»: без нижньої панелі, лише стрілка назад.
-  const pushed = route.tab === "settings";
-  const active: Tab | null = route.tab === "settings" ? null : route.tab;
+  // Налаштування й запис — екрани «углиб»: без нижньої панелі, лише стрілка назад.
+  const pushed = route.tab === "settings" || route.tab === "item";
+  const active: Tab | null = pushed ? null : (route.tab as Tab);
   const showFab = route.tab === "inbox";
 
   const nav = (

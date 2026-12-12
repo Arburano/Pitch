@@ -5,6 +5,8 @@ import {
   type PullResult,
   pullTelegram,
   type QueueOutcome,
+  retryKey,
+  runEnrich,
   StepQueue,
   TelegramInbox,
 } from "@study/inbox";
@@ -16,7 +18,7 @@ import {
   geminiLimits,
   PageFetcher,
 } from "@study/providers";
-import type { Vault } from "@study/vault";
+import type { Project, Vault } from "@study/vault";
 import type { ArchivePlatform } from "../platform";
 
 /** Налаштування без секретів — у localStorage цього пристрою (не в `Inbox/`). */
@@ -79,15 +81,19 @@ export function geminiUsage(prefs: Prefs): { used: number; limit: number } {
   return { used: geminiLimiter().usedToday(geminiLimiterKey(m)), limit: m.limit.perDay };
 }
 
-/** Черги кроків як у CLI: fetch (сторінки), далі enrich (Gemini). Транскрипція — коли перенесемо. */
-export function pipeline(p: ArchivePlatform, vault: Vault, prefs: Prefs): StepQueue[] {
-  const retries = new LocalCounterStore("archive.retries.");
-  const llm = new GeminiLlm({
+function makeLlm(p: ArchivePlatform, prefs: Prefs): GeminiLlm {
+  return new GeminiLlm({
     http: p.http,
     limiter: geminiLimiter(),
     model: modelOf(prefs),
     apiKey: () => p.secrets.get("gemini.key"),
   });
+}
+
+/** Черги кроків як у CLI: fetch (сторінки), далі enrich (Gemini). Транскрипція — коли перенесемо. */
+export function pipeline(p: ArchivePlatform, vault: Vault, prefs: Prefs): StepQueue[] {
+  const retries = new LocalCounterStore("archive.retries.");
+  const llm = makeLlm(p, prefs);
   return [
     new StepQueue({
       vault,
@@ -157,4 +163,46 @@ export function summarizeProcess(r: ProcessResult): ProcessSummary {
   for (const o of all)
     if (o.kind === "waiting_quota") return { kind: "waiting_quota", until: o.retryAt };
   return { kind: "done", processed };
+}
+
+/** Скинути лічильник автоповторів кроку (ручне «Повторити» починає спроби заново). */
+export function resetRetries(
+  step: string,
+  id: string,
+  storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">,
+): void {
+  new LocalCounterStore("archive.retries.", storage ?? globalThis.localStorage).write(
+    retryKey(step, id),
+    0,
+  );
+}
+
+/** Запис у приватній (local-only) темі: у AI не йде нічого. */
+export function inPrivateTopic(
+  projectIds: readonly string[],
+  projects: readonly Project[],
+): boolean {
+  const local = new Set(projects.filter((p) => p.localOnly).map((p) => p.id));
+  return projectIds.some((id) => local.has(id));
+}
+
+/** «Підсумувати» для запису в приватній темі. */
+export class PrivateItem extends Error {
+  constructor() {
+    super("Item is in a private topic");
+  }
+}
+
+/** Примусовий `enrich` для одного запису, навіть якщо крок пропущено (беззвучне відео тощо). */
+export async function summarizeItem(
+  p: ArchivePlatform,
+  vault: Vault,
+  prefs: Prefs,
+  id: string,
+): Promise<void> {
+  const entry = await vault.readEntry(id);
+  if (!entry) throw new Error(`Item ${id} not found`);
+  if (inPrivateTopic(entry.item.projectIds, await vault.listProjects())) throw new PrivateItem();
+  const ai = await runEnrich(makeLlm(p, prefs), entry);
+  await vault.setStep(id, "enrich", "done", { changes: { ai } });
 }

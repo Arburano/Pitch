@@ -16,6 +16,8 @@ import {
   processAll,
   pullFromTelegram,
   readPrefs,
+  resetRetries,
+  summarizeItem,
   summarizeProcess,
   writePrefs,
 } from "./processing";
@@ -52,6 +54,16 @@ interface ArchiveData {
   pullTelegram(): Promise<void>;
   /** Після збереження запису: перечитати і, якщо ввімкнено, обробити. */
   saved(): Promise<void>;
+  /** Закладка запису. */
+  setPinned(id: string, pinned: boolean): Promise<void>;
+  /** Замінити теми запису. */
+  setTopics(id: string, projectIds: string[]): Promise<void>;
+  /** Перенести запис у кошик. */
+  deleteItem(id: string): Promise<void>;
+  /** Повторити крок: стан → `pending`, лічильник спроб скинуто, обробка запускається. */
+  retry(id: string, step: string): Promise<void>;
+  /** AI-підсумок одного запису примусово; кидає `PrivateItem` для приватних тем. */
+  summarize(id: string): Promise<void>;
   /** Тека архіву змінилась: відкрити vault заново. */
   reopen(): Promise<void>;
 }
@@ -70,6 +82,8 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     telegram: null,
   });
   const busy = useRef(false);
+  /** Запит обробки, що прийшов, поки йшов інший прохід: виконається одразу після нього. */
+  const rerun = useRef(false);
   const ready = state.status === "ready" ? state : null;
 
   const read = useCallback(async (vault: Vault, platform: ArchivePlatform, mock: boolean) => {
@@ -92,6 +106,11 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     if (ready) await read(ready.vault, ready.platform, ready.mock);
   }, [ready, read]);
 
+  type RunCtx = { vault: Vault; platform: ArchivePlatform; mock: boolean };
+  const runRef = useRef<
+    ((kind: "process" | "telegram", ctx: RunCtx, p: Prefs) => Promise<void>) | null
+  >(null);
+
   /** Один фоновий запуск за раз; після нього стрічка перечитується. */
   const run = useCallback(
     async (
@@ -99,7 +118,10 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
       ctx: { vault: Vault; platform: ArchivePlatform; mock: boolean },
       p: Prefs,
     ) => {
-      if (busy.current) return;
+      if (busy.current) {
+        if (kind === "process") rerun.current = true;
+        return;
+      }
       busy.current = true;
       setActivity((a) => ({ ...a, running: kind }));
       try {
@@ -119,9 +141,15 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
         busy.current = false;
         setActivity((a) => ({ ...a, running: null }));
       }
+      if (rerun.current) {
+        rerun.current = false;
+        await runRef.current?.("process", ctx, p);
+      }
     },
     [read],
   );
+
+  runRef.current = run;
 
   // Запуск: відкрити vault, забрати пости з бота і (якщо ввімкнено) обробити нове.
   // biome-ignore lint/correctness/useExhaustiveDependencies: лише при першому показі
@@ -152,6 +180,36 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     saved: async () => {
       await reload();
       if (ready && prefs.autoProcess && !ready.mock) await run("process", ready, prefs);
+    },
+    setPinned: async (id, pinned) => {
+      if (!ready) return;
+      await ready.vault.setPinned(id, pinned);
+      await reload();
+    },
+    setTopics: async (id, projectIds) => {
+      if (!ready) return;
+      await ready.vault.setProjects(id, projectIds);
+      await reload();
+    },
+    deleteItem: async (id) => {
+      if (!ready) return;
+      await ready.vault.deleteItem(id);
+      await reload();
+    },
+    retry: async (id, step) => {
+      if (!ready) return;
+      await ready.vault.setStep(id, step, "pending");
+      resetRetries(step, id);
+      await reload();
+      await run("process", ready, prefs);
+    },
+    summarize: async (id) => {
+      if (!ready) return;
+      try {
+        await summarizeItem(ready.platform, ready.vault, prefs, id);
+      } finally {
+        await reload();
+      }
     },
     reopen: async () => {
       setState({ status: "loading" });

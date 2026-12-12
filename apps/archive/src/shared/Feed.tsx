@@ -1,6 +1,7 @@
 import { BookmarkSimple } from "@phosphor-icons/react";
 import type { ItemEntry } from "@study/vault";
 import { useState } from "react";
+import { href } from "../app/route";
 import { useI18n } from "../i18n";
 import { fileSrc } from "../platform";
 import { groupByDay, hostOf, thumbnailOf, timeLabel } from "./feed";
@@ -46,48 +47,53 @@ function Row({ entry, first }: { entry: ItemEntry; first: boolean }) {
   const src = thumb ? fileSrc(thumb.absolutePath) : null;
 
   return (
-    <li className="flex gap-4 pl-page">
-      <Glyph size={24} className="mt-4 shrink-0 text-on-surface-muted" aria-hidden />
-      <div
-        className={
-          first
-            ? "flex min-w-0 flex-1 gap-4 py-3 pr-page"
-            : "flex min-w-0 flex-1 gap-4 border-outline-variant border-t py-4 pr-page"
-        }
+    <li>
+      <a
+        href={href({ tab: "item", id: item.id })}
+        className="flex gap-4 pl-page transition-state hover:bg-surface"
       >
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          {title ? (
-            <>
-              <p className="t-title line-clamp-2 text-on-surface">{title}</p>
-              {preview && preview !== title && (
-                <p className="t-preview line-clamp-3 whitespace-pre-line text-on-surface-variant">
-                  {preview}
-                </p>
-              )}
-            </>
-          ) : (
-            <p className="t-title line-clamp-5 whitespace-pre-line text-on-surface">{preview}</p>
-          )}
-          {item.userNote && (
-            <p className="t-preview mt-1 text-on-surface-variant italic">{item.userNote}</p>
-          )}
-          <p className="t-meta mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-on-surface-muted">
-            <span>{timeLabel(item.createdAt)}</span>
-            {host && <span>{host}</span>}
-            {files > 0 && <span>{t("inbox.files", { count: files })}</span>}
-            {pending && <span>{t("inbox.pending")}</span>}
-            {item.pinned && (
-              <BookmarkSimple
-                size={14}
-                weight="fill"
-                className="text-on-surface"
-                aria-label={t("inbox.bookmarked")}
-              />
+        <Glyph size={24} className="mt-4 shrink-0 text-on-surface-muted" aria-hidden />
+        <div
+          className={
+            first
+              ? "flex min-w-0 flex-1 gap-4 py-3 pr-page"
+              : "flex min-w-0 flex-1 gap-4 border-outline-variant border-t py-4 pr-page"
+          }
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            {title ? (
+              <>
+                <p className="t-title line-clamp-2 text-on-surface">{title}</p>
+                {preview && preview !== title && (
+                  <p className="t-preview line-clamp-3 whitespace-pre-line text-on-surface-variant">
+                    {preview}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="t-title line-clamp-5 whitespace-pre-line text-on-surface">{preview}</p>
             )}
-          </p>
+            {item.userNote && (
+              <p className="t-preview mt-1 text-on-surface-variant italic">{item.userNote}</p>
+            )}
+            <p className="t-meta mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-on-surface-muted">
+              <span>{timeLabel(item.createdAt)}</span>
+              {host && <span>{host}</span>}
+              {files > 0 && <span>{t("inbox.files", { count: files })}</span>}
+              {pending && <span>{t("inbox.pending")}</span>}
+              {item.pinned && (
+                <BookmarkSimple
+                  size={14}
+                  weight="fill"
+                  className="text-on-surface"
+                  aria-label={t("inbox.bookmarked")}
+                />
+              )}
+            </p>
+          </div>
+          {src && <Thumb src={src} />}
         </div>
-        {src && <Thumb src={src} />}
-      </div>
+      </a>
     </li>
   );
 }

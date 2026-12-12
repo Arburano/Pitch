@@ -22,6 +22,8 @@ export interface ArchivePlatform {
     set(key: SecretKey, value: string | null): Promise<void>;
   };
   openUrl(url: string): Promise<void>;
+  /** Відкрити файл системним застосунком (лише в теці архіву `Documents/ShareArchive`). */
+  openPath(path: string): Promise<void>;
   /** URL локального файлу для `<img>`; у браузері файлів немає. */
   fileSrc(path: string): string | null;
 }
@@ -111,6 +113,7 @@ async function tauriPlatform(): Promise<ArchivePlatform> {
       set: (key, value) => core.invoke<void>("secret_set", { key, value }),
     },
     openUrl: (url) => opener.openUrl(url),
+    openPath: (path) => opener.openPath(path),
     fileSrc: core.convertFileSrc,
   };
 }

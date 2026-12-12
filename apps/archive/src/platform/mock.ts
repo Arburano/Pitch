@@ -23,6 +23,9 @@ export function mockPlatform(): ArchivePlatform {
     openUrl: async (url) => {
       globalThis.open?.(url, "_blank", "noopener");
     },
+    openPath: async () => {
+      throw new Error("Files open only in the app");
+    },
     fileSrc: () => null,
   };
 }

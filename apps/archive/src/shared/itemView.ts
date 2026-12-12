@@ -1,0 +1,212 @@
+import { type EnrichReadiness, NO_SPEECH } from "@study/inbox";
+import type { MessageKey } from "../i18n";
+
+/** Швидкості відтворення відео (як у Flutter-версії). */
+export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
+
+/** `1x`, `1.25x`. */
+export function formatSpeed(speed: number): string {
+  return `${speed}x`;
+}
+
+/** `1:05`, `1:02:05`; секунди округлюються. */
+export function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const ss = String(s).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+
+/** `content.md` без першого рядка `# назва` (назва показується окремо). */
+export function fetchedBody(markdown: string): string {
+  const lines = markdown.split("\n");
+  if (lines[0]?.startsWith("# ")) lines.shift();
+  return lines.join("\n").trim();
+}
+
+/** Лише те, що потрібно `missingVideo`: типи `Item`/`MediaFile` сумісні з цим виглядом. */
+export interface VideoProbe {
+  url?: string | null;
+  kind: string;
+  media: readonly { role?: string | undefined; isVideo?: boolean }[];
+  durationSec?: number | undefined;
+}
+
+/** Посилання на відео, а файла відео немає (режим «Не завантажувати», пропуск, старі записи). */
+export function missingVideo(item: VideoProbe): boolean {
+  if (!item.url) return false;
+  if (item.media.some((m) => m.role === "video" || m.isVideo === true)) return false;
+  return item.kind === "video" || item.durationSec !== undefined;
+}
+
+/** Посилання, з якого не завантажилось нічого: ні тексту (крім назви), ні файлів. */
+export function gotNothing(e: {
+  url?: string | null;
+  fetched: string;
+  media: readonly { fetched?: boolean }[];
+}): boolean {
+  return (
+    Boolean(e.url) && fetchedBody(e.fetched) === "" && !e.media.some((m) => m.fetched === true)
+  );
+}
+
+const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/** Прев'ю повторює початок завантаженого тексту — окремо його не показуємо. */
+export function previewDuplicatesFetched(preview: string, fetched: string): boolean {
+  const p = flat(preview);
+  return p !== "" && flat(fetchedBody(fetched)).startsWith(p);
+}
+
+/** Довгий текст згортається: понад 600 символів або більше рядків, ніж `lines`. */
+export function isLongText(text: string, lines: number): boolean {
+  return text.length > 600 || text.split("\n").length > lines;
+}
+
+/** Скільки блоків markdown лишити в згорнутому вигляді. */
+export function markdownMaxBlocks(lines: number): number {
+  return Math.ceil(lines / 2);
+}
+
+export type StatusMap = Partial<Record<string, string>>;
+
+export interface Message {
+  key: MessageKey;
+  params?: Record<string, string | number>;
+}
+
+/** Підсумок над кроками: усі `pending` → у черзі, `done`/`skipped` рахуються як зроблені. */
+export function stepsSummary(status: StatusMap): Message {
+  const steps = SHOWN_STEPS.map((s) => status[s]).filter((s): s is string => s !== undefined);
+  if (steps.length === 0) return { key: "item.proc.notStarted" };
+  if (steps.every((s) => s === "pending")) return { key: "item.proc.queued" };
+  const done = steps.filter((s) => s === "done" || s === "skipped").length;
+  return { key: "item.proc.done", params: { done, total: steps.length } };
+}
+
+export const SHOWN_STEPS = ["fetch", "transcribe", "enrich"] as const;
+export type ShownStep = (typeof SHOWN_STEPS)[number];
+
+export interface StepLine extends Message {
+  step: ShownStep;
+  /** Кнопка біля рядка: повторити крок. */
+  action?: { key: MessageKey; kind: "retry" };
+}
+
+export interface StepInput {
+  status: StatusMap;
+  errors?: Record<string, string>;
+  url?: string | null;
+  /** Відсотки завантаження; від'ємне — невідомо. */
+  progress?: number;
+  readiness?: EnrichReadiness;
+  /** `missingVideo(item)`. */
+  missingVideo?: boolean;
+  /** Завантаження посилання нічого не дало (`gotNothing`). */
+  gotNothing?: boolean;
+}
+
+const percent = (p: number | undefined) =>
+  p !== undefined && p >= 0 ? ` ${Math.round(Math.min(p, 100))}%` : "";
+
+/**
+ * Рядки статусу кроків (лише дані). Загальна гілка: помилки завантаження — завжди
+ * «Download failed» (Instagram-вхід і мобільна мережа — лише Android, тут їх немає).
+ */
+export function stepLines(input: StepInput): StepLine[] {
+  const { status, errors = {} } = input;
+  const out: StepLine[] = [];
+  const retry = { key: "item.retry", kind: "retry" } as const;
+
+  const fetch = status.fetch;
+  if (fetch === "running") {
+    out.push({
+      step: "fetch",
+      key: "item.dl.running",
+      params: { percent: percent(input.progress) },
+    });
+  } else if (fetch === "pending" && input.url) {
+    out.push({ step: "fetch", key: "item.dl.queued" });
+  } else if (fetch === "failed") {
+    out.push({
+      step: "fetch",
+      key: "item.dl.failed",
+      params: { error: errors.fetch ?? "" },
+      action: retry,
+    });
+  } else if (fetch === "done" || fetch === "skipped") {
+    if (input.missingVideo) {
+      out.push({
+        step: "fetch",
+        key: "item.dl.noVideo",
+        action: { key: "item.downloadVideo", kind: "retry" },
+      });
+    } else if (input.gotNothing) {
+      out.push({
+        step: "fetch",
+        key: "item.dl.nothing",
+        action: { key: "item.downloadAgain", kind: "retry" },
+      });
+    }
+  }
+
+  const tr = status.transcribe;
+  if (tr === "running") {
+    out.push({
+      step: "transcribe",
+      key: "item.tr.running",
+      params: { percent: percent(input.progress) },
+    });
+  } else if (tr === "waiting_quota") {
+    out.push({ step: "transcribe", key: "item.tr.quota" });
+  } else if (tr === "failed") {
+    out.push({
+      step: "transcribe",
+      key: "item.tr.failed",
+      params: { error: errors.transcribe ?? "" },
+      action: retry,
+    });
+  } else if (tr === "skipped") {
+    const e = errors.transcribe ?? "";
+    if (/key/i.test(e)) out.push({ step: "transcribe", key: "item.tr.noKey" });
+    else if (/speech/i.test(e)) out.push({ step: "transcribe", key: "item.tr.noSpeech" });
+  }
+
+  const en = status.enrich;
+  if (en === "failed") {
+    out.push({
+      step: "enrich",
+      key: "item.ai.failed",
+      params: { error: errors.enrich ?? "" },
+      action: retry,
+    });
+  } else if (en === "waiting_quota") {
+    out.push({ step: "enrich", key: "item.ai.quota" });
+  } else if (en === "skipped") {
+    out.push({
+      step: "enrich",
+      key: errors.enrich === NO_SPEECH ? "item.ai.noSpeech" : "item.ai.localOnly",
+    });
+  } else if (en === "pending") {
+    const key = readinessKey(input.readiness);
+    if (key) out.push({ step: "enrich", key });
+  }
+  return out;
+}
+
+function readinessKey(r: EnrichReadiness | undefined): MessageKey | null {
+  switch (r) {
+    case "waiting_for_download":
+      return "item.ai.waitDownload";
+    case "waiting_for_transcript":
+      return "item.ai.waitTranscript";
+    case "needs_content":
+      return "item.ai.nothing";
+    case "no_speech":
+      return "item.ai.noSpeech";
+    default:
+      return null;
+  }
+}
