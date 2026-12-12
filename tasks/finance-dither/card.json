@@ -32,5 +32,5 @@
     "Screenshot the page with Playwright (file://, deviceScaleFactor 2) into /tmp/claude-0/s/194254705858/scratchpad/finance/dither-*.png: full page, and each frame separately, after the entrance animation ends; also one shot with the scrub tooltip visible (hover mid-chart). Look at them and fix problems.",
     "Finish with: node scripts/task.mjs verify finance-dither"
   ],
-  "status": "in_progress"
+  "status": "done"
 }

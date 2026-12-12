@@ -1,0 +1,22 @@
+{
+  "id": "finance-dither",
+  "status": "PASS",
+  "base": "e2c6caf1e8e44c86acde3b069cc7831e934d4863",
+  "changed": [
+    "design/finance/README.md",
+    "design/finance/dither.js",
+    "design/finance/index.html",
+    "design/finance/screens/txs-dither.html",
+    "docs/finance/SCREENS.md"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "node -e \"const fs=require('fs');const h=fs.readFileSync('design/finance/screens/txs-dither.html','utf8');for(const s of ['Витрати','Доходи','dither.js'])if(!h.includes(s))throw 'missing '+s;if(!fs.readFileSync('design/finance/index.html','utf8').includes('txs-dither'))throw 'not linked';console.log('ok')\"",
+    "exit": 0,
+    "seconds": 0,
+    "tail": [
+      "ok"
+    ]
+  },
+  "at": "2026-12-12T18:56:05.542Z"
+}
