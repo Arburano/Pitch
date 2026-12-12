@@ -231,6 +231,9 @@ pub fn write_zip(
     files: &[String],
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<u64, String> {
+    if fs::symlink_metadata(dest).is_ok() {
+        return Err(format!("{}: already exists", dest.display()));
+    }
     let partial = with_suffix(dest, PARTIAL);
     if fs::symlink_metadata(&partial).is_ok_and(|m| m.is_file()) {
         // Залишок перерваного запису (наш тимчасовий файл), інакше create_new падав би завжди.
@@ -270,9 +273,15 @@ pub fn write_zip(
         let _ = fs::remove_file(&partial);
         return Err(e);
     }
-    if let Err(e) = fs::rename(&partial, dest) {
+    // Наявну копію не замінюємо, навіть якщо вона з'явилась під час запису.
+    let placed = if fs::symlink_metadata(dest).is_ok() {
+        Err(format!("{}: already exists", dest.display()))
+    } else {
+        fs::rename(&partial, dest).map_err(|e| e.to_string())
+    };
+    if let Err(e) = placed {
         let _ = fs::remove_file(&partial);
-        return Err(e.to_string());
+        return Err(e);
     }
     fs::metadata(dest)
         .map(|m| m.len())
@@ -335,6 +344,7 @@ pub fn extract_zip(
     path: &Path,
     root: &Path,
     names: &[String],
+    strip_prefix: Option<&str>,
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<(), String> {
     let file = File::open(path).map_err(|e| e.to_string())?;
@@ -343,9 +353,17 @@ pub fn extract_zip(
     let mut throttle = Throttle::new(progress);
     throttle.tick(0, total);
     for (i, name) in names.iter().enumerate() {
-        let rel = rel_path(name)?;
+        let full = rel_path(name)?;
+        // Старі копії мають записи `Inbox/...`: пишемо в root/(name без префікса).
+        let rel = match strip_prefix.filter(|p| !p.is_empty()) {
+            Some(prefix) => rel_path(
+                name.strip_prefix(prefix)
+                    .ok_or_else(|| format!("{name}: does not start with {prefix}"))?,
+            )?,
+            None => full.clone(),
+        };
         let mut entry = archive.by_name(name).map_err(|e| format!("{name}: {e}"))?;
-        if entry.enclosed_name().as_deref() != Some(rel.as_path()) {
+        if entry.enclosed_name().as_deref() != Some(full.as_path()) {
             return Err(format!("Unsafe path in backup: {name}"));
         }
         if !entry.is_dir() {
@@ -506,11 +524,21 @@ pub async fn backup_extract_zip(
     path: String,
     root: String,
     names: Vec<String>,
+    strip_prefix: Option<String>,
     id: Option<String>,
 ) -> Result<(), String> {
     let path = readable_zip(&app, &path)?;
     let root = policy(&app).root(&root)?;
-    blocking(move || extract_zip(&path, &root, &names, &mut emitter(app, id))).await
+    blocking(move || {
+        extract_zip(
+            &path,
+            &root,
+            &names,
+            strip_prefix.as_deref(),
+            &mut emitter(app, id),
+        )
+    })
+    .await
 }
 
 /// Дозволяє теку для копій на час роботи: абсолютна, існує, не корінь/домашня, не в теці архіву.
@@ -631,7 +659,7 @@ mod tests {
         fs::create_dir_all(&other).unwrap();
         let other = other.canonicalize().unwrap();
         put(&other, "projects/p.json", b"KEEP");
-        extract_zip(&dest, &other, &files, &mut |_, _| {}).unwrap();
+        extract_zip(&dest, &other, &files, None, &mut |_, _| {}).unwrap();
         assert_eq!(fs::read(other.join("projects/p.json")).unwrap(), b"KEEP");
         assert_eq!(
             fs::read(other.join("items/a/photo.jpg")).unwrap(),
@@ -670,7 +698,7 @@ mod tests {
             .unwrap();
         w.write_all(b"evil").unwrap();
         w.finish().unwrap();
-        assert!(extract_zip(&dest, &root, &s(&["out/evil.txt"]), &mut |_, _| {}).is_err());
+        assert!(extract_zip(&dest, &root, &s(&["out/evil.txt"]), None, &mut |_, _| {}).is_err());
         assert!(!tmp.path().join("evil.txt").exists());
     }
 
@@ -686,10 +714,10 @@ mod tests {
         }
         w.finish().unwrap();
         for name in ["../evil.txt", "/abs.txt"] {
-            assert!(extract_zip(&zip, &root, &s(&[name]), &mut |_, _| {}).is_err());
+            assert!(extract_zip(&zip, &root, &s(&[name]), None, &mut |_, _| {}).is_err());
         }
         assert!(!tmp.path().join("ShareArchive/evil.txt").exists());
-        assert!(extract_zip(&zip, &root, &s(&["nope.txt"]), &mut |_, _| {}).is_err());
+        assert!(extract_zip(&zip, &root, &s(&["nope.txt"]), None, &mut |_, _| {}).is_err());
     }
 
     #[test]
@@ -755,6 +783,61 @@ mod tests {
         let link = scoped.join("link.zip");
         assert!(scoped_zip(link.to_str().unwrap(), allowed).is_err());
         assert!(scoped_zip("relative.zip", allowed).is_err());
+    }
+
+    #[test]
+    fn write_never_replaces_existing_zip() {
+        let (tmp, _pol, inbox) = setup();
+        let root = inbox.canonicalize().unwrap();
+        let dest = tmp.path().join("share-archive-1.zip");
+        fs::write(&dest, b"OLD").unwrap();
+        assert!(write_zip(&dest, &root, &s(&["projects/p.json"]), &mut |_, _| {}).is_err());
+        assert_eq!(fs::read(&dest).unwrap(), b"OLD");
+        assert!(!with_suffix(&dest, PARTIAL).exists());
+    }
+
+    #[test]
+    fn strip_prefix_for_old_backups() {
+        let (tmp, _pol, inbox) = setup();
+        let root = inbox.canonicalize().unwrap();
+        let zip = tmp.path().join("old.zip");
+        let mut w = ZipWriter::new(File::create(&zip).unwrap());
+        for name in [
+            "Inbox/items/b/item.json",
+            "Inbox/../evil.txt",
+            "other/x.txt",
+        ] {
+            w.start_file(name, SimpleFileOptions::default()).unwrap();
+            w.write_all(b"b").unwrap();
+        }
+        w.finish().unwrap();
+        let p = Some("Inbox/");
+        extract_zip(
+            &zip,
+            &root,
+            &s(&["Inbox/items/b/item.json"]),
+            p,
+            &mut |_, _| {},
+        )
+        .unwrap();
+        assert_eq!(fs::read(root.join("items/b/item.json")).unwrap(), b"b");
+        assert!(!root.join("Inbox").exists());
+        // Наявне не перезаписується й зі стриманим префіксом.
+        extract_zip(
+            &zip,
+            &root,
+            &s(&["Inbox/items/b/item.json"]),
+            p,
+            &mut |_, _| {},
+        )
+        .unwrap();
+        for bad in ["other/x.txt", "Inbox/../evil.txt", "Inbox/"] {
+            assert!(
+                extract_zip(&zip, &root, &s(&[bad]), p, &mut |_, _| {}).is_err(),
+                "{bad}"
+            );
+        }
+        assert!(!tmp.path().join("ShareArchive/evil.txt").exists());
     }
 
     #[test]

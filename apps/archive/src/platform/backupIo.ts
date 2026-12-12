@@ -10,7 +10,8 @@ export interface BackupIo {
     onProgress?: (done: number, total: number) => void,
   ): Promise<{ bytes: number }>;
   listZip(path: string): Promise<{ name: string; size: number }[]>;
-  extractZip(path: string, root: string, names: string[]): Promise<void>;
+  /** `names` — записи zip як у `listZip`; кожен пишеться в root/(name без `stripPrefix`). */
+  extractZip(path: string, root: string, names: string[], stripPrefix?: string): Promise<void>;
 }
 
 interface ProgressPayload {
@@ -45,8 +46,14 @@ export const tauriBackupIo: BackupIo = {
       invoke<{ bytes: number }>("backup_write_zip", { dest, root, files, id }),
     ),
   listZip: (path) => invoke<{ name: string; size: number }[]>("backup_list_zip", { path }),
-  extractZip: (path, root, names) =>
-    invoke<void>("backup_extract_zip", { path, root, names, id: null }),
+  extractZip: (path, root, names, stripPrefix) =>
+    invoke<void>("backup_extract_zip", {
+      path,
+      root,
+      names,
+      stripPrefix: stripPrefix ?? null,
+      id: null,
+    }),
 };
 
 /** Дозволити теку для копій на час роботи; повертає канонічний шлях. */

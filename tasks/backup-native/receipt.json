@@ -1,48 +1,33 @@
 {
   "id": "backup-native",
-  "status": "FAIL",
-  "base": "c28f3df57ab948a0d049d43081d52f8136e2430d",
+  "status": "PASS",
+  "base": "1305003392c5c7aaf10ec8049d7b3194c466e957",
   "changed": [
-    ".claude/skills/delegate/SKILL.md",
-    ".claude/skills/port/SKILL.md",
-    "apps/archive/src-tauri/Cargo.lock",
-    "apps/archive/src-tauri/Cargo.toml",
     "apps/archive/src-tauri/src/backup.rs",
-    "apps/archive/src-tauri/src/inbox.rs",
-    "apps/archive/src-tauri/src/lib.rs",
-    "apps/archive/src/platform/backupIo.ts",
-    "docs/AGENT_WORKFLOW.md",
-    "package.json",
-    "scripts/task.mjs",
-    "scripts/task.test.mjs"
+    "apps/archive/src/platform/backupIo.ts"
   ],
-  "outOfScope": [
-    ".claude/skills/delegate/SKILL.md",
-    ".claude/skills/port/SKILL.md",
-    "docs/AGENT_WORKFLOW.md",
-    "package.json",
-    "scripts/task.mjs",
-    "scripts/task.test.mjs"
-  ],
+  "outOfScope": [],
   "check": {
     "command": "cd apps/archive/src-tauri && cargo clippy -- -D warnings && cargo test && cd .. && pnpm biome check src/platform/backupIo.ts && pnpm typecheck",
     "exit": 0,
-    "seconds": 8.7,
+    "seconds": 3.1,
     "tail": [
       "",
-      "running 10 tests",
+      "running 12 tests",
       "test backup::tests::rotation_names ... ok",
       "test backup::tests::rel_path_rejects_escapes ... ok",
       "test backup::tests::scope_check_uses_canonical_path ... ok",
       "test backup::tests::policy_limits_roots_and_destinations ... ok",
       "test backup::tests::stale_partial_does_not_block_writes ... ok",
-      "test backup::tests::write_failure_leaves_nothing ... ok",
       "test backup::tests::symlinks_cannot_escape_root ... ok",
+      "test backup::tests::write_failure_leaves_nothing ... ok",
+      "test backup::tests::write_never_replaces_existing_zip ... ok",
+      "test backup::tests::strip_prefix_for_old_backups ... ok",
       "test inbox::tests::refuses_roots_home_and_relative_paths ... ok",
-      "test backup::tests::zip_slip_is_rejected ... ok",
       "test backup::tests::roundtrip_with_progress_and_compression ... ok",
+      "test backup::tests::zip_slip_is_rejected ... ok",
       "",
-      "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
       "",
       "",
       "running 0 tests",
@@ -59,14 +44,13 @@
       "> tsc -p tsconfig.json && tsc -p tsconfig.node.json",
       "",
       "    Checking lifeos-archive v0.1.0 (/home/user/Pitch/apps/archive/src-tauri)",
-      "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.09s",
-      "   Compiling lifeos-archive v0.1.0 (/home/user/Pitch/apps/archive/src-tauri)",
-      "    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.35s",
+      "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.06s",
+      "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.28s",
       "     Running unittests src/lib.rs (target/debug/deps/lifeos_archive_lib-57f20870ffe99523)",
       "     Running unittests src/main.rs (target/debug/deps/lifeos_archive-32d9ff048cac688c)",
       "   Doc-tests lifeos_archive_lib",
-      "Checked 1 file in 5ms. No fixes applied."
+      "Checked 1 file in 6ms. No fixes applied."
     ]
   },
-  "at": "2026-12-12T15:25:20.559Z"
+  "at": "2026-12-12T15:29:32.942Z"
 }
