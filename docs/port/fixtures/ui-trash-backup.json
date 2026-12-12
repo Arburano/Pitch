@@ -1,0 +1,156 @@
+{
+  "feature": "ui-trash-backup",
+  "source": [
+    "app/test/archive_tools_test.dart",
+    "app/test/vault_test.dart",
+    "app/lib/vault/archive_tools.dart",
+    "app/lib/vault/vault.dart"
+  ],
+  "stignore": {
+    "text": "// Share Archive: local caches and temporary files\n.cache\n*.tmp\n*.partial\n",
+    "mustContain": ["*.tmp"],
+    "note": "Dart multiline literal: verify that the newline right after the opening ''' is dropped."
+  },
+  "backupName": [
+    {
+      "input": {"now": "2026-12-06T10:00:00Z", "tz": "UTC"},
+      "output": "share-archive-20261206-1000.zip"
+    }
+  ],
+  "backupNamePattern": "share-archive-YYYYMMDD-HHmm.zip (local time of the device)",
+  "mergeDecisions": [
+    {
+      "case": "item id absent in target items/ and trash/",
+      "backupSection": "items",
+      "input": {"target": {"items": [], "trash": []}, "backup": {"items/2026/12/A": true}},
+      "output": {"copied": ["items/2026/12/A"], "returned": 1}
+    },
+    {
+      "case": "same id already in target items/YYYY/MM",
+      "input": {"target": {"items": ["2026/12/A"], "trash": []}, "backup": {"items/2026/12/A": true}},
+      "output": {"copied": [], "returned": 0}
+    },
+    {
+      "case": "id present in target trash/ is skipped",
+      "input": {"target": {"items": [], "trash": ["A"]}, "backup": {"items/2026/12/A": true}},
+      "output": {"copied": [], "returned": 0}
+    },
+    {
+      "case": "backup item sitting in trash/ is copied into trash/",
+      "input": {"target": {"items": [], "trash": []}, "backup": {"trash/B": true}},
+      "output": {"copied": ["trash/B"], "returned": 1}
+    },
+    {
+      "case": "project file absent in target is copied",
+      "input": {"target": {"projects": []}, "backup": {"projects/ideas.json": true}},
+      "output": {"copied": ["projects/ideas.json"], "returned": 0}
+    },
+    {
+      "case": "project file with same name is not overwritten",
+      "input": {"target": {"projects": ["ideas.json"]}, "backup": {"projects/ideas.json": true}},
+      "output": {"copied": [], "returned": 0}
+    },
+    {
+      "case": "second restore of the same backup adds nothing",
+      "input": {"repeatOf": "backup round-trip"},
+      "output": {"returned": 0}
+    }
+  ],
+  "backupRoundTrip": {
+    "steps": [
+      "create items kept and lost",
+      "create project Ideas",
+      "createBackup",
+      "delete lost folder and projects/ideas.json",
+      "restoreBackup"
+    ],
+    "expect": {"firstRestore": 1, "idsContain": ["kept", "lost"], "projectName": "Ideas", "secondRestore": 0}
+  },
+  "zipRootDetection": [
+    {"input": {"rootEntries": ["items", "projects"]}, "output": "root is archive contents"},
+    {"input": {"rootEntries": ["Inbox"]}, "output": "root is Inbox/ inside archive"},
+    {
+      "input": {"rootEntries": ["x.txt"]},
+      "output": {"error": "FormatException", "message": "This file is not a Share Archive backup."}
+    }
+  ],
+  "trashExpiry": {
+    "rule": "purge when deletedAt is strictly before now - days",
+    "days": 30,
+    "cases": [
+      {"deletedAgoDays": 35, "purged": true},
+      {"deletedAgoDays": 30, "purged": false, "note": "equal to cutoff is kept (isBefore is false)"},
+      {"deletedAgoDays": 10, "purged": false}
+    ],
+    "scenario": {
+      "steps": [
+        "create a and b",
+        "delete a at t0",
+        "advance 10 days",
+        "delete b",
+        "listTrash"
+      ],
+      "listTrashOrder": ["b", "a"],
+      "afterRestoreB": {"liveIds": ["b"], "deletedFlag": false},
+      "advanceDays": 25,
+      "purgeExpiredTrashReturns": 1,
+      "finalTrash": []
+    }
+  },
+  "trashOrdering": {
+    "rule": "listTrash sorted by deletedAt descending",
+    "input": [{"id": "a", "deletedAt": "2026-12-06T10:00:00Z"}, {"id": "b", "deletedAt": "2026-12-16T10:00:00Z"}],
+    "output": ["b", "a"]
+  },
+  "restoreTargetPath": {
+    "rule": "items/YYYY/MM/<id> from createdAt in UTC, not deletedAt",
+    "input": {"id": "A", "createdAt": "2026-11-30T23:30:00Z"},
+    "output": "items/2026/11/A"
+  },
+  "emptyTrash": [
+    {"input": {"olderThan": null, "entries": ["a", "b"]}, "output": {"removed": 2, "remaining": []}},
+    {
+      "input": {"olderThan": "2026-12-01T00:00:00Z", "entries": [{"id": "a", "deletedAt": "2026-11-30T00:00:00Z"}, {"id": "b", "deletedAt": "2026-12-02T00:00:00Z"}]},
+      "output": {"removed": 1, "remaining": ["b"]}
+    }
+  ],
+  "uiStrings": {
+    "en": {
+      "trash": "Trash",
+      "trashSubtitle": "Deleted items are kept for 30 days",
+      "trashEmptyTitle": "Trash is empty",
+      "trashEmptyBody": "Deleted items stay here for 30 days before they are removed for good.",
+      "emptyTrash": "Empty trash",
+      "emptyTrashTitle": "Delete everything in the trash?",
+      "emptyTrashBody": "These items and their files are deleted for good.",
+      "restore": "Restore",
+      "restored": "Restored",
+      "deleteForever": "Delete for good",
+      "deletedOn": "Deleted {date}",
+      "cancel": "Cancel",
+      "storage": "Storage",
+      "archiveFolder": "Archive folder",
+      "archiveFolderPrivate": "Inside the app. Removed if the app is uninstalled, not visible to Syncthing.",
+      "useDocumentsFolder": "Use Documents/ShareArchive",
+      "chooseFolder": "Choose another folder",
+      "folderPermissionNeeded": "Allow access to all files so the archive can live in a shared folder.",
+      "folderNotWritable": "This folder cannot be written to. Choose another one.",
+      "folderChanged": "Archive folder changed. {count} items copied.",
+      "sync": "Sync",
+      "syncHelp": "Devices sync the archive folder directly with Syncthing — no server. Point Syncthing at the archive folder on each device.",
+      "writeStignore": "Write .stignore",
+      "stignoreWritten": ".stignore written",
+      "thisDevice": "This device: {kind}",
+      "devicePhone": "phone",
+      "devicePc": "computer",
+      "backups": "Backups",
+      "createBackup": "Create backup",
+      "restoreBackup": "Restore from backup",
+      "backupCreated": "Backup saved",
+      "backupFailed": "Backup failed: {error}",
+      "backupHelp": "A .zip of the whole archive: items, files, topics. Restoring adds missing items and never overwrites existing ones.",
+      "restoreDone": "{count, plural, =0{Nothing new in this backup} =1{1 item restored} other{{count} items restored}}",
+      "restoreFailed": "Could not restore: {error}"
+    }
+  }
+}

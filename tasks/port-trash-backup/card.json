@@ -1,0 +1,54 @@
+{
+  "id": "port-trash-backup",
+  "title": "Archive: trash screen, zip backups, .stignore",
+  "agent": "port-implementer",
+  "goal": "Archive Settings gets the Storage/Sync/Backups rows from Flutter (archive folder already exists; this device, Write .stignore, Create backup, Restore from backup, Trash) working on the mock and in Tauri, with backup/restore/.stignore/trash-expiry logic in packages/vault (zip layout and 'adds missing, never overwrites' restore exactly as docs/port/specs/ui-trash-backup.md), a Trash screen (#/trash) with restore, delete forever and empty, and CLI commands inbox.backup, inbox.restore, inbox.trash.list/restore/empty.",
+  "scope": {
+    "write": [
+      "packages/vault/src/backup.ts",
+      "packages/vault/src/backup.test.ts",
+      "packages/vault/src/stignore.ts",
+      "packages/vault/src/stignore.test.ts",
+      "packages/vault/src/vault.ts",
+      "packages/vault/src/vault.test.ts",
+      "packages/vault/src/index.ts",
+      "packages/vault/package.json",
+      "pnpm-lock.yaml",
+      "modules/inbox/src/commands.ts",
+      "modules/inbox/src/commands.test.ts",
+      "apps/cli/src/main.ts",
+      "AGENTS.md",
+      "apps/archive/src/features/settings/**",
+      "apps/archive/src/features/trash/**",
+      "apps/archive/src/app/route.ts",
+      "apps/archive/src/app/route.test.ts",
+      "apps/archive/src/app/App.tsx",
+      "apps/archive/src/shared/data.tsx",
+      "apps/archive/src/platform/index.ts",
+      "apps/archive/src/platform/mock.ts",
+      "apps/archive/src/i18n/uk.ts",
+      "apps/archive/src/i18n/en.ts",
+      "apps/archive/src/index.css",
+      "apps/archive/src-tauri/capabilities/default.json"
+    ],
+    "read": [
+      "docs/port/specs/ui-trash-backup.md",
+      "docs/port/fixtures/ui-trash-backup.json",
+      "docs/port/CONVENTIONS.md",
+      "packages/vault/src/vault.ts (listTrash, restoreItem, purgeItem, emptyTrash, deviceKind)",
+      "apps/archive/src/shared/list.tsx and features/settings/SettingsScreen.tsx (house style, sheets)",
+      "apps/archive/src/platform/index.ts (pickFolder via dialog), src-tauri/capabilities/default.json"
+    ]
+  },
+  "check": "pnpm biome check packages/vault modules/inbox apps/cli apps/archive && pnpm --filter @study/vault typecheck && pnpm --filter @study/inbox typecheck && pnpm --filter @study/cli typecheck && pnpm --filter @study/archive typecheck && (cd packages/vault && pnpm vitest run) && (cd modules/inbox && pnpm vitest run) && (cd apps/archive && pnpm vitest run)",
+  "notes": [
+    "Zip: use fflate (MIT, works in Node and WebView) — add to packages/vault; build/read zips in memory through VaultFs (readBytes/writeBytes). Fix the spec's risk (3): skip .cache/ and *.partial files in the backup.",
+    ".stignore: Dart multi-line strings drop a newline that directly follows the opening ''' — so the content starts with its first real line. Write it via the vault into the archive root.",
+    "Restore: risk (4) — when merging projects, match by project id from project.json, not by file name; still never overwrite an existing one.",
+    "Purge on start: items in trash longer than 30 days are purged when the app opens (log errors, do not swallow silently).",
+    "Tauri: Create backup = dialog save (add dialog:allow-save with a reason in the capability description) then write the zip to the chosen path; Restore = dialog open of a .zip. Check in the tauri-plugin-dialog/fs 2.x source under ~/.cargo/registry whether the chosen path is added to the fs scope automatically; if not, add a Rust command like allow_inbox for that single file — explain what you found in the reply.",
+    "Single delete-forever in the trash asks for confirmation (spec risk 1). Errors are shown as readable localized text, not raw exception strings.",
+    "Settings rows in Flutter order: Storage (Archive folder), Sync (This device: phone/pc, Write .stignore), Backups (Create, Restore), and a Trash row with the item count.",
+    "Finish with: node scripts/task.mjs verify port-trash-backup"
+  ]
+}
