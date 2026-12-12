@@ -1,3 +1,4 @@
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { type AnyCommand, Registry, runCli } from "@study/commands";
 import { RateLimiter } from "@study/core";
@@ -9,6 +10,9 @@ import {
   GeminiFlashClassifier,
   type InboxCtx,
   inboxCommands,
+  type NewsCache,
+  newsCacheToJson,
+  parseNewsCache,
   StepQueue,
   type StepRunner,
   TelegramInbox,
@@ -17,12 +21,14 @@ import {
 } from "@study/inbox";
 import { type MessagesCtx, messagesCommands } from "@study/messages";
 import {
+  feedLimits,
   fetchClient,
   GeminiLlm,
   GROQ_LIMIT,
   GroqTranscriber,
   geminiLimits,
   HackerNewsSearch,
+  HttpFeedReader,
   KeenableSearch,
   PageFetcher,
   RedditSearch,
@@ -54,6 +60,18 @@ function translatePrefs(): TranslatePrefs {
     to: to === "en" || to === "uk" ? to : DEFAULT_TRANSLATE_PREFS.to,
   };
 }
+
+/** Кеш новин: `news.json` поруч з `config.json` (поза `Inbox/`, не синхронізується); запис атомарний. */
+const newsPath = join(dirname(configPath()), "news.json");
+const newsStore = {
+  load: async (): Promise<NewsCache> =>
+    parseNewsCache(await readFile(newsPath, "utf8").catch(() => null)),
+  async save(cache: NewsCache) {
+    await mkdir(dirname(newsPath), { recursive: true });
+    await writeFile(`${newsPath}.tmp`, JSON.stringify(newsCacheToJson(cache)));
+    await rename(`${newsPath}.tmp`, newsPath);
+  },
+};
 
 const geminiKey = async () => process.env.LIFE_GEMINI_KEY;
 const groqKey = async () => process.env.LIFE_GROQ_KEY;
@@ -102,6 +120,11 @@ const ctx: Ctx = {
     if (!url || !key) return null;
     return { inbox: new TelegramInbox({ http: fetchClient(), url, key }), fs: nodeFs };
   },
+  // Новини: джерела з vault, читання через HttpFeedReader, кеш у теці конфігурації.
+  news: () => ({
+    reader: new HttpFeedReader(new RateLimiter(feedLimits, counters), fetchClient()),
+    store: newsStore,
+  }),
   // Research і fact-check: Gemini + веб-пошуки (Keenable з ключем або публічний, Wikipedia, HN, Reddit).
   research: () => {
     if (!process.env.LIFE_GEMINI_KEY) return null;

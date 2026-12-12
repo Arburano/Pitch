@@ -3,7 +3,7 @@ import type { ListId } from "../shared/lists";
 
 export type Route =
   | { tab: "inbox" }
-  | { tab: "news" }
+  | { tab: "news"; view?: "sources" }
   | { tab: "search" }
   | { tab: "topics"; list?: ListId }
   | { tab: "settings" }
@@ -15,7 +15,7 @@ export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
   switch (parts[0]) {
     case "news":
-      return { tab: "news" };
+      return parts[1] === "sources" ? { tab: "news", view: "sources" } : { tab: "news" };
     case "search":
       return { tab: "search" };
     case "settings":
@@ -37,6 +37,7 @@ export function parseRoute(hash: string): Route {
 
 export function href(route: Route): string {
   if (route.tab === "item") return `#/item/${encodeURIComponent(route.id)}`;
+  if (route.tab === "news" && route.view) return `#/news/${route.view}`;
   if (route.tab === "topics" && route.list)
     return `#/topics/list/${encodeURIComponent(route.list)}`;
   return route.tab === "inbox" ? "#/" : `#/${route.tab}`;

@@ -6,6 +6,7 @@ import { Vault } from "@study/vault";
 import { nodeFs } from "@study/vault/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type InboxCtx, type ItemSummary, inboxCommands, parseSince } from "./commands";
+import { emptyNewsCache, type NewsCache } from "./news";
 
 describe("inbox commands", () => {
   let root: string;
@@ -302,4 +303,74 @@ describe("inbox.process order", () => {
       }
     },
   );
+});
+
+describe("inbox news commands", () => {
+  const entry = (hoursAgo: number, url: string) => ({
+    sourceId: "rss-a",
+    title: url,
+    url,
+    summary: "",
+    publishedAt: new Date(Date.now() - hoursAgo * 3_600_000),
+  });
+
+  it("refreshes into the cache, skips a fresh cache, and makes a digest", async () => {
+    const root = await mkdtemp(join(tmpdir(), "inbox_news"));
+    try {
+      const vault = new Vault(nodeFs, root, { deviceKind: "pc" });
+      await vault.addSource({ type: "rss", handle: "https://a.example/feed" });
+      let reads = 0;
+      let cache = emptyNewsCache();
+      const news = () => ({
+        reader: {
+          async read() {
+            reads++;
+            return [entry(1, "https://a.example/1"), entry(2, "https://a.example/2")];
+          },
+        },
+        store: {
+          load: async () => cache,
+          save: async (c: NewsCache) => {
+            cache = c;
+          },
+        },
+      });
+      const prompts: string[] = [];
+      const llm = {
+        model: "fake",
+        async generateJson(req: { prompt: string }) {
+          prompts.push(req.prompt);
+          return { headline: "H", sections: [{ title: "S", points: [{ text: "P", refs: [1] }] }] };
+        },
+      };
+      const registry = new Registry(inboxCommands);
+      const run = (id: string, input: unknown, ctx: InboxCtx) =>
+        registry.invoke(id, input, ctx, { caller: "agent" });
+
+      await expect(run("inbox.news.refresh", {}, { vault })).rejects.toThrow(/not available/);
+
+      const first = (await run("inbox.news.refresh", {}, { vault, news })) as {
+        output: { refreshed: boolean; added: number };
+      };
+      expect(first.output).toMatchObject({ refreshed: true, added: 2 });
+      const second = (await run("inbox.news.refresh", {}, { vault, news })) as {
+        output: { refreshed: boolean };
+      };
+      expect(second.output.refreshed).toBe(false);
+      expect(reads).toBe(1);
+
+      await expect(run("inbox.digest", {}, { vault, news })).rejects.toThrow(/LIFE_GEMINI_KEY/);
+      const d = (await run(
+        "inbox.digest",
+        { period: "day", language: "en" },
+        { vault, news, research: () => ({ llm, searches: [] }) },
+      )) as { output: { digest: { headline: string; entryUrls: string[] } } };
+      expect(d.output.digest.headline).toBe("H");
+      expect(d.output.digest.entryUrls).toEqual(["https://a.example/1", "https://a.example/2"]);
+      expect(prompts[0]).toContain("Language: en");
+      expect(cache.digests).toHaveLength(1);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });

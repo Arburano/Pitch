@@ -1,4 +1,4 @@
-import { fetchClient } from "@study/providers";
+import { fetchClient, type HttpClient, type Llm, response } from "@study/providers";
 import { MemoryFs, Vault, type VaultFs } from "@study/vault";
 import type { ArchivePlatform, SecretKey } from "./index";
 
@@ -142,6 +142,122 @@ export async function createMockVault(fs: VaultFs): Promise<Vault> {
       ],
     },
   });
+  // Джерела новин: читаються через фальшивий http (`mockNewsHttp`), без мережі.
+  await vault.addSource({ type: "hackernews", handle: "front_page" });
+  await vault.addSource({
+    type: "rss",
+    handle: "https://www.theverge.com/rss/index.xml",
+    name: "The Verge",
+  });
+  await vault.addSource({ type: "subreddit", handle: "LocalLLaMA" });
   now = null; // далі — справжній час
   return vault;
+}
+
+const NEWS_POSTS: { hoursAgo: number; title: string; summary: string }[] = [
+  {
+    hoursAgo: 1,
+    title: "Small open model matches last year's flagship on coding tasks",
+    summary:
+      "Benchmarks show a 9B model running on a laptop close to the big models of a year ago, which makes local assistants practical.",
+  },
+  {
+    hoursAgo: 3,
+    title: "Browser vendors agree on a shared storage partitioning scheme",
+    summary:
+      "Third-party storage will be partitioned by site in all major browsers by next spring.",
+  },
+  {
+    hoursAgo: 7,
+    title: "New e-ink tablet adds a colour layer and a week of battery",
+    summary: "The device targets note takers and readers who want paper-like screens.",
+  },
+  {
+    hoursAgo: 27,
+    title: "Rust 2027 edition: what changes for async code",
+    summary: "The upcoming edition tightens lifetimes in async closures and simplifies traits.",
+  },
+  {
+    hoursAgo: 52,
+    title: "Why a week of cold showers did not change my sleep",
+    summary: "A small self-experiment with a wearable: the data is noisy, the habit stuck.",
+  },
+  {
+    hoursAgo: 24 * 6,
+    title: "A field guide to local-first sync with plain files",
+    summary: "Folders, conflict files and a few rules are enough for one-person apps.",
+  },
+];
+
+const rssXml = (site: string) =>
+  `<?xml version="1.0"?><rss version="2.0"><channel><title>${site}</title>${NEWS_POSTS.map(
+    (p, i) =>
+      `<item><title>${p.title}</title><link>https://news.example/${encodeURIComponent(site)}/${i}</link><description>${p.summary}</description><pubDate>${new Date(Date.now() - p.hoursAgo * 3_600_000 - i * 61_000).toUTCString()}</pubDate></item>`,
+  ).join("")}</channel></rss>`;
+
+/** Фальшивий http для вкладки «Новини» в браузері: стрічки, Hacker News і сторінки статей без мережі. */
+export function mockNewsHttp(): HttpClient {
+  return {
+    async request(req) {
+      const url = req.url;
+      if (url.includes("hn.algolia.com")) {
+        const hits = NEWS_POSTS.slice(0, 4).map((p, i) => ({
+          title: `HN: ${p.title}`,
+          url: `https://news.example/hn/${i}`,
+          objectID: String(100 + i),
+          points: 120 - i * 20,
+          num_comments: 40 - i * 5,
+          created_at: new Date(Date.now() - (p.hoursAgo + 1) * 3_600_000).toISOString(),
+        }));
+        return response(200, JSON.stringify({ hits }), { "content-type": "application/json" }, url);
+      }
+      if (url.includes("reddit.com")) {
+        return response(
+          200,
+          rssXml("r/LocalLLaMA"),
+          { "content-type": "application/rss+xml" },
+          url,
+        );
+      }
+      if (url.includes("news.example")) {
+        const body = Array.from(
+          { length: 4 },
+          (_, i) =>
+            `<p>Paragraph ${i + 1}. This is a demo article shown without network access. It is long enough to be treated as readable text by the page extractor, so the reader view has something to show.</p>`,
+        ).join("");
+        return response(
+          200,
+          `<html><head><title>Demo article</title><meta property="og:site_name" content="Example News"></head><body><article><h1>Demo article</h1>${body}</article></body></html>`,
+          { "content-type": "text/html; charset=utf-8" },
+          url,
+        );
+      }
+      return response(200, rssXml("The Verge"), { "content-type": "application/rss+xml" }, url);
+    },
+  };
+}
+
+/** Підставна модель дайджесту: групує записи за порядком, без ключів і мережі. */
+export function mockNewsLlm(delayMs = 500): Llm {
+  return {
+    model: "demo",
+    async generateJson({ prompt }) {
+      await new Promise((r) => setTimeout(r, delayMs));
+      const titles = [...prompt.matchAll(/^\[(\d+)\] (.+?) \(/gm)].map((m) => m[2] ?? "");
+      const n = titles.length;
+      const half = Math.ceil(n / 2);
+      const point = (from: number, to: number) =>
+        Array.from({ length: Math.max(0, to - from) }, (_, k) => ({
+          text: `${titles[from + k] ?? ""}: the main takeaway of this story in one sentence.`,
+          refs: [from + k + 1],
+        }));
+      return {
+        headline: n > 0 ? `${titles[0]}.` : "",
+        sections: [
+          { title: "Tech", points: point(0, half) },
+          { title: "Other", points: point(half, n) },
+        ],
+      };
+    },
+  };
 }

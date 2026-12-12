@@ -12,6 +12,7 @@ import { CaptureSheet } from "../features/capture/CaptureSheet";
 import { InboxScreen } from "../features/inbox/InboxScreen";
 import { ItemScreen } from "../features/item/ItemScreen";
 import { NewsScreen } from "../features/news/NewsScreen";
+import { SourcesScreen } from "../features/news/SourcesScreen";
 import { SearchScreen } from "../features/search/SearchScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { TopicsScreen } from "../features/topics/TopicsScreen";
@@ -36,7 +37,7 @@ const TABS: {
 function screenFor(route: Route): ReactNode {
   switch (route.tab) {
     case "news":
-      return <NewsScreen />;
+      return route.view === "sources" ? <SourcesScreen /> : <NewsScreen />;
     case "search":
       return <SearchScreen />;
     case "topics":
@@ -63,7 +64,11 @@ function Shell() {
   const [capture, setCapture] = useState(false);
   const rail = layout !== "compact";
   // Налаштування й запис — екрани «углиб»: без нижньої панелі, лише стрілка назад.
-  const pushed = route.tab === "settings" || route.tab === "trash" || route.tab === "item";
+  const pushed =
+    route.tab === "settings" ||
+    route.tab === "trash" ||
+    route.tab === "item" ||
+    (route.tab === "news" && route.view === "sources");
   const active: Tab | null = pushed ? null : (route.tab as Tab);
   const showFab = route.tab === "inbox";
 

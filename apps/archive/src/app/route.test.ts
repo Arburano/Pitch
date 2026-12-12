@@ -6,6 +6,7 @@ describe("route", () => {
     for (const r of [
       { tab: "inbox" },
       { tab: "news" },
+      { tab: "news", view: "sources" },
       { tab: "search" },
       { tab: "settings" },
       { tab: "trash" },

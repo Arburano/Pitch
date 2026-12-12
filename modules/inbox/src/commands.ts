@@ -1,5 +1,5 @@
 import { type AnyCommand, defineCommand } from "@study/commands";
-import type { Llm, WebSearch } from "@study/providers";
+import type { FeedReader, Llm, WebSearch } from "@study/providers";
 import {
   BACKUP_LIMIT_CLI,
   BackupTooLargeError,
@@ -9,9 +9,11 @@ import {
   type VaultFs,
 } from "@study/vault";
 import { z } from "zod";
+import { isNewsStale, makeDigest, type NewsCacheStore, refreshNews } from "./news";
 import type { QueueOutcome, StepQueue } from "./pipeline/stepQueue";
 import { type TranslateOutcome, type TranslatePrefs, translatePending } from "./pipeline/translate";
 import { FactChecker, type FactCheckReport, Researcher, type ResearchResult } from "./research";
+import { DIGEST_PERIODS } from "./research/digest";
 import { findItems, passagesFor } from "./search";
 import { type PullResult, pullTelegram, type TelegramInbox } from "./telegram";
 
@@ -28,6 +30,8 @@ export interface InboxCtx {
   telegram?: () => { inbox: TelegramInbox; fs: VaultFs } | null;
   /** LLM і веб-пошуки для research / fact-check; немає — не налаштовано. */
   research?: () => { llm: Llm; searches: WebSearch[] } | null;
+  /** Читач стрічок і локальний кеш News (поза `Inbox/`); немає — News недоступні. */
+  news?: () => { reader: FeedReader; store: NewsCacheStore } | null;
 }
 
 /** Короткий вигляд запису для агента й CLI. */
@@ -427,6 +431,71 @@ export const inboxFactcheck = defineCommand({
   },
 });
 
+function newsDeps(ctx: InboxCtx): { reader: FeedReader; store: NewsCacheStore } {
+  const n = ctx.news?.();
+  if (!n) throw new Error("News are not available here");
+  return n;
+}
+
+export const inboxNewsRefresh = defineCommand({
+  id: "inbox.news.refresh",
+  summary: "Read the enabled news sources into the local news cache (not into the archive)",
+  input: z.object({
+    force: z.boolean().default(false).describe("read even if the cache is fresher than 30 minutes"),
+  }),
+  // Пише лише локальний кеш новин (поза Inbox/); архів не змінюється.
+  mutates: false,
+  run: async (input, ctx: InboxCtx) => {
+    const { reader, store } = newsDeps(ctx);
+    const now = new Date();
+    const cache = await store.load();
+    if (!input.force && !isNewsStale(cache, now))
+      return { refreshed: false, entries: cache.entries.length, added: 0, errors: cache.errors };
+    const { cache: next, added } = await refreshNews(cache, {
+      reader,
+      sources: await ctx.vault.listSources(),
+      now,
+    });
+    await store.save(next);
+    return { refreshed: true, entries: next.entries.length, added, errors: next.errors };
+  },
+});
+
+export const inboxDigest = defineCommand({
+  id: "inbox.digest",
+  summary: "AI digest of the cached news for a period: themes, points, links to the entries",
+  input: z.object({
+    period: z.enum(DIGEST_PERIODS).default("day").describe("hours4, day, week or month"),
+    language: z.string().min(2).default("uk").describe("language of the digest, e.g. uk or en"),
+    refresh: z.boolean().default(false).describe("read the sources first if the cache is stale"),
+  }),
+  // Пише лише локальний кеш новин (поза Inbox/); архів не змінюється.
+  mutates: false,
+  run: async (input, ctx: InboxCtx) => {
+    const { reader, store } = newsDeps(ctx);
+    const r = ctx.research?.();
+    if (!r) throw new Error("Digest is not set up: set LIFE_GEMINI_KEY");
+    const now = new Date();
+    const sources = await ctx.vault.listSources();
+    let cache = await store.load();
+    if (input.refresh && isNewsStale(cache, now))
+      cache = (await refreshNews(cache, { reader, sources, now })).cache;
+    const next = await makeDigest(cache, {
+      llm: r.llm,
+      period: input.period,
+      language: input.language,
+      sources,
+      now,
+    });
+    if (!next) {
+      await store.save(cache);
+      return { digest: null, reason: "Nothing new in this period" };
+    }
+    await store.save(next);
+    return { digest: next.digests.find((d) => d.period === input.period) ?? null };
+  },
+});
+
 export const inboxCommands: AnyCommand<InboxCtx>[] = [
   inboxAdd,
   inboxList,
@@ -435,6 +504,8 @@ export const inboxCommands: AnyCommand<InboxCtx>[] = [
   inboxAskPassages,
   inboxResearch,
   inboxFactcheck,
+  inboxNewsRefresh,
+  inboxDigest,
   inboxPin,
   inboxSetTopics,
   inboxDelete,
