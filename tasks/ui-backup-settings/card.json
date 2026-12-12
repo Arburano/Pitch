@@ -1,0 +1,49 @@
+{
+  "id": "ui-backup-settings",
+  "title": "Archive: backup settings (size, auto backup, interval, keep, per-topic limits) wired to the streaming backup",
+  "agent": "worker-hard",
+  "goal": "In Archive settings the user sets their own backup policy (packages/vault BackupPolicy) and the app makes backups by it: backup folder, auto backup on/off + interval, how many backups to keep, max size, and a 'Topics in backup' screen with per-topic include / size limit / period. Manual 'Create backup' and 'Restore' go through BackupIo (Tauri streaming Rust commands in the app, memory IO in the mock), auto backup runs at app start and hourly while open, with rotation.",
+  "scope": {
+    "write": [
+      "apps/archive/src/features/settings/SettingsScreen.tsx",
+      "apps/archive/src/features/settings/BackupSettings.tsx",
+      "apps/archive/src/features/settings/BackupTopicsScreen.tsx",
+      "apps/archive/src/features/settings/backupView.ts",
+      "apps/archive/src/features/settings/backupView.test.ts",
+      "apps/archive/src/shared/backup.ts",
+      "apps/archive/src/shared/backup.test.ts",
+      "apps/archive/src/shared/data.tsx",
+      "apps/archive/src/platform/index.ts",
+      "apps/archive/src/platform/mock.ts",
+      "apps/archive/src/platform/backupIo.ts",
+      "apps/archive/src/app/App.tsx",
+      "apps/archive/src/app/route.ts",
+      "apps/archive/src/app/route.test.ts",
+      "apps/archive/src/i18n/uk.ts",
+      "apps/archive/src/i18n/en.ts",
+      "docs/port/specs/ui-trash-backup.md"
+    ],
+    "read": [
+      "docs/port/DECISIONS.md (last entry 'Налаштування бекапу' — the contract)",
+      "packages/vault/src/backupPolicy.ts, backupIo.ts, backup.ts, vault.ts (planBackup/writeBackup/restoreBackupFrom, memory IO, rotateBackups, isBackupDue, NO_TOPIC)",
+      "apps/archive/src/platform/backupIo.ts (tauriBackupIo, allowBackupDir, listBackupDir, deleteBackup, progress event)",
+      "apps/archive/src/shared/list.tsx (Section, Row, Switch, SwitchRow — the settings style to use everywhere)",
+      "apps/archive/src/features/settings/SettingsScreen.tsx (existing Backups section, pushed sub-screens, sheets)",
+      "apps/archive/src/shared/processing.ts (Prefs in localStorage — how per-device settings are stored)",
+      "docs/SCREENS.md, docs/DESIGN_SYSTEM.md (three layouts, Sheet, 44px touch)"
+    ]
+  },
+  "check": "pnpm biome check apps/archive && pnpm --filter @study/archive typecheck && (cd apps/archive && pnpm vitest run)",
+  "notes": [
+    "Policy is per device: store BackupPolicy in localStorage (key archive.backup, parse with parseBackupPolicy so old/partial JSON works). Never put it in Inbox/.",
+    "Settings → Backups section rows (Row/SwitchRow from shared/list.tsx, value on the right, options in a Sheet like the other settings): Backup folder (default Documents/ShareArchive/Backups; pick via platform.pickFolder → allowBackupDir; 'Reset to default'), Auto backup (switch), Every (1 day / 3 days / 7 days / 30 days; disabled when auto off), Keep (1/3/5/10/All), Max size (250 MB, 500 MB, 1 GB, 2 GB, 5 GB, 10 GB, No limit), Topics in backup → pushed screen, Last backup (relative time or 'Never') + estimated size of the next backup from vault.planBackup (show skipped bytes per topic if any, and a clear warning when tooLarge), Create backup now, Restore from backup.",
+    "Topics in backup screen: one row per topic (vault projects, by name) plus 'No topic' (NO_TOPIC). Each: include switch; Limit (Unlimited, 50 MB, 100 MB, 250 MB, 500 MB, 1 GB, 2 GB, 5 GB); Period (All time, 7, 30, 90, 365 days). Show the topic's planned size / total. Topics absent from the map = include, unlimited, all time.",
+    "Create backup now: in Tauri write straight to <folder>/backupName with seconds (use the same naming the CLI uses, share-archive-YYYYMMDD-HHmmss.zip) through vault.writeBackup(tauriBackupIo, …) with progress (bytes/total) shown in the row; then rotate with rotateBackups(listBackupDir(folder), keep) + deleteBackup; set lastBackupAt. In the mock keep the old download flow (platform.saveBackup with a zip from the memory IO). Remove the 500 MB in-memory guard from the Tauri path (BACKUP_LIMIT_APP stays only for the mock / picked-file case if still needed).",
+    "Restore: in Tauri pick a .zip (file dialog returning a path; allowBackupDir on its folder is fine) → vault.restoreBackupFrom(tauriBackupIo, path); mock keeps the bytes flow via memory IO. Report count as now.",
+    "Auto backup: a small module (shared/backup.ts) with a pure `shouldRunAuto(policy, now)` (isBackupDue) + runner; started once from data.tsx after the vault opens (app start) and every hour (setInterval cleared on unmount); never two runs at once; failures surface as a quiet notice on the settings row, not a crash. Unit-test the scheduler logic with fake timers / injected clock.",
+    "All strings in uk.ts AND en.ts (uk is the reference type). No raw hex/px; tokens only; touch targets ≥44px; works in compact 390x844, landscape 844x390 and expanded 1440x900.",
+    "Update docs/port/specs/ui-trash-backup.md with the new settings section (Ukrainian).",
+    "Finish with: node scripts/task.mjs verify ui-backup-settings"
+  ],
+  "status": "in_progress"
+}
