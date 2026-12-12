@@ -1,0 +1,144 @@
+{
+  "feature": "auto-topics",
+  "description": "Probabilities to outcome for the classify decision (docs/classification.md). Dart has no classifier, so decision cases are spec-derived; dart_derived_cases come from app/test.",
+  "thresholds": { "autoP1": 0.75, "autoGap": 0.20, "knnBypass": 0.90, "alsoMin": 0.70, "knnK": 10, "candidatesN": 5, "eps": 1e-9 },
+  "rules_for_decision": [
+    "__new__ is a competitor in p2 (assumption)",
+    "winner __new__ -> needs_review, proposeNew true",
+    "p1 < autoP1 or p1 - p2 < autoGap -> needs_review",
+    "winner not in neighborTop2 and p1 < knnBypass -> needs_review; neighborTop2 null -> gate skipped (assumption)",
+    "otherwise auto: primary winner by ai with confidence p1; also[id] >= alsoMin adds primary false by ai (only on auto)",
+    "options empty -> no API call, needs_review, proposeNew true (assumption)",
+    "manualTopic set -> skipped, no API call"
+  ],
+  "decision_cases": [
+    {
+      "id": "clear-winner",
+      "source": "classification.md thresholds",
+      "input": { "options": ["shou-show", "misc"], "choice": { "shou-show": 0.92, "misc": 0.05, "__new__": 0.03 }, "also": {}, "neighborTop2": ["shou-show", "misc"] },
+      "expected": { "status": "done", "proposeNew": false, "projects": [ { "id": "shou-show", "primary": true, "by": "ai", "confidence": 0.92 } ], "candidates": [ { "id": "shou-show", "p": 0.92 }, { "id": "misc", "p": 0.05 }, { "id": "__new__", "p": 0.03 } ] }
+    },
+    {
+      "id": "p1-equals-0.75-and-gap-equals-0.20",
+      "source": "boundary, inclusive comparison (assumption: eps 1e-9; in raw IEEE double 0.75 - 0.55 may be slightly below 0.2)",
+      "input": { "options": ["a", "b"], "choice": { "a": 0.75, "b": 0.55, "__new__": 0.02 }, "also": {}, "neighborTop2": ["a", "b"] },
+      "expected": { "status": "done", "proposeNew": false, "projects": [ { "id": "a", "primary": true, "by": "ai", "confidence": 0.75 } ], "candidates": [ { "id": "a", "p": 0.75 }, { "id": "b", "p": 0.55 }, { "id": "__new__", "p": 0.02 } ] }
+    },
+    {
+      "id": "p1-below-0.75",
+      "source": "classification.md",
+      "input": { "options": ["a", "b"], "choice": { "a": 0.74, "b": 0.10, "__new__": 0.02 }, "also": {}, "neighborTop2": ["a", "b"] },
+      "expected": { "status": "needs_review", "proposeNew": false, "projects": [], "candidates": [ { "id": "a", "p": 0.74 }, { "id": "b", "p": 0.10 }, { "id": "__new__", "p": 0.02 } ] }
+    },
+    {
+      "id": "gap-0.19-blocks",
+      "source": "classification.md",
+      "input": { "options": ["a", "b"], "choice": { "a": 0.80, "b": 0.61, "__new__": 0.02 }, "also": {}, "neighborTop2": ["a", "b"] },
+      "expected": { "status": "needs_review", "proposeNew": false, "projects": [], "candidates": [ { "id": "a", "p": 0.80 }, { "id": "b", "p": 0.61 }, { "id": "__new__", "p": 0.02 } ] }
+    },
+    {
+      "id": "tie-needs-review",
+      "source": "derived: gap 0 < 0.20",
+      "input": { "options": ["a", "b"], "choice": { "a": 0.80, "b": 0.80, "__new__": 0.01 }, "also": {}, "neighborTop2": ["a", "b"] },
+      "expected": { "status": "needs_review", "proposeNew": false, "projects": [], "candidates": [ { "id": "a", "p": 0.80 }, { "id": "b", "p": 0.80 }, { "id": "__new__", "p": 0.01 } ] }
+    },
+    {
+      "id": "knn-gate-blocks-below-0.90",
+      "source": "classification.md second signal",
+      "input": { "options": ["a", "b"], "choice": { "a": 0.80, "b": 0.05, "__new__": 0.02 }, "also": {}, "neighborTop2": ["b", "c"] },
+      "expected": { "status": "needs_review", "proposeNew": false, "projects": [], "candidates": [ { "id": "a", "p": 0.80 }, { "id": "b", "p": 0.05 }, { "id": "__new__", "p": 0.02 } ] }
+    },
+    {
+      "id": "knn-gate-bypassed-at-0.90",
+      "source": "classification.md (p1 < 0.9 is strict)",
+      "input": { "options": ["a", "b"], "choice": { "a": 0.90, "b": 0.05, "__new__": 0.01 }, "also": {}, "neighborTop2": ["b", "c"] },
+      "expected": { "status": "done", "proposeNew": false, "projects": [ { "id": "a", "primary": true, "by": "ai", "confidence": 0.90 } ], "candidates": [ { "id": "a", "p": 0.90 }, { "id": "b", "p": 0.05 }, { "id": "__new__", "p": 0.01 } ] }
+    },
+    {
+      "id": "knn-gate-blocks-at-0.89",
+      "source": "classification.md",
+      "input": { "options": ["a", "b"], "choice": { "a": 0.89, "b": 0.05, "__new__": 0.01 }, "also": {}, "neighborTop2": ["b", "c"] },
+      "expected": { "status": "needs_review", "proposeNew": false, "projects": [], "candidates": [ { "id": "a", "p": 0.89 }, { "id": "b", "p": 0.05 }, { "id": "__new__", "p": 0.01 } ] }
+    },
+    {
+      "id": "knn-agrees",
+      "source": "classification.md",
+      "input": { "options": ["a", "b"], "choice": { "a": 0.80, "b": 0.05, "__new__": 0.02 }, "also": {}, "neighborTop2": ["a", "c"] },
+      "expected": { "status": "done", "proposeNew": false, "projects": [ { "id": "a", "primary": true, "by": "ai", "confidence": 0.80 } ], "candidates": [ { "id": "a", "p": 0.80 }, { "id": "b", "p": 0.05 }, { "id": "__new__", "p": 0.02 } ] }
+    },
+    {
+      "id": "no-neighbors-gate-skipped",
+      "source": "assumption: no embedded neighbors",
+      "input": { "options": ["a", "b"], "choice": { "a": 0.80, "b": 0.05, "__new__": 0.02 }, "also": {}, "neighborTop2": null },
+      "expected": { "status": "done", "proposeNew": false, "projects": [ { "id": "a", "primary": true, "by": "ai", "confidence": 0.80 } ], "candidates": [ { "id": "a", "p": 0.80 }, { "id": "b", "p": 0.05 }, { "id": "__new__", "p": 0.02 } ] }
+    },
+    {
+      "id": "new-topic-wins",
+      "source": "classification.md (winner __new__ -> propose new)",
+      "input": { "options": ["a"], "choice": { "__new__": 0.85, "a": 0.10 }, "also": {}, "neighborTop2": ["a"] },
+      "expected": { "status": "needs_review", "proposeNew": true, "projects": [], "candidates": [ { "id": "__new__", "p": 0.85 }, { "id": "a", "p": 0.10 } ] }
+    },
+    {
+      "id": "zero-projects-no-api-call",
+      "source": "assumption: options empty, Decisions call skipped",
+      "input": { "options": [], "choice": null, "also": null, "neighborTop2": null },
+      "expected": { "status": "needs_review", "proposeNew": true, "projects": [], "candidates": [], "apiCalled": false }
+    },
+    {
+      "id": "only-local-only-topics-no-api-call",
+      "source": "assumption: localOnly projects excluded from options",
+      "input": { "options": [], "choice": null, "also": null, "neighborTop2": null, "localOnlyTopics": ["secret"] },
+      "expected": { "status": "needs_review", "proposeNew": true, "projects": [], "candidates": [], "apiCalled": false }
+    },
+    {
+      "id": "also-adds-secondary-project",
+      "source": "classification.md also_X >= 0.70",
+      "input": { "options": ["a", "b", "c"], "choice": { "a": 0.95, "b": 0.72, "c": 0.03, "__new__": 0.02 }, "also": { "b": 0.72, "c": 0.69 }, "neighborTop2": ["a", "b"] },
+      "expected": { "status": "done", "proposeNew": false, "projects": [ { "id": "a", "primary": true, "by": "ai", "confidence": 0.95 }, { "id": "b", "primary": false, "by": "ai", "confidence": 0.72 } ], "candidates": [ { "id": "a", "p": 0.95 }, { "id": "b", "p": 0.72 }, { "id": "c", "p": 0.03 }, { "id": "__new__", "p": 0.02 } ] }
+    },
+    {
+      "id": "also-not-applied-when-needs-review",
+      "source": "assumption: also is written only on auto",
+      "input": { "options": ["a", "b"], "choice": { "a": 0.80, "b": 0.70, "__new__": 0.02 }, "also": { "b": 0.90 }, "neighborTop2": ["a", "b"] },
+      "expected": { "status": "needs_review", "proposeNew": false, "projects": [], "candidates": [ { "id": "a", "p": 0.80 }, { "id": "b", "p": 0.70 }, { "id": "__new__", "p": 0.02 } ] }
+    },
+    {
+      "id": "manual-topic-skips-classify",
+      "source": "vault.dart:63 (projectId null = Auto)",
+      "input": { "manualTopic": "container-show" },
+      "expected": { "status": "skipped", "apiCalled": false, "projects": [ { "id": "container-show", "primary": true, "by": "user" } ] }
+    }
+  ],
+  "dart_derived_cases": [
+    {
+      "id": "slug-unique-transliterated",
+      "source": "app/test/vault_test.dart:123",
+      "input": { "createProject": ["Шоу «Контейнери»", "Шоу Контейнери"] },
+      "expected": { "ids": ["shou-konteinery", "shou-konteinery-2"] }
+    },
+    {
+      "id": "set-projects-by-user",
+      "source": "app/test/vault_test.dart:97",
+      "input": { "setProjects": ["container-show"], "at": "2026-12-06T10:05:00.000Z" },
+      "expected": { "projects": [ { "id": "container-show", "primary": true, "by": "user" } ], "fields.projects": "2026-12-06T10:05:00.000Z" }
+    },
+    {
+      "id": "local-only-item-not-processed",
+      "source": "app/test/enrich_test.dart:101 (analogous skip for classify)",
+      "input": { "topic": { "id": "secret", "localOnly": true }, "modelCalls": 0 },
+      "expected": { "status.enrich": "skipped", "modelCalls": 0 }
+    },
+    {
+      "id": "local-only-off-then-processed",
+      "source": "app/test/enrich_test.dart:244",
+      "input": { "afterSetLocalOnly": false, "modelCalls": 1 },
+      "expected": { "status.enrich": "done" }
+    },
+    {
+      "id": "quota-marks-waiting",
+      "source": "app/test/enrich_test.dart:120",
+      "input": { "providerError": "quota" },
+      "expected": { "status": "waiting_quota", "stopsRun": true }
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "port-classify",
+  "title": "Classify step: auto-sort items into topics",
+  "agent": "port-implementer",
+  "goal": "modules/inbox/src/pipeline/classify.ts has a Classifier interface, a GeminiFlashClassifier over the Llm interface, a pure decide() with the thresholds, and a ClassifyRunner (StepRunner 'classify') that writes projects[]/candidates[]/status.classify as docs/port/specs/auto-topics.md describes, adjusted by the 'Авто-сортування за темами' entry in docs/port/DECISIONS.md, passing the threshold fixtures in docs/port/fixtures/auto-topics.json.",
+  "scope": {
+    "write": [
+      "modules/inbox/src/pipeline/classify.ts",
+      "modules/inbox/src/pipeline/classify.test.ts"
+    ],
+    "read": [
+      "docs/port/specs/auto-topics.md",
+      "docs/port/fixtures/auto-topics.json",
+      "docs/port/DECISIONS.md (last entries win over the spec where they differ)",
+      "modules/inbox/src/pipeline/stepQueue.ts, enrich.ts (EnrichRunner as the model; privacy handling)",
+      "packages/vault/src/vault.ts (setStep with changes, updateItem, listProjects), packages/vault/src/project.ts, packages/vault/src/item.ts",
+      "packages/providers/src/llm.ts"
+    ]
+  },
+  "check": "pnpm biome check modules/inbox/src/pipeline && pnpm --filter @study/inbox typecheck && cd modules/inbox && pnpm vitest run src/pipeline",
+  "notes": [
+    "Fixtures that depend on the kNN gate or on proposing a new topic: implement the gate as disabled and list skipped cases in the reply.",
+    "plan(): wait until enrich is done or skipped; wait when there are no non-private topics; skip when the item already has a by:'user' project or belongs to a localOnly topic.",
+    "Never overwrite by:'user' entries; replace only by:'ai' entries. Write candidates on every run.",
+    "Prompt includes, per topic: id, name, description, include/exclude if present; item: title, summary, tags, first 2000 chars of text. Schema: choice {topicId: probability} (+ '__new__'), also {topicId: probability}. Clamp values to [0,1]; ignore unknown ids.",
+    "Do NOT edit pipeline/index.ts (orchestrator adds the export).",
+    "Finish with: node scripts/task.mjs verify port-classify"
+  ]
+}
