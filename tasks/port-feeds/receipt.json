@@ -1,0 +1,63 @@
+{
+  "id": "port-feeds",
+  "status": "FAIL",
+  "base": "e450749d801b79662cf5157bc12768b95b5dcee6",
+  "changed": [
+    "apps/archive/src/features/item/ItemScreen.tsx",
+    "apps/archive/src/features/topics/TopicsScreen.tsx",
+    "apps/archive/src/i18n/en.ts",
+    "apps/archive/src/i18n/uk.ts",
+    "apps/archive/src/platform/tauriFs.ts",
+    "apps/archive/src/shared/itemView.test.ts",
+    "apps/archive/src/shared/itemView.ts",
+    "docs/port/DECISIONS.md",
+    "docs/port/fixtures/auto-topics.json",
+    "modules/inbox/src/pipeline/classify.test.ts",
+    "modules/inbox/src/pipeline/classify.ts",
+    "modules/inbox/src/pipeline/fetch.test.ts",
+    "modules/inbox/src/pipeline/fetch.ts",
+    "packages/providers/package.json",
+    "packages/providers/src/feeds.test.ts",
+    "packages/providers/src/feeds.ts",
+    "packages/providers/src/index.ts",
+    "pnpm-lock.yaml"
+  ],
+  "outOfScope": [
+    "apps/archive/src/features/item/ItemScreen.tsx",
+    "apps/archive/src/features/topics/TopicsScreen.tsx",
+    "apps/archive/src/i18n/en.ts",
+    "apps/archive/src/i18n/uk.ts",
+    "apps/archive/src/platform/tauriFs.ts",
+    "apps/archive/src/shared/itemView.test.ts",
+    "apps/archive/src/shared/itemView.ts",
+    "docs/port/DECISIONS.md",
+    "docs/port/fixtures/auto-topics.json",
+    "modules/inbox/src/pipeline/classify.test.ts",
+    "modules/inbox/src/pipeline/classify.ts",
+    "modules/inbox/src/pipeline/fetch.test.ts",
+    "modules/inbox/src/pipeline/fetch.ts",
+    "pnpm-lock.yaml"
+  ],
+  "check": {
+    "command": "pnpm biome check packages/providers && pnpm --filter @study/providers typecheck && cd packages/providers && pnpm vitest run",
+    "exit": 0,
+    "seconds": 2.1,
+    "tail": [
+      "",
+      "> @study/providers@0.0.0 typecheck /home/user/Pitch/packages/providers",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/packages/providers",
+      "",
+      "",
+      " Test Files  5 passed (5)",
+      "      Tests  45 passed (45)",
+      "   Start at  09:44:49",
+      "   Duration  450ms (import 48%, transform 31%, tests 16%, worker 4%)",
+      "",
+      "Checked 18 files in 27ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-12T09:44:50.350Z"
+}

@@ -12,6 +12,7 @@
   "dependencies": {
     "@study/core": "workspace:*",
     "@study/vault": "workspace:*",
+    "fast-xml-parser": "^5.12.1",
     "linkedom": "^0.18.15"
   },
   "devDependencies": {
