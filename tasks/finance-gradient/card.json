@@ -1,0 +1,29 @@
+{
+  "id": "finance-gradient",
+  "title": "Finance: drop the dither look — smooth white→blue gradients on Operations v2",
+  "agent": "worker",
+  "goal": "The owner rejected dithering: on a phone the small elements turn into mush. Operations v2 (design/finance/screens/txs-dither.html) is redone with smooth gradients instead: charts, the active tab, the FAB and primary buttons use a clean gradient from white to the existing accent blue (--c-accent-blue), no pixel cells, no dot/hatch patterns anywhere. Everything else (split Витрати | Доходи, layout, data, interactions) stays.",
+  "scope": {
+    "write": [
+      "design/finance/screens/txs-dither.html",
+      "design/finance/dither.js",
+      "design/finance/README.md",
+      "docs/finance/SCREENS.md",
+      "docs/UI_LIBRARIES.md"
+    ],
+    "read": [
+      "packages/ui/src/styles/tokens.css (--c-accent-blue, --c-accent-purple, red token)",
+      "design/finance/finance.css"
+    ]
+  },
+  "check": "node -e \"const fs=require('fs');const h=fs.readFileSync('design/finance/screens/txs-dither.html','utf8')+fs.readFileSync('design/finance/dither.js','utf8');if(/bayer|hatch|dotted/i.test(h))throw 'dither left';console.log('ok')\"",
+  "notes": [
+    "Charts: render at full device resolution (devicePixelRatio, smoothing on), smooth curves; the area fill is a vertical gradient from the blue (top, ~85% opacity) fading to transparent at the baseline, with a crisp 2px line on top that goes from white to blue horizontally or stays blue — pick what reads best on black. The comparison series (previous month) is a thin dashed or 1.5px purple line WITHOUT fill so it is always visible. Bars: rounded top, vertical gradient white→blue (second stack segment purple, solid). Keep a subtle glow at most (no heavy bloom).",
+    "Buttons / active segment / FAB: linear gradient white → accent blue (e.g. 135deg), dark text (--c-on-accent) with enough contrast; no texture.",
+    "Keep entrance animation, scrub tooltip and legend spotlight. You may rename nothing (index.html links stay valid); update the comment at the top of dither.js to say it now draws smooth gradient charts.",
+    "README.md / SCREENS.md: replace the dither wording with the gradient decision. docs/UI_LIBRARIES.md Dither Kit section: add one line that the owner rejected dithered fills for Finance on phones (too noisy at small sizes) — gradients instead.",
+    "Screenshot only the phone 'Витрати' frame after the animation, deviceScaleFactor 2, to /tmp/claude-0/s/194254705858/scratchpad/finance/grad-exp.png; look at it and fix problems. Also quickly check the Доходи and desktop frames look consistent (screenshots grad-inc.png, grad-desk.png).",
+    "Finish with: node scripts/task.mjs verify finance-gradient"
+  ],
+  "status": "in_progress"
+}
