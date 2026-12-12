@@ -285,7 +285,10 @@
             fillStyle = rgba(col, 1);
           } else {
             var gr = ctx.createLinearGradient(0, yT, 0, yB);
-            gr.addColorStop(0, rgba(this.light, 1));
+            // mostly blue: only a thin light cap at the top of the bar
+            // no light cap under a stacked segment (it would read as a white band)
+            gr.addColorStop(0, rgba(stackedAbove ? col : this.light, stackedAbove ? 1 : 0.9));
+            gr.addColorStop(0.22, rgba(col, 1));
             gr.addColorStop(1, rgba(col, 1));
             fillStyle = gr;
           }
@@ -321,6 +324,7 @@
       }
       var lg = ctx.createLinearGradient(this.px0, 0, this.px1, 0);
       lg.addColorStop(0, rgba(this.light, a));
+      lg.addColorStop(0.2, rgba(col, a));
       lg.addColorStop(1, rgba(col, a));
       ctx.lineWidth = 2;
       ctx.lineJoin = 'round';
