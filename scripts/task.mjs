@@ -40,7 +40,7 @@ const writeJson = (p, v) => {
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, `${JSON.stringify(v, null, 2)}\n`);
 };
-const git = (args) => execSync(`git ${args}`, { cwd: ROOT, encoding: "utf8" }).trim();
+const git = (args) => execSync(`git -c core.quotePath=false ${args}`, { cwd: ROOT, encoding: "utf8" }).trim();
 const toRel = (p) => {
   const abs = isAbsolute(p) ? p : join(process.cwd(), p);
   return relative(ROOT, abs).split(sep).join("/");

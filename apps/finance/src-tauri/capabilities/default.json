@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Мінімальні дозволи головного вікна Finance. core:default — базові події, вікно, шлях і app API Tauri (isTauri, invoke). Власні команди db_execute і db_batch (SQLite у src/db.rs) зареєстровані в lib.rs і доступні без окремого дозволу, бо це команди застосунку, а не плагіна. Плагінів fs/http/dialog/opener немає: фронтенд їх поки не використовує (ринок і синхронізація — F8/F9).",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

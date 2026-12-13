@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import type { PersistedSql } from "./sqlPersist";
 
 export interface OpenedSql extends PersistedSql {
@@ -6,8 +7,8 @@ export interface OpenedSql extends PersistedSql {
 }
 
 /**
- * Усе, що Finance бере від хоста. Зараз лише браузерний mock (sql.js + IndexedDB);
- * Tauri-адаптер (`tauri.ts`, SQLite через Rust-команди) додасть F5 — екрани не зміняться.
+ * Усе, що Finance бере від хоста: у Tauri — `tauri.ts` (SQLite через Rust-команди),
+ * у браузері — `mock.ts` (sql.js + IndexedDB, демо-дані). Екрани не знають, котрий.
  */
 export interface FinancePlatform {
   /** Демо-база в браузері (а не справжня на пристрої). */
@@ -21,6 +22,9 @@ export interface FinancePlatform {
 let current: Promise<FinancePlatform> | null = null;
 
 export function getPlatform(): Promise<FinancePlatform> {
-  current ??= import("./mock").then((m) => m.mockPlatform);
+  // Динамічний імпорт: sql.js і IndexedDB не потрапляють у шлях запуску Tauri, і навпаки.
+  current ??= isTauri()
+    ? import("./tauri").then((m) => m.tauriPlatform)
+    : import("./mock").then((m) => m.mockPlatform);
   return current;
 }

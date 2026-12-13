@@ -31,5 +31,5 @@
     "Add decision 15 to docs/finance/PLAN.md.",
     "Finish with node scripts/task.mjs verify finance-android and tasks/finance-android/report.md."
   ],
-  "status": "open"
+  "status": "done"
 }
