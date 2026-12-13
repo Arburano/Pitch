@@ -24,5 +24,5 @@
     "Re-take screenshots into design/workspace/shots/ (replace changed ones, add Огляд shots) and look at them; fix defects.",
     "Finish with node scripts/task.mjs verify workspace-design-v3 and tasks/workspace-design-v3/report.md."
   ],
-  "status": "open"
+  "status": "done"
 }

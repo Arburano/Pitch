@@ -15,15 +15,15 @@
 
 ## Задачі (по черзі)
 
-| id                       | що                                                                     | залежить від |
-| ------------------------ | ---------------------------------------------------------------------- | ------------ |
-| W0 `workspace-design-v3` | дизайн: 5 вкладок, повернути «Огляд»; токени: workspace → green        | —            |
-| W1 `workspace-schema`    | `ws_project`, `ws_task` у `packages/db`, міграція, SYNCED_TABLES       | —            |
-| W2 `workspace-module`    | `modules/workspace`: проєкти, задачі, quick-add, today, review         | W1           |
+| id                       | що                                                                    | залежить від |
+| ------------------------ | --------------------------------------------------------------------- | ------------ |
+| W0 `workspace-design-v3` | дизайн: 5 вкладок, повернути «Огляд»; токени: workspace → green       | —            |
+| W1 `workspace-schema`    | `ws_project`, `ws_task` у `packages/db`, міграція, SYNCED_TABLES      | —            |
+| W2 `workspace-module`    | `modules/workspace`: проєкти, задачі, quick-add, today, review        | W1           |
 | W3 `workspace-app-tasks` | `apps/workspace` у браузері: Сьогодні, Проєкти, Проєкт, Задача, Огляд | W0, W2       |
-| W4 `workspace-notes`     | сховище нотаток, пошук, редактор, посилання                            | W3           |
-| W5 `workspace-agent`     | чат агента, пропозиції, пошук по нотатках                              | W3, W4       |
-| W6 `workspace-android`   | Tauri, SQLite, `gen/android`, APK у CI, сповіщення-нагадування         | W3           |
+| W4 `workspace-notes`     | сховище нотаток, пошук, редактор, посилання                           | W3           |
+| W5 `workspace-agent`     | чат агента, пропозиції, пошук по нотатках                             | W3, W4       |
+| W6 `workspace-android`   | Tauri, SQLite, `gen/android`, APK у CI, сповіщення-нагадування        | W3           |
 
 ## Рішення
 

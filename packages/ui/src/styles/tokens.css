@@ -101,13 +101,10 @@
   --c-accent: var(--c-accent-cyan);
 }
 [data-app="workspace"] {
-  --c-accent: var(--c-accent-pink);
+  --c-accent: var(--c-accent-green); /* Agent — частина Workspace, окремого акценту немає */
 }
 [data-app="sport"] {
   --c-accent: var(--c-accent-orange);
-}
-[data-app="agent"] {
-  --c-accent: var(--c-accent-green);
 }
 [data-app] {
   --c-accent-container: color-mix(in srgb, var(--c-accent) 18%, transparent);
@@ -132,6 +129,18 @@
     var(--c-bg) 100%
   );
   --c-on-hero: var(--c-on-surface);
+}
+
+/* Workspace (темна тема): hero зелений → глибокий зелений → чорний, як у Finance (див. design/workspace). */
+[data-app="workspace"]:not([data-theme="light"]) {
+  --g-hero: linear-gradient(
+    180deg,
+    var(--c-accent) 0%,
+    color-mix(in srgb, var(--c-accent) 55%, var(--c-bg)) 26%,
+    color-mix(in srgb, var(--c-accent) 24%, var(--c-bg)) 56%,
+    var(--c-bg) 100%
+  );
+  --c-on-hero: #ffffff;
 }
 
 [data-theme="light"] {

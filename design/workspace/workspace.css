@@ -1,13 +1,12 @@
 /*
  * LifeOS Workspace (проєкти + нотатки + Агент + Сьогодні) — стилі макета v2 (тільки для design/workspace).
- * Родина «Archive/Finance»: чорне OLED-полотно, сходи сірого, Onest. Акцент — зелений (--c-accent-green):
+ * Родина «Archive/Finance»: чорне OLED-полотно, сходи сірого, Onest. Акцент — зелений (data-app="workspace" у tokens.css):
  * головна дія, активна вкладка, виконання, ідентичність агента. Червоний — лише прострочене.
  * Сирі hex дозволені ЛИШЕ тут: значення Archive, яких tokens.css не задає для data-app="workspace",
  * і пропонований hero-градієнт --g-hero-ws (див. README.md).
  */
 
 [data-app="workspace"] {
-  --c-accent: var(--c-accent-green);
   --c-bg: #000000;
   --c-surface-lowest: #000000;
   --c-surface-low: #0a0a0a;
@@ -84,7 +83,7 @@ svg { display: block; flex: none; }
 .bd::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: linear-gradient(transparent, var(--c-bg)); pointer-events: none; z-index: 2; }
 .bd.nofade::after { display: none; }
 .bd.col { display: flex; flex-direction: column; padding-bottom: 0; }
-.tb { flex: none; height: 78px; border-top: 1px solid var(--c-outline-variant); display: grid; grid-template-columns: repeat(4, 1fr); padding: 8px 6px 0; background: var(--c-bg); position: relative; z-index: 3; }
+.tb { flex: none; height: 78px; border-top: 1px solid var(--c-outline-variant); display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 6px 0; background: var(--c-bg); position: relative; z-index: 3; }
 .tb div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; color: var(--c-on-surface-muted); }
 .tb div.on { color: var(--c-on-surface); }
 .tb div.on .pill { background: var(--c-accent-container); color: var(--c-accent); }
@@ -647,3 +646,53 @@ mark.hl { background: var(--c-accent-container); color: var(--c-accent); border-
 .rail .fr { height: 34px; }
 .rail .fr.file { height: 34px; }
 .chips.fit { gap: 5px; } .chips.fit .chip { padding: 0 8px; }
+
+/* ── Огляд (вкладка 5) ── */
+.rv-unused { margin: 14px 20px 0; padding: 16px 16px 14px; border-radius: 22px; background: var(--c-surface); }
+.rv .bh { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; color: var(--c-on-surface-variant); }
+.rv p { font-size: 15px; line-height: 22px; color: var(--c-on-surface-variant); margin-top: 10px; }
+.rv p b { color: var(--c-on-surface); font-weight: 600; }
+.stat { margin: 12px 20px 0; padding: 16px 16px 12px; border-radius: 22px; background: var(--c-surface); }
+.stat .hd2 { display: flex; justify-content: space-between; align-items: flex-end; }
+.stat .big { font-size: 34px; line-height: 38px; font-weight: 600; letter-spacing: -1px; }
+.stat .big small { font-size: 18px; color: var(--c-on-surface-variant); font-weight: 500; letter-spacing: -0.2px; }
+.stat .lbl { font-size: 13px; color: var(--c-on-surface-muted); }
+.stat .delta { font-size: 13px; font-weight: 600; color: var(--c-accent); }
+.fc { margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+.fc .r { display: grid; grid-template-columns: 112px 1fr 44px; align-items: center; gap: 10px; font-size: 14px; }
+.fc .r span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--c-on-surface-variant); }
+.fc .r b { text-align: right; font-weight: 600; font-size: 13px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 20px; }
+.tile { background: var(--c-surface); border-radius: 18px; padding: 14px; }
+.tile .n { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--c-on-surface-variant); }
+.tile .n i { width: 9px; height: 9px; border-radius: 50%; background: var(--ap); }
+.tile .a { font-size: 24px; line-height: 28px; font-weight: 600; letter-spacing: -0.6px; margin-top: 8px; white-space: nowrap; }
+.tile .a small { font-size: 14px; color: var(--c-on-surface-variant); font-weight: 500; letter-spacing: 0; }
+.tile .c { font-size: 13px; color: var(--c-on-surface-muted); margin-top: 1px; }
+.streak { display: flex; align-items: center; gap: 12px; margin: 12px 20px 0; padding: 12px 16px; border-radius: 18px; background: var(--c-surface); }
+.streak .big { font-size: 22px; font-weight: 600; letter-spacing: -0.4px; }
+.streak .dots { display: flex; gap: 4px; margin-left: auto; }
+.streak .dots i { width: 8px; height: 22px; border-radius: 3px; background: var(--c-surface-highest); }
+.streak .dots i.a { background: var(--c-accent); }
+.nx { display: flex; align-items: center; gap: 12px; padding: 10px 20px; min-height: 58px; }
+.nx .tx { flex: 1; min-width: 0; font-size: 15px; line-height: 21px; }
+.nx .tx small { display: block; font-size: 13px; color: var(--c-on-surface-muted); }
+.dgrid { flex: 1; min-height: 0; display: grid; gap: 20px; padding: 4px 32px 32px; }
+.panel { background: var(--c-surface); border-radius: 22px; padding: 22px 24px; min-width: 0; min-height: 0; overflow: hidden; position: relative; }
+.panel h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.2px; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.panel h2 a { font-size: 14px; font-weight: 500; color: var(--c-accent); }
+.panel.brief-p { background: var(--g-hero-ws); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 22%, transparent); }
+.panel.brief-p p { font-size: 16px; line-height: 24px; color: color-mix(in srgb, #ffffff 88%, transparent); margin-top: 10px; }
+.panel.brief-p p b { color: #ffffff; font-weight: 600; }
+.panel.brief-p .bh { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; letter-spacing: 0.4px; text-transform: uppercase; color: color-mix(in srgb, #ffffff 78%, transparent); }
+.panel .tiles { padding: 0; }
+.panel .stat { margin: 0; padding: 0; background: transparent; }
+.panel .streak { margin: 0; padding: 0; background: transparent; }
+.panel .fc .r { grid-template-columns: 150px 1fr 56px; }
+.panel .nx { padding-left: 0; padding-right: 0; }
+.brief .btn.dim, .panel.brief-p .btn.dim { background: color-mix(in srgb, #000 35%, transparent); color: #ffffff; }
+.brief.rvb { margin-top: 14px; }
+.brief.rvb .ba { margin-top: 16px; }
+.brief.rvb p + p { margin-top: 10px; }
+.rail .it { white-space: nowrap; }
+.bd > .brief, .bd > .stat, .bd > .streak, .bd > .tiles, .bd > .nx, .bd > .seg { flex: none; }
