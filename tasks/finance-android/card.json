@@ -1,0 +1,35 @@
+{
+  "id": "finance-android",
+  "title": "F5+F10: Finance as a Tauri app (desktop + Android) with native SQLite, APK built in CI",
+  "agent": "worker-hard",
+  "goal": "apps/finance gets src-tauri (crate lifeos-finance, lib lifeos_finance_lib, identifier app.lifeos.finance, productName Finance, icons) with native SQLite: db.rs copied from apps/app/src-tauri/src/db.rs (db_execute, db_batch; db file in app data dir finance.sqlite), lib.rs registering them; a committed Android project src-tauri/gen/android modelled on apps/archive/src-tauri/gen/android (package app.lifeos.finance, edge-to-edge like Archive, no share intent filters, release signing from keystore.properties like Archive, .gitignore for build dirs). Frontend: src/platform/tauri.ts implements FinancePlatform.openSql() through invoke('db_execute'/'db_batch') (same executor contract as apps/app's tauri db adapter), platform/index.ts picks tauri when running in Tauri else mock; in Tauri no demo data is seeded (only finance.setup, in one transaction), and no read-only tab lock. CI: a finance-android job in .github/workflows/ci.yml mirroring archive-android (needs: check, same keystore secret, rust-cache workspace apps/finance/src-tauri, `pnpm tauri android build --apk --debug --target aarch64`, artifact finance-android-apk), and apps/finance added to the desktop matrix only if the matrix is generic (otherwise skip and note).",
+  "scope": {
+    "write": [
+      "apps/finance/**",
+      ".github/workflows/ci.yml",
+      "docs/finance/PLAN.md",
+      "AGENTS.md",
+      "БОРГИ.md",
+      "pnpm-lock.yaml",
+      "Cargo.lock"
+    ],
+    "read": [
+      "apps/archive/src-tauri/** (Cargo.toml, tauri.conf.json, capabilities, gen/android, build.rs, lib.rs, keystore handling)",
+      "apps/app/src-tauri/src/db.rs, lib.rs, apps/app/src/platform (tauri db adapter, isTauri detection)",
+      "apps/finance/src/platform/*, src/shared/data.tsx (startup, seeding, lock)",
+      ".github/workflows/ci.yml (archive-android, desktop jobs)",
+      "docs/finance/PLAN.md decisions 6, 8, 13"
+    ]
+  },
+  "check": "pnpm exec biome check apps/finance && pnpm --filter @study/finance typecheck && pnpm --filter @study/finance build && (cd apps/finance && pnpm vitest run) && cargo check --manifest-path apps/finance/src-tauri/Cargo.toml && cargo clippy --manifest-path apps/finance/src-tauri/Cargo.toml -- -D warnings",
+  "notes": [
+    "No Android SDK in this container: gen/android must be produced by copying/adapting Archive's committed project (rename package paths app/lifeos/archive → app/lifeos/finance in kotlin dirs, MainActivity, applicationId, namespace, app name strings, rustLibName/lib name in build.gradle.kts / buildSrc, tauri.properties); grep the copy for any remaining 'archive' and justify each leftover. Do not copy build outputs or .kotlin/.",
+    "Capabilities minimal: core defaults + only what's used; each permission with a comment why. No fs/http/dialog plugins unless the frontend uses them now.",
+    "Linux cargo check may need webkit deps; if missing system libs block cargo check, report exactly which and run what's possible (apps/app CI shows the apt list). Do not install system packages without noting it in the report.",
+    "Icons: generate with `pnpm tauri icon` from an SVG/PNG you create in apps/finance/src-tauri/icons source (cyan accent, simple glyph), or copy Archive's set and note it as a follow-up.",
+    "Mention in AGENTS.md Commands: `pnpm --filter @study/finance dev` and `pnpm --filter @study/finance tauri dev|android build`. Add owner phone checks to БОРГИ.md (install Finance APK, add operation, kill app, reopen — data persists; edge-to-edge/safe areas).",
+    "Add decision 15 to docs/finance/PLAN.md.",
+    "Finish with node scripts/task.mjs verify finance-android and tasks/finance-android/report.md."
+  ],
+  "status": "open"
+}
