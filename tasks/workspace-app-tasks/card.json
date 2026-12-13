@@ -1,0 +1,34 @@
+{
+  "id": "workspace-app-tasks",
+  "title": "W3: apps/workspace in the browser — Сьогодні, Проєкти, Проєкт, Задача sheet, Швидке додавання, Огляд",
+  "agent": "worker-hard",
+  "goal": "A new app apps/workspace (@study/workspace, Vite + React 19, port 1450, <html data-app=\"workspace\">, laid out like apps/finance incl. its platform/ mock: sql.js + IndexedDB persistence with flush on pagehide, Web Lock single-writer, atomic setup+demo seed with a marker) runs in the browser on demo data (projects Minecraft Rust, Ремонт кімнати, Англійська B2, Особистий сайт with realistic tasks), calling modules/workspace commands through a Registry. 5-tab navigation Сьогодні · Проєкти · Нотатки · Агент · Огляд (bottom bar on compact, left rail on expanded). Implemented now: Сьогодні (briefing card on var(--g-hero) with a static placeholder text until the agent exists, week strip, Прострочено/Сьогодні/Без дати groups with complete checkbox, week summary card linking to Огляд), Проєкти (segmented Активні/На паузі/Завершені, progress, next due), Проєкт (filters Усі/Сьогодні/Тиждень/Без дати/Готово, sort, rows with P1–P4, due, bell, repeat, checklist count; tabs Задачі / Нотатки / Журнал — Нотатки and Журнал show an 'скоро' empty state), Задача sheet (all fields from the design: title, project, status, priority P1–P4, date+time, reminders multi-select incl. custom, repeat incl. custom weekly days, checklist add/toggle/remove, note, delete), Швидке додавання sheet (live chips from parseQuick tokens, create), Огляд (День/Тиждень/Місяць from ws.review.summary: bars done vs planned, focus per project, streak; agent text and cross-app tiles as placeholders), Нотатки and Агент tabs as 'скоро' empty states. Works in compact / compact-landscape / expanded via ScreenShell, uk + en, loading/empty/error states.",
+  "scope": {
+    "write": [
+      "apps/workspace/**",
+      "package.json",
+      "pnpm-lock.yaml",
+      "AGENTS.md",
+      "docs/workspace/PLAN.md",
+      "docs/workspace/SCREENS.md"
+    ],
+    "read": [
+      "design/workspace/index.html and shots/ (the approved look — follow it), design/workspace/workspace.css",
+      "docs/workspace/PLAN.md, docs/workspace/SCREENS.md",
+      "apps/finance/** (app skeleton, platform mock + sqlPersist, data.tsx startup, ui.tsx, i18n, ScreenShell/Sheet usage, tests, screenshot script usage)",
+      "modules/workspace (commands, parseQuick tokens, outputs)",
+      "packages/ui (ScreenShell, Sheet, SegmentedControl, useLayoutClass, tokens incl. workspace --g-hero)"
+    ]
+  },
+  "check": "pnpm exec biome check apps/workspace && pnpm --filter @study/workspace typecheck && pnpm --filter @study/workspace build && (cd apps/workspace && pnpm vitest run)",
+  "notes": [
+    "Reuse code from apps/finance by copying the platform/persistence pieces (apps must not import each other); if a piece is clearly generic, note it as a follow-up to move into packages/* — do not move it in this task.",
+    "Only tokens in components (no raw hex/px/box-shadow); colour only for accent/overdue red/other apps' accent dots. Priority marks monochrome.",
+    "No @tauri-apps imports (Tauri is W6). Reminders are only stored now (notifications come in W6).",
+    "Desktop: left rail with the 5 items + active projects list; Сьогодні shows tasks + 'З інших додатків' placeholder column; the right agent column is a collapsed 'Агент — скоро' strip for now.",
+    "Playwright screenshots in 390x844, 844x390, 1440x900 of every implemented screen and the sheets into artifacts/workspace/ (uk, plus en for 2 screens); flow test: quick-add 'завтра о 20 чанки перліном #minecraft-rust !1 нагадай за 30 хв' → task appears in project with P1, bell, tomorrow 20:00; complete it; reload — persists. No console errors.",
+    "Add commands to AGENTS.md (pnpm --filter @study/workspace dev) and a decision line to docs/workspace/PLAN.md.",
+    "Finish with node scripts/task.mjs verify workspace-app-tasks and tasks/workspace-app-tasks/report.md (screenshot paths, console errors)."
+  ],
+  "status": "open"
+}
