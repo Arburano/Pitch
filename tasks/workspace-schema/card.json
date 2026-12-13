@@ -1,0 +1,31 @@
+{
+  "id": "workspace-schema",
+  "title": "W1: ws_project and ws_task tables in packages/db",
+  "agent": "worker",
+  "goal": "packages/db gets synced (LWW, ...syncColumns()) tables ws_project and ws_task with a generated migration (pnpm --filter @study/db generate, which also embeds migrations), SYNCED_TABLES entries, tests, and docs/ARCHITECTURE.md §4 updated.",
+  "scope": {
+    "write": [
+      "packages/db/src/schema.ts",
+      "packages/db/src/tables.ts",
+      "packages/db/src/migrations.gen.ts",
+      "packages/db/migrations/0005_*.sql",
+      "packages/db/migrations/meta/**",
+      "packages/db/src/workspace.test.ts",
+      "docs/ARCHITECTURE.md",
+      "docs/workspace/PLAN.md"
+    ],
+    "read": [
+      "docs/workspace/PLAN.md, docs/workspace/SCREENS.md (fields shown in screens)",
+      "packages/db/src/* (syncColumns, createRepository, fin_* tables as the pattern), packages/db/src/finance.test.ts"
+    ]
+  },
+  "check": "pnpm exec biome check packages/db && pnpm --filter @study/db typecheck && (cd packages/db && pnpm vitest run) && pnpm --filter @study/app typecheck && pnpm --filter @study/finance typecheck",
+  "notes": [
+    "ws_project: name, goal (nullable), status (active|paused|done), sort_key, notes_folder (vault-relative path, nullable), color_slot? no — monochrome; icon (nullable), archived_at? use status; due_date (nullable local date).",
+    "ws_task: project_id (nullable = Вхідні), parent_id (nullable, subtasks later), title, note_md (nullable), status (todo|doing|done|cancelled), priority (1–4, default 4), due_at (UTC ISO, nullable), due_local_date (YYYY-MM-DD nullable), due_local_time (HH:MM nullable — null means all-day), time_zone (IANA, nullable), reminders_json (JSON array of minute offsets before due, e.g. [0,30,60]), repeat_rule (RRULE subset string, nullable), checklist_json (JSON array of {id,text,done}), links_json (JSON array of {kind:'note'|'archive'|'finance', ref, title}), sort_key, completed_at (nullable), source (user|agent|quick). Indexes for project_id, due_local_date, status.",
+    "Tests on @study/db/node with migrations applied: insert via createRepository, soft delete, query today's tasks by due_local_date, JSON columns roundtrip.",
+    "Add a decision line to docs/workspace/PLAN.md («Рішення» section) with the final field list in short.",
+    "Finish with node scripts/task.mjs verify workspace-schema and tasks/workspace-schema/report.md."
+  ],
+  "status": "open"
+}

@@ -1,0 +1,28 @@
+{
+  "id": "workspace-design-v3",
+  "title": "W0: Workspace design — 5 tabs with Огляд restored; tokens: workspace accent → green",
+  "agent": "worker",
+  "goal": "The owner wants 5 bottom tabs: Сьогодні · Проєкти · Нотатки · Агент · Огляд. Update design/workspace (all phone frames' bottom nav to 5 tabs, desktop rail to 5 items), restore the Огляд screens from v1 (git show 98be32f:design/workspace/index.html — screens 9 and 9b: segmented День/Тиждень/Місяць, agent's written review, виконано/заплановано bars, фокус по проєктах, cross-app tiles, 'Що далі') adapted to v2 data (Minecraft Rust etc.) and add a 'Зберегти як нотатку' action; keep the small week card on Сьогодні but make its link open the Огляд tab. In tokens.css make [data-app=\"workspace\"] use the green accent (and a --g-hero gradient for workspace like Finance's, green → deep → black, with --c-on-hero), drop the separate [data-app=\"agent\"] block if nothing uses it (grep apps/ and packages/), and remove the local accent override from workspace.css. Update docs/workspace/SCREENS.md (navigation + Огляд section) and docs/ECOSYSTEM.md (pink freed, Agent merged).",
+  "scope": {
+    "write": [
+      "design/workspace/**",
+      "docs/workspace/SCREENS.md",
+      "docs/ECOSYSTEM.md",
+      "packages/ui/src/styles/tokens.css",
+      "docs/DESIGN_SYSTEM.md"
+    ],
+    "read": [
+      "design/workspace/** (v2), git history of design/workspace/index.html (v1 at 98be32f)",
+      "docs/workspace/PLAN.md",
+      "packages/ui/src/styles/tokens.css ([data-app] blocks, finance --g-hero)",
+      "apps/*/index.html and apps/*/src for data-app usage"
+    ]
+  },
+  "check": "node -e \"const fs=require('fs');const h=fs.readFileSync('design/workspace/index.html','utf8');if(!/Огляд/.test(h))throw 'no review';console.log('ok')\" && pnpm exec biome check packages/ui docs/workspace docs/ECOSYSTEM.md && pnpm --filter @study/ui typecheck",
+  "notes": [
+    "Bottom nav with 5 items must still fit 390px with ≥44px targets: icon + short label (Сьогодні, Проєкти, Нотатки, Агент, Огляд); check no label truncation.",
+    "Re-take screenshots into design/workspace/shots/ (replace changed ones, add Огляд shots) and look at them; fix defects.",
+    "Finish with node scripts/task.mjs verify workspace-design-v3 and tasks/workspace-design-v3/report.md."
+  ],
+  "status": "open"
+}
