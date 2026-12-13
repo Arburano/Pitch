@@ -1,0 +1,26 @@
+{
+  "id": "finance-schema",
+  "title": "F1: Finance tables, migration 0004, SYNCED_TABLES, ARCHITECTURE §4",
+  "agent": "worker",
+  "goal": "packages/db has the Finance tables from docs/finance/PLAN.md with sync columns, generated migration 0004 (and the embedded migrations file regenerated), the synced ones registered in SYNCED_TABLES as lww, fin_market_cache as a local table, and ARCHITECTURE §4 documents them. A test inserts/updates/removes through createRepository and asserts rev, sync_outbox rows and is_deleted.",
+  "scope": {
+    "write": [
+      "packages/db/src/schema.ts",
+      "packages/db/src/tables.ts",
+      "packages/db/src/migrations.gen.ts",
+      "packages/db/migrations/0004_*.sql",
+      "packages/db/migrations/meta/**",
+      "packages/db/src/finance.test.ts",
+      "docs/ARCHITECTURE.md"
+    ],
+    "read": ["docs/finance/PLAN.md", "packages/db/src/* (syncColumns, repository, existing tables)", "services/gas-connector (does it need anything for new lww tables? — AGENTS says new columns are added by the connector itself)"]
+  },
+  "check": "pnpm exec biome check packages/db && pnpm --filter @study/db typecheck && (cd packages/db && pnpm vitest run) && pnpm --filter @study/app typecheck",
+  "notes": [
+    "Tables (snake_case SQL names, camelCase TS): fin_account(name, kind card|cash|deposit|broker|crypto|other, currency, opening_balance_minor int default 0, institution?, icon, sort int, archived bool, rate_bp? int, matures_on? text); fin_category(name, kind expense|income, parent_id?, icon, color_slot int 1–8, sort, archived bool); fin_tx(kind expense|income|transfer, amount_minor int, currency, account_id, category_id?, to_account_id?, to_amount_minor?, base_amount_minor int, fx_rate? text, title, note?, counterparty?, tag?, subscription_id?, occurred_at int ms, local_date text; indexes on local_date, account_id, category_id); fin_subscription(title, amount_minor, currency, account_id, category_id?, period week|month|quarter|year, every int default 1, next_charge_on text, remind_days_before int default 1, active bool, note?); fin_budget(month text YYYY-MM, category_id? (null = whole month), limit_minor int); fin_holding(account_id, symbol, asset stock|etf|fund|crypto|bond, quantity text, cost_minor?, currency); fin_setting(key, value text JSON); fin_market_cache(key PK, payload text, fetched_at int, source text) — local, NOT synced, no sync columns.",
+    "Generate the migration with `pnpm --filter @study/db generate` (drizzle-kit + embed) — do not hand-write SQL unless drizzle-kit can't run; then the embedded file must match.",
+    "Study's database will also contain these tables (shared schema) — that's accepted (PLAN decision 7).",
+    "Finish with node scripts/task.mjs verify finance-schema and tasks/finance-schema/report.md."
+  ],
+  "status": "in_progress"
+}
