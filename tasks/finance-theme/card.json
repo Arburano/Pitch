@@ -1,0 +1,30 @@
+{
+  "id": "finance-theme",
+  "title": "Finance: cyan-teal accent and hero gradient (owner's reference) in tokens and mockups",
+  "agent": "worker",
+  "goal": "Finance gets the owner's colour: the cyan → deep-teal → black hero gradient and cyan accent from the reference image (/root/.claude/uploads/a8452cbb-62b4-5e68-adb9-bf279e853e93/30c59197-image.jpg). In tokens.css Finance switches to the cyan accent and gets a hero-gradient token; Agent (which had cyan) takes the freed green; ECOSYSTEM.md table updated. The Finance mockups use it: Огляд (phone + desktop) gets a hero block like the reference (gradient top, big white total, white chart line, round dark action buttons), and Operations v2 (txs-dither.html) switches its blue to the new accent.",
+  "scope": {
+    "write": [
+      "packages/ui/src/styles/tokens.css",
+      "docs/ECOSYSTEM.md",
+      "docs/UI_LIBRARIES.md",
+      "design/finance/finance.css",
+      "design/finance/index.html",
+      "design/finance/dither.js",
+      "design/finance/screens/overview.html",
+      "design/finance/screens/txs-dither.html",
+      "design/finance/README.md",
+      "docs/finance/SCREENS.md"
+    ],
+    "read": ["the reference image above (Read the .jpg)", "design/finance/* current mockups", "AGENTS.md UI rules 1–2"]
+  },
+  "check": "grep -q 'data-app=\"finance\"' packages/ui/src/styles/tokens.css && grep -q 'g-hero' packages/ui/src/styles/tokens.css && pnpm exec biome check packages/ui/src/styles/tokens.css",
+  "notes": [
+    "tokens.css: [data-app=finance] { --c-accent: var(--c-accent-cyan) } and a gradient token, e.g. --g-hero: linear-gradient(180deg, <bright cyan, a touch lighter than the accent> 0%, <deep teal> 42%, var(--c-bg) 100%) defined via color-mix of --c-accent and --c-bg so it follows the accent (no new raw hex outside the palette block; if a teal stop must be a hex, add it to the palette block with a comment). [data-app=agent] → green. Keep other apps unchanged. Light theme: make the hero still readable (or fall back to a softer gradient) — check [data-theme=light] block.",
+    "Hero in the mockup: total in white on the gradient, small '+₴ … · ▲ …%' line, a smooth white line chart over the gradient (no fill), then 4 round dark buttons (Витрата, Дохід, Переказ, Ще) like the reference, then accounts. Keep our own content and fonts; do not copy the reference's texts or branding.",
+    "Gradients used for buttons/active tab (white→accent) now go to the cyan accent; keep 'more accent, less white' (owner asked earlier).",
+    "Screenshot with Playwright (deviceScaleFactor 2) the phone Огляд and phone Операції→Витрати into /tmp/claude-0/s/194254705858/scratchpad/finance/theme-overview.png and theme-exp.png; look at them and fix.",
+    "Finish with node scripts/task.mjs verify finance-theme."
+  ],
+  "status": "in_progress"
+}
