@@ -1,0 +1,19 @@
+{
+  "id": "ci-archive-android",
+  "title": "CI: build the Archive Android APK (compiles the share-target Kotlin)",
+  "agent": "worker",
+  "goal": "CI has a job that builds a debug-signed Archive APK (aarch64) from the committed gen/android project, so the share-target Kotlin is compiled on every push and the owner can download an APK artifact.",
+  "scope": {
+    "write": [
+      ".github/workflows/ci.yml"
+    ],
+    "read": [
+      ".github/workflows/ci.yml (android job for Study — same pattern)"
+    ]
+  },
+  "check": "node -e \"const y=require('fs').readFileSync('.github/workflows/ci.yml','utf8');if(!/archive-android-apk/.test(y))throw 'no job';console.log('ok')\"",
+  "notes": [
+    "Same stable debug keystore secret as the Study job; artifact archive-android-apk; not part of the release job yet."
+  ],
+  "status": "done"
+}
