@@ -1,0 +1,36 @@
+{
+  "id": "finance-app-slice",
+  "title": "F3: apps/finance in the browser — Operations v2, Overview hero with --g-hero, add-transaction sheet",
+  "agent": "worker-hard",
+  "goal": "A new app apps/finance (@study/finance, Vite + React 19, port 1440, <html data-app=\"finance\">, laid out like apps/archive) runs in the browser (pnpm --filter @study/finance dev) on a sql.js mock store with @study/db migrations applied and finance.setup run on first start, calling modules/finance commands through a Registry. Screens: Overview (hero block on var(--g-hero) with white month balance and a white smooth line chart of daily cumulative expenses; month expense/income tiles; top categories), Operations (Витрати/Доходи segmented split, month switcher, header '+₴ … · +x,x% до N дня <місяця>' from finance.summary.month, day groups with day totals), and an add/edit transaction Sheet (amount, kind, account, category, date, note; delete). Works in compact / compact-landscape / expanded via ScreenShell; uk + en strings; loading/empty/error states.",
+  "scope": {
+    "write": [
+      "apps/finance/**",
+      "packages/ui/src/styles/tokens.css",
+      "docs/DESIGN_SYSTEM.md",
+      "docs/finance/PLAN.md",
+      "docs/finance/SCREENS.md",
+      "pnpm-lock.yaml",
+      "package.json",
+      "scripts/screenshots.mjs"
+    ],
+    "read": [
+      "docs/finance/PLAN.md, docs/finance/SCREENS.md",
+      "design/finance/screens/overview.html, txs.html, txs-dither.html (gradient charts), add.html, design/finance/finance.css, design/finance/dither.js (smooth gradient chart drawing)",
+      "apps/archive (app skeleton: vite config, main.tsx, i18n, routes/screens, ScreenShell usage, Notice, tsconfig)",
+      "apps/app/src/platform (sql.js mock db, how migrations run in the browser)",
+      "modules/finance (commands, FinanceCtx, outputs), packages/db, packages/commands, packages/ui (ScreenShell, Sheet, SegmentedControl, useLayoutClass, tokens)"
+    ]
+  },
+  "check": "pnpm exec biome check apps/finance packages/ui/src/styles/tokens.css && pnpm --filter @study/finance typecheck && pnpm --filter @study/finance build && (cd apps/finance && pnpm vitest run --passWithNoTests)",
+  "notes": [
+    "Move the category palette --c-cat-1..8 into packages/ui/src/styles/tokens.css (exception to UI rule 2, for charts and category marks only; add the line to DESIGN_SYSTEM.md). --c-cat-4 (Транспорт) is light blue (#55c7d9) and clashes with the finance cyan accent — replace it with a clearly different hue (e.g. a green such as #6cc28a) and check contrast on dark and light surfaces.",
+    "Only tokens in components: no raw hex/px fonts/box-shadow. Hero uses var(--g-hero) with white text; charts are SVG with smooth gradient fills (stops like design/finance/dither.js), no dithering.",
+    "No @tauri-apps imports in this task (Tauri is F5); keep a platform/ folder with the store adapter (sql.js now) so F5 can swap it.",
+    "sql.js wasm: reuse how apps/app loads it; persist the mock DB to localStorage/IndexedDB so data survives reload in dev.",
+    "Money display via modules/finance format helpers (uk-UA), never floats.",
+    "Add the app to the root dev scripts/README commands section only if cheap; add its routes to scripts/screenshots.mjs if that script supports per-app base URLs, otherwise take Playwright screenshots in 390x844, 844x390, 1440x900 into artifacts/finance/ and list them in the report.",
+    "Finish with node scripts/task.mjs verify finance-app-slice and tasks/finance-app-slice/report.md (include screenshot paths and console errors, if any)."
+  ],
+  "status": "open"
+}
