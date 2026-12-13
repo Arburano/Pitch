@@ -5,12 +5,14 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./node": "./src/testing/nodeExecutor.ts",
     "./testing": "./src/testing/nodeExecutor.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "generate": "drizzle-kit generate",
-    "test": "vitest run"
+    "generate": "drizzle-kit generate && node ../../scripts/embed-migrations.mjs",
+    "test": "vitest run",
+    "embed": "node ../../scripts/embed-migrations.mjs"
   },
   "dependencies": {
     "@study/core": "workspace:*",

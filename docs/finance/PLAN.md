@@ -25,6 +25,7 @@
 7. Кожен додаток синхронізує лише свої таблиці (фільтр таблиць у `syncOnce`) — вирішується в F9.
 8. `db.rs` поки копіюється з `apps/app`; спільний Rust-крейт — окреме рішення, коли з'явиться третій SQLite-додаток.
 9. Пропозиції агента в інтерфейсі Finance — пізніше.
+10. (F0) Міграції `@study/db` вбудовані в `packages/db/src/migrations.gen.ts` (генерує `scripts/embed-migrations.mjs`, входить у `pnpm --filter @study/db generate`; окремо — `embed`), без `import.meta.glob` — пакет імпортується з Vite, tsx і esbuild. Тест `migrations.test.ts` падає, якщо згенерований файл розійшовся з `migrations/*.sql`. Node-виконавець (`node:sqlite`) — `@study/db/node`; у браузерний бандл не потрапляє, бо `index.ts` його не реекспортує.
 
 ## Задачі (по черзі)
 

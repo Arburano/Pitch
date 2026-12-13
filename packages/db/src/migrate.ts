@@ -1,29 +1,23 @@
 import type { SqlExecutor } from "./executor";
-
-// Міграції, згенеровані drizzle-kit, вбудовуються в бандл як текст.
-const files = import.meta.glob("../migrations/*.sql", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-}) as Record<string, string>;
+import { MIGRATION_SQL } from "./migrations.gen";
 
 export interface Migration {
   name: string;
   statements: string[];
 }
 
-export const MIGRATIONS: Migration[] = Object.entries(files)
-  .map(([path, sql]) => ({
-    name:
-      path
-        .split("/")
-        .pop()
-        ?.replace(/\.sql$/, "") ?? path,
-    statements: sql
-      .split("--> statement-breakpoint")
-      .map((s) => s.trim())
-      .filter(Boolean),
-  }))
+/** Ділить SQL-файл drizzle-kit на окремі інструкції. */
+export function splitStatements(sql: string): string[] {
+  return sql
+    .split("--> statement-breakpoint")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+// Міграції drizzle-kit вбудовані як текст у migrations.gen.ts (scripts/embed-migrations.mjs),
+// щоб пакет працював і у Vite, і в Node/tsx/esbuild.
+export const MIGRATIONS: Migration[] = Object.entries(MIGRATION_SQL)
+  .map(([name, sql]) => ({ name, statements: splitStatements(sql) }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
 /** Застосовує нові міграції по одній, кожну — атомарно. Повертає імена застосованих. */

@@ -1,0 +1,47 @@
+{
+  "id": "finance-db-node",
+  "status": "PASS",
+  "base": "865316b59017df55d38cd6ac0fd52a129359168e",
+  "changed": [
+    "apps/cli/package.json",
+    "docs/finance/PLAN.md",
+    "packages/db/package.json",
+    "packages/db/src/migrate.ts",
+    "packages/db/src/migrations.gen.ts",
+    "packages/db/src/migrations.test.ts",
+    "pnpm-lock.yaml",
+    "scripts/embed-migrations.mjs"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "pnpm exec biome check packages/db scripts/embed-migrations.mjs && pnpm --filter @study/db typecheck && (cd packages/db && pnpm vitest run) && pnpm --filter @study/app typecheck && (cd apps/cli && node --import tsx -e \"const db=await import('@study/db');if(!db.MIGRATIONS?.length)throw new Error('no migrations');console.log('db ok',db.MIGRATIONS.length)\")",
+    "exit": 0,
+    "seconds": 4.8,
+    "tail": [
+      "",
+      "> @study/db@0.0.0 typecheck /home/user/Pitch/packages/db",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/packages/db",
+      "",
+      "",
+      " Test Files  3 passed (3)",
+      "      Tests  24 passed (24)",
+      "   Start at  17:17:46",
+      "   Duration  623ms (import 76%, tests 14%, transform 8%, worker 1%)",
+      "",
+      "",
+      "> @study/app@0.1.0 typecheck /home/user/Pitch/apps/app",
+      "> tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+      "",
+      "db ok 4",
+      "Checked 26 files in 20ms. No fixes applied.",
+      "(node:2220) ExperimentalWarning: SQLite is an experimental feature and might change at any time",
+      "(Use `node --trace-warnings ...` to show where the warning was created)",
+      "(node:2222) ExperimentalWarning: SQLite is an experimental feature and might change at any time",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "at": "2026-12-13T17:17:49.585Z"
+}

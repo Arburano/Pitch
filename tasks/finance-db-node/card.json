@@ -14,9 +14,15 @@
       "packages/db/package.json",
       "scripts/embed-migrations.mjs",
       "pnpm-lock.yaml",
-      "docs/finance/PLAN.md"
+      "docs/finance/PLAN.md",
+      "apps/cli/package.json"
     ],
-    "read": ["docs/finance/PLAN.md", "packages/db/src/*", "apps/app (how it imports @study/db)", "apps/cli (tsx / esbuild build)"]
+    "read": [
+      "docs/finance/PLAN.md",
+      "packages/db/src/*",
+      "apps/app (how it imports @study/db)",
+      "apps/cli (tsx / esbuild build)"
+    ]
   },
   "check": "pnpm exec biome check packages/db scripts/embed-migrations.mjs && pnpm --filter @study/db typecheck && (cd packages/db && pnpm vitest run) && pnpm --filter @study/app typecheck && (cd apps/cli && node --import tsx -e \"const db=await import('@study/db');if(!db.MIGRATIONS?.length)throw new Error('no migrations');console.log('db ok',db.MIGRATIONS.length)\")",
   "notes": [
@@ -25,5 +31,5 @@
     "Node executor: whatever db.test.ts uses (node:sqlite or better-sqlite3) — export it from @study/db/node without pulling Node modules into the browser bundle.",
     "Finish with node scripts/task.mjs verify finance-db-node and tasks/finance-db-node/report.md."
   ],
-  "status": "in_progress"
+  "status": "done"
 }

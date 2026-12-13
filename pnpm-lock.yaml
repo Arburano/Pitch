@@ -190,6 +190,9 @@ importers:
       '@study/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@study/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@study/inbox':
         specifier: workspace:*
         version: link:../../modules/inbox
