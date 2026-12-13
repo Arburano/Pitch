@@ -41,3 +41,5 @@
 | wire-research | Expose research and fact-check as commands | done | worker | 2026-12-11 | [card](wire-research/card.json) [receipt](wire-research/receipt.json) |
 | workspace-design | Workspace (tasks + projects + agent, one app): first design — static HTML mockups (phone + desktop) and a screens doc | done | worker | 2026-12-13 | [card](workspace-design/card.json) [report](workspace-design/report.md) [receipt](workspace-design/receipt.json) |
 | workspace-design-v2 | Workspace design v2: Notes tab (Obsidian-like folders, search, editor), richer project tasks, Огляд folded into Сьогодні | done | worker | 2026-12-13 | [card](workspace-design-v2/card.json) [report](workspace-design-v2/report.md) [receipt](workspace-design-v2/receipt.json) |
+| workspace-design-v3 | W0: Workspace design — 5 tabs with Огляд restored; tokens: workspace accent → green | open | worker |  | [card](workspace-design-v3/card.json) |
+| workspace-schema | W1: ws_project and ws_task tables in packages/db | done | worker | 2026-12-13 | [card](workspace-schema/card.json) [report](workspace-schema/report.md) [receipt](workspace-schema/receipt.json) |

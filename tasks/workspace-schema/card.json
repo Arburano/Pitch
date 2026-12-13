@@ -27,5 +27,5 @@
     "Add a decision line to docs/workspace/PLAN.md («Рішення» section) with the final field list in short.",
     "Finish with node scripts/task.mjs verify workspace-schema and tasks/workspace-schema/report.md."
   ],
-  "status": "open"
+  "status": "done"
 }

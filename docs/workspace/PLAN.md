@@ -28,3 +28,4 @@
 ## Рішення
 
 1. Один додаток Workspace = проєкти й задачі + нотатки + агент + огляд (замість окремих Workspace і Agent). Акцент — `green`; рожевий звільнено.
+2. Схема W1 (`packages/db`, міграція 0005, обидві таблиці LWW): `ws_project` — name, goal?, status (active|paused|done), sort_key, notes_folder?, icon?, due_date?; `ws_task` — project_id? (null = Вхідні), parent_id?, title, note_md?, status (todo|doing|done|cancelled), priority 1–4 (4), due_at?, due_local_date?, due_local_time? (null = весь день), time_zone?, reminders_json, repeat_rule?, checklist_json, links_json, sort_key, completed_at?, source (user|agent|quick). Деталі — ARCHITECTURE §4.

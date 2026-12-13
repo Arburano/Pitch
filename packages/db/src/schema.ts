@@ -252,6 +252,62 @@ export const finSetting = sqliteTable("fin_setting", {
   value: text("value").notNull(), // JSON
 });
 
+// ── Workspace ────────────────────────────────────────────────────────────
+// Дати `due_local_date` — YYYY-MM-DD, `due_local_time` — HH:MM (null — на весь день); JSON-колонки — рядки.
+
+export const wsProject = sqliteTable("ws_project", {
+  ...syncColumns(),
+  name: text("name").notNull(),
+  goal: text("goal"),
+  status: text("status", { enum: ["active", "paused", "done"] })
+    .notNull()
+    .default("active"),
+  sortKey: text("sort_key").notNull().default(""),
+  /** Шлях теки нотаток відносно vault. */
+  notesFolder: text("notes_folder"),
+  icon: text("icon"),
+  dueDate: text("due_date"), // YYYY-MM-DD
+});
+
+export const wsTask = sqliteTable(
+  "ws_task",
+  {
+    ...syncColumns(),
+    /** null — «Вхідні». */
+    projectId: text("project_id"),
+    parentId: text("parent_id"),
+    title: text("title").notNull(),
+    noteMd: text("note_md"),
+    status: text("status", { enum: ["todo", "doing", "done", "cancelled"] })
+      .notNull()
+      .default("todo"),
+    /** 1 (найвищий) … 4 (звичайний). */
+    priority: integer("priority").notNull().default(4),
+    dueAt: text("due_at"), // UTC ISO 8601
+    dueLocalDate: text("due_local_date"),
+    dueLocalTime: text("due_local_time"),
+    timeZone: text("time_zone"), // IANA
+    /** JSON: number[] — хвилини до терміну, напр. [0,30,60]. */
+    remindersJson: text("reminders_json").notNull().default("[]"),
+    /** Підмножина RRULE. */
+    repeatRule: text("repeat_rule"),
+    /** JSON: {id,text,done}[]. */
+    checklistJson: text("checklist_json").notNull().default("[]"),
+    /** JSON: {kind:'note'|'archive'|'finance',ref,title}[]. */
+    linksJson: text("links_json").notNull().default("[]"),
+    sortKey: text("sort_key").notNull().default(""),
+    completedAt: integer("completed_at"), // мс UTC
+    source: text("source", { enum: ["user", "agent", "quick"] })
+      .notNull()
+      .default("user"),
+  },
+  (t) => [
+    index("ws_task_project_idx").on(t.projectId),
+    index("ws_task_due_local_date_idx").on(t.dueLocalDate),
+    index("ws_task_status_idx").on(t.status),
+  ],
+);
+
 // ── Локальні (не синхронізуються) ────────────────────────────────────────
 
 /** Черга змін для відправки. Один запис на кожну локальну зміну. */

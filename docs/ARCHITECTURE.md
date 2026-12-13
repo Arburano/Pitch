@@ -221,6 +221,8 @@ Study-app/
 - `fin_budget` — `month` (`YYYY-MM`), `category_id?` (null — весь місяць), `limit_minor`. Унікальність (місяць, категорія) — на читанні за найновішим `rev`.
 - `fin_holding` — `account_id`, `symbol`, `asset` (stock / etf / fund / crypto / bond), `quantity` (десятковий рядок), `cost_minor?`, `currency`.
 - `fin_setting` — `key`, `value` (JSON). Унікальність `key` — на читанні за найновішим `rev`.
+- `ws_project` (Workspace) — `name`, `goal?`, `status` (active / paused / done), `sort_key`, `notes_folder?` (шлях у vault), `icon?`, `due_date?` (`YYYY-MM-DD`).
+- `ws_task` — `project_id?` (null — «Вхідні»), `parent_id?`, `title`, `note_md?`, `status` (todo / doing / done / cancelled), `priority` (1–4, типово 4), `due_at?` (UTC ISO), `due_local_date?` (`YYYY-MM-DD`), `due_local_time?` (`HH:MM`; null — на весь день), `time_zone?` (IANA), `reminders_json` (масив хвилин до терміну), `repeat_rule?` (підмножина RRULE), `checklist_json` (`{id,text,done}[]`), `links_json` (`{kind: note|archive|finance, ref, title}[]`), `sort_key`, `completed_at?` (мс UTC), `source` (user / agent / quick); індекси за `project_id`, `due_local_date`, `status`.
 
 **Локальні (не синхронізуються)**
 

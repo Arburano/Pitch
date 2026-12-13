@@ -23,6 +23,8 @@ export const SYNCED_TABLES = {
   fin_budget: { table: s.finBudget, mode: "lww" },
   fin_holding: { table: s.finHolding, mode: "lww" },
   fin_setting: { table: s.finSetting, mode: "lww" },
+  ws_project: { table: s.wsProject, mode: "lww" },
+  ws_task: { table: s.wsTask, mode: "lww" },
 } as const satisfies Record<string, { table: SQLiteTable; mode: "lww" | "append" }>;
 
 export type SyncedTableName = keyof typeof SYNCED_TABLES;
