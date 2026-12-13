@@ -16,7 +16,11 @@
       "design/finance/README.md",
       "docs/finance/SCREENS.md"
     ],
-    "read": ["the reference image above (Read the .jpg)", "design/finance/* current mockups", "AGENTS.md UI rules 1–2"]
+    "read": [
+      "the reference image above (Read the .jpg)",
+      "design/finance/* current mockups",
+      "AGENTS.md UI rules 1–2"
+    ]
   },
   "check": "grep -q 'data-app=\"finance\"' packages/ui/src/styles/tokens.css && grep -q 'g-hero' packages/ui/src/styles/tokens.css && pnpm exec biome check packages/ui/src/styles/tokens.css",
   "notes": [
@@ -26,5 +30,5 @@
     "Screenshot with Playwright (deviceScaleFactor 2) the phone Огляд and phone Операції→Витрати into /tmp/claude-0/s/194254705858/scratchpad/finance/theme-overview.png and theme-exp.png; look at them and fix.",
     "Finish with node scripts/task.mjs verify finance-theme."
   ],
-  "status": "in_progress"
+  "status": "done"
 }

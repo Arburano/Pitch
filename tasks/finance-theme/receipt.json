@@ -1,0 +1,32 @@
+{
+  "id": "finance-theme",
+  "status": "FAIL",
+  "base": "c919084f155111d0c2e15d1f308239a51352d3bb",
+  "changed": [
+    "apps/archive/src-tauri/gen/android/.gitignore",
+    "apps/cli/package.json",
+    "design/finance/README.md",
+    "design/finance/dither.js",
+    "design/finance/finance.css",
+    "design/finance/index.html",
+    "design/finance/screens/overview.html",
+    "design/finance/screens/txs-dither.html",
+    "docs/ECOSYSTEM.md",
+    "docs/UI_LIBRARIES.md",
+    "docs/finance/SCREENS.md",
+    "packages/ui/src/styles/tokens.css"
+  ],
+  "outOfScope": [
+    "apps/archive/src-tauri/gen/android/.gitignore",
+    "apps/cli/package.json"
+  ],
+  "check": {
+    "command": "grep -q 'data-app=\"finance\"' packages/ui/src/styles/tokens.css && grep -q 'g-hero' packages/ui/src/styles/tokens.css && pnpm exec biome check packages/ui/src/styles/tokens.css",
+    "exit": 0,
+    "seconds": 0.3,
+    "tail": [
+      "Checked 1 file in 8ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-13T17:18:09.450Z"
+}

@@ -1,13 +1,13 @@
 /*
  * dither.js — vanilla canvas renderer that draws smooth gradient charts and buttons for static
  * file:// mockups (the owner rejected dithered fills: too noisy on a phone). Area/line/bar charts
- * render at full device resolution with a white->blue gradient. The file name and the DitherKit
+ * render at full device resolution with a white->accent gradient. The file name and the DitherKit
  * global are kept so existing pages keep working. No dependencies, no raw colours: every colour is
  * a CSS custom property name resolved at draw time.
  *
  *   const chart = DitherKit.chart(el, {
  *     type: 'area' | 'bar',
- *     series: [{ name, data, color: '--c-accent-blue', fill: 'gradient'|'line'|'solid', stack?: bool }],
+ *     series: [{ name, data, color: '--c-accent', fill: 'gradient'|'line'|'solid', stack?: bool }],
  *     yMax, yTicks: [{ v, label }], xLabels: [..], title: i => string, format: v => string,
  *     legend: true, glow: true
  *   });

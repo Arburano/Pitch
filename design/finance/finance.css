@@ -1,12 +1,12 @@
 /*
  * LifeOS Finance — стилі макета (тільки для design/finance).
- * Родина «Archive»: чорне OLED-полотно, сходи сірого, Onest. Акцент — зелений (data-app="finance").
+ * Родина «Archive»: чорне OLED-полотно, сходи сірого, Onest. Акцент — блакитний cyan (data-app="finance"), hero — --g-hero.
  * Сирі hex дозволені ЛИШЕ тут: значення Archive, які tokens.css задає тільки під [data-app="archive"],
  * та пропонована категорійна палітра --c-cat-1..8 (див. README.md → пропозиція для tokens.css).
  */
 
 [data-app="finance"] {
-  --c-accent: var(--c-accent-green);
+  --c-accent: var(--c-accent-cyan);
   --c-bg: #000000;
   --c-surface-lowest: #000000;
   --c-surface-low: #0a0a0a;
@@ -246,3 +246,27 @@ svg { display: block; }
 .kv span:first-child { color: var(--c-on-surface-variant); }
 .kv:last-child { border: 0; }
 .sel { background: var(--c-surface-high); }
+
+/* ── Hero Огляду (референс власника): --g-hero від верху екрана, біла сума, біла лінія, круглі темні кнопки ── */
+.phone.hg .hbg { position: absolute; left: 0; right: 0; top: 0; height: 560px; background: var(--g-hero); pointer-events: none; }
+.phone.hg .sb, .phone.hg .hd { position: relative; color: var(--c-on-hero); }
+.phone.hg .hd .ib { color: var(--c-on-hero); }
+.phone.hg .bd { position: relative; }
+.hero.hc { padding: 20px 20px 0; text-align: center; color: var(--c-on-hero); }
+.hero.hc .lbl { font-size: 14px; color: color-mix(in srgb, var(--c-on-hero) 85%, transparent); }
+.hero.hc .big { font-size: 46px; line-height: 54px; margin-top: 4px; letter-spacing: -1.6px; }
+.hero.hc .big small { font-size: 26px; color: color-mix(in srgb, var(--c-on-hero) 70%, transparent); }
+.hero.hc .sub { justify-content: center; gap: 10px; margin-top: 6px; font-size: 14px; color: var(--c-on-hero); }
+.hero.hc .sub2 { margin-top: 4px; font-size: 13px; color: color-mix(in srgb, var(--c-on-hero) 70%, transparent); }
+.hline { margin-top: 18px; }
+.hline svg { overflow: visible; }
+.hline path { fill: none; stroke: var(--c-on-hero); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.qa.dk { margin-top: 16px; }
+.qa.dk div.main i { background: var(--c-surface-high); color: var(--c-on-surface); }
+.qa.dk i { background: color-mix(in srgb, var(--c-bg) 62%, var(--c-surface-high)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-on-hero) 10%, transparent); }
+.panel.hg { background: var(--g-hero); color: var(--c-on-hero); }
+.panel.hg .var, .panel.hg .muted { color: color-mix(in srgb, var(--c-on-hero) 80%, transparent); }
+.panel.hg .inc { color: var(--c-on-hero); }
+.panel.hg .chip { background: color-mix(in srgb, var(--c-bg) 40%, transparent); color: var(--c-on-hero); }
+.panel.hg .chip.on { background: var(--c-on-hero); color: var(--c-bg); }
+.panel.hg .hline-d path { fill: none; stroke: var(--c-on-hero); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }

@@ -70,7 +70,7 @@
   --c-accent-green: #2fd66b;
   --c-accent-pink: #f062c0;
   --c-accent-orange: #ff9a3c;
-  --c-accent-cyan: #3edfe0;
+  --c-accent-cyan: #3ad6ee; /* Finance: яскравий блакитний із референсу власника */
   --c-danger: #f04a4a;
   --c-on-accent: #0d0d0e; /* текст на акцентній заливці */
 
@@ -84,7 +84,7 @@
   --c-accent: var(--c-accent-purple);
 }
 [data-app="finance"] {
-  --c-accent: var(--c-accent-green);
+  --c-accent: var(--c-accent-cyan);
 }
 [data-app="workspace"] {
   --c-accent: var(--c-accent-pink);
@@ -93,10 +93,31 @@
   --c-accent: var(--c-accent-orange);
 }
 [data-app="agent"] {
-  --c-accent: var(--c-accent-cyan);
+  --c-accent: var(--c-accent-green);
 }
 [data-app] {
   --c-accent-container: color-mix(in srgb, var(--c-accent) 18%, transparent);
+  /* Hero-градієнт: яскравий акцент → глибокий бірюзовий → фон. Слідує за --c-accent і --c-bg. */
+  --g-hero: linear-gradient(
+    180deg,
+    var(--c-accent) 0%,
+    color-mix(in srgb, var(--c-accent) 58%, var(--c-bg)) 24%,
+    color-mix(in srgb, var(--c-accent) 27%, var(--c-bg)) 54%,
+    var(--c-bg) 100%
+  );
+  --c-on-hero: #ffffff; /* текст і лінія графіка на hero */
+}
+
+/* Світла тема: hero м'якший (акцент 55% → фон), текст темний — читається без білого на світлому. */
+[data-theme="light"][data-app],
+[data-theme="light"] [data-app] {
+  --g-hero: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c-accent) 70%, var(--c-bg)) 0%,
+    color-mix(in srgb, var(--c-accent) 30%, var(--c-bg)) 45%,
+    var(--c-bg) 100%
+  );
+  --c-on-hero: var(--c-on-surface);
 }
 
 [data-theme="light"] {
