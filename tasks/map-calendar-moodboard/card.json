@@ -1,0 +1,33 @@
+{
+  "id": "map-calendar-moodboard",
+  "title": "Map Flutter calendar sheet, activity chart and topic moodboard into port specs + fixtures",
+  "agent": "port-mapper",
+  "goal": "docs/port/specs/ui-calendar.md (Inbox calendar sheet + topic activity chart) and docs/port/specs/ui-moodboard.md (topic moodboard over boards/<topicId>.json) describe the Flutter behaviour exactly enough to port, with parity fixtures for their pure logic in docs/port/fixtures/ui-calendar.json and ui-moodboard.json, plus a DECISIONS entry for any TS-side choices.",
+  "scope": {
+    "write": [
+      "docs/port/specs/ui-calendar.md",
+      "docs/port/specs/ui-moodboard.md",
+      "docs/port/fixtures/ui-calendar.json",
+      "docs/port/fixtures/ui-moodboard.json",
+      "docs/port/DECISIONS.md",
+      "docs/port/MAP.md"
+    ],
+    "read": [
+      "/home/user/Share-Archive/app/lib/features/inbox/calendar_sheet.dart and how inbox_screen opens it",
+      "/home/user/Share-Archive/app/lib/features/topics/activity_chart.dart, moodboard.dart, topic_screen.dart",
+      "/home/user/Share-Archive/app/lib/vault/board.dart, vault.dart (board read/write), schemas/board.schema.json, tests under /home/user/Share-Archive/app/test",
+      "/home/user/Pitch/packages/vault/src/board.ts and vault.ts boards section (what already exists in TS)",
+      "/home/user/Pitch/apps/archive/src/features/inbox/InboxScreen.tsx, topics/TopicsScreen.tsx, shared/list.tsx, shared/Feed* (where the new UI plugs in)",
+      "/home/user/Pitch/docs/port/specs/ui-item.md (spec style to copy)"
+    ]
+  },
+  "check": "test -s docs/port/specs/ui-calendar.md && test -s docs/port/specs/ui-moodboard.md && node -e \"for (const f of ['docs/port/fixtures/ui-calendar.json','docs/port/fixtures/ui-moodboard.json']) JSON.parse(require('fs').readFileSync(f,'utf8'));console.log('ok')\"",
+  "notes": [
+    "Specs in Ukrainian. Cover: entry points, layout on phone vs desktop, gestures and their button equivalents, every state (empty, loading, error), all user actions and what is written to the vault, date/time zone rules (UTC storage, local day grouping), limits. For the moodboard: board item kinds (records, images, notes, …), positions/sizes, ordering, add/remove/move/resize, how it is persisted and merged (sync conflicts), what happens to items whose record was deleted.",
+    "Fixtures: inputs → expected outputs for the pure functions the TS port needs (e.g. month grid with item counts per local day, activity buckets, board layout/normalisation/migration) taken from Dart code and tests.",
+    "Also note pieces that TS already has (packages/vault board.ts) and gaps.",
+    "Update MAP.md rows ui-inbox / ui-topics notes to point to the new specs.",
+    "Finish with: node scripts/task.mjs verify map-calendar-moodboard"
+  ],
+  "status": "in_progress"
+}
