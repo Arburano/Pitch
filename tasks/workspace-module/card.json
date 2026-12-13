@@ -1,0 +1,32 @@
+{
+  "id": "workspace-module",
+  "title": "W2: modules/workspace — projects, tasks, quick-add parser, today, review",
+  "agent": "worker-hard",
+  "goal": "A new workspace package modules/workspace (@study/workspace-module, laid out like modules/finance) exports workspaceCommands built with defineCommand: ws.project.add|list|get|update|archive (status active|paused|done; list returns per-project counts total/done/open and the next due task), ws.task.add|list|get|update|complete|reopen|delete|move, ws.task.quick (parse a Ukrainian/English one-line phrase into a task draft and, unless dryRun, create it), ws.today (overdue / today / no-date groups for a given local date, plus week strip counts for 7 days), ws.review.summary (period day|week|month: done vs planned per day, focus per project = done tasks count per project, streak of days with ≥1 done task, done/planned change vs previous period). All writes via createRepository; FinanceCtx-like WorkspaceCtx { store, now, timeZone? }. Tests on @study/db/node.",
+  "scope": {
+    "write": [
+      "modules/workspace/**",
+      "pnpm-lock.yaml",
+      "vitest.config.ts",
+      "docs/workspace/PLAN.md"
+    ],
+    "read": [
+      "docs/workspace/PLAN.md, docs/workspace/SCREENS.md",
+      "modules/finance/** (layout, ctx, tests, how local dates in a time zone are computed, uuid.ts)",
+      "packages/db (ws_project, ws_task, createRepository, @study/db/node), packages/commands"
+    ]
+  },
+  "check": "pnpm exec biome check modules/workspace && pnpm --filter @study/workspace-module typecheck && (cd modules/workspace && pnpm vitest run)",
+  "notes": [
+    "Completing a task with repeat_rule creates the next occurrence (new row, same fields, next due computed from the rule in the task's time zone; checklist reset) and marks this one done. Supported RRULE subset: FREQ=DAILY|WEEKLY|MONTHLY, INTERVAL=n, BYDAY=MO,TU,... for weekly. Reject others with a typed error. Tests incl. month-end (Jan 31 monthly → Feb 28/29) and DST.",
+    "due fields: input accepts date (YYYY-MM-DD) and optional time (HH:MM) in ctx.timeZone; store due_local_date, due_local_time, time_zone and due_at (UTC ISO; for all-day use 09:00 local for reminders? — no: due_at = start of the day local, and reminders for all-day tasks are offsets from 09:00 local; document).",
+    "reminders: array of minute offsets (0,10,30,60,1440, custom), validated, deduped, sorted. Export a pure function nextReminders(tasks, from, to) → [{taskId, at}] for the notification scheduler later.",
+    "ws.task.quick parser (pure, exported, heavily unit-tested): dates 'сьогодні/завтра/післязавтра/today/tomorrow', weekday names (у/в понеділок, пн, monday — next occurrence), 'DD.MM', 'DD.MM.YYYY', 'через N днів/год'; time 'о 20', 'о 20:30', 'at 8pm', '20:30'; project '#minecraft-rust' matched to project by slugified name (case/diacritics-insensitive; unknown → keep as tag hint in result.unknownProject); priority '!1'..'!4' or '!!!'=1,'!!'=2,'!'=3; reminder 'нагадай за 30 хв / за 1 год / за день', 'remind 30m'; repeat 'щодня/щотижня/щомісяця/кожен понеділок/every day'. The remaining text (trimmed, collapsed spaces) is the title. Return { draft, tokens: [{kind,text,start,end}] } so the UI can show chips.",
+    "ws.task.list filters: project (or 'inbox' for null), status, due range, text search on title/note; sort by priority|due|created. Return rows with parsed JSON fields.",
+    "Agent: mutating commands must be marked mutates: true so agent calls become proposals (see packages/commands).",
+    "Add the package to the root vitest.config.ts projects if modules/* isn't already covered (it is for finance — check).",
+    "Add decisions to docs/workspace/PLAN.md (Рішення).",
+    "Finish with node scripts/task.mjs verify workspace-module and tasks/workspace-module/report.md."
+  ],
+  "status": "open"
+}
