@@ -1,0 +1,23 @@
+{
+  "id": "finance-module-core",
+  "title": "F2: modules/finance — money, transactions, accounts, categories, settings, setup, month summary",
+  "agent": "worker-hard",
+  "goal": "A new workspace package modules/finance (@study/finance-module, laid out like modules/messages) exports financeCommands built with defineCommand: finance.setup (idempotent default categories + a default account, base currency UAH), finance.tx.add|list|get|update|delete, finance.account.add|list|update|archive, finance.category.list|add|update, finance.settings.get|set, finance.summary.month. All writes go through createRepository (rev, outbox, soft delete); money is integer minor units with currency, each tx stores base_amount_minor + fx_rate snapshot and local_date. Tests run on @study/db/node with migrations applied.",
+  "scope": {
+    "write": ["modules/finance/**", "pnpm-lock.yaml", "vitest.config.ts", "docs/finance/PLAN.md"],
+    "read": ["docs/finance/PLAN.md", "packages/db (schema fin_*, createRepository, openStore/LocalStore, @study/db/node)", "packages/commands (defineCommand, Registry, AnyCommand, how inputs/outputs/mutates/summary are declared, CLI generation)", "modules/messages and modules/inbox (module layout, ctx pattern, tests)", "root vitest.config.ts projects list"]
+  },
+  "check": "pnpm exec biome check modules/finance && pnpm --filter @study/finance-module typecheck && (cd modules/finance && pnpm vitest run)",
+  "notes": [
+    "money.ts: currency exponents (ISO 4217 table for the currencies we need: UAH, USD, EUR, PLN, GBP, CHF, JPY(0), plus crypto BTC/ETH/USDT with 8/8/6? — pick exponents and document), parse a user string ('1 234,56', '1234.56') to minor units without floats, format via Intl.NumberFormat (uk-UA default), convert to base with a decimal-string rate using BigInt and banker's rounding. Unit tests incl. edge cases.",
+    "FinanceCtx { store: LocalStore; now(): Date; rates?: (from, to, date) => Promise<string | null> } — when rates is missing or returns null and currency ≠ base, tx.add requires an explicit fxRate input, else validation error.",
+    "local_date = the date in the device time zone of occurred_at (inject a tz-aware formatter; tests pass an explicit time zone).",
+    "tx.list filters: kind (expense|income|transfer), month (YYYY-MM) or from/to local dates, account, category, tag, text search on title/note; ordered by occurred_at desc; returns day groups with day totals in base currency ready for the Operations screen.",
+    "summary.month: totals of expenses and incomes in base currency, difference, change vs the previous month up to the same day (Операції header shows '+₴ 3 640 · +14,6% до 12 дня листопада'), count of operations.",
+    "Transfers: kind=transfer with to_account_id/to_amount_minor; excluded from expense/income totals.",
+    "Default categories (uk names, icon key, color_slot 1–8): expenses — Житло, Продукти, Кафе, Транспорт, Розваги, Здоров'я, Покупки, Подорожі, Підписки, Інше; incomes — Зарплата, Фріланс, Кешбек, Подарунки, Інше. Category kind must match tx kind.",
+    "Add the package to the root vitest.config.ts projects.",
+    "Finish with node scripts/task.mjs verify finance-module-core and tasks/finance-module-core/report.md."
+  ],
+  "status": "in_progress"
+}
