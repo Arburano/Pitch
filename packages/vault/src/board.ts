@@ -60,8 +60,13 @@ export function boardFromJson(topicId: string, j: Json): Board {
   return { topicId, groups, tiles };
 }
 
+/** Як Dart `roundToDouble`: половинки від нуля (-2.5 → -3), не до +∞. */
+export function roundAway(v: number): number {
+  return Math.sign(v) * Math.round(Math.abs(v)) || 0;
+}
+
 export function boardToJson(board: Board, updatedAt: string): Json {
-  const r = Math.round;
+  const r = roundAway;
   return {
     schemaVersion: BOARD_SCHEMA_VERSION,
     topicId: board.topicId,

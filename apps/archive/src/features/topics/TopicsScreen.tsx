@@ -8,7 +8,7 @@ import {
   Plus,
   Stack,
 } from "@phosphor-icons/react";
-import { Skeleton } from "@study/ui";
+import { SegmentedControl, Skeleton } from "@study/ui";
 import type { ItemEntry, Project } from "@study/vault";
 import { useState } from "react";
 import { go } from "../../app/route";
@@ -20,6 +20,7 @@ import { Row } from "../../shared/list";
 import { type ListId, listEntries } from "../../shared/lists";
 import { NewTopicSheet } from "../../shared/NewTopicSheet";
 import { Empty, IconAction, ScreenTitle } from "../../shared/ui";
+import { Moodboard } from "./Moodboard";
 
 export function TopicsScreen({ list }: { list: ListId | undefined }) {
   const { state } = useArchive();
@@ -209,6 +210,8 @@ function ListScreen({
           ? t("topics.none")
           : (projects.find((p) => `topic:${p.id}` === list)?.name ?? "");
   const items = listEntries(entries, list);
+  const [mode, setMode] = useState<"records" | "board">("records");
+  const topicId = list.startsWith("topic:") ? list.slice("topic:".length) : null;
   return (
     <>
       <ScreenTitle
@@ -216,7 +219,22 @@ function ListScreen({
         onBack={() => go({ tab: "topics" })}
         backLabel={t("common.back")}
       />
-      {items.length === 0 ? (
+      {topicId && (
+        <div className="px-page pb-2">
+          <SegmentedControl
+            label={t("mood.tab.label")}
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "records", label: t("mood.tab.records") },
+              { value: "board", label: t("mood.tab.board") },
+            ]}
+          />
+        </div>
+      )}
+      {topicId && mode === "board" ? (
+        <Moodboard topicId={topicId} entries={items} />
+      ) : items.length === 0 ? (
         <Empty icon={Stack} title={t("topics.list.empty")} />
       ) : (
         <Feed entries={items} suggestions={list === "none"} />
