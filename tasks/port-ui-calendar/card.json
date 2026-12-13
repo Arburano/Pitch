@@ -1,0 +1,30 @@
+{
+  "id": "port-ui-calendar",
+  "title": "Archive: Inbox calendar sheet and topic activity chart (port)",
+  "agent": "port-implementer",
+  "goal": "Archive's Inbox has the ported calendar (docs/port/specs/ui-calendar.md): open from the Inbox header, month grid with per-local-day record counts, pick a day → the feed jumps to that day; and the Topics activity chart matches the spec. Pure logic (month grid, day counts, activity buckets with the calendar-field day difference, DST case) lives in apps/archive/src/shared and passes docs/port/fixtures/ui-calendar.json.",
+  "scope": {
+    "write": [
+      "apps/archive/src/features/inbox/**",
+      "apps/archive/src/features/topics/TopicsScreen.tsx",
+      "apps/archive/src/shared/calendar.ts",
+      "apps/archive/src/shared/calendar.test.ts",
+      "apps/archive/src/shared/lists.ts",
+      "apps/archive/src/shared/lists.test.ts",
+      "apps/archive/src/i18n/uk.ts",
+      "apps/archive/src/i18n/en.ts"
+    ],
+    "read": [
+      "docs/port/specs/ui-calendar.md, docs/port/fixtures/ui-calendar.json, docs/port/DECISIONS.md (ui-calendar entry: accepted)",
+      "apps/archive/src/shared/list.tsx (settings list style), packages/ui Sheet, apps/archive/src/shared/FeedView.tsx and feed.ts (day groups / scrolling to a day)"
+    ]
+  },
+  "check": "pnpm exec biome check apps/archive/src && pnpm --filter @study/archive typecheck && (cd apps/archive && pnpm vitest run)",
+  "notes": [
+    "Sheet: bottom sheet on compact, side sheet / popover on medium+expanded (AGENTS UI rule 5). Strings uk+en. Tokens only, 44px targets, keyboard navigation on desktop (arrows move the day, Enter picks).",
+    "Days are local-time days; storage stays UTC. Inject now/today into the functions (no Date.now in logic).",
+    "Screenshots with Playwright of the calendar open and the topics chart at 390x844, 844x390, 1440x900 into /tmp/claude-0/s/194254705858/scratchpad/calendar/ (dev server: cd apps/archive && pnpm exec vite --port 4333).",
+    "Finish with node scripts/task.mjs verify port-ui-calendar and tasks/port-ui-calendar/report.md from tasks/_templates/report.md."
+  ],
+  "status": "in_progress"
+}

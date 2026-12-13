@@ -1,0 +1,33 @@
+{
+  "id": "port-ui-moodboard",
+  "title": "Archive: topic moodboard (feed + canvas) over boards/<topicId>.json (port)",
+  "agent": "port-implementer",
+  "goal": "A topic in Archive has the ported moodboard (docs/port/specs/ui-moodboard.md): media tiles of the topic's records, strip view on compact and canvas on medium/expanded, move/resize/zones with button equivalents for every drag, persisted via Vault.readBoard/writeBoard with the spec's merge and orphan rules. Pure logic (moodTiles, sections, move/resize/normalise, symmetric rounding in boardToJson) passes docs/port/fixtures/ui-moodboard.json.",
+  "scope": {
+    "write": [
+      "apps/archive/src/features/topics/**",
+      "apps/archive/src/shared/moodboard.ts",
+      "apps/archive/src/shared/moodboard.test.ts",
+      "apps/archive/src/app/App.tsx",
+      "apps/archive/src/app/route.ts",
+      "apps/archive/src/app/route.test.ts",
+      "apps/archive/src/i18n/uk.ts",
+      "apps/archive/src/i18n/en.ts",
+      "packages/vault/src/board.ts",
+      "packages/vault/src/board.test.ts"
+    ],
+    "read": [
+      "docs/port/specs/ui-moodboard.md, docs/port/fixtures/ui-moodboard.json, docs/port/DECISIONS.md (ui-moodboard entries: all accepted — video without file is a video tile, orphan keys kept, strip on compact / canvas on medium+, newest-wins conflicts, symmetric rounding)",
+      "packages/vault/src/board.ts, vault.ts boards section; apps/archive/src/platform (fileSrc for images); apps/archive/src/shared/list.tsx; packages/ui Sheet"
+    ]
+  },
+  "check": "pnpm exec biome check apps/archive/src packages/vault && pnpm --filter @study/archive typecheck && pnpm --filter @study/vault typecheck && (cd apps/archive && pnpm vitest run) && (cd packages/vault && pnpm vitest run)",
+  "notes": [
+    "Runs after port-ui-calendar (same i18n files and TopicsScreen.tsx). Put the moodboard in new files under features/topics (e.g. Moodboard*.tsx); touch TopicsScreen.tsx only to add the entry point, and keep i18n additions in their own block of keys.",
+    "Mock vault has no image files: make the browser mock show placeholders gracefully; seed one board in the mock if it helps screenshots (mock seeding lives in apps/archive/src/platform — read-only for you; if you need it, say so in the report).",
+    "Every drag has a visible button equivalent (select tile → move/resize buttons in a Sheet). Strings uk+en, tokens only, 44px.",
+    "Screenshots at 390x844, 844x390, 1440x900 into /tmp/claude-0/s/194254705858/scratchpad/moodboard/ (dev server: cd apps/archive && pnpm exec vite --port 4334).",
+    "Finish with node scripts/task.mjs verify port-ui-moodboard and tasks/port-ui-moodboard/report.md from tasks/_templates/report.md."
+  ],
+  "status": "ready"
+}
