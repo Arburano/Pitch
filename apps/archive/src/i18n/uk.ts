@@ -9,6 +9,12 @@ export const uk = {
   "common.back": "Назад",
   "common.close": "Закрити",
   "inbox.title": "Вхідні",
+  "inbox.calendar": "Календар",
+  "inbox.calendar.count": "{count} записів",
+  "inbox.calendar.prev": "Попередній місяць",
+  "inbox.calendar.next": "Наступний місяць",
+  "inbox.day.clear": "Показати все",
+  "inbox.day.shown": "Показано: {day}",
   "inbox.empty.title": "Тут поки порожньо",
   "inbox.empty.description":
     "Поділіться постом, відео чи відповіддю ШІ з будь-якого застосунку або натисніть +, щоб вставити посилання.",

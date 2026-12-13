@@ -26,5 +26,5 @@
     "Screenshots with Playwright of the calendar open and the topics chart at 390x844, 844x390, 1440x900 into /tmp/claude-0/s/194254705858/scratchpad/calendar/ (dev server: cd apps/archive && pnpm exec vite --port 4333).",
     "Finish with node scripts/task.mjs verify port-ui-calendar and tasks/port-ui-calendar/report.md from tasks/_templates/report.md."
   ],
-  "status": "in_progress"
+  "status": "done"
 }

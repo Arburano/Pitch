@@ -1,4 +1,5 @@
 import type { ItemEntry } from "@study/vault";
+import { activityBars, localDay } from "./calendar";
 
 /** Вбудовані списки екрана «Теми» і списки окремих тем. */
 export type ListId = "bookmarks" | "all" | "none" | `topic:${string}`;
@@ -11,17 +12,13 @@ export function listEntries(entries: ItemEntry[], list: ListId): ItemEntry[] {
   return entries.filter((e) => e.item.projectIds.includes(id));
 }
 
-/** Кількість записів за останні [days] днів, від найстарішого дня до сьогодні. */
+/** Кількість записів за останні [days] днів, від найстарішого дня до сьогодні (календарні дні). */
 export function activity(entries: ItemEntry[], now: Date, days = 14): number[] {
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
-  const counts = new Array<number>(days).fill(0);
-  for (const e of entries) {
-    const c = e.item.createdAt;
-    const day = new Date(c.getFullYear(), c.getMonth(), c.getDate());
-    const i = Math.round((day.getTime() - start.getTime()) / 86_400_000);
-    if (i >= 0 && i < days) counts[i] = (counts[i] ?? 0) + 1;
-  }
-  return counts;
+  return activityBars(
+    localDay(now),
+    days,
+    entries.map((e) => e.item.createdAt),
+  ).counts;
 }
 
 /** «Знайти»: усі слова запиту є в назві, тексті, нотатці, посиланні чи назвах файлів. */

@@ -13,10 +13,11 @@ import type { ItemEntry, Project } from "@study/vault";
 import { useState } from "react";
 import { go } from "../../app/route";
 import { useI18n } from "../../i18n";
+import { activityBars, addDays, localDay, parseDay } from "../../shared/calendar";
 import { useArchive } from "../../shared/data";
 import { Feed } from "../../shared/FeedView";
 import { Row } from "../../shared/list";
-import { activity, type ListId, listEntries } from "../../shared/lists";
+import { type ListId, listEntries } from "../../shared/lists";
 import { NewTopicSheet } from "../../shared/NewTopicSheet";
 import { Empty, IconAction, ScreenTitle } from "../../shared/ui";
 
@@ -40,8 +41,12 @@ export function TopicsScreen({ list }: { list: ListId | undefined }) {
 function Overview({ entries, projects }: { entries: ItemEntry[]; projects: Project[] }) {
   const { t } = useI18n();
   const [creating, setCreating] = useState(false);
-  const counts = activity(entries, new Date());
-  const total = counts.reduce((a, b) => a + b, 0);
+  const today = localDay(new Date());
+  const { counts, total, maxY } = activityBars(
+    today,
+    14,
+    entries.map((e) => e.item.createdAt),
+  );
   const live = projects.filter((p) => !p.archived);
 
   return (
@@ -61,7 +66,7 @@ function Overview({ entries, projects }: { entries: ItemEntry[]; projects: Proje
           <span className="t-day text-on-surface">{total}</span>
           <span className="t-preview text-on-surface-variant">{t("topics.saved14")}</span>
         </p>
-        <ActivityChart counts={counts} />
+        <ActivityChart counts={counts} maxY={maxY} today={today} />
       </section>
       <ul className="flex flex-col pb-6">
         <ListRow
@@ -118,19 +123,24 @@ function Overview({ entries, projects }: { entries: ItemEntry[]; projects: Proje
   );
 }
 
-/** 14 днів: стовпчики `ash`, порожні дні — риска, сьогодні — білий (design.md, «Діаграми»). */
-function ActivityChart({ counts }: { counts: number[] }) {
+/** 14 днів: стовпчики `ash`, порожні дні — риска (4% від максимуму), сьогодні — білий. */
+function ActivityChart({ counts, maxY, today }: { counts: number[]; maxY: number; today: string }) {
   const { locale } = useI18n();
-  const max = Math.max(1, ...counts);
-  const now = new Date();
-  const day = (i: number) =>
-    new Date(now.getFullYear(), now.getMonth(), now.getDate() - (counts.length - 1 - i));
-  const letter = new Intl.DateTimeFormat(locale, { weekday: "narrow" });
-  const full = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" });
+  const day = (i: number) => {
+    const { y, m, d } = parseDay(addDays(today, -(counts.length - 1 - i)));
+    return new Date(Date.UTC(y, m - 1, d));
+  };
+  const letter = new Intl.DateTimeFormat(locale, { weekday: "narrow", timeZone: "UTC" });
+  const full = new Intl.DateTimeFormat(locale, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
   return (
     <ol className="flex h-36 items-end gap-2" aria-label={counts.join(", ")}>
       {counts.map((n, i) => {
-        const today = i === counts.length - 1;
+        const isToday = i === counts.length - 1;
         const d = day(i);
         return (
           <li
@@ -139,16 +149,10 @@ function ActivityChart({ counts }: { counts: number[] }) {
             title={`${full.format(d)}: ${n}`}
           >
             <span
-              className={
-                n === 0
-                  ? today
-                    ? "h-2 w-full max-w-5 rounded-full bg-primary"
-                    : "h-2 w-full max-w-5 rounded-full bg-surface-high"
-                  : today
-                    ? "w-full max-w-5 rounded-full bg-primary"
-                    : "w-full max-w-5 rounded-full bg-on-surface-muted"
-              }
-              style={n === 0 ? undefined : { height: `${Math.max(8, (n / max) * 100)}%` }}
+              className={`w-full max-w-5 rounded-full motion-safe:transition-[height] ${
+                isToday ? "bg-primary" : n === 0 ? "bg-surface-high" : "bg-on-surface-muted"
+              }`}
+              style={{ height: `${Math.max(0.04, n / maxY) * 80}%` }}
             />
             <span className="t-meta text-on-surface-muted">{letter.format(d)}</span>
           </li>

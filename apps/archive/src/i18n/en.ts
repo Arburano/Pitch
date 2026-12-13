@@ -10,6 +10,12 @@ export const en: Record<keyof typeof uk, string> = {
   "common.back": "Back",
   "common.close": "Close",
   "inbox.title": "Inbox",
+  "inbox.calendar": "Calendar",
+  "inbox.calendar.count": "{count} items",
+  "inbox.calendar.prev": "Previous month",
+  "inbox.calendar.next": "Next month",
+  "inbox.day.clear": "Show all",
+  "inbox.day.shown": "Showing {day}",
   "inbox.empty.title": "Nothing saved yet",
   "inbox.empty.description":
     "Share a post, video or chat answer from any app, or tap + to paste a link.",

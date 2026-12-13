@@ -1,0 +1,41 @@
+{
+  "id": "port-ui-calendar",
+  "status": "PASS",
+  "base": "77e28c3f5dd763cebf7501574dd6c8b5c874561d",
+  "changed": [
+    "apps/archive/src/features/inbox/InboxScreen.tsx",
+    "apps/archive/src/features/inbox/ItemCalendar.tsx",
+    "apps/archive/src/features/topics/TopicsScreen.tsx",
+    "apps/archive/src/i18n/en.ts",
+    "apps/archive/src/i18n/uk.ts",
+    "apps/archive/src/shared/calendar.test.ts",
+    "apps/archive/src/shared/calendar.ts",
+    "apps/archive/src/shared/lists.ts"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "pnpm exec biome check apps/archive/src && pnpm --filter @study/archive typecheck && (cd apps/archive && pnpm vitest run)",
+    "exit": 0,
+    "seconds": 4.8,
+    "tail": [
+      "",
+      "> @study/archive@0.1.0 typecheck /home/user/Pitch/apps/archive",
+      "> tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/apps/archive",
+      "",
+      "",
+      " Test Files  13 passed (13)",
+      "      Tests  175 passed (175)",
+      "   Start at  15:22:42",
+      "   Duration  2.51s (import 86%, transform 7%, tests 6%, worker 1%)",
+      "",
+      "    Isolate  13 workers spawned · ~102ms startup each (spawn + environment, per file)",
+      "             at least ~340ms faster with isolate: false — reuses workers across files instead of one per file",
+      "",
+      "Checked 68 files in 63ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-13T15:22:44.867Z"
+}
