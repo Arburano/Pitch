@@ -1,0 +1,14 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = """
+Receive content shared from other apps on Android: take the pending share,
+return to the source app, and listen for the `share-received` signal.
+Outside Android `take` resolves `null` and `finish` does nothing.
+"""
+permissions = [
+  "allow-take",
+  "allow-finish",
+  "allow-register-listener",
+  "allow-remove-listener",
+]

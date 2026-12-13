@@ -1,11 +1,13 @@
-//! Нативне ядро Archive: доступ до теки `Inbox/`, секрети, HTTP для обробки записів.
-//! Share-перехоплювач, yt-dlp і фонова черга з'являться як плагіни (docs/port/MAP.md, F1).
+//! Нативне ядро Archive: доступ до теки `Inbox/`, секрети, HTTP для обробки записів,
+//! Share-перехоплювач на Android (плагін `share-target`). yt-dlp і фонова черга з'являться
+//! як плагіни (docs/port/MAP.md, F1).
 
 mod backup;
 mod inbox;
 mod secrets;
 
 use tauri::Manager;
+use tauri_plugin_fs::FsExt;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -18,6 +20,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // «Отримати ключ» відкриває сторінку сервісу в браузері; адреси в capabilities.
         .plugin(tauri_plugin_opener::init())
+        // Android Share: команди take / finish і подія share-received; на ПК take дає null.
+        .plugin(tauri_plugin_share_target::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -29,6 +33,11 @@ pub fn run() {
                 .ok()
                 .map(|d| d.join("ShareArchive"));
             app.manage(backup::Allowed::new(share_archive));
+            // Файли з Share плагін копіює в <cache>/shared/<час>/; Vault.createItem читає їх
+            // звідти в media/ запису. Теки може ще не бути — її створює плагін під час take.
+            if let Ok(cache) = app.path().app_cache_dir() {
+                app.fs_scope().allow_directory(cache.join("shared"), true)?;
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

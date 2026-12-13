@@ -7,6 +7,7 @@
 | agent-infra | Task board, statuses and reports for an external executor agent | done | worker | 2026-12-12 | [card](agent-infra/card.json) [receipt](agent-infra/receipt.json) |
 | backup-native | Archive Tauri: streaming zip commands and backup folder scope | done | port-native | 2026-12-12 | [card](backup-native/card.json) [review](backup-native/review.md) [receipt](backup-native/receipt.json) |
 | backup-policy | Backup policy in packages/vault: plan, per-topic limits, rotation, due check, streaming IO | done | worker-hard | 2026-12-12 | [card](backup-policy/card.json) [review](backup-policy/review.md) [receipt](backup-policy/receipt.json) |
+| ci-archive-android | CI: build the Archive Android APK (compiles the share-target Kotlin) | done | worker |  | [card](ci-archive-android/card.json) |
 | finance-design | Finance: first design — static HTML mockups of all main screens (phone + desktop) and a screens doc | done | worker | 2026-12-12 | [card](finance-design/card.json) [receipt](finance-design/receipt.json) |
 | finance-dither | Finance: Operations page v2 — separate Expenses / Income, blue accent, Dither Kit look | done | worker | 2026-12-12 | [card](finance-dither/card.json) [receipt](finance-dither/receipt.json) |
 | finance-gradient | Finance: drop the dither look — smooth white→blue gradients on Operations v2 | done | worker | 2026-12-12 | [card](finance-gradient/card.json) [receipt](finance-gradient/receipt.json) |
@@ -16,7 +17,7 @@
 | port-feeds | Feeds reader (RSS, Atom, YouTube, Telegram preview, Reddit, HN) | done | port-implementer | 2026-12-12 | [card](port-feeds/card.json) [review](port-feeds/review.md) [receipt](port-feeds/receipt.json) |
 | port-research | Port research, fact-check and evidence | done | port-implementer | 2026-12-11 | [card](port-research/card.json) [review](port-research/review.md) [receipt](port-research/receipt.json) |
 | port-search | Port local search to modules/inbox/search | done | port-implementer | 2026-12-11 | [card](port-search/card.json) [review](port-search/review.md) [receipt](port-search/receipt.json) |
-| port-share-target | Share target plugin: Android ACTION_SEND into the Archive app | in_progress | port-native | 2026-12-13 | [card](port-share-target/card.json) |
+| port-share-target | Share target plugin: Android ACTION_SEND into the Archive app | done | port-native | 2026-12-13 | [card](port-share-target/card.json) [report](port-share-target/report.md) [review](port-share-target/review.md) [receipt](port-share-target/receipt.json) |
 | port-transcribe | Transcribe step (subtitles → VTT, local audio/video → Groq Whisper) | done | port-implementer | 2026-12-12 | [card](port-transcribe/card.json) [review](port-transcribe/review.md) [receipt](port-transcribe/receipt.json) |
 | port-translate | Translate posts into a translation.json layer | done | port-implementer | 2026-12-12 | [card](port-translate/card.json) [review](port-translate/review.md) [receipt](port-translate/receipt.json) |
 | port-trash-backup | Archive: trash screen, zip backups, .stignore | done | port-implementer | 2026-12-12 | [card](port-trash-backup/card.json) [review](port-trash-backup/review.md) [receipt](port-trash-backup/receipt.json) |

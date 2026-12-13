@@ -2,7 +2,7 @@
   "id": "port-share-target",
   "title": "Share target plugin: Android ACTION_SEND into the Archive app",
   "agent": "port-native",
-  "status": "in_progress",
+  "status": "done",
   "goal": "The Tauri v2 plugin plugins/share-target receives Android shares for the Archive app: its Kotlin side takes the launch intent and onNewIntent, copies shared content URIs into the app cache and answers the commands take (SharePayload | null) and finish; Archive registers the plugin, allows cache/shared in the fs scope, grants the permissions, and its Android manifest declares the two share intent filters. Outside Android take resolves null and finish is a no-op.",
   "scope": {
     "write": [
@@ -12,7 +12,9 @@
       "apps/archive/src-tauri/src/lib.rs",
       "apps/archive/src-tauri/capabilities/default.json",
       "apps/archive/src-tauri/gen/android/app/src/main/AndroidManifest.xml",
-      "apps/archive/src-tauri/gen/android/app/src/main/res/values/strings.xml"
+      "apps/archive/src-tauri/gen/android/app/src/main/res/values/strings.xml",
+      "docs/port/specs/share-target.md",
+      "docs/port/DECISIONS.md"
     ],
     "read": [
       "AGENTS.md",
