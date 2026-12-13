@@ -1,0 +1,48 @@
+{
+  "id": "finance-schema",
+  "status": "PASS",
+  "base": "0810d61b7680ac83e3d56222437ea0570a34f69d",
+  "changed": [
+    "docs/ARCHITECTURE.md",
+    "packages/db/migrations/0004_many_speedball.sql",
+    "packages/db/migrations/meta/0004_snapshot.json",
+    "packages/db/migrations/meta/_journal.json",
+    "packages/db/src/finance.test.ts",
+    "packages/db/src/migrations.gen.ts",
+    "packages/db/src/schema.ts",
+    "packages/db/src/tables.ts"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "pnpm exec biome check packages/db && pnpm --filter @study/db typecheck && (cd packages/db && pnpm vitest run) && pnpm --filter @study/app typecheck",
+    "exit": 0,
+    "seconds": 4.6,
+    "tail": [
+      "",
+      "> @study/db@0.0.0 typecheck /home/user/Pitch/packages/db",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/packages/db",
+      "",
+      "",
+      " Test Files  4 passed (4)",
+      "      Tests  27 passed (27)",
+      "   Start at  17:19:14",
+      "   Duration  828ms (import 61%, transform 27%, tests 11%, worker 1%)",
+      "",
+      "",
+      "> @study/app@0.1.0 typecheck /home/user/Pitch/apps/app",
+      "> tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+      "",
+      "Checked 27 files in 28ms. No fixes applied.",
+      "(node:3362) ExperimentalWarning: SQLite is an experimental feature and might change at any time",
+      "(Use `node --trace-warnings ...` to show where the warning was created)",
+      "(node:3360) ExperimentalWarning: SQLite is an experimental feature and might change at any time",
+      "(Use `node --trace-warnings ...` to show where the warning was created)",
+      "(node:3378) ExperimentalWarning: SQLite is an experimental feature and might change at any time",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "at": "2026-12-13T17:19:17.151Z"
+}

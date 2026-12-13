@@ -13,7 +13,11 @@
       "packages/db/src/finance.test.ts",
       "docs/ARCHITECTURE.md"
     ],
-    "read": ["docs/finance/PLAN.md", "packages/db/src/* (syncColumns, repository, existing tables)", "services/gas-connector (does it need anything for new lww tables? — AGENTS says new columns are added by the connector itself)"]
+    "read": [
+      "docs/finance/PLAN.md",
+      "packages/db/src/* (syncColumns, repository, existing tables)",
+      "services/gas-connector (does it need anything for new lww tables? — AGENTS says new columns are added by the connector itself)"
+    ]
   },
   "check": "pnpm exec biome check packages/db && pnpm --filter @study/db typecheck && (cd packages/db && pnpm vitest run) && pnpm --filter @study/app typecheck",
   "notes": [
@@ -22,5 +26,5 @@
     "Study's database will also contain these tables (shared schema) — that's accepted (PLAN decision 7).",
     "Finish with node scripts/task.mjs verify finance-schema and tasks/finance-schema/report.md."
   ],
-  "status": "in_progress"
+  "status": "done"
 }

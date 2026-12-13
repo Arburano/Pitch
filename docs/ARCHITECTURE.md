@@ -212,12 +212,23 @@ Study-app/
 - `activity_log` — **append-only**: `kind`, `minutes`, `ref_id` (для барчарту, стріку, ціли дня).
 - `training_attempt` — **append-only**: `exercise` (schulte / differences / corsi / nback / series / matrix / sprint), `score` (одиниця — у каталозі вправ: секунди / обсяг / правильні / відсотки), `level` (стартовий рівень спроби: N для N-back, початкова довжина для Корсі, 1–3 для решти; з нього `nextLevel` рахує старт наступної), `mistakes`, `duration_ms`, `at`.
 
+**Finance** (міграція 0004, спільна схема: ці таблиці є і в базі Study — рішення 7 у `docs/finance/PLAN.md`; усі `lww`; суми — цілі `*_minor`, дати `YYYY-MM-DD`)
+
+- `fin_account` — `name`, `kind` (card / cash / deposit / broker / crypto / other), `currency`, `opening_balance_minor`, `institution?`, `icon`, `sort`, `archived`, `rate_bp?`, `matures_on?`.
+- `fin_category` — `name`, `kind` (expense / income), `parent_id?`, `icon`, `color_slot` (1–8 → `--c-cat-N`), `sort`, `archived`.
+- `fin_tx` — `kind` (expense / income / transfer), `amount_minor`, `currency`, `account_id`, `category_id?`, `to_account_id?`, `to_amount_minor?`, `base_amount_minor` і `fx_rate?` (знімок курсу на момент операції), `title`, `note?`, `counterparty?`, `tag?`, `subscription_id?`, `occurred_at` (мс UTC), `local_date`; індекси за `local_date`, `account_id`, `category_id`.
+- `fin_subscription` — `title`, `amount_minor`, `currency`, `account_id`, `category_id?`, `period` (week / month / quarter / year), `every`, `next_charge_on`, `remind_days_before`, `active`, `note?`.
+- `fin_budget` — `month` (`YYYY-MM`), `category_id?` (null — весь місяць), `limit_minor`. Унікальність (місяць, категорія) — на читанні за найновішим `rev`.
+- `fin_holding` — `account_id`, `symbol`, `asset` (stock / etf / fund / crypto / bond), `quantity` (десятковий рядок), `cost_minor?`, `currency`.
+- `fin_setting` — `key`, `value` (JSON). Унікальність `key` — на читанні за найновішим `rev`.
+
 **Локальні (не синхронізуються)**
 
 - `local_file` — шлях до завантаженого відео/субтитрів на цьому пристрої, розмір, статус завантаження.
 - `sync_outbox` — `seq` (автоінкремент), `table_name`, `row_id`, `rev`. Кілька змін одного рядка при відправці згортаються в його поточний стан.
 - `local_meta` — key/value пристрою: `device_id`, `hlc_last`, `sync_cursor` (останній `server_seq`), `last_sync_at`.
 - `dictionary_entry` (`word`, `pos`, `ipa`, `glosses` JSON, `translations` JSON, `rank`) і `dictionary_form` (`form` → `lemma`) — локальні, не синхронізуються; встановлений пакет записаний у `local_meta.dictionary_en` (`{built, entries, forms}`), до кінця імпорту його там немає.
+- `fin_market_cache` — `key` (PK), `payload`, `fetched_at`, `source`: кеш котирувань і курсів на день; без службових колонок, не синхронізується.
 - `settings`, CEFR-довідники (read-only), FTS5-таблиці (`fts_notes`, `fts_vocab`, `fts_lessons`).
 
 Довгі тексти (уроки, конспекти) зберігаються **файлами** (`.md` з YAML front matter: `id`, `lesson_id`, `rev`) у каталозі даних додатку, а в БД — посилання й FTS-індекс.

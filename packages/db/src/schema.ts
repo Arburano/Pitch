@@ -151,6 +151,107 @@ export const trainingAttempt = sqliteTable(
   (t) => [index("training_attempt_exercise_idx").on(t.exercise, t.at)],
 );
 
+// ── Finance ──────────────────────────────────────────────────────────────
+// Суми — цілі в мінімальних одиницях (`*_minor`); дати `local_date` / `*_on` — YYYY-MM-DD.
+
+export const finAccount = sqliteTable("fin_account", {
+  ...syncColumns(),
+  name: text("name").notNull(),
+  kind: text("kind", { enum: ["card", "cash", "deposit", "broker", "crypto", "other"] }).notNull(),
+  currency: text("currency").notNull(),
+  openingBalanceMinor: integer("opening_balance_minor").notNull().default(0),
+  institution: text("institution"),
+  icon: text("icon").notNull().default("wallet"),
+  sort: integer("sort").notNull().default(0),
+  archived: integer("archived", { mode: "boolean" }).notNull().default(false),
+  /** Ставка депозиту в базисних пунктах. */
+  rateBp: integer("rate_bp"),
+  maturesOn: text("matures_on"),
+});
+
+export const finCategory = sqliteTable("fin_category", {
+  ...syncColumns(),
+  name: text("name").notNull(),
+  kind: text("kind", { enum: ["expense", "income"] }).notNull(),
+  parentId: text("parent_id"),
+  icon: text("icon").notNull().default("tag"),
+  /** Слот палітри --c-cat-1..8. */
+  colorSlot: integer("color_slot").notNull().default(1),
+  sort: integer("sort").notNull().default(0),
+  archived: integer("archived", { mode: "boolean" }).notNull().default(false),
+});
+
+export const finTx = sqliteTable(
+  "fin_tx",
+  {
+    ...syncColumns(),
+    kind: text("kind", { enum: ["expense", "income", "transfer"] }).notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    currency: text("currency").notNull(),
+    accountId: text("account_id").notNull(),
+    categoryId: text("category_id"),
+    toAccountId: text("to_account_id"),
+    toAmountMinor: integer("to_amount_minor"),
+    /** Знімок суми в базовій валюті на момент операції. */
+    baseAmountMinor: integer("base_amount_minor").notNull(),
+    fxRate: text("fx_rate"),
+    title: text("title").notNull(),
+    note: text("note"),
+    counterparty: text("counterparty"),
+    tag: text("tag"),
+    subscriptionId: text("subscription_id"),
+    occurredAt: integer("occurred_at").notNull(), // мс UTC
+    localDate: text("local_date").notNull(),
+  },
+  (t) => [
+    index("fin_tx_local_date_idx").on(t.localDate),
+    index("fin_tx_account_idx").on(t.accountId),
+    index("fin_tx_category_idx").on(t.categoryId),
+  ],
+);
+
+export const finSubscription = sqliteTable("fin_subscription", {
+  ...syncColumns(),
+  title: text("title").notNull(),
+  amountMinor: integer("amount_minor").notNull(),
+  currency: text("currency").notNull(),
+  accountId: text("account_id").notNull(),
+  categoryId: text("category_id"),
+  period: text("period", { enum: ["week", "month", "quarter", "year"] }).notNull(),
+  every: integer("every").notNull().default(1),
+  nextChargeOn: text("next_charge_on").notNull(),
+  remindDaysBefore: integer("remind_days_before").notNull().default(1),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  note: text("note"),
+});
+
+/** Унікальність (month, category_id) — на читанні за найновішим rev, не індексом. */
+export const finBudget = sqliteTable("fin_budget", {
+  ...syncColumns(),
+  month: text("month").notNull(), // YYYY-MM
+  /** null — ліміт на весь місяць. */
+  categoryId: text("category_id"),
+  limitMinor: integer("limit_minor").notNull(),
+});
+
+export const finHolding = sqliteTable("fin_holding", {
+  ...syncColumns(),
+  accountId: text("account_id").notNull(),
+  symbol: text("symbol").notNull(),
+  asset: text("asset", { enum: ["stock", "etf", "fund", "crypto", "bond"] }).notNull(),
+  /** Десятковий рядок (дробові частки). */
+  quantity: text("quantity").notNull(),
+  costMinor: integer("cost_minor"),
+  currency: text("currency").notNull(),
+});
+
+/** Унікальність key — на читанні за найновішим rev. */
+export const finSetting = sqliteTable("fin_setting", {
+  ...syncColumns(),
+  key: text("key").notNull(),
+  value: text("value").notNull(), // JSON
+});
+
 // ── Локальні (не синхронізуються) ────────────────────────────────────────
 
 /** Черга змін для відправки. Один запис на кожну локальну зміну. */
@@ -195,6 +296,14 @@ export const dictionaryForm = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.form, t.lemma] })],
 );
+
+/** Кеш котирувань і курсів на календарний день. Локальний, не синхронізується. */
+export const finMarketCache = sqliteTable("fin_market_cache", {
+  key: text("key").primaryKey(),
+  payload: text("payload").notNull(),
+  fetchedAt: integer("fetched_at").notNull(),
+  source: text("source").notNull(),
+});
 
 /** Службові значення пристрою: device_id, останній HLC, курсор синхронізації. */
 export const localMeta = sqliteTable("local_meta", {

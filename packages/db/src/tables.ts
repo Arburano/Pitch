@@ -16,6 +16,13 @@ export const SYNCED_TABLES = {
   srs_review_log: { table: s.srsReviewLog, mode: "append" },
   activity_log: { table: s.activityLog, mode: "append" },
   training_attempt: { table: s.trainingAttempt, mode: "append" },
+  fin_account: { table: s.finAccount, mode: "lww" },
+  fin_category: { table: s.finCategory, mode: "lww" },
+  fin_tx: { table: s.finTx, mode: "lww" },
+  fin_subscription: { table: s.finSubscription, mode: "lww" },
+  fin_budget: { table: s.finBudget, mode: "lww" },
+  fin_holding: { table: s.finHolding, mode: "lww" },
+  fin_setting: { table: s.finSetting, mode: "lww" },
 } as const satisfies Record<string, { table: SQLiteTable; mode: "lww" | "append" }>;
 
 export type SyncedTableName = keyof typeof SYNCED_TABLES;
