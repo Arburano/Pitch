@@ -28,5 +28,5 @@
     "Add decisions to docs/workspace/PLAN.md (Рішення).",
     "Finish with node scripts/task.mjs verify workspace-module and tasks/workspace-module/report.md."
   ],
-  "status": "open"
+  "status": "done"
 }

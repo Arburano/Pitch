@@ -1,0 +1,149 @@
+import { uuidv7 } from "@study/core";
+import { createRepository, type LocalStore, type Row, schema } from "@study/db";
+import { z } from "zod";
+import { assertTimeZone, deviceTimeZone, isValidDate, zonedToUtc } from "./dates";
+import { WorkspaceError } from "./errors";
+import { parseReminders } from "./reminders";
+
+export interface WorkspaceCtx {
+  store: LocalStore;
+  now(): Date;
+  /** IANA-пояс для дат задач і «сьогодні»; типово — пояс пристрою. Тести передають явно. */
+  timeZone?: string;
+  /**
+   * Хто виконує команду. Хост ставить `"agent"`, коли виконує дію агента (і `--yes`, і
+   * підтверджену пропозицію) — тоді створені задачі мають `source = "agent"`.
+   * `Registry` не передає caller у `run`, тому це поле контексту.
+   */
+  caller?: "user" | "agent";
+}
+
+export type Project = Row<typeof schema.wsProject>;
+export type Task = Row<typeof schema.wsTask>;
+
+export const PROJECT_STATUSES = ["active", "paused", "done"] as const;
+export const TASK_STATUSES = ["todo", "doing", "done", "cancelled"] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+export const LINK_KINDS = ["note", "archive", "finance"] as const;
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+export interface TaskLink {
+  kind: (typeof LINK_KINDS)[number];
+  ref: string;
+  title: string;
+}
+
+/** Рядок `ws_task` з розібраними JSON-полями — те, що повертають команди. */
+export type TaskView = Omit<Task, "remindersJson" | "checklistJson" | "linksJson"> & {
+  reminders: number[];
+  checklist: ChecklistItem[];
+  links: TaskLink[];
+};
+
+export const repos = (ctx: WorkspaceCtx) => ({
+  projects: createRepository(ctx.store, schema.wsProject),
+  tasks: createRepository(ctx.store, schema.wsTask),
+});
+
+export const timeZoneOf = (ctx: WorkspaceCtx) => assertTimeZone(ctx.timeZone ?? deviceTimeZone());
+
+function parseArray(json: string): unknown[] {
+  try {
+    const v: unknown = JSON.parse(json);
+    return Array.isArray(v) ? v : [];
+  } catch {
+    // Битий JSON з іншого пристрою — показуємо порожній список, рядок не губимо.
+    return [];
+  }
+}
+
+export const checklistItemSchema = z.object({
+  id: z.string().min(1).optional(),
+  text: z.string().trim().min(1).max(500),
+  done: z.boolean().default(false),
+});
+export const linkSchema = z.object({
+  kind: z.enum(LINK_KINDS),
+  ref: z.string().min(1).max(2000),
+  title: z.string().max(300).default(""),
+});
+
+export function toView(t: Task): TaskView {
+  const { remindersJson, checklistJson, linksJson, ...rest } = t;
+  return {
+    ...rest,
+    reminders: parseReminders(remindersJson),
+    checklist: parseArray(checklistJson).flatMap((x) => {
+      const p = checklistItemSchema.safeParse(x);
+      return p.success && p.data.id
+        ? [{ id: p.data.id, text: p.data.text, done: p.data.done }]
+        : [];
+    }),
+    links: parseArray(linksJson).flatMap((x) => {
+      const p = linkSchema.safeParse(x);
+      return p.success ? [p.data] : [];
+    }),
+  };
+}
+
+export function checklistJson(
+  items: readonly { id?: string | undefined; text: string; done: boolean }[],
+  now: number,
+): string {
+  return JSON.stringify(
+    items.map((i) => ({ id: i.id ?? uuidv7(now), text: i.text, done: i.done })),
+  );
+}
+
+export interface DueFields {
+  dueLocalDate: string | null;
+  dueLocalTime: string | null;
+  timeZone: string | null;
+  dueAt: string | null;
+}
+
+/**
+ * Термін задачі з дати (YYYY-MM-DD) і необов'язкового часу (HH:MM) у поясі `timeZone`.
+ * `due_at` — UTC ISO: для задачі з часом — сам момент, для «весь день» — початок дня
+ * (00:00 місцевого). Нагадування «весь день» рахуються від 09:00 (див. reminders.ts).
+ */
+export function resolveDue(date: string | null, time: string | null, timeZone: string): DueFields {
+  if (!date) {
+    if (time) throw new WorkspaceError("invalid", "dueTime needs dueDate");
+    return { dueLocalDate: null, dueLocalTime: null, timeZone: null, dueAt: null };
+  }
+  if (!isValidDate(date)) throw new WorkspaceError("invalid", `Bad date "${date}"`);
+  return {
+    dueLocalDate: date,
+    dueLocalTime: time,
+    timeZone,
+    dueAt: new Date(zonedToUtc(date, time, timeZone)).toISOString(),
+  };
+}
+
+export async function requireProject(ctx: WorkspaceCtx, id: string): Promise<Project> {
+  const p = await repos(ctx).projects.get(id);
+  if (!p) throw new WorkspaceError("not_found", `Project ${id} not found`);
+  return p;
+}
+
+export async function requireTask(ctx: WorkspaceCtx, id: string): Promise<Task> {
+  const t = await repos(ctx).tasks.get(id);
+  if (!t) throw new WorkspaceError("not_found", `Task ${id} not found`);
+  return t;
+}
+
+/** Слаг для зіставлення `#тегу` з назвою проєкту: без регістру, діакритики й розділювачів. */
+export function slugify(s: string): string {
+  return s
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLocaleLowerCase()
+    .replace(/['’ʼ`]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+}

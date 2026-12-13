@@ -1,0 +1,49 @@
+import type { AnyCommand } from "@study/commands";
+import type { WorkspaceCtx } from "./context";
+import { projectAdd, projectArchive, projectGet, projectList, projectUpdate } from "./project";
+import { reviewSummary } from "./review";
+import {
+  taskAdd,
+  taskComplete,
+  taskDelete,
+  taskGet,
+  taskList,
+  taskMove,
+  taskParse,
+  taskQuick,
+  taskReopen,
+  taskUpdate,
+} from "./task";
+import { today } from "./today";
+
+export * from "./context";
+export * from "./dates";
+export * from "./errors";
+export * from "./project";
+export * from "./quick";
+export * from "./reminders";
+export * from "./repeat";
+export * from "./review";
+export * from "./task";
+export * from "./today";
+export * from "./uuid";
+
+export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
+  projectAdd,
+  projectList,
+  projectGet,
+  projectUpdate,
+  projectArchive,
+  taskAdd,
+  taskList,
+  taskGet,
+  taskUpdate,
+  taskComplete,
+  taskReopen,
+  taskDelete,
+  taskMove,
+  taskParse,
+  taskQuick,
+  today,
+  reviewSummary,
+];
