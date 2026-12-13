@@ -1,0 +1,49 @@
+{
+  "id": "finance-module-core",
+  "status": "PASS",
+  "base": "635acd00387e4b153fad159f7d97a49a3d7ad0dd",
+  "changed": [
+    "docs/finance/PLAN.md",
+    "modules/finance/package.json",
+    "modules/finance/src/catalog.ts",
+    "modules/finance/src/commands.test.ts",
+    "modules/finance/src/context.ts",
+    "modules/finance/src/dates.ts",
+    "modules/finance/src/errors.ts",
+    "modules/finance/src/index.ts",
+    "modules/finance/src/money.test.ts",
+    "modules/finance/src/money.ts",
+    "modules/finance/src/setup.ts",
+    "modules/finance/src/summary.ts",
+    "modules/finance/src/tx.ts",
+    "modules/finance/src/uuid.ts",
+    "modules/finance/tsconfig.json",
+    "modules/finance/vitest.config.ts",
+    "pnpm-lock.yaml"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "pnpm exec biome check modules/finance && pnpm --filter @study/finance-module typecheck && (cd modules/finance && pnpm vitest run)",
+    "exit": 0,
+    "seconds": 3.7,
+    "tail": [
+      "",
+      "> @study/finance-module@0.0.0 typecheck /home/user/Pitch/modules/finance",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/modules/finance",
+      "",
+      "",
+      " Test Files  2 passed (2)",
+      "      Tests  70 passed (70)",
+      "   Start at  17:32:11",
+      "   Duration  1.40s (tests 62%, import 30%, transform 7%, worker 1%)",
+      "",
+      "Checked 15 files in 23ms. No fixes applied.",
+      "(node:6537) ExperimentalWarning: SQLite is an experimental feature and might change at any time",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "at": "2026-12-13T17:32:13.000Z"
+}

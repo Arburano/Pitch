@@ -216,6 +216,25 @@ importers:
         specifier: ^4.23.15
         version: 4.23.15
 
+  modules/finance:
+    dependencies:
+      '@study/commands':
+        specifier: workspace:*
+        version: link:../../packages/commands
+      '@study/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/sql.js@1.16.1)(sql.js@1.17.0)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+
   modules/inbox:
     dependencies:
       '@study/commands':

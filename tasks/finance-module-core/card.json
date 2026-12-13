@@ -4,8 +4,19 @@
   "agent": "worker-hard",
   "goal": "A new workspace package modules/finance (@study/finance-module, laid out like modules/messages) exports financeCommands built with defineCommand: finance.setup (idempotent default categories + a default account, base currency UAH), finance.tx.add|list|get|update|delete, finance.account.add|list|update|archive, finance.category.list|add|update, finance.settings.get|set, finance.summary.month. All writes go through createRepository (rev, outbox, soft delete); money is integer minor units with currency, each tx stores base_amount_minor + fx_rate snapshot and local_date. Tests run on @study/db/node with migrations applied.",
   "scope": {
-    "write": ["modules/finance/**", "pnpm-lock.yaml", "vitest.config.ts", "docs/finance/PLAN.md"],
-    "read": ["docs/finance/PLAN.md", "packages/db (schema fin_*, createRepository, openStore/LocalStore, @study/db/node)", "packages/commands (defineCommand, Registry, AnyCommand, how inputs/outputs/mutates/summary are declared, CLI generation)", "modules/messages and modules/inbox (module layout, ctx pattern, tests)", "root vitest.config.ts projects list"]
+    "write": [
+      "modules/finance/**",
+      "pnpm-lock.yaml",
+      "vitest.config.ts",
+      "docs/finance/PLAN.md"
+    ],
+    "read": [
+      "docs/finance/PLAN.md",
+      "packages/db (schema fin_*, createRepository, openStore/LocalStore, @study/db/node)",
+      "packages/commands (defineCommand, Registry, AnyCommand, how inputs/outputs/mutates/summary are declared, CLI generation)",
+      "modules/messages and modules/inbox (module layout, ctx pattern, tests)",
+      "root vitest.config.ts projects list"
+    ]
   },
   "check": "pnpm exec biome check modules/finance && pnpm --filter @study/finance-module typecheck && (cd modules/finance && pnpm vitest run)",
   "notes": [
@@ -19,5 +30,5 @@
     "Add the package to the root vitest.config.ts projects.",
     "Finish with node scripts/task.mjs verify finance-module-core and tasks/finance-module-core/report.md."
   ],
-  "status": "in_progress"
+  "status": "done"
 }

@@ -26,6 +26,8 @@
 8. `db.rs` поки копіюється з `apps/app`; спільний Rust-крейт — окреме рішення, коли з'явиться третій SQLite-додаток.
 9. Пропозиції агента в інтерфейсі Finance — пізніше.
 10. (F0) Міграції `@study/db` вбудовані в `packages/db/src/migrations.gen.ts` (генерує `scripts/embed-migrations.mjs`, входить у `pnpm --filter @study/db generate`; окремо — `embed`), без `import.meta.glob` — пакет імпортується з Vite, tsx і esbuild. Тест `migrations.test.ts` падає, якщо згенерований файл розійшовся з `migrations/*.sql`. Node-виконавець (`node:sqlite`) — `@study/db/node`; у браузерний бандл не потрапляє, бо `index.ts` його не реекспортує.
+11. (F2) `modules/finance`: валюта операції = валюта рахунку (`fin_tx.currency` береться з рахунку), `fx_rate` — десятковий рядок «базової валюти за 1 одиницю» (`"1"` для базової), знімок курсу при редагуванні не змінюється, поки та сама валюта. Крипта (BTC/ETH/USDT) — експонента 8. Базова валюта (`fin_setting` `baseCurrency`, типово UAH) не змінюється, коли вже є операції. Деталі — `tasks/finance-module-core/notes.md`.
+12. (F2) Типові рядки `finance.setup` мають детерміновані id — UUIDv5 (namespace `FINANCE_NAMESPACE` у `modules/finance/src/uuid.ts`, SHA-1 через WebCrypto) від ключів `fin:cat:<kind>:<name>`, `fin:acc:default`, `fin:set:<key>`; новий рядок налаштування теж отримує `fin:set:<key>`. Тож setup на двох пристроях до синку дає ті самі рядки, і LWW їх зливає. Рядок із таким id, навіть м'яко видалений, не створюється знову. Виняток з «id — UUIDv7»: `createRepository` і синхронізація версію UUID не перевіряють.
 
 ## Задачі (по черзі)
 
