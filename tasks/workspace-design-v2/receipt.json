@@ -1,0 +1,48 @@
+{
+  "id": "workspace-design-v2",
+  "status": "PASS",
+  "base": "98be32f36ace531b88055b74a70e40413728bc63",
+  "changed": [
+    "design/workspace/README.md",
+    "design/workspace/index.html",
+    "design/workspace/shots/desk-D1.png",
+    "design/workspace/shots/desk-D2.png",
+    "design/workspace/shots/desk-D3.png",
+    "design/workspace/shots/phone-01.png",
+    "design/workspace/shots/phone-01b.png",
+    "design/workspace/shots/phone-02.png",
+    "design/workspace/shots/phone-03.png",
+    "design/workspace/shots/phone-04.png",
+    "design/workspace/shots/phone-05.png",
+    "design/workspace/shots/phone-05b.png",
+    "design/workspace/shots/phone-06.png",
+    "design/workspace/shots/phone-07.png",
+    "design/workspace/shots/phone-08.png",
+    "design/workspace/shots/phone-08b.png",
+    "design/workspace/shots/phone-09.png",
+    "design/workspace/shots/phone-09b.png",
+    "design/workspace/shots/phone-10.png",
+    "design/workspace/shots/phone-11.png",
+    "design/workspace/shots/phone-12.png",
+    "design/workspace/shots/phone-13.png",
+    "design/workspace/shots/phone-13b.png",
+    "design/workspace/shots/phone-14.png",
+    "design/workspace/shots/phone-15.png",
+    "design/workspace/shots/phone-16.png",
+    "design/workspace/shots/phone-16b.png",
+    "design/workspace/workspace.css",
+    "docs/ECOSYSTEM.md",
+    "docs/workspace/SCREENS.md"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "node -e \"const fs=require('fs');const h=fs.readFileSync('design/workspace/index.html','utf8');if(!/data-app=\\\"workspace\\\"/.test(h))throw 'no data-app';const n=(h.match(/class=\\\"[^\\\"]*phone/g)||[]).length;if(n<14)throw 'phones '+n;if(!/Нотатки/.test(h))throw 'no notes';console.log('ok',n)\" && test -s docs/workspace/SCREENS.md && pnpm exec biome format docs/ECOSYSTEM.md docs/workspace >/dev/null",
+    "exit": 0,
+    "seconds": 0.4,
+    "tail": [
+      "ok 22",
+      "Checked 2 files in 7ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-13T18:58:05.363Z"
+}

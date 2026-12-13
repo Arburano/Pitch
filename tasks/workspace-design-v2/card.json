@@ -27,5 +27,5 @@
     "Keep all styling rules from v1 (monochrome, green accent, red only for overdue, other apps' accent dots, no emoji, inline SVG, raw hex only in workspace.css). Re-take screenshots: replace design/workspace/shots/ with the new set (delete stale PNGs of removed screens), and look at every screenshot yourself; fix overlaps/clipping.",
     "Finish with node scripts/task.mjs verify workspace-design-v2 and tasks/workspace-design-v2/report.md."
   ],
-  "status": "open"
+  "status": "done"
 }
