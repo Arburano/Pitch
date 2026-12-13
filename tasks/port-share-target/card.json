@@ -2,7 +2,7 @@
   "id": "port-share-target",
   "title": "Share target plugin: Android ACTION_SEND into the Archive app",
   "agent": "port-native",
-  "status": "ready",
+  "status": "in_progress",
   "goal": "The Tauri v2 plugin plugins/share-target receives Android shares for the Archive app: its Kotlin side takes the launch intent and onNewIntent, copies shared content URIs into the app cache and answers the commands take (SharePayload | null) and finish; Archive registers the plugin, allows cache/shared in the fs scope, grants the permissions, and its Android manifest declares the two share intent filters. Outside Android take resolves null and finish is a no-op.",
   "scope": {
     "write": [
@@ -42,5 +42,8 @@
     "SECRETS: none. No logging of shared content (text or file names) — Log only counts and errors.",
     "Finish: copy tasks/_templates/report.md to tasks/port-share-target/report.md (Ukrainian, no TODO); decisions that affect other parts and everything only the owner can check on a device go to tasks/port-share-target/notes.md under «Рішення» and «Перевірити власнику»; then `node scripts/task.mjs report port-share-target`. If you need a file outside scope.write, stop and say so in the report instead of editing it.",
     "KNOWN PRE-EXISTING FAILURE (not yours): on Windows, cargo test of the Archive crate fails in backup::tests::roundtrip_with_progress_and_compression before this task starts — backup_file() compares the default backup folder with a string-equal Path while canonicalize() returns a \\?-prefixed path on Windows (verified on 2026-12-12: 9 passed, 1 failed on the untouched tree). The check skips that single test; the root cause is fixed by a separate card (fix-backup-windows-path). Do not touch src/backup.rs. Any OTHER failing test is yours to explain."
-  ]
+  ],
+  "updated": "2026-12-13T14:52:11.854Z",
+  "executor": "port-native",
+  "claimedAt": "2026-12-13T14:52:11.854Z"
 }
