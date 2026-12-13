@@ -28,5 +28,5 @@
     "Before finishing, screenshot design/workspace/index.html with Playwright (file:// URL, full page, deviceScaleFactor 1) and each phone screen into /tmp/claude-0/s/194254705858/scratchpad/workspace/ and look at them yourself; fix overlaps, clipped text, unreadable colours. Also save one PNG per phone screen and the desktop frames into design/workspace/shots/ (deviceScaleFactor 1) for the owner.",
     "Finish with: node scripts/task.mjs verify workspace-design and tasks/workspace-design/report.md."
   ],
-  "status": "open"
+  "status": "done"
 }

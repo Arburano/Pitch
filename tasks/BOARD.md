@@ -39,3 +39,4 @@
 | ui-translate-topics | Archive: translation settings and toggle, topic suggestions review | done | port-implementer | 2026-12-12 | [card](ui-translate-topics/card.json) [review](ui-translate-topics/review.md) [receipt](ui-translate-topics/receipt.json) |
 | wire-pipeline | Wire transcribe, classify and translate into processing (app + CLI) | done | worker | 2026-12-12 | [card](wire-pipeline/card.json) [review](wire-pipeline/review.md) [receipt](wire-pipeline/receipt.json) |
 | wire-research | Expose research and fact-check as commands | done | worker | 2026-12-11 | [card](wire-research/card.json) [receipt](wire-research/receipt.json) |
+| workspace-design | Workspace (tasks + projects + agent, one app): first design — static HTML mockups (phone + desktop) and a screens doc | done | worker | 2026-12-13 | [card](workspace-design/card.json) [report](workspace-design/report.md) [receipt](workspace-design/receipt.json) |
