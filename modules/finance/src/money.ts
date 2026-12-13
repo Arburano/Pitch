@@ -145,7 +145,12 @@ export function formatMoney(minor: number, currency: string, opts: FormatOptions
   };
   const value = minorToDecimal(minor, currency) as unknown as number;
   try {
-    return new Intl.NumberFormat(locale, { ...base, style: "currency", currency }).format(value);
+    return new Intl.NumberFormat(locale, {
+      ...base,
+      style: "currency",
+      currency,
+      currencyDisplay: "narrowSymbol",
+    }).format(value);
   } catch {
     // Не ISO-код (USDT): число + код.
     return `${new Intl.NumberFormat(locale, base).format(value)} ${currency}`;

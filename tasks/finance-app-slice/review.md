@@ -1,0 +1,13 @@
+FAIL
+
+Ревʼю finance-app-slice. `task.mjs verify` -> FAIL (out of scope: modules/finance/src/money.ts). `pnpm lint` -> FAIL. Тести: apps/finance 17/17, modules/finance 70/70 проходять.
+
+1. modules/finance/src/money.ts:148 — після зміни на `currencyDisplay: "narrowSymbol"` рядок не відформатований, `biome check .` падає, тож `pnpm lint` червоний — запустити `pnpm exec biome format --write modules/finance/src/money.ts`. Окремо: файл поза `scope.write` картки, `verify` через це FAIL — додати його в scope або прийняти як відоме відхилення.
+2. apps/finance/src/platform/mock.ts:60 — `db.export()` у sql.js закриває й перевідкриває базу, тож `PRAGMA foreign_keys = ON` (рядок 52) скидається після першого збереження, і FK більше не діють. Відтворити: додати операцію, зачекати 150 мс, виконати `PRAGMA foreign_keys` — буде 0. Виправлення: після `export()` знову виконати PRAGMA.
+3. apps/finance/src/platform/mock.ts:54-62 — debounce 150 мс без скидання на `pagehide`/`visibilitychange`. Запис і reload швидше ніж за 150 мс губить операцію. Відтворити: зберегти операцію й одразу F5.
+4. apps/finance/src/platform/mock.ts:44-50,106 — `fresh: !saved`. Якщо читання з IndexedDB впало (catch), база вважається новою: сіється демо і перезаписує збережену базу. Дві вкладки теж перезаписують базу одна одної за принципом last-writer-wins, без блокування й порівняння. Відтворити: відкрити dev у двох вкладках, додати операцію в кожній.
+5. apps/finance/src/shared/data.tsx:62-80 — `seedDemo` неатомарний: поки сіються дані, спрацьовує persist, а reload посеред сіду дає частково заповнену базу з `fresh=false`, яку вже не засіяти. Загорнути в одну транзакцію або ставити маркер завершення сіду.
+6. apps/finance/src/features/overview/OverviewScreen.tsx:35 (`minmax(300px,1fr)`) і :124 (`h-[120px]`) — сирі px у компонентах, що порушує правило UI 1. Замінити на токени або rem-утиліти.
+7. artifacts/finance/*.png — скріншоти застарілі відносно правки narrowSymbol: усюди «3 176 грн», а тести й `money()` тепер очікують «₴». Перезняти. Також `format.ts` (jsdoc) обіцяє `₴ 3 640`, а `Intl` uk-UA дає суфікс «3 640 ₴», тобто макет не збігається — вирішити, чи це прийнятно.
+
+Перевірено й ОК: без @tauri-apps, без сирих hex/box-shadow, суми проходять через `parseAmount`/`formatMoney` у minor units (BigInt у модулі), записи йдуть лише через `Registry.invoke` у `finance.*`, uk+en словники, стани loading/empty/error, Sheet (vaul з title/description/closeLabel, `label htmlFor`, `aria-invalid`, `role=alert`), ScreenShell без дублювання мобільних копій, 44px через `touch:h-11`. Візуально значущих дефектів у скріншотах немає: графік Операцій стискається піком 1-го дня (оренда), а «Збережено» накладається на відкриту шторку — дрібниці.

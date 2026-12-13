@@ -1,6 +1,8 @@
 // Скріншоти екранів у трьох layout-класах + збір помилок консолі.
 // Використання: запустіть `pnpm --filter @study/app preview` (або dev), потім
 //   BASE_URL=http://localhost:4173 OUT=artifacts/screens pnpm screenshots [/route ...]
+// Інший додаток — свій BASE_URL і маршрути, напр. Finance (`pnpm --filter @study/finance preview`):
+//   BASE_URL=http://localhost:4440 OUT=artifacts/finance pnpm screenshots / "/#/operations" "/#/operations/income"
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 

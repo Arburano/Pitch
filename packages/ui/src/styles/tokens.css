@@ -76,6 +76,20 @@
 
   --c-accent: var(--c-accent-purple);
   --c-accent-container: color-mix(in srgb, var(--c-accent) 18%, transparent);
+
+  /*
+   * Категорійна палітра (виняток правила 2, DESIGN_SYSTEM.md): лише серії графіків і мітки
+   * категорій (Finance). Без червоного (витрати/помилки) і без cyan (акцент Finance); на чорному
+   * й #141414 контраст ≥ 5.7:1, у світлій темі — темніші відтінки нижче (≥ 3.5:1 на фоні).
+   */
+  --c-cat-1: #5b8def; /* синій */
+  --c-cat-2: #f2b441; /* бурштин */
+  --c-cat-3: #b48ad9; /* бузковий */
+  --c-cat-4: #6cc28a; /* зелений (був блакитний #55c7d9 — зливався з cyan) */
+  --c-cat-5: #e8789f; /* рожевий */
+  --c-cat-6: #c8d06c; /* оливковий */
+  --c-cat-7: #d98a5c; /* теракота */
+  --c-cat-8: #9aa3b2; /* сланець */
 }
 [data-app="archive"] {
   --c-accent: var(--c-accent-blue);
@@ -145,6 +159,14 @@
   --c-fresh-2: #b57a00;
   --c-fresh-3: #1f6fb8;
   --c-node-locked: rgba(28, 27, 27, 0.28);
+  --c-cat-1: #2f63c4;
+  --c-cat-2: #a86e00;
+  --c-cat-3: #8152b0;
+  --c-cat-4: #2f8a52;
+  --c-cat-5: #c2416f;
+  --c-cat-6: #7a8200;
+  --c-cat-7: #b0592a;
+  --c-cat-8: #5f6878;
 }
 
 :root {
@@ -258,4 +280,33 @@
   --thumb: 64px;
   --fab: 56px;
   --content-w: 720px;
+}
+
+/*
+ * ── Finance: родина Archive (design/finance/finance.css) ──
+ * Чорне OLED-полотно, сходи сірого, Onest. Світла тема лишає свої поверхні з [data-theme="light"].
+ */
+[data-app="finance"] {
+  --ff-ui: "Onest", system-ui, sans-serif;
+  --ff-display: "Onest", system-ui, sans-serif;
+  --t-amount: 600 36px / 42px var(--ff-ui); /* сума вкладки, деталі операції */
+  --t-amount-hero: 600 44px / 50px var(--ff-ui); /* баланс у hero Огляду */
+  --tracking-amount: -1.2px;
+}
+[data-app="finance"]:not([data-theme="light"]) {
+  --c-bg: #000000;
+  --c-surface-lowest: #000000;
+  --c-surface-low: #0a0a0a;
+  --c-surface: #141414;
+  --c-surface-high: #1f1f1f;
+  --c-surface-highest: #2b2b2b;
+  --c-surface-bright: #3a3a3a;
+  --c-on-surface: #ededed;
+  --c-on-surface-variant: #a6a6a6;
+  --c-on-surface-muted: #6f6f6f;
+  --c-outline: #6f6f6f;
+  --c-outline-variant: #2b2b2b;
+  --c-primary: #ffffff;
+  --c-on-primary: #000000;
+  --c-primary-container: #1f1f1f;
 }

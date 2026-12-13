@@ -1,0 +1,53 @@
+@import "tailwindcss";
+@import "@study/ui/styles.css";
+/* Tailwind має бачити класи з пакета ui */
+@source "../../../packages/ui/src";
+
+/* Onest (OFL, public/fonts/OFL.txt) — шрифт родини Archive, у якій намальовано Finance. */
+@font-face {
+  font-family: "Onest";
+  src: url("/fonts/Onest-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+body {
+  background: var(--c-bg);
+  color: var(--c-on-surface);
+  font-family: var(--ff-ui);
+}
+
+/* Типографіка сум (токени — tokens.css, [data-app="finance"]). */
+@utility t-amount {
+  font: var(--t-amount);
+  letter-spacing: var(--tracking-amount);
+  font-variant-numeric: tabular-nums;
+}
+@utility t-amount-hero {
+  font: var(--t-amount-hero);
+  letter-spacing: var(--tracking-amount);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hero Огляду: градієнт акценту згори, білий текст (у світлій темі — темний). */
+@utility bg-hero {
+  background: var(--g-hero);
+  color: var(--c-on-hero);
+}
+@utility text-on-hero {
+  color: var(--c-on-hero);
+}
+
+/* Головна дія без дизерингу (власник відхилив): плавний градієнт білий → акцент, темний текст. */
+@utility bg-action {
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--c-on-surface) 55%, var(--c-accent)) 0%,
+    var(--c-accent) 45%,
+    var(--c-accent) 100%
+  );
+  color: var(--c-on-accent);
+}
+@utility bg-hero-skeleton {
+  background-color: color-mix(in srgb, var(--c-on-hero) 20%, transparent);
+}

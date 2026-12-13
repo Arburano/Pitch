@@ -1,0 +1,210 @@
+import { CommandError, Registry } from "@study/commands";
+import { getMeta, openStore, setMeta } from "@study/db";
+import {
+  type AccountWithBalance,
+  type Category,
+  type FinanceCtx,
+  FinanceError,
+  financeCommands,
+  type TxListResult,
+} from "@study/finance-module";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { getPlatform } from "../platform";
+import { demoPlan } from "./demo";
+import { todayLocal } from "./format";
+
+export interface Finance {
+  /** Виклик команди `finance.*` як користувач (без пропозицій). */
+  invoke<T>(id: string, input?: unknown): Promise<T>;
+  /** Зростає після кожної зміни — запити перечитуються. */
+  version: number;
+  /** Виконати мутацію й перечитати екрани. */
+  mutate<T>(id: string, input?: unknown): Promise<T>;
+  mock: boolean;
+  /** Відкрито в іншій вкладці — лише перегляд. */
+  readOnly: boolean;
+}
+
+/** Зміна в режимі «лише читання» (база відкрита в іншій вкладці). */
+export class ReadOnlyError extends Error {
+  constructor() {
+    super("The database is open in another tab: read-only here");
+    this.name = "ReadOnlyError";
+  }
+}
+
+/** Маркер у `local_meta`: демо-дані вже засіяні (пишеться в тій самій транзакції). */
+export const DEMO_SEEDED = "finance_demo_seeded";
+
+type Boot =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; finance: Omit<Finance, "version" | "mutate"> };
+
+const FinanceContext = createContext<Finance | null>(null);
+
+/** Текст помилки для людини: повідомлення команди без стеку. */
+export function errorMessage(e: unknown): string {
+  if (e instanceof FinanceError || e instanceof CommandError) return e.message;
+  if (e instanceof Error) return e.message;
+  return String(e);
+}
+
+async function seedDemo(invoke: <T>(id: string, input?: unknown) => Promise<T>) {
+  const cats = await invoke<Category[]>("finance.category.list", {});
+  const accounts = await invoke<AccountWithBalance[]>("finance.account.list", {});
+  const card = accounts[0]?.id;
+  const cash = (
+    await invoke<{ id: string }>("finance.account.add", {
+      name: "Готівка",
+      kind: "cash",
+      icon: "payments",
+      openingBalanceMinor: 1_500_000,
+    })
+  ).id;
+  if (card) {
+    await invoke("finance.account.update", { id: card, openingBalanceMinor: 2_400_000 });
+  }
+  for (const tx of demoPlan(todayLocal())) {
+    const category = cats.find((c) => c.kind === tx.kind && c.name === tx.category);
+    await invoke("finance.tx.add", {
+      kind: tx.kind,
+      amountMinor: tx.amountMinor,
+      occurredAt: tx.date,
+      ...(category ? { categoryId: category.id } : {}),
+      ...(tx.title ? { title: tx.title } : {}),
+      ...(tx.account === "cash" ? { accountId: cash } : card ? { accountId: card } : {}),
+    });
+  }
+}
+
+async function boot(): Promise<Omit<Finance, "version" | "mutate">> {
+  const platform = await getPlatform();
+  const sql = await platform.openSql();
+  const store = await openStore(sql.executor, { deviceKind: platform.deviceKind });
+  const ctx: FinanceCtx = { store, now: () => new Date() };
+  const registry = new Registry(financeCommands);
+  const invoke = async <T,>(id: string, input: unknown = {}): Promise<T> => {
+    const r = await registry.invoke(id, input, ctx, { caller: "user" });
+    if (r.status !== "done") throw new Error(`${id} was not applied`);
+    return r.output as T;
+  };
+  if (!sql.readOnly) {
+    // Setup і демо — одна транзакція з маркером: reload посеред сіду не лишає півбази.
+    await sql.transaction(async () => {
+      await invoke("finance.setup", {});
+      if (!platform.mock || (await getMeta(store.db, DEMO_SEEDED))) return;
+      // Старі бази без маркера, де вже є операції, не засіваємо вдруге.
+      const existing = await invoke<TxListResult>("finance.tx.list", { limit: 1 });
+      if (existing.count === 0) await seedDemo(invoke);
+      await setMeta(store.db, DEMO_SEEDED, new Date().toISOString());
+    });
+  }
+  return { invoke, mock: platform.mock, readOnly: sql.readOnly };
+}
+
+let booting: Promise<Omit<Finance, "version" | "mutate">> | null = null;
+
+export function FinanceProvider({
+  children,
+  fallback,
+}: {
+  children: ReactNode;
+  fallback: (state: { status: "loading" } | { status: "error"; message: string }) => ReactNode;
+}) {
+  const [state, setState] = useState<Boot>({ status: "loading" });
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    booting ??= boot();
+    booting.then(
+      (finance) => alive && setState({ status: "ready", finance }),
+      (e: unknown) => {
+        console.error("finance: could not open the database", e);
+        booting = null;
+        if (alive) setState({ status: "error", message: errorMessage(e) });
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const ready = state.status === "ready" ? state.finance : null;
+  const mutate = useCallback(
+    async <T,>(id: string, input?: unknown) => {
+      if (!ready) throw new Error("Database is not open yet");
+      if (ready.readOnly) throw new ReadOnlyError();
+      const out = await ready.invoke<T>(id, input);
+      setVersion((v) => v + 1);
+      return out;
+    },
+    [ready],
+  );
+  const value = useMemo(
+    () => (ready ? { ...ready, version, mutate } : null),
+    [ready, version, mutate],
+  );
+  if (state.status !== "ready" || !value) return <>{fallback(state as never)}</>;
+  return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;
+}
+
+export function useFinance(): Finance {
+  const v = useContext(FinanceContext);
+  if (!v) throw new Error("useFinance must be used inside <FinanceProvider>");
+  return v;
+}
+
+export type Query<T> =
+  | { status: "loading"; data?: undefined; retry(): void }
+  | { status: "error"; message: string; data?: undefined; retry(): void }
+  | { status: "ready"; data: T; retry(): void };
+
+/**
+ * Читання через команду; перечитується, коли змінились `input` або відбулася мутація.
+ * `once` — прочитати один раз (форма: після видалення запис уже не існує).
+ */
+export function useCommand<T>(id: string, input: unknown, opts?: { once?: boolean }): Query<T> {
+  const finance = useFinance();
+  const { invoke } = finance;
+  const version = opts?.once ? 0 : finance.version;
+  const key = JSON.stringify(input ?? {});
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<
+    { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: T }
+  >({ status: "loading" });
+  const [keep, setKeep] = useState<{ key: string; data: T } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` — серіалізований input; version і attempt — тригери перечитування
+  useEffect(() => {
+    let alive = true;
+    setState((s) => (s.status === "error" ? { status: "loading" } : s));
+    invoke<T>(id, JSON.parse(key)).then(
+      (data) => {
+        if (!alive) return;
+        setState({ status: "ready", data });
+        setKeep({ key, data });
+      },
+      (e: unknown) => {
+        console.error(`finance: ${id} failed`, e);
+        if (alive) setState({ status: "error", message: errorMessage(e) });
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id, key, version, attempt, invoke]);
+  const retry = useCallback(() => setAttempt((a) => a + 1), []);
+  if (state.status === "error") return { ...state, retry };
+  // Поки читаємо новий input — показуємо скелетон, а не дані попереднього місяця.
+  if (state.status === "ready" && keep?.key === key)
+    return { status: "ready", data: keep.data, retry };
+  return { status: "loading", retry };
+}

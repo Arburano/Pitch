@@ -12,7 +12,8 @@
       "docs/finance/SCREENS.md",
       "pnpm-lock.yaml",
       "package.json",
-      "scripts/screenshots.mjs"
+      "scripts/screenshots.mjs",
+      "modules/finance/src/money.ts"
     ],
     "read": [
       "docs/finance/PLAN.md, docs/finance/SCREENS.md",
@@ -32,5 +33,5 @@
     "Add the app to the root dev scripts/README commands section only if cheap; add its routes to scripts/screenshots.mjs if that script supports per-app base URLs, otherwise take Playwright screenshots in 390x844, 844x390, 1440x900 into artifacts/finance/ and list them in the report.",
     "Finish with node scripts/task.mjs verify finance-app-slice and tasks/finance-app-slice/report.md (include screenshot paths and console errors, if any)."
   ],
-  "status": "open"
+  "status": "done"
 }
