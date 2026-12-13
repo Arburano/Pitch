@@ -1,0 +1,31 @@
+{
+  "id": "workspace-design-v2",
+  "title": "Workspace design v2: Notes tab (Obsidian-like folders, search, editor), richer project tasks, Огляд folded into Сьогодні",
+  "agent": "worker",
+  "goal": "Update the Workspace mockups (design/workspace/**) and docs to the owner's new direction: one app = Проєкти (task lists per project) + Нотатки (Obsidian-like vault: folders, search, markdown editor) + Агент + Сьогодні. Bottom nav becomes Сьогодні · Проєкти · Нотатки · Агент (Огляд tab removed: the day/week summary becomes a card on Сьогодні and the agent saves weekly reviews as notes in the folder «Огляди»). Projects gain proper task fields (priority, date+time, reminders, repeat) so a project like «Minecraft Rust» is the one place for all its to-dos instead of scattered files.",
+  "scope": {
+    "write": [
+      "design/workspace/**",
+      "docs/workspace/SCREENS.md",
+      "docs/ECOSYSTEM.md"
+    ],
+    "read": [
+      "design/workspace/** and docs/workspace/SCREENS.md (current v1 — keep its look, frames, gallery format, green accent, workspace.css)",
+      "docs/ECOSYSTEM.md (Workspace row, storage table: notes are .md with YAML front matter + SQLite index, synced via Syncthing)",
+      "docs/DESIGN_SYSTEM.md, packages/ui/src/styles/tokens.css"
+    ]
+  },
+  "check": "node -e \"const fs=require('fs');const h=fs.readFileSync('design/workspace/index.html','utf8');if(!/data-app=\\\"workspace\\\"/.test(h))throw 'no data-app';const n=(h.match(/class=\\\"[^\\\"]*phone/g)||[]).length;if(n<14)throw 'phones '+n;if(!/Нотатки/.test(h))throw 'no notes';console.log('ok',n)\" && test -s docs/workspace/SCREENS.md && pnpm exec biome format docs/ECOSYSTEM.md docs/workspace >/dev/null",
+  "notes": [
+    "Example data: use the owner's example project «Minecraft Rust» (a Minecraft-like game/server in Rust) as the main project: tasks like 'Генерація чанків шумом Перліна' (P1, сьогодні 20:00, нагадування за 30 хв), 'Серіалізація світу в region-файли', 'Протокол клієнт–сервер: handshake', 'Освітлення блоків', 'Бенчмарк рендеру чанків' etc.; other projects: Ремонт кімнати, Англійська B2, Особистий сайт. Notes folders: Minecraft Rust/ (Архітектура.md, Формат чанків.md, Ідеї.md), Ремонт/, Навчання/, Огляди/ (Тиждень 7–13 грудня.md), Щоденник/, Вхідні/.",
+    "Bottom nav (phone): Сьогодні · Проєкти · Нотатки · Агент. Desktop: left rail with the same 4 + under it the notes folder tree when Нотатки is active / active projects when Проєкти is active; Agent docked right (collapsible).",
+    "Change/redo phone screens: Сьогодні (keep; add a compact 'Тиждень' summary card — 21/27 виконано, link 'Огляд тижня' opening the review note; remove nothing else) · Проєкти list (keep, with task counts and 'найближче' line) · Проєкт «Minecraft Rust» (tasks list with filter chips Усі / Сьогодні / Тиждень / Без дати / Готово and sort; each row: checkbox, title, priority mark P1–P4 monochrome, due date+time, bell icon if reminder, repeat icon; tabs Задачі / Нотатки (the project's folder in the vault) / Журнал) · Задача (sheet): title, project, priority segmented P1 P2 P3 P4, date + time pickers, Нагадування (multi: у час події, за 10 хв, за 30 хв, за 1 год, за 1 день, своє), Повтор (ні / щодня / щотижня / щомісяця / своє), checklist, note (markdown), links to notes ([[Формат чанків]]), delete · Швидке додавання (keep; example 'завтра о 20 чанки перліном #minecraft-rust !1 нагадай за 30 хв').",
+    "New Notes screens (phone): (a) Нотатки — vault home: search field on top, Закріплені, Нещодавні, then folder tree (expand/collapse, counts), FAB new note; (b) Папка — breadcrumbs, subfolders, notes list with first line preview and date, sort; (c) Пошук — full-text results grouped by folder with highlighted matches, filter chips (папка, тег, змінено), recent searches; (d) Нотатка — reading view of «Формат чанків.md»: title, path breadcrumb, tags, markdown (headings, list, code block in Rust, table, [[wiki links]] styled as links), Зворотні посилання section at the bottom; (e) Редактор — same note in edit mode: markdown source with a toolbar above the keyboard (H, B, I, list, checkbox, [[ ]], code, link), Перегляд/Редагувати toggle; (f) Перемістити — sheet with the folder tree to move a note. Agent screen: add actions on agent replies 'Зберегти як нотатку' and an example where the agent answers using notes (tool row 'Знайшов 3 нотатки в «Minecraft Rust»' with chips to open them).",
+    "Remove the Огляд phone screens (09, 09b) as tab screens; instead show «Огляди/Тиждень 7–13 грудня.md» as a note (reading view with the bar chart embedded as a picture-like block is fine). Keep Пропозиції, План тижня, Налаштування (add a 'Нотатки' section: тека сховища, сумісність з Obsidian — звичайні .md файли, синхронізація через Syncthing).",
+    "Desktop frames: D1 Сьогодні (update nav), D2 Проєкт «Minecraft Rust» (task list grouped by priority or board — pick list with detail pane of the selected task), D3 Нотатки — three panes: folder tree | notes list | editor/preview of «Архітектура.md» with backlinks, agent panel collapsed to an icon strip.",
+    "Storage statement for ECOSYSTEM.md and SCREENS.md: notes are plain .md files with YAML front matter in a vault folder (Obsidian-compatible: folders = directories, [[wiki links]]), SQLite only as a search index; tasks/projects are SQLite synced rows; a project links to its notes folder. Update the ECOSYSTEM Workspace row (tasks + projects + notes + agent in one app) and the 'куди що класти' guidance.",
+    "Keep all styling rules from v1 (monochrome, green accent, red only for overdue, other apps' accent dots, no emoji, inline SVG, raw hex only in workspace.css). Re-take screenshots: replace design/workspace/shots/ with the new set (delete stale PNGs of removed screens), and look at every screenshot yourself; fix overlaps/clipping.",
+    "Finish with node scripts/task.mjs verify workspace-design-v2 and tasks/workspace-design-v2/report.md."
+  ],
+  "status": "open"
+}
