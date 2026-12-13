@@ -1,0 +1,23 @@
+{
+  "id": "map-calendar-moodboard",
+  "status": "PASS",
+  "base": "07a2e50435f7781afe99bf92c5e6af20b08530dc",
+  "changed": [
+    "docs/port/DECISIONS.md",
+    "docs/port/MAP.md",
+    "docs/port/fixtures/ui-calendar.json",
+    "docs/port/fixtures/ui-moodboard.json",
+    "docs/port/specs/ui-calendar.md",
+    "docs/port/specs/ui-moodboard.md"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "test -s docs/port/specs/ui-calendar.md && test -s docs/port/specs/ui-moodboard.md && node -e \"for (const f of ['docs/port/fixtures/ui-calendar.json','docs/port/fixtures/ui-moodboard.json']) JSON.parse(require('fs').readFileSync(f,'utf8'));console.log('ok')\"",
+    "exit": 0,
+    "seconds": 0,
+    "tail": [
+      "ok"
+    ]
+  },
+  "at": "2026-12-13T15:16:44.187Z"
+}

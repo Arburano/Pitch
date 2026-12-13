@@ -12,6 +12,7 @@
 | finance-dither | Finance: Operations page v2 — separate Expenses / Income, blue accent, Dither Kit look | done | worker | 2026-12-12 | [card](finance-dither/card.json) [receipt](finance-dither/receipt.json) |
 | finance-gradient | Finance: drop the dither look — smooth white→blue gradients on Operations v2 | done | worker | 2026-12-12 | [card](finance-gradient/card.json) [receipt](finance-gradient/receipt.json) |
 | fix-case-feed | Archive: rename shared/Feed.tsx so Windows resolves the right module | done | zcode-orchestrator | 2026-12-12 | [card](fix-case-feed/card.json) [report](fix-case-feed/report.md) [receipt](fix-case-feed/receipt.json) |
+| map-calendar-moodboard | Map Flutter calendar sheet, activity chart and topic moodboard into port specs + fixtures | done | port-mapper | 2026-12-13 | [card](map-calendar-moodboard/card.json) [receipt](map-calendar-moodboard/receipt.json) |
 | port-classify | Classify step: auto-sort items into topics | done | port-implementer | 2026-12-12 | [card](port-classify/card.json) [review](port-classify/review.md) [receipt](port-classify/receipt.json) |
 | port-digest | News digest over feed entries | done | port-implementer | 2026-12-12 | [card](port-digest/card.json) [review](port-digest/review.md) [receipt](port-digest/receipt.json) |
 | port-feeds | Feeds reader (RSS, Atom, YouTube, Telegram preview, Reddit, HN) | done | port-implementer | 2026-12-12 | [card](port-feeds/card.json) [review](port-feeds/review.md) [receipt](port-feeds/receipt.json) |

@@ -1,0 +1,426 @@
+{
+  "feature": "ui-moodboard",
+  "source": "features/topics/moodboard.dart (moodTiles, _Feed, BoardCanvas), vault/board.dart, vault/vault.dart (readBoard, writeBoard, resolveConflicts), schemas/board.schema.json; тести: test/round5_test.dart (moodboard group), test/moodboard_widget_test.dart",
+  "conventions": "imageFile/videoFile — імена файлів у теці запису (absolutePath відкинуто). Ключ тайла = '<itemId>/<file>'. Координати — канвасні одиниці. Усі дати — ISO UTC. Очікувані значення виведені з Dart-коду та тестів; де Dart і поточний TS розходяться, є поле 'parityNote'.",
+  "groups": {
+    "moodTiles": [
+      {
+        "name": "photo item becomes one photo tile",
+        "input": [
+          { "id": "p1", "kind": "image", "createdAt": "2026-12-10T10:00:00Z", "media": [{ "file": "a.jpg", "mime": "image/jpeg" }] }
+        ],
+        "expected": [
+          { "key": "p1/a.jpg", "itemId": "p1", "imageFile": "a.jpg", "videoFile": null, "mime": "image/jpeg", "isVideo": false }
+        ],
+        "origin": "moodboard.dart moodTiles(): цикл по item.media, !isImage → skip; round5_test 'tiles are photos and videos' (фото)"
+      },
+      {
+        "name": "video with downloaded file: thumbnail is its preview, thumbnail itself is not a tile",
+        "input": [
+          {
+            "id": "v1",
+            "kind": "video",
+            "createdAt": "2026-12-11T10:00:00Z",
+            "media": [
+              { "file": "thumb.jpg", "mime": "image/jpeg", "role": "thumbnail" },
+              { "file": "video.mp4", "mime": "video/mp4", "role": "video" }
+            ]
+          }
+        ],
+        "expected": [
+          { "key": "v1/video.mp4", "itemId": "v1", "imageFile": "thumb.jpg", "videoFile": "video.mp4", "mime": "video/mp4", "isVideo": true }
+        ],
+        "origin": "round5_test 'tiles are photos and videos' (відео з thumbnail і video.mp4)"
+      },
+      {
+        "name": "video link not downloaded, thumbnail only",
+        "input": [
+          {
+            "id": "v2",
+            "kind": "video",
+            "createdAt": "2026-12-09T10:00:00Z",
+            "url": "https://youtu.be/x",
+            "media": [{ "file": "thumb.jpg", "mime": "image/jpeg", "role": "thumbnail" }]
+          }
+        ],
+        "expected": [
+          { "key": "v2/thumb.jpg", "itemId": "v2", "imageFile": "thumb.jpg", "videoFile": null, "mime": null, "isVideo": false }
+        ],
+        "origin": "moodboard.dart: 'if (videos.isEmpty && thumb != null && item.kind == video)', коментар 'Not downloaded: tapping opens the item'",
+        "parityNote": "Dart: isVideo = videoPath != null || imagePath == null → false (картинка є). Тому тайл без значка play і тап відкриває перегляд фото, а не запис, хоча коментар каже інакше. Рішення в DECISIONS.md (proposed: isVideo = true)."
+      },
+      {
+        "name": "article with a preview only: no tile",
+        "input": [
+          { "id": "a1", "kind": "article", "createdAt": "2026-12-08T10:00:00Z", "media": [{ "file": "thumb.jpg", "mime": "image/jpeg", "role": "thumbnail" }] }
+        ],
+        "expected": [],
+        "origin": "round5_test: пост-прев'ю сторінки не є тайлом ('tiles are photos and videos', page)"
+      },
+      {
+        "name": "video kind without video file and without thumbnail: no tile",
+        "input": [
+          { "id": "v3", "kind": "video", "createdAt": "2026-12-08T11:00:00Z", "media": [] }
+        ],
+        "expected": [],
+        "origin": "moodboard.dart: умова 'thumb != null' у гілці video-link"
+      },
+      {
+        "name": "pdf and picture: only the picture",
+        "input": [
+          {
+            "id": "f1",
+            "kind": "file",
+            "createdAt": "2026-12-07T10:00:00Z",
+            "media": [
+              { "file": "doc.pdf", "mime": "application/pdf" },
+              { "file": "b.png", "mime": "image/png" }
+            ]
+          }
+        ],
+        "expected": [
+          { "key": "f1/b.png", "itemId": "f1", "imageFile": "b.png", "videoFile": null, "mime": "image/png", "isVideo": false }
+        ],
+        "origin": "moodboard.dart: isImage / isVideo фільтр; pdf не є ні тим, ні іншим"
+      },
+      {
+        "name": "two videos in one item: two tiles, same preview",
+        "input": [
+          {
+            "id": "v4",
+            "kind": "video",
+            "createdAt": "2026-12-06T10:00:00Z",
+            "media": [
+              { "file": "thumb.jpg", "mime": "image/jpeg", "role": "thumbnail" },
+              { "file": "a.mp4", "mime": "video/mp4", "role": "video" },
+              { "file": "b.mp4", "mime": "video/mp4", "role": "video" }
+            ]
+          }
+        ],
+        "expected": [
+          { "key": "v4/a.mp4", "itemId": "v4", "imageFile": "thumb.jpg", "videoFile": "a.mp4", "mime": "video/mp4", "isVideo": true },
+          { "key": "v4/b.mp4", "itemId": "v4", "imageFile": "thumb.jpg", "videoFile": "b.mp4", "mime": "video/mp4", "isVideo": true }
+        ],
+        "origin": "moodboard.dart: для кожного video — свій тайл з тим самим thumbnail"
+      },
+      {
+        "name": "sort newest first across items",
+        "input": [
+          { "id": "p1", "kind": "image", "createdAt": "2026-12-10T10:00:00Z", "media": [{ "file": "a.jpg", "mime": "image/jpeg" }] },
+          {
+            "id": "v1",
+            "kind": "video",
+            "createdAt": "2026-12-11T10:00:00Z",
+            "media": [
+              { "file": "thumb.jpg", "mime": "image/jpeg", "role": "thumbnail" },
+              { "file": "video.mp4", "mime": "video/mp4", "role": "video" }
+            ]
+          },
+          { "id": "v2", "kind": "video", "createdAt": "2026-12-09T10:00:00Z", "media": [{ "file": "thumb.jpg", "mime": "image/jpeg", "role": "thumbnail" }] }
+        ],
+        "expected": ["v1/video.mp4", "p1/a.jpg", "v2/thumb.jpg"],
+        "origin": "moodboard.dart: out.sort((a, b) => b.createdAt.compareTo(a.createdAt))",
+        "parityNote": "Dart List.sort не стабільний; у фікстурах немає однакових createdAt між різними записами. TS — стабільний сорт."
+      },
+      {
+        "name": "filter photos hides videos (isVideo = false)",
+        "inputTiles": ["v1/video.mp4", "p1/a.jpg", "v2/thumb.jpg"],
+        "filter": "photos",
+        "expected": ["p1/a.jpg", "v2/thumb.jpg"],
+        "origin": "moodboard.dart build(): MoodFilter.photos → (_filter == videos) == t.isVideo відповідає !isVideo"
+      },
+      {
+        "name": "filter videos",
+        "inputTiles": ["v1/video.mp4", "p1/a.jpg", "v2/thumb.jpg"],
+        "filter": "videos",
+        "expected": ["v1/video.mp4"],
+        "origin": "moodboard.dart build()"
+      }
+    ],
+    "boardFromJson": [
+      {
+        "name": "groups without id are dropped, defaults applied, missing name is empty",
+        "input": {
+          "topicId": "t",
+          "json": {
+            "schemaVersion": 1,
+            "topicId": "t",
+            "groups": [
+              { "id": "g1", "name": "Stage", "x": 0, "y": 0 },
+              { "name": "no id", "x": 1, "y": 1 },
+              { "id": "g3", "x": 10, "y": 20, "w": 300, "h": 200 }
+            ],
+            "tiles": { "i/v.mp4": { "x": 0, "y": 600 }, "i/bad": 5, "i/w": { "x": 1, "y": 2, "w": 50 } }
+          }
+        },
+        "expected": {
+          "groups": [
+            { "id": "g1", "name": "Stage", "x": 0, "y": 0, "w": 640, "h": 440 },
+            { "id": "g3", "name": "", "x": 10, "y": 20, "w": 300, "h": 200 }
+          ],
+          "tiles": {
+            "i/v.mp4": { "x": 0, "y": 600, "w": 180 },
+            "i/w": { "x": 1, "y": 2, "w": 50 }
+          }
+        },
+        "origin": "vault/board.dart Board.fromJson: g['id'] is String; _d(v, 640/440/180)"
+      },
+      {
+        "name": "unknown schemaVersion is read anyway",
+        "input": { "topicId": "t", "json": { "schemaVersion": 2, "topicId": "t", "groups": [], "tiles": {} } },
+        "expected": { "groups": [], "tiles": {} },
+        "origin": "board.dart: версія не перевіряється при читанні (поки немає міграції)"
+      },
+      {
+        "name": "missing groups and tiles keys",
+        "input": { "topicId": "t", "json": { "schemaVersion": 1, "topicId": "t" } },
+        "expected": { "groups": [], "tiles": {} },
+        "origin": "board.dart: (j['groups'] as List?) ?? const []"
+      }
+    ],
+    "boardToJsonRounding": [
+      {
+        "name": "positive halves round up, negative halves round away from zero (Dart)",
+        "input": {
+          "groups": [{ "id": "g", "name": "n", "x": 10.4, "y": -2.5, "w": 639.5, "h": 440 }],
+          "tiles": { "k": { "x": 2.5, "y": -0.5, "w": 180 } }
+        },
+        "expected": {
+          "groups": [{ "id": "g", "name": "n", "x": 10, "y": -3, "w": 640, "h": 440 }],
+          "tiles": { "k": { "x": 3, "y": -1, "w": 180 } }
+        },
+        "origin": "board.dart toJson(): roundToDouble (від нуля)",
+        "parityNote": "packages/vault/src/board.ts використовує Math.round (до +∞): дає y = -2 і y = 0 для тих самих входів. Є розходження для від'ємних .5, див. DECISIONS.md."
+      }
+    ],
+    "groupAt": [
+      {
+        "name": "topmost (last in list) group wins",
+        "input": {
+          "groups": [
+            { "id": "A", "name": "", "x": 0, "y": 0, "w": 640, "h": 440 },
+            { "id": "B", "name": "", "x": 0, "y": 0, "w": 300, "h": 300 }
+          ],
+          "tile": { "x": 0, "y": 0, "w": 180 }
+        },
+        "expected": "B",
+        "origin": "board.dart groupAt(): groups.reversed; anchor (x + w/2, y + 24) = (90, 24)"
+      },
+      {
+        "name": "anchor exactly on the edge is inside",
+        "input": {
+          "groups": [{ "id": "A", "name": "", "x": 100, "y": 100, "w": 640, "h": 440 }],
+          "tile": { "x": 10, "y": 76, "w": 180 }
+        },
+        "expected": "A",
+        "origin": "board.dart BoardGroup.contains: px >= x && px <= x + w (включно)"
+      },
+      {
+        "name": "anchor outside every group",
+        "input": {
+          "groups": [{ "id": "A", "name": "", "x": 0, "y": 0, "w": 640, "h": 440 }],
+          "tile": { "x": 700, "y": 0, "w": 180 }
+        },
+        "expected": null,
+        "origin": "board.dart groupAt(): повертає null"
+      }
+    ],
+    "boardBottom": [
+      {
+        "name": "tile bottom uses width (tiles are square)",
+        "input": {
+          "groups": [{ "id": "A", "name": "", "x": 0, "y": 0, "w": 640, "h": 440 }],
+          "tiles": { "a": { "x": 0, "y": 600, "w": 180 } }
+        },
+        "expected": 780,
+        "origin": "board.dart bottom: max(0, g.y + g.h, t.y + t.w)"
+      },
+      {
+        "name": "empty board",
+        "input": { "groups": [], "tiles": {} },
+        "expected": 0,
+        "origin": "board.dart bottom: 0.0 у списку"
+      }
+    ],
+    "withPlaced": [
+      {
+        "name": "six tiles on an empty board: rows of five, step 204 px, row 244 px",
+        "input": { "groups": [], "tiles": {}, "keys": ["a", "b", "c", "d", "e", "f"] },
+        "expected": {
+          "a": { "x": 0, "y": 0, "w": 180 },
+          "b": { "x": 204, "y": 0, "w": 180 },
+          "c": { "x": 408, "y": 0, "w": 180 },
+          "d": { "x": 612, "y": 0, "w": 180 },
+          "e": { "x": 816, "y": 0, "w": 180 },
+          "f": { "x": 0, "y": 244, "w": 180 }
+        },
+        "origin": "board.dart withPlaced(): perRow 5, step = tileWidth + 24, row step + 40"
+      },
+      {
+        "name": "new tiles go below a group",
+        "input": { "groups": [{ "id": "g", "name": "Stage", "x": 0, "y": 0, "w": 640, "h": 440 }], "tiles": {}, "keys": ["a", "b"] },
+        "expected": {
+          "a": { "x": 0, "y": 520, "w": 180 },
+          "b": { "x": 204, "y": 520, "w": 180 }
+        },
+        "origin": "round5_test 'places new tiles below groups' (a.y > g.y + g.h; bottom 440 + 80)"
+      },
+      {
+        "name": "existing positions kept, new tile goes below the lowest placed tile",
+        "input": { "groups": [], "tiles": { "a": { "x": 100, "y": 100, "w": 180 } }, "keys": ["a", "b"] },
+        "expected": {
+          "a": { "x": 100, "y": 100, "w": 180 },
+          "b": { "x": 0, "y": 360, "w": 180 }
+        },
+        "origin": "board.dart withPlaced: bottom = 100 + 180 = 280, top = 360; index считається серед відсутніх"
+      },
+      {
+        "name": "nothing missing: same board",
+        "input": { "groups": [], "tiles": { "a": { "x": 1, "y": 2, "w": 180 } }, "keys": ["a"] },
+        "expected": { "a": { "x": 1, "y": 2, "w": 180 } },
+        "origin": "board.dart withPlaced: missing.isEmpty → this"
+      },
+      {
+        "name": "orphan key (item gone) is kept",
+        "input": { "groups": [], "tiles": { "gone/x.jpg": { "x": 300, "y": 0, "w": 180 } }, "keys": ["a/b.jpg"] },
+        "expected": {
+          "gone/x.jpg": { "x": 300, "y": 0, "w": 180 },
+          "a/b.jpg": { "x": 0, "y": 260, "w": 180 }
+        },
+        "origin": "board.dart: withPlaced не чистить ключі, яких немає в keys; bottom = 0 + 180 = 180, top = 260",
+        "parityNote": "Орфан-ключі не видаляються ні в Dart, ні в TS; рішення про прибирання — відкрите питання."
+      }
+    ],
+    "feedSections": [
+      {
+        "name": "by group: groups sorted by y then x, group without name shows 'Група', ungrouped last",
+        "input": {
+          "groups": [
+            { "id": "g1", "name": "Stage", "x": 0, "y": 0, "w": 640, "h": 440 },
+            { "id": "g2", "name": "", "x": 0, "y": 500, "w": 640, "h": 440 }
+          ],
+          "tiles": { "t1": { "x": 10, "y": 10, "w": 180 }, "t2": { "x": 10, "y": 1000, "w": 180 }, "t3": { "x": 10, "y": 520, "w": 180 } },
+          "tilesOrder": ["t1", "t2", "t3"]
+        },
+        "expected": [
+          { "title": "Stage", "keys": ["t1"] },
+          { "title": "Група", "keys": ["t3"] },
+          { "title": "moodUngrouped", "keys": ["t2"] }
+        ],
+        "origin": "moodboard.dart _Feed (byGroup): sort by y, x; пуста секція пропускається; 'moodGroup' / 'moodUngrouped' — ключі ARB",
+        "note": "Заголовок секції в UI: '{title}  ·  {count}'"
+      },
+      {
+        "name": "by date: one untitled section",
+        "input": { "groups": [], "tiles": {}, "tilesOrder": ["t1", "t2"] },
+        "expected": [{ "title": null, "keys": ["t1", "t2"] }],
+        "origin": "moodboard.dart _Feed: !byGroup → sections.add((null, tiles))"
+      }
+    ],
+    "membersOf": [
+      {
+        "name": "tiles whose anchor is in the dragged group (moved together)",
+        "input": {
+          "groups": [{ "id": "g1", "name": "Stage", "x": 0, "y": 0, "w": 640, "h": 440 }],
+          "tiles": { "t1": { "x": 10, "y": 10, "w": 180 }, "t2": { "x": 10, "y": 1000, "w": 180 } },
+          "groupId": "g1"
+        },
+        "expected": ["t1"],
+        "origin": "moodboard.dart _inside(g): tiles with groupAt(pos)?.id == g.id на початку перетягування"
+      }
+    ],
+    "normalize": [
+      {
+        "name": "negative minimum shifts everything to zero",
+        "input": {
+          "groups": [{ "id": "g", "name": "", "x": -20, "y": 10, "w": 640, "h": 440 }],
+          "tiles": { "a": { "x": 5, "y": -30, "w": 180 } }
+        },
+        "expected": {
+          "groups": [{ "id": "g", "x": 0, "y": 40 }],
+          "tiles": { "a": { "x": 25, "y": 0, "w": 180 } },
+          "viewportTranslate": [-20, -30]
+        },
+        "origin": "moodboard.dart BoardCanvas._normalize: minX = min(0, g.x, t.x) = -20, minY = -30; dx = 20, dy = 30; translateByDouble(-dx, -dy)"
+      },
+      {
+        "name": "already non-negative: no change",
+        "input": { "groups": [{ "id": "g", "name": "", "x": 0, "y": 0, "w": 640, "h": 440 }], "tiles": { "a": { "x": 5, "y": 5, "w": 180 } } },
+        "expected": null,
+        "origin": "_normalize: if (minX >= 0 && minY >= 0) return"
+      }
+    ],
+    "resizeGroup": [
+      {
+        "name": "shrink below minimum clamps to 240 x 180",
+        "input": { "group": { "w": 640, "h": 440 }, "delta": [-500, -500] },
+        "expected": { "w": 240, "h": 180 },
+        "origin": "moodboard.dart _resizeGroup: math.max(240, w + dx), math.max(180, h + dy)"
+      },
+      {
+        "name": "grow by 100 horizontally",
+        "input": { "group": { "w": 640, "h": 440 }, "delta": [100, 0] },
+        "expected": { "w": 740, "h": 440 },
+        "origin": "_resizeGroup"
+      }
+    ],
+    "addGroupPosition": [
+      {
+        "name": "center near origin clamps to 0",
+        "input": { "viewportCenter": [100, 100] },
+        "expected": { "x": 0, "y": 0, "w": 640, "h": 440 },
+        "origin": "moodboard.dart _addGroup: max(0, center.dx - 320), max(0, center.dy - 220); BoardGroup defaults 640x440"
+      },
+      {
+        "name": "center in the middle of the canvas",
+        "input": { "viewportCenter": [1000, 500] },
+        "expected": { "x": 680, "y": 280, "w": 640, "h": 440 },
+        "origin": "_addGroup"
+      }
+    ],
+    "vaultBoardIO": [
+      {
+        "name": "no file: empty layout",
+        "input": { "topicId": "show", "file": null },
+        "expected": { "topicId": "show", "groups": [], "tiles": {} },
+        "origin": "vault.dart readBoard: !f.existsSync() → Board(topicId)"
+      },
+      {
+        "name": "broken JSON: empty layout",
+        "input": { "topicId": "show", "file": "{not json" },
+        "expected": { "topicId": "show", "groups": [], "tiles": {} },
+        "origin": "vault.dart readBoard: FormatException → Board(topicId)"
+      },
+      {
+        "name": "file name is safeName(topicId)",
+        "input": { "topicId": "show" },
+        "expected": { "path": "boards/show.json" },
+        "origin": "round5_test 'the vault stores the layout in boards/<topic>.json'"
+      },
+      {
+        "name": "sync conflict: newer updatedAt wins as a whole file",
+        "input": {
+          "main": { "updatedAt": "2026-12-10T10:00:00.000Z", "tiles": { "a/x.jpg": { "x": 1, "y": 1, "w": 180 } } },
+          "conflict": { "updatedAt": "2026-12-11T09:00:00.000Z", "tiles": { "b/y.jpg": { "x": 2, "y": 2, "w": 180 } } }
+        },
+        "expected": { "result": "conflict", "tilesKeys": ["b/y.jpg"] },
+        "origin": "vault.dart resolveConflicts: dir.startsWith(boards) → other.updatedAt > main.updatedAt ? other : main"
+      },
+      {
+        "name": "sync conflict: equal updatedAt keeps main",
+        "input": {
+          "main": { "updatedAt": "2026-12-10T10:00:00.000Z", "tiles": { "a/x.jpg": { "x": 1, "y": 1, "w": 180 } } },
+          "conflict": { "updatedAt": "2026-12-10T10:00:00.000Z", "tiles": { "b/y.jpg": { "x": 2, "y": 2, "w": 180 } } }
+        },
+        "expected": { "result": "main", "tilesKeys": ["a/x.jpg"] },
+        "origin": "resolveConflicts: строгий '>'"
+      },
+      {
+        "name": "sync conflict without main file: conflict copy becomes main",
+        "input": { "main": null, "conflict": { "updatedAt": "2026-12-11T09:00:00.000Z", "tiles": { "b/y.jpg": { "x": 2, "y": 2, "w": 180 } } } },
+        "expected": { "result": "conflict", "tilesKeys": ["b/y.jpg"] },
+        "origin": "resolveConflicts: if (!main) result = other"
+      }
+    ]
+  }
+}

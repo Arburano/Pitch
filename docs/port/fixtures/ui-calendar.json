@@ -1,0 +1,170 @@
+{
+  "feature": "ui-calendar",
+  "source": "features/inbox/calendar_sheet.dart, features/inbox/inbox_screen.dart (_pickDay), features/topics/activity_chart.dart; Dart-тестів для цих віджетів немає, значення виведені з коду вручну",
+  "conventions": "Дати — локальні календарні дні 'YYYY-MM-DD'. Інстанти — ISO UTC. tz за замовчуванням 'UTC'. now/today передаються явно (у Dart — DateTime.now()).",
+  "groups": {
+    "calendarGrid": [
+      {
+        "name": "dec 2026, sunday-first, items in dec and nov",
+        "input": { "year": 2026, "month": 12, "firstWeekday": 0, "countsByDay": { "2026-12-03": 2, "2026-12-10": 1, "2026-11-30": 4 } },
+        "expected": { "leading": 2, "daysInMonth": 31, "monthTotal": 3, "nonZeroDays": { "2026-12-03": 2, "2026-12-10": 1 } },
+        "origin": "calendar_sheet.dart build(): leading = (weekday % 7 - firstWeekday) % 7; 1 грудня 2026 — вівторок"
+      },
+      {
+        "name": "dec 2026, monday-first (uk)",
+        "input": { "year": 2026, "month": 12, "firstWeekday": 1, "countsByDay": { "2026-12-03": 2, "2026-12-10": 1, "2026-11-30": 4 } },
+        "expected": { "leading": 1, "daysInMonth": 31, "monthTotal": 3, "nonZeroDays": { "2026-12-03": 2, "2026-12-10": 1 } },
+        "origin": "calendar_sheet.dart; firstDayOfWeekIndex для uk = 1 (очікування, перевірити в локалі Flutter)"
+      },
+      {
+        "name": "feb 2026, sunday-first, no items",
+        "input": { "year": 2026, "month": 2, "firstWeekday": 0, "countsByDay": {} },
+        "expected": { "leading": 0, "daysInMonth": 28, "monthTotal": 0, "nonZeroDays": {} },
+        "origin": "calendar_sheet.dart; 1 лютого 2026 — неділя"
+      },
+      {
+        "name": "feb 2028 leap year, sunday-first",
+        "input": { "year": 2028, "month": 2, "firstWeekday": 0, "countsByDay": { "2028-02-29": 1 } },
+        "expected": { "leading": 2, "daysInMonth": 29, "monthTotal": 1, "nonZeroDays": { "2028-02-29": 1 } },
+        "origin": "calendar_sheet.dart; DateUtils.getDaysInMonth; 1 лютого 2028 — вівторок"
+      },
+      {
+        "name": "mar 2026, monday-first",
+        "input": { "year": 2026, "month": 3, "firstWeekday": 1, "countsByDay": {} },
+        "expected": { "leading": 6, "daysInMonth": 31, "monthTotal": 0, "nonZeroDays": {} },
+        "origin": "calendar_sheet.dart; 1 березня 2026 — неділя"
+      }
+    ],
+    "monthNavigation": [
+      {
+        "name": "no items: first and last are the current month",
+        "input": { "countsKeys": [], "today": "2026-12-13", "selected": null, "viewMonth": "2026-12" },
+        "expected": { "initialMonth": "2026-12", "canGoBack": false, "canGoForward": false },
+        "origin": "calendar_sheet.dart initState: _first = month(today) при порожніх ключах"
+      },
+      {
+        "name": "earliest item in october, view november",
+        "input": { "countsKeys": ["2026-10-05", "2026-12-03"], "today": "2026-12-13", "selected": null, "viewMonth": "2026-11" },
+        "expected": { "initialMonth": "2026-12", "canGoBack": true, "canGoForward": true },
+        "origin": "calendar_sheet.dart: _canGoBack = _month.isAfter(_first), _canGoForward = _month.isBefore(_last)"
+      },
+      {
+        "name": "earliest item in november, view november",
+        "input": { "countsKeys": ["2026-11-30"], "today": "2026-12-13", "selected": null, "viewMonth": "2026-11" },
+        "expected": { "initialMonth": "2026-12", "canGoBack": false, "canGoForward": true },
+        "origin": "calendar_sheet.dart"
+      },
+      {
+        "name": "items only in current month",
+        "input": { "countsKeys": ["2026-12-03"], "today": "2026-12-13", "selected": null, "viewMonth": "2026-12" },
+        "expected": { "initialMonth": "2026-12", "canGoBack": false, "canGoForward": false },
+        "origin": "calendar_sheet.dart"
+      },
+      {
+        "name": "selected day decides the opening month",
+        "input": { "countsKeys": ["2026-11-20"], "today": "2026-12-13", "selected": "2026-11-25", "viewMonth": "2026-11" },
+        "expected": { "initialMonth": "2026-11", "canGoBack": false, "canGoForward": true },
+        "origin": "calendar_sheet.dart initState: focus = selected ?? today"
+      }
+    ],
+    "activityBars": [
+      {
+        "name": "basic, UTC: today bucket, yesterday, month-ago, outside window",
+        "input": {
+          "today": "2026-12-13",
+          "tz": "UTC",
+          "days": 14,
+          "createdAt": [
+            "2026-12-13T08:00:00Z",
+            "2026-12-13T23:59:59Z",
+            "2026-12-12T00:00:00Z",
+            "2026-12-01T10:00:00Z",
+            "2026-11-30T23:00:00Z",
+            "2026-11-29T12:00:00Z"
+          ]
+        },
+        "expected": {
+          "counts": [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2],
+          "total": 5,
+          "maxY": 2,
+          "zeroBarHeight": 0.08,
+          "firstDate": "2026-11-30",
+          "lastDate": "2026-12-13",
+          "lastBarColor": "white",
+          "zeroBarColor": "graphite",
+          "nonZeroBarColor": "ash"
+        },
+        "origin": "activity_chart.dart build(): counts[days-1-diff]++ при 0 <= diff < days; 2026-11-29 має diff 14 і не рахується"
+      },
+      {
+        "name": "no items",
+        "input": { "today": "2026-12-13", "tz": "UTC", "days": 14, "createdAt": [] },
+        "expected": {
+          "counts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          "total": 0,
+          "maxY": 1,
+          "zeroBarHeight": 0.04,
+          "firstDate": "2026-11-30",
+          "lastDate": "2026-12-13",
+          "lastBarColor": "white",
+          "zeroBarColor": "graphite",
+          "nonZeroBarColor": "ash"
+        },
+        "origin": "activity_chart.dart: maxY = fold(1, max); zero bars = maxY * 0.04"
+      },
+      {
+        "name": "window edges: oldest day included, one day before excluded, future ignored",
+        "input": {
+          "today": "2026-12-13",
+          "tz": "UTC",
+          "days": 14,
+          "createdAt": ["2026-11-30T00:00:00Z", "2026-11-29T23:59:59Z", "2026-12-14T00:00:00Z"]
+        },
+        "expected": {
+          "counts": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          "total": 1,
+          "maxY": 1,
+          "zeroBarHeight": 0.04,
+          "firstDate": "2026-11-30",
+          "lastDate": "2026-12-13",
+          "lastBarColor": "white",
+          "zeroBarColor": "graphite",
+          "nonZeroBarColor": "ash"
+        },
+        "origin": "activity_chart.dart: diff >= 0 && diff < days"
+      },
+      {
+        "name": "local day in Kyiv: 23:30 UTC on 12 Dec is 13 Dec locally, lands on today",
+        "input": { "today": "2026-12-13", "tz": "Europe/Kyiv", "days": 14, "createdAt": ["2026-12-12T23:30:00Z"] },
+        "expected": {
+          "counts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+          "total": 1,
+          "maxY": 1,
+          "zeroBarHeight": 0.04,
+          "firstDate": "2026-11-30",
+          "lastDate": "2026-12-13",
+          "lastBarColor": "white",
+          "zeroBarColor": "graphite",
+          "nonZeroBarColor": "ash"
+        },
+        "origin": "dayOf(createdAt) у локальній зоні; Dart без DST-переходу дає той самий результат"
+      },
+      {
+        "name": "DST boundary: 28 Mar 22:00 Kyiv to today 29 Mar (23-hour day). Dart legacy bug",
+        "input": { "today": "2026-03-29", "tz": "Europe/Kyiv", "days": 14, "createdAt": ["2026-03-28T20:00:00Z"] },
+        "expected": {
+          "counts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+          "total": 1,
+          "maxY": 1,
+          "zeroBarHeight": 0.04,
+          "firstDate": "2026-03-16",
+          "lastDate": "2026-03-29",
+          "lastBarColor": "white",
+          "zeroBarColor": "graphite",
+          "nonZeroBarColor": "ash"
+        },
+        "origin": "Виведено з коду. Dart: today.difference(dayOf(createdAt)).inDays, між 28.03 00:00 і 29.03 00:00 — 23 год, inDays = 0, тобто Dart покладе запис у сьогоднішній стовпчик (counts[13] = 1). Очікуваний результат — календарна різниця 1 (counts[12]). Свідоме відхилення, див. DECISIONS.md"
+      }
+    ]
+  }
+}

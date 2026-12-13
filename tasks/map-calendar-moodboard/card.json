@@ -29,5 +29,5 @@
     "Update MAP.md rows ui-inbox / ui-topics notes to point to the new specs.",
     "Finish with: node scripts/task.mjs verify map-calendar-moodboard"
   ],
-  "status": "in_progress"
+  "status": "done"
 }
