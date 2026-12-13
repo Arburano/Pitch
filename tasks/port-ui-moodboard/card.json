@@ -29,5 +29,8 @@
     "Screenshots at 390x844, 844x390, 1440x900 into /tmp/claude-0/s/194254705858/scratchpad/moodboard/ (dev server: cd apps/archive && pnpm exec vite --port 4334).",
     "Finish with node scripts/task.mjs verify port-ui-moodboard and tasks/port-ui-moodboard/report.md from tasks/_templates/report.md."
   ],
-  "status": "ready"
+  "status": "in_progress",
+  "updated": "2026-12-13T15:22:57.988Z",
+  "executor": "port-implementer",
+  "claimedAt": "2026-12-13T15:22:57.988Z"
 }
