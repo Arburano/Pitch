@@ -2,7 +2,7 @@
   "id": "port-ui-capture",
   "title": "Archive: capture form for the FAB sheet and the Share sheet",
   "agent": "port-implementer",
-  "status": "in_progress",
+  "status": "done",
   "goal": "The Archive app has the ported capture form: one form used by the FAB sheet (empty, field focused) and by the Share sheet (prefilled from an Android share), with text, Paste, Attach files (hosts that can pick files only), a note, the \"Don't download video\" switch, topic chips and Save. It saves through Vault.createItem, then shows \"Saved\" / \"Already in the archive\" with a link to the record; the Share sheet calls share.finish() afterwards so the user returns to the app they shared from. The TS adapter talks to the share-target plugin (take / finish / event share-received) with a browser mock, and the pure form logic is tested against docs/port/fixtures/ui-capture.json.",
   "scope": {
     "write": [
@@ -47,7 +47,7 @@
     "Do NOT touch apps/archive/src/shared/data.tsx, route.ts, the Rust side, or anything under plugins/ or src-tauri/. Saving goes through state.vault.createItem + saved() exactly like the current CaptureSheet (same call the inbox.add command makes).",
     "Finish: copy tasks/_templates/report.md to tasks/port-ui-capture/report.md (Ukrainian, no TODO placeholders), write tasks/port-ui-capture/notes.md with «Рішення» and «Перевірити власнику», then `node scripts/task.mjs report port-ui-capture` until it prints PASS. If you need a file outside scope.write, stop and say so in the report instead of editing it."
   ],
-  "updated": "2026-12-13T14:52:11.929Z",
+  "updated": "2026-12-13T14:57:26.746Z",
   "executor": "port-implementer",
   "claimedAt": "2026-12-13T14:52:11.929Z"
 }

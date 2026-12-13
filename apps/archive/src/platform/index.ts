@@ -6,6 +6,13 @@ import {
   Vault,
   type VaultFs,
 } from "@study/vault";
+import {
+  isAndroid,
+  type PickedFile,
+  type PickedFiles,
+  type ShareHost,
+  tauriShareHost,
+} from "./shareTarget";
 
 /** Чи працюємо всередині Tauri (а не в браузері з mock-платформою). */
 export const isTauri = (): boolean => "__TAURI_INTERNALS__" in globalThis;
@@ -53,7 +60,13 @@ export interface ArchivePlatform {
   openPath(path: string): Promise<void>;
   /** URL локального файлу для `<img>`; у браузері файлів немає. */
   fileSrc(path: string): string | null;
+  /** Android Share (плагін `share-target`); `supported: false` поза Android. */
+  readonly share: ShareHost;
+  /** Діалог «Додати файли»; `null`, де хост не вміє (Android — доки немає плагіна `storage`). */
+  readonly pickFiles: (() => Promise<PickedFiles>) | null;
 }
+
+export type { PickedFile, PickedFiles, SharedFile, ShareHost, SharePayload } from "./shareTarget";
 
 /** Ключі секретів (лише `secrets.json` у приватній теці застосунку, ніколи не в `Inbox/`). */
 export type SecretKey =
@@ -181,5 +194,23 @@ async function tauriPlatform(): Promise<ArchivePlatform> {
     openUrl: (url) => opener.openUrl(url),
     openPath: (path) => opener.openPath(path),
     fileSrc: core.convertFileSrc,
+    share: tauriShareHost(core),
+    // Android: системний пікер дає content://, які tauri-plugin-fs не читає.
+    pickFiles: isAndroid()
+      ? null
+      : async () => {
+          const r = await dialog.open({ multiple: true, directory: false });
+          const paths = Array.isArray(r) ? r : typeof r === "string" ? [r] : [];
+          const files: PickedFile[] = [];
+          for (const path of paths) {
+            const name = path.split(/[\\/]/).pop() ?? path;
+            try {
+              files.push({ path, name, size: await tauriFs.size(path) });
+            } catch (e) {
+              console.error(e);
+            }
+          }
+          return { files, skipped: paths.length - files.length };
+        },
   };
 }

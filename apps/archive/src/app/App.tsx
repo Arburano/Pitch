@@ -7,8 +7,9 @@ import {
   Tray,
 } from "@phosphor-icons/react";
 import { cn, LayoutProvider, useLayoutClass } from "@study/ui";
-import { type ReactNode, useState } from "react";
-import { CaptureSheet } from "../features/capture/CaptureSheet";
+import { type ReactNode, useEffect, useState } from "react";
+import { CaptureSheet, ShareSheet } from "../features/capture/CaptureSheet";
+import { useIncomingShare } from "../features/capture/useIncomingShare";
 import { InboxScreen } from "../features/inbox/InboxScreen";
 import { ItemScreen } from "../features/item/ItemScreen";
 import { NewsScreen } from "../features/news/NewsScreen";
@@ -20,6 +21,7 @@ import { TopicsScreen } from "../features/topics/TopicsScreen";
 import { TrashScreen } from "../features/trash/TrashScreen";
 import { I18nProvider, useT } from "../i18n";
 import { ArchiveProvider } from "../shared/data";
+import { type Notice, NoticeBar } from "../shared/Notice";
 import { href, type Route, useRoute } from "./route";
 
 type Tab = "inbox" | "news" | "search" | "topics";
@@ -63,6 +65,17 @@ function Shell() {
   const route = useRoute();
   const layout = useLayoutClass();
   const [capture, setCapture] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const { incoming, clear } = useIncomingShare();
+  // Новий Share замінює те, що на екрані: шторку з FAB закриваємо.
+  useEffect(() => {
+    if (incoming) setCapture(false);
+  }, [incoming]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const rail = layout !== "compact";
   // Налаштування й запис — екрани «углиб»: без нижньої панелі, лише стрілка назад.
   const pushed =
@@ -131,7 +144,11 @@ function Shell() {
           <Plus size={28} weight="bold" aria-hidden />
         </button>
       )}
-      <CaptureSheet open={capture} onOpenChange={setCapture} />
+      <CaptureSheet open={capture} onOpenChange={setCapture} onNotice={setNotice} />
+      {incoming && (
+        <ShareSheet key={incoming.key} draft={incoming.draft} onNotice={setNotice} onDone={clear} />
+      )}
+      <NoticeBar notice={notice} />
     </div>
   );
 }

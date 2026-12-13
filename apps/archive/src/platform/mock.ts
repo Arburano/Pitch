@@ -1,13 +1,82 @@
 import { fetchClient, type HttpClient, type Llm, response } from "@study/providers";
 import { MemoryFs, Vault, type VaultFs } from "@study/vault";
 import type { ArchivePlatform, SecretKey } from "./index";
+import type { PickedFile, PickedFiles, ShareHost, SharePayload } from "./shareTarget";
+
+/**
+ * Фальшивий Share для браузера: `window.__mockShare({ text, files: [{ name, content }] })`
+ * кладе payload у чергу й будить підписників, як сигнал `share-received`.
+ */
+function mockShareHost(fs: VaultFs): ShareHost {
+  const queue: SharePayload[] = [];
+  const listeners = new Set<() => void>();
+  (globalThis as unknown as { __mockShare?: unknown }).__mockShare = async (p: {
+    text?: string | null;
+    subject?: string | null;
+    files?: { name: string; content?: string; mime?: string }[];
+  }) => {
+    const files: SharePayload["files"] = [];
+    for (const [i, f] of (p.files ?? []).entries()) {
+      const dir = `/cache/shared/${Date.now()}`;
+      await fs.mkdir(dir);
+      const path = `${dir}/${i}-${f.name}`;
+      const bytes = new TextEncoder().encode(f.content ?? "demo");
+      await fs.writeBytes(path, bytes);
+      files.push({ path, name: f.name, mime: f.mime ?? null, size: bytes.length });
+    }
+    queue.push({ text: p.text ?? null, subject: p.subject ?? null, files });
+    for (const l of listeners) l();
+  };
+  return {
+    supported: true,
+    take: async () => queue.shift() ?? null,
+    finish: async () => {
+      console.info("[mock] share.finish()");
+    },
+    listen: async (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+  };
+}
+
+/** Браузер: прихований `<input type=file>`, байти — у пам'ять mock-fs. */
+function mockPickFiles(fs: VaultFs): () => Promise<PickedFiles> {
+  return () =>
+    new Promise((resolve) => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.multiple = true;
+      input.onchange = async () => {
+        const dir = `/picked/${Date.now()}`;
+        await fs.mkdir(dir);
+        const out: PickedFile[] = [];
+        for (const f of Array.from(input.files ?? [])) {
+          const bytes = new Uint8Array(await f.arrayBuffer());
+          await fs.writeBytes(`${dir}/${f.name}`, bytes);
+          out.push({
+            path: `${dir}/${f.name}`,
+            name: f.name,
+            size: bytes.length,
+            ...(f.type ? { mime: f.type } : {}),
+          });
+        }
+        resolve({ files: out, skipped: 0 });
+      };
+      input.oncancel = () => resolve({ files: [], skipped: 0 });
+      input.click();
+    });
+}
 
 /** Браузер: файли в пам'яті, ключі в пам'яті вкладки (не в localStorage), справжній `fetch` (з CORS). */
 export function mockPlatform(): ArchivePlatform {
   const secrets = new Map<SecretKey, string>();
+  const fs = new MemoryFs();
   return {
     mock: true,
-    fs: new MemoryFs(),
+    fs,
+    share: mockShareHost(fs),
+    pickFiles: mockPickFiles(fs),
     http: fetchClient(),
     inboxPath: async () => "/Inbox",
     defaultInboxPath: async () => "/Inbox",

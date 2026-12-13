@@ -1,90 +1,116 @@
-import { ClipboardText } from "@phosphor-icons/react";
 import { Sheet } from "@study/ui";
-import { type FormEvent, useState } from "react";
-import { useI18n } from "../../i18n";
+import type { CaptureInput, CreateResult } from "@study/vault";
+import { useEffect, useRef, useState } from "react";
+import { type TFunction, useI18n } from "../../i18n";
 import { useArchive } from "../../shared/data";
+import type { Notice } from "../../shared/Notice";
+import { CaptureForm } from "./CaptureForm";
+import { type Draft, saveNotice } from "./captureModel";
 
-/** Лист «Зберегти в архів» (FAB «+»): посилання або текст, нотатка, біла кнопка «Зберегти». */
+/** «Збережено» / «Вже є в архіві» з посиланням на запис. */
+export function noticeFor(t: TFunction, r: CreateResult): Notice {
+  const n = saveNotice(r);
+  return { text: t(n.kind === "duplicate" ? "capture.duplicate" : "capture.saved"), id: n.id };
+}
+
+/** Шторка «Зберегти в архів» з FAB «+»: порожня форма, фокус у полі. */
 export function CaptureSheet({
   open,
   onOpenChange,
+  onNotice,
 }: {
   open: boolean;
   onOpenChange(open: boolean): void;
+  onNotice(n: Notice): void;
 }) {
   const { t } = useI18n();
   const { state, saved } = useArchive();
-  const [text, setText] = useState("");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const pickFiles = state.status === "ready" ? state.platform.pickFiles : null;
+  const projects = state.status === "ready" ? state.projects : [];
+  const create = state.status === "ready" ? (i: CaptureInput) => state.vault.createItem(i) : null;
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("capture.title")}
+      closeLabel={t("common.close")}
+    >
+      <CaptureForm
+        autofocus
+        projects={projects}
+        create={create}
+        pickFiles={pickFiles}
+        onSaved={(r) => {
+          onNotice(noticeFor(t, r));
+          onOpenChange(false);
+          if (r.type === "created") void saved();
+        }}
+      />
+    </Sheet>
+  );
+}
 
-  const paste = async () => {
-    const clip = await navigator.clipboard?.readText().catch(() => "");
-    if (clip) setText((v) => (v.trim() === "" ? clip : `${v}\n${clip}`));
-  };
+const FINISH_DELAY_MS = 1400;
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (state.status !== "ready" || text.trim() === "") return;
-    setBusy(true);
-    try {
-      const r = await state.vault.createItem({ text, ...(note.trim() ? { note } : {}) });
-      setText("");
-      setNote("");
-      setNotice(r.type === "duplicate" ? t("capture.duplicate") : t("capture.saved"));
-      if (r.type === "created") {
-        onOpenChange(false);
-        void saved();
-      }
-    } finally {
-      setBusy(false);
-    }
+/**
+ * Шторка для Android Share: форма з даними з payload, без автофокусу.
+ * Після збереження — сповіщення, через ~1,4 с `finish()`; закриття без збереження — `finish()` одразу.
+ */
+export function ShareSheet({
+  draft,
+  onNotice,
+  onDone,
+}: {
+  draft: Draft;
+  onNotice(n: Notice): void;
+  /** Стан Share очищено (викликається до `finish()`). */
+  onDone(): void;
+}) {
+  const { t } = useI18n();
+  const { state, saved } = useArchive();
+  const [open, setOpen] = useState(true);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const share = state.status === "ready" ? state.platform.share : null;
+  const pickFiles = state.status === "ready" ? state.platform.pickFiles : null;
+  const projects = state.status === "ready" ? state.projects : [];
+  const create = state.status === "ready" ? (i: CaptureInput) => state.vault.createItem(i) : null;
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  // finish() — без await: після нього Activity може бути знищена.
+  const finish = () => {
+    onDone();
+    void share?.finish();
   };
 
   return (
     <Sheet
       open={open}
       onOpenChange={(v) => {
-        setNotice(null);
-        onOpenChange(v);
+        if (v || !open) return;
+        setOpen(false);
+        if (timer.current === null) finish();
       }}
       title={t("capture.title")}
       closeLabel={t("common.close")}
     >
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={t("capture.hint")}
-          aria-label={t("capture.hint")}
-          rows={4}
-          className="t-body w-full resize-none rounded-lg bg-surface-high px-4 py-3 text-on-surface outline-none placeholder:text-on-surface-muted focus-visible:ring-1 focus-visible:ring-outline"
-        />
-        <button
-          type="button"
-          onClick={paste}
-          className="t-label flex w-fit items-center gap-2 rounded-full border border-outline-variant px-4 py-2 text-on-surface transition-state hover:bg-surface-high"
-        >
-          <ClipboardText size={20} aria-hidden />
-          {t("capture.paste")}
-        </button>
-        <input
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder={t("capture.note")}
-          aria-label={t("capture.note")}
-          className="t-body w-full rounded-lg bg-surface-high px-4 py-3 text-on-surface outline-none placeholder:text-on-surface-muted focus-visible:ring-1 focus-visible:ring-outline"
-        />
-        {notice && <p className="t-preview text-on-surface-variant">{notice}</p>}
-        <button
-          type="submit"
-          disabled={busy || text.trim() === ""}
-          className="t-label min-h-12 rounded-full bg-primary text-on-primary transition-state hover:opacity-90 disabled:opacity-40"
-        >
-          {t("capture.save")}
-        </button>
-      </form>
+      <CaptureForm
+        initial={draft}
+        projects={projects}
+        create={create}
+        pickFiles={pickFiles}
+        onSaved={(r) => {
+          onNotice(noticeFor(t, r));
+          setOpen(false);
+          if (r.type === "created") void saved();
+          timer.current = setTimeout(finish, FINISH_DELAY_MS);
+        }}
+      />
     </Sheet>
   );
 }

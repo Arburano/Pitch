@@ -16,11 +16,11 @@
 | port-feeds | Feeds reader (RSS, Atom, YouTube, Telegram preview, Reddit, HN) | done | port-implementer | 2026-12-12 | [card](port-feeds/card.json) [review](port-feeds/review.md) [receipt](port-feeds/receipt.json) |
 | port-research | Port research, fact-check and evidence | done | port-implementer | 2026-12-11 | [card](port-research/card.json) [review](port-research/review.md) [receipt](port-research/receipt.json) |
 | port-search | Port local search to modules/inbox/search | done | port-implementer | 2026-12-11 | [card](port-search/card.json) [review](port-search/review.md) [receipt](port-search/receipt.json) |
-| port-share-target | Share target plugin: Android ACTION_SEND into the Archive app | ready | port-native |  | [card](port-share-target/card.json) |
+| port-share-target | Share target plugin: Android ACTION_SEND into the Archive app | in_progress | port-native | 2026-12-13 | [card](port-share-target/card.json) |
 | port-transcribe | Transcribe step (subtitles → VTT, local audio/video → Groq Whisper) | done | port-implementer | 2026-12-12 | [card](port-transcribe/card.json) [review](port-transcribe/review.md) [receipt](port-transcribe/receipt.json) |
 | port-translate | Translate posts into a translation.json layer | done | port-implementer | 2026-12-12 | [card](port-translate/card.json) [review](port-translate/review.md) [receipt](port-translate/receipt.json) |
 | port-trash-backup | Archive: trash screen, zip backups, .stignore | done | port-implementer | 2026-12-12 | [card](port-trash-backup/card.json) [review](port-trash-backup/review.md) [receipt](port-trash-backup/receipt.json) |
-| port-ui-capture | Archive: capture form for the FAB sheet and the Share sheet | ready | port-implementer |  | [card](port-ui-capture/card.json) |
+| port-ui-capture | Archive: capture form for the FAB sheet and the Share sheet | done | port-implementer | 2026-12-13 | [card](port-ui-capture/card.json) [report](port-ui-capture/report.md) [review](port-ui-capture/review.md) [receipt](port-ui-capture/receipt.json) |
 | port-ui-item | Archive item screen | done | port-implementer | 2026-12-12 | [card](port-ui-item/card.json) [review](port-ui-item/review.md) [receipt](port-ui-item/receipt.json) |
 | ui-backup-settings | Archive: backup settings (size, auto backup, interval, keep, per-topic limits) wired to the streaming backup | done | worker-hard | 2026-12-12 | [card](ui-backup-settings/card.json) [review](ui-backup-settings/review.md) [receipt](ui-backup-settings/receipt.json) |
 | ui-list-style | Archive: Flutter-style settings list, reused across screens | done | worker | 2026-12-11 | [card](ui-list-style/card.json) [review](ui-list-style/review.md) [receipt](ui-list-style/receipt.json) |

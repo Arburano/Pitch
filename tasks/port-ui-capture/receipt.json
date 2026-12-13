@@ -1,0 +1,47 @@
+{
+  "id": "port-ui-capture",
+  "status": "PASS",
+  "base": "3f7bf74731484b559f175de16ea6a66c78153425",
+  "changed": [
+    "apps/archive/src/app/App.tsx",
+    "apps/archive/src/features/capture/CaptureForm.test.tsx",
+    "apps/archive/src/features/capture/CaptureForm.tsx",
+    "apps/archive/src/features/capture/CaptureSheet.tsx",
+    "apps/archive/src/features/capture/captureModel.test.ts",
+    "apps/archive/src/features/capture/captureModel.ts",
+    "apps/archive/src/features/capture/useIncomingShare.ts",
+    "apps/archive/src/features/news/useSave.tsx",
+    "apps/archive/src/i18n/en.ts",
+    "apps/archive/src/i18n/uk.ts",
+    "apps/archive/src/platform/index.ts",
+    "apps/archive/src/platform/mock.ts",
+    "apps/archive/src/platform/shareTarget.ts",
+    "apps/archive/src/shared/Notice.tsx"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "pnpm --filter @study/archive typecheck && pnpm exec vitest run --project archive && pnpm exec biome check apps/archive/src",
+    "exit": 0,
+    "seconds": 8.3,
+    "tail": [
+      "",
+      "> @study/archive@0.1.0 typecheck /home/user/Pitch/apps/archive",
+      "> tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch",
+      "",
+      "",
+      " Test Files  12 passed (12)",
+      "      Tests  158 passed (158)",
+      "   Start at  14:56:49",
+      "   Duration  4.95s (import 86%, transform 8%, tests 5%, worker 1%)",
+      "",
+      "    Isolate  12 workers spawned · ~168ms startup each (spawn + environment, per file)",
+      "             at least ~503ms faster with isolate: false — reuses workers across files instead of one per file",
+      "",
+      "Checked 65 files in 195ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-13T14:56:54.588Z"
+}
