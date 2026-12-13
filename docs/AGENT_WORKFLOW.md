@@ -21,16 +21,16 @@ draft ──► ready ──claim──► in_progress ──report──► rev
 
 ## Команди (`node scripts/task.mjs …`, або `pnpm task …`)
 
-| Команда | Хто | Дія |
-| --- | --- | --- |
-| `new <id> "<назва>"` | оркестратор | нова картка, статус `draft` |
-| `claim <id> --agent <імʼя>` | виконавець | `ready → in_progress`, записує агента, `open` |
-| `report <id>` | виконавець | потрібен заповнений `report.md`; запускає `verify`; PASS → `review` |
-| `block <id> --reason` | виконавець | статус `blocked` з причиною |
-| `accept <id>` | оркестратор | `review → done`, знімає scope-lock |
-| `reject <id> --reason` | оркестратор | назад у `in_progress` з причиною |
-| `next` | оркестратор | перша `ready` задача, scope якої не перетинається з активними |
-| `board [--check]` | усі | перегенерує `tasks/BOARD.md`; `--check` падає, якщо він застарів |
+| Команда                     | Хто         | Дія                                                                 |
+| --------------------------- | ----------- | ------------------------------------------------------------------- |
+| `new <id> "<назва>"`        | оркестратор | нова картка, статус `draft`                                         |
+| `claim <id> --agent <імʼя>` | виконавець  | `ready → in_progress`, записує агента, `open`                       |
+| `report <id>`               | виконавець  | потрібен заповнений `report.md`; запускає `verify`; PASS → `review` |
+| `block <id> --reason`       | виконавець  | статус `blocked` з причиною                                         |
+| `accept <id>`               | оркестратор | `review → done`, знімає scope-lock                                  |
+| `reject <id> --reason`      | оркестратор | назад у `in_progress` з причиною                                    |
+| `next`                      | оркестратор | перша `ready` задача, scope якої не перетинається з активними       |
+| `board [--check]`           | усі         | перегенерує `tasks/BOARD.md`; `--check` падає, якщо він застарів    |
 
 ## Запуск виконавця
 

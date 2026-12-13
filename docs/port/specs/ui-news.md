@@ -9,14 +9,16 @@
 ## Екрани і секції
 
 **1. Новини (`NewsScreen`)**
+
 - Заголовок «News»; дії: «Refresh» (спінер під час читання), «Sources» (відкрити список джерел).
 - Рядок стану: `Updated {time}` · `Could not read: {names}` (показуються лише увімкнені джерела з помилкою).
 - Чипи періодів: `4 h`, `Day` (типово), `Week`, `Month`. Вибір не зберігається між відкриттями.
 - Картка дайджесту «Digest»: мітка `Made {time}`, headline, секції (заголовок UPPERCASE, пункти «•» з посиланнями `[n]`), кнопка «Make a digest» / «Update digest».
-- Список записів за днями (`DayHeader` + рядки). Рядок: іконка типу джерела, заголовок (до 3 рядків), опис (до 2), «час  назва джерела»; кнопка «Save to archive» і меню `⋮` (`Research this`, `Open`).
+- Список записів за днями (`DayHeader` + рядки). Рядок: іконка типу джерела, заголовок (до 3 рядків), опис (до 2), «час назва джерела»; кнопка «Save to archive» і меню `⋮` (`Research this`, `Open`).
 - Pull-to-refresh = повне оновлення.
 
 **2. Джерела (`SourcesScreen`)**
+
 - Заголовок «Sources»; пояснення `sourcesHelp`; FAB «Add source».
 - Список: перемикач (увімкнено = читається), назва, підпис = помилка джерела (якщо є) або `about`, інакше `handle`. Свайп вліво = видалити.
 - Внизу «Popular sources» (пресети, яких ще немає).
@@ -35,12 +37,12 @@
 
 ## Сховища
 
-| Що | Де | Синхронізація |
-|---|---|---|
-| Джерела | `Inbox/sources/<id>.json` (schemaVersion 1: id, type, handle, name?, about, access `free`, watch `daily`/`off`, trust 2, fields) | так, через vault |
-| Кеш новин (`entries`, `fetchedAt`, `errors` за source id, `digests`) | `news_cache.json` у app-support (поза `Inbox/`) | ні |
-| Дайджест | поле `digests[]` у тому ж кеші; `entryUrls` зберігаються, щоб `[n]` працювали після очищення | ні |
-| Текст статті | не зберігається; завантажується при відкритті (autoDispose) | ні |
+| Що                                                                   | Де                                                                                                                               | Синхронізація    |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Джерела                                                              | `Inbox/sources/<id>.json` (schemaVersion 1: id, type, handle, name?, about, access `free`, watch `daily`/`off`, trust 2, fields) | так, через vault |
+| Кеш новин (`entries`, `fetchedAt`, `errors` за source id, `digests`) | `news_cache.json` у app-support (поза `Inbox/`)                                                                                  | ні               |
+| Дайджест                                                             | поле `digests[]` у тому ж кеші; `entryUrls` зберігаються, щоб `[n]` працювали після очищення                                     | ні               |
+| Текст статті                                                         | не зберігається; завантажується при відкритті (autoDispose)                                                                      | ні               |
 
 Запис кешу: `.tmp` + rename (атомарно). Некоректний JSON кешу → порожній стан без падіння. Новий дайджест періоду перезаписує попередній того ж періоду.
 
@@ -57,6 +59,7 @@
 ## NewsNotifier.merge (правила злиття)
 
 Вхід: `old` (кеш), `fresh` (нові з усіх джерел), `now` (UTC).
+
 1. Ключ — `url`. Свіжий запис замінює старий повністю (title, summary, author, image, sourceId), але `publishedAt = fresh.publishedAt ?? old.publishedAt ?? now`.
 2. Запис без дати в обох місцях отримує `now`.
 3. Відкидаються записи з `publishedAt == null` і ті, де `now - publishedAt > 35 днів` (`keep`; рівно 35 днів лишається).
@@ -69,6 +72,7 @@
 **Промпт:** перші **80** записів (новіші першими). Блок на запис: `[i] {title} ({назва джерела або порожньо})`; якщо є summary — його перші **300** символів (+ `…`, якщо обрізано), окремим рядком. Разом: `Language: {language}\nPeriod: {period.name}\n\nEntries:\n{блоки}` (період — `hours4` / `day` / `week` / `month`).
 
 **System prompt (дослівно):**
+
 ```
 You write a news digest for one reader. From the numbered entries:
 - group what matters into 2-6 themed sections;

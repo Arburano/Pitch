@@ -4,12 +4,13 @@
   "files": {
     "includes": [
       "**",
-      "!design/reference",
+      "!design",
       "!**/src-tauri/gen",
       "!**/routeTree.gen.ts",
       "!.claude",
       "!scripts/task.mjs",
-      "!**/fixtures"
+      "!**/fixtures",
+      "!tasks"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },

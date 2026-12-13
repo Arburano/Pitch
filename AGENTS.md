@@ -10,18 +10,18 @@
 
 ## Документація — джерело правди
 
-| Що                                                             | Де                                                                       |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Стек, структура, модель даних, синхронізація, безпека          | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)                           |
-| Дизайн-система, layout-класи, shell-и, жести, хоткеї           | [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md)                         |
-| Кожен екран у режимах ПК / телефон вертикально / горизонтально | [`docs/SCREENS.md`](docs/SCREENS.md)                                     |
-| Етапи і чекліст                                                | [`docs/ROADMAP.md`](docs/ROADMAP.md)                                     |
-| Токени (кольори, шрифти, відступи, радіуси, рух)               | [`packages/ui/src/styles/tokens.css`](packages/ui/src/styles/tokens.css) |
-| Макети (HTML Stitch) і скріншоти                               | [`design/reference/`](design/reference)                                  |
-| Що власник має зробити / перевірити сам (ключі, пристрої)      | [`БОРГИ.md`](БОРГИ.md)                                                   |
-| Екосистема LifeOS: 6 додатків, межі, агент, акценти            | [`docs/ECOSYSTEM.md`](docs/ECOSYSTEM.md)                                 |
-| UI-бібліотеки й Dither Kit                                     | [`docs/UI_LIBRARIES.md`](docs/UI_LIBRARIES.md)                           |
-| Перенесення Share-Archive (карта, правила, рішення)            | [`docs/port/`](docs/port)                                                |
+| Що                                                             | Де                                                                                                                           |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Стек, структура, модель даних, синхронізація, безпека          | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)                                                                               |
+| Дизайн-система, layout-класи, shell-и, жести, хоткеї           | [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md)                                                                             |
+| Кожен екран у режимах ПК / телефон вертикально / горизонтально | [`docs/SCREENS.md`](docs/SCREENS.md)                                                                                         |
+| Етапи і чекліст                                                | [`docs/ROADMAP.md`](docs/ROADMAP.md)                                                                                         |
+| Токени (кольори, шрифти, відступи, радіуси, рух)               | [`packages/ui/src/styles/tokens.css`](packages/ui/src/styles/tokens.css)                                                     |
+| Макети (HTML Stitch) і скріншоти                               | [`design/reference/`](design/reference)                                                                                      |
+| Що власник має зробити / перевірити сам (ключі, пристрої)      | [`БОРГИ.md`](БОРГИ.md)                                                                                                       |
+| Екосистема LifeOS: 6 додатків, межі, агент, акценти            | [`docs/ECOSYSTEM.md`](docs/ECOSYSTEM.md)                                                                                     |
+| UI-бібліотеки й Dither Kit                                     | [`docs/UI_LIBRARIES.md`](docs/UI_LIBRARIES.md)                                                                               |
+| Перенесення Share-Archive (карта, правила, рішення)            | [`docs/port/`](docs/port)                                                                                                    |
 | Задачі для агентів-виконавців: картки, звіти, рев'ю, дошка     | [`docs/AGENT_WORKFLOW.md`](docs/AGENT_WORKFLOW.md), [`tasks/README.md`](tasks/README.md), [`tasks/BOARD.md`](tasks/BOARD.md) |
 
 Якщо твоя зміна суперечить документу — спершу онови документ (або додай ADR у `docs/adr/`) і поясни чому, потім код.

@@ -9,6 +9,7 @@
 ## Екрани і дії
 
 ### Кошик (`/settings/trash`)
+
 - AppBar: «Trash». Дія «Empty trash» (червона) лише коли список не порожній.
 - Порожньо: EmptyState «Trash is empty» / «Deleted items stay here for 30 days before they are removed for good.»
 - Рядок: іконка типу (20 px), заголовок = `title ?? перший рядок preview` (max 2 рядки), підпис «Deleted {date}» з `item.json.deletedAt`, якщо парситься.
@@ -18,11 +19,13 @@
 - Стани: loading (`LoadingState`), error (`ErrorState('$error')`).
 
 ### Налаштування, розділ «Storage»
+
 - Рядок «Archive folder» (підзаголовок = шлях `Inbox/`). Тап → bottom sheet: «Use Documents/ShareArchive» (`StorageAccess.defaultSharedPath()`) або «Choose another folder».
 - Якщо `inboxPath == null`: нотатка «Inside the app. Removed if the app is uninstalled, not visible to Syncthing.»
 - Порядок: дозвіл (`ensureSharedAccess`) → ні: «Allow access to all files so the archive can live in a shared folder.» → запис (`isWritable`) → ні: «This folder cannot be written to. Choose another one.» → якщо шлях інший: `mergeInto(поточна, нова)` (копіює, стару теку не чіпає) → зберегти шлях → «Archive folder changed. {count} items copied.» (count = скопійовані теки запису).
 
 ### Розділ «Sync»
+
 - Нотатка: «Devices sync the archive folder directly with Syncthing — no server. Point Syncthing at the archive folder on each device.»
 - Рядок «This device: {kind}»: `phone` на Android, `computer` на ПК. Без дії.
 - «Write .stignore» (вимкнено, якщо `Inbox` недоступний) → перезаписує `Inbox/.stignore`, snackbar «.stignore written».
@@ -32,6 +35,7 @@
 Політика — `BackupPolicy` з `packages/vault` у localStorage (`archive.backup`, читається `parseBackupPolicy`, тож старий чи частковий JSON дає типові значення). Ніколи не в `Inbox/`. Контракт — `docs/port/DECISIONS.md`, «Налаштування бекапу». Код: `apps/archive/src/features/settings/BackupSettings.tsx`, `BackupTopicsScreen.tsx`, `backupView.ts`, `apps/archive/src/shared/backup.ts`.
 
 Рядки розділу (стиль `Row` / `SwitchRow`, значення праворуч, варіанти — в аркуші `Sheet`):
+
 - **Тека для копій** — типово `Documents/ShareArchive/Backups`; тап → вибір теки → `allow_backup_dir` (Rust) → `policy.folder`. Рядок «Типова тека для копій» скидає вибір. У браузері (mock) — лише підпис «копія скачується файлом».
 - **Автоматичні копії** (перемикач) і **Як часто**: щодня / раз на 3 дні / тиждень / 30 днів (`every`), неактивний, коли автокопії вимкнено.
 - **Скільки копій зберігати**: 1 / 3 / 5 / 10 / усі (`keep`).
@@ -49,6 +53,7 @@
 Flutter-версія (джерело): один zip усього `Inbox/` через «зберегти як» (`share-archive-YYYYMMDD-HHmm.zip`), без політики й автокопій; «Restore from backup» → вибір `.zip` → `restoreBackup`.
 
 ### Розділ «Trash» у налаштуваннях
+
 - «Trash», підзаголовок «Deleted items are kept for 30 days», значення = кількість у кошику, тап → `/settings/trash`.
 
 ## Що записується на диск
@@ -62,6 +67,7 @@ Flutter-версія (джерело): один zip усього `Inbox/` чер
 ## Правила злиття (restore / переїзд теки)
 
 `mergeInto(from, to)`:
+
 1. Для секцій `items` і `trash`: кожен `item.json` у `from` → його тека (відносний шлях `rel`).
 2. Пропуск, якщо в `to` є тека з тим самим `rel` **або** запис з тим самим `id` є в `to/items/**` чи `to/trash/<id>`. Зіставлення за id.
 3. Інакше — копіювання дерева теки (без `.tmp`), лічильник +1.
