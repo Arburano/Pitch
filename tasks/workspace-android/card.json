@@ -1,0 +1,34 @@
+{
+  "id": "workspace-android",
+  "title": "W6: Workspace as a Tauri app (desktop + Android) with native SQLite, notes folder on disk, Gemini key in the keychain, APK in CI",
+  "agent": "worker-hard",
+  "goal": "apps/workspace gets src-tauri (crate lifeos-workspace, lib lifeos_workspace_lib, identifier app.lifeos.workspace, productName Workspace, icons with the green accent) modelled on apps/finance/src-tauri: native SQLite (db.rs with SAVEPOINT batches as in Finance; file workspace.sqlite in the app data dir), a committed Android project gen/android adapted from apps/finance (package app.lifeos.workspace, edge-to-edge, release signing from keystore.properties, .gitignore), and frontend platform adapters: platform/tauri.ts for SQL (like Finance), a notes VaultFs over the file system (tauri-plugin-fs scoped to the vault folder only; default vault = <app data>/Notes on Android and ~/Documents/LifeOS/Notes on desktop, changeable in Settings via the dialog plugin on desktop; atomic write via the notes module's fallback), and secrets for the Gemini key in the system keychain/keystore (reuse the approach of apps/app/src-tauri/src/secrets.rs; never in SQLite, files or logs). HTTP for Gemini through tauri-plugin-http with the scope limited to generativelanguage.googleapis.com. In Tauri: no demo seed, no read-only tab lock; ScriptedChatLlm only when no key. CI: a workspace-android job mirroring finance-android (artifact workspace-android-apk).",
+  "scope": {
+    "write": [
+      "apps/workspace/**",
+      ".github/workflows/ci.yml",
+      "docs/workspace/PLAN.md",
+      "AGENTS.md",
+      "БОРГИ.md",
+      "pnpm-lock.yaml"
+    ],
+    "read": [
+      "apps/finance/src-tauri/** and apps/finance/src/platform/* (template), tasks/finance-android/notes.md",
+      "apps/app/src-tauri/src/secrets.rs and apps/app/src/platform (secrets adapter)",
+      "apps/archive/src-tauri (fs plugin scopes, capabilities comments)",
+      "apps/workspace/src/platform/*, shared/agentHost, data.tsx",
+      "modules/notes (VaultFs requirements, rename fallback), packages/vault/src/fs.ts",
+      ".github/workflows/ci.yml"
+    ]
+  },
+  "check": "pnpm exec biome check apps/workspace && pnpm --filter @study/workspace typecheck && pnpm --filter @study/workspace build && (cd apps/workspace && pnpm vitest run) && cargo check --manifest-path apps/workspace/src-tauri/Cargo.toml && cargo clippy --manifest-path apps/workspace/src-tauri/Cargo.toml -- -D warnings",
+  "notes": [
+    "No Android SDK here: copy/adapt Finance's committed gen/android; grep the copy for 'finance' and justify leftovers; don't copy build outputs or .kotlin/.",
+    "Capabilities minimal with a comment per permission: fs scoped to the vault dir (read/write/rename/remove/mkdir/readDir), http scoped to generativelanguage.googleapis.com, dialog (desktop folder picker), and nothing else.",
+    "Notifications are NOT in this task (W7 builds a native plugin); keep the browser Notification code path disabled in Tauri.",
+    "Add owner checks to БОРГИ.md (install APK, add task/note/timer, kill app, reopen; Gemini key saved and survives restart; notes visible as .md files in the vault folder; open the vault in Obsidian on desktop).",
+    "Commands in AGENTS.md; decision 10 in PLAN.md.",
+    "Finish with node scripts/task.mjs verify workspace-android, pnpm lint, and tasks/workspace-android/report.md (if writing report.md is blocked, put its text in your final reply)."
+  ],
+  "status": "open"
+}
