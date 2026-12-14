@@ -1,6 +1,10 @@
 import { defineCommand } from "@study/commands";
+import { schema } from "@study/db";
 import { z } from "zod";
 import {
+  anyRow,
+  insertOrExisting,
+  proposalRowId,
   repos,
   requireProject,
   requireTask,
@@ -161,7 +165,14 @@ export const timerStart = defineCommand({
     source: sourceInput,
   }),
   mutates: true,
-  run: async (input, ctx: WorkspaceCtx): Promise<TimerView> => {
+  run: async (input, ctx: WorkspaceCtx, meta): Promise<TimerView> => {
+    const id = await proposalRowId(meta);
+    const existing = id ? await anyRow(ctx, schema.wsTimeEntry, id) : undefined;
+    if (existing) {
+      // Пропозицію вже застосовано: не зупиняти нічого вдруге, показати той самий запис.
+      const others = (await activeEntries(ctx)).filter((e) => e.id !== existing.id);
+      return (await buildView(ctx, [existing, ...others])) as TimerView;
+    }
     const links = await resolveLinks(ctx, input.taskId, input.projectId);
     const nowMs = ctx.now().getTime();
     // Лише записи цього пристрою: чужі активні (ще не синкнуті) не чіпаємо — їх покаже otherActive.
@@ -169,6 +180,7 @@ export const timerStart = defineCommand({
       if (e.deviceId === ctx.store.deviceId) await finish(ctx, e, nowMs);
     }
     await repos(ctx).timeEntries.insert({
+      ...(id ? { id } : {}),
       ...links,
       kind: input.kind,
       plannedMinutes: input.kind === "pomodoro" ? input.minutes : null,
@@ -316,24 +328,32 @@ export const timerAdd = defineCommand({
       message: "give exactly one of endedAt or minutes",
     }),
   mutates: true,
-  run: async (input, ctx: WorkspaceCtx): Promise<TimeEntryView> => {
+  run: async (input, ctx: WorkspaceCtx, meta): Promise<TimeEntryView> => {
+    const id = await proposalRowId(meta);
+    const existing = id ? await anyRow(ctx, schema.wsTimeEntry, id) : undefined;
+    if (existing) return entryView(existing, ctx.now().getTime());
     const links = await resolveLinks(ctx, input.taskId, input.projectId);
     const start = Date.parse(input.startedAt);
     const end = input.endedAt ? Date.parse(input.endedAt) : start + (input.minutes as number) * MIN;
     if (!(end > start)) throw new WorkspaceError("invalid", "endedAt must be after startedAt");
     if (end > ctx.now().getTime() + MIN)
       throw new WorkspaceError("invalid", "Entry is in the future");
-    const row = await repos(ctx).timeEntries.insert({
-      ...links,
-      kind: input.kind,
-      plannedMinutes: input.kind === "pomodoro" ? (input.plannedMinutes ?? 25) : null,
-      startedAt: new Date(start).toISOString(),
-      endedAt: new Date(end).toISOString(),
-      pausedMs: 0,
-      pausedAt: null,
-      note: input.note ?? null,
-      source: sourceOf(ctx, input.source),
-    });
+    const insert = () =>
+      repos(ctx).timeEntries.insert({
+        ...(id ? { id } : {}),
+        ...links,
+        kind: input.kind,
+        plannedMinutes: input.kind === "pomodoro" ? (input.plannedMinutes ?? 25) : null,
+        startedAt: new Date(start).toISOString(),
+        endedAt: new Date(end).toISOString(),
+        pausedMs: 0,
+        pausedAt: null,
+        note: input.note ?? null,
+        source: sourceOf(ctx, input.source),
+      });
+    const row = id
+      ? (await insertOrExisting(ctx, schema.wsTimeEntry, id, insert)).row
+      : await insert();
     return entryView(row, ctx.now().getTime());
   },
 });

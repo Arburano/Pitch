@@ -3,9 +3,12 @@ import { type NewRow, schema } from "@study/db";
 import { and, eq, gte, inArray, isNull, lte, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import {
+  anyRow,
   checklistItemSchema,
   checklistJson,
+  insertOrExisting,
   linkSchema,
+  proposalRowId,
   repos,
   requireProject,
   requireTask,
@@ -98,8 +101,15 @@ const sourceOf = (ctx: WorkspaceCtx, s: "user" | "agent" | "quick") =>
 
 const today = (ctx: WorkspaceCtx, tz = timeZoneOf(ctx)) => localDateOf(ctx.now().getTime(), tz);
 
-/** Створити задачу з перевіркою проєкту, батька, терміну, нагадувань і повтору. */
-export async function createTask(ctx: WorkspaceCtx, d: TaskDraft): Promise<TaskView> {
+/**
+ * Створити задачу з перевіркою проєкту, батька, терміну, нагадувань і повтору. З `id`
+ * (детермінований, з пропозиції) — повертає вже наявний рядок замість дубля.
+ */
+export async function createTask(ctx: WorkspaceCtx, d: TaskDraft, id?: string): Promise<TaskView> {
+  if (id) {
+    const existing = await anyRow(ctx, wsTask, id);
+    if (existing) return toView(existing);
+  }
   const title = d.title.trim();
   if (!title) throw new WorkspaceError("invalid", "Title is empty");
   let projectId = d.projectId ?? null;
@@ -131,7 +141,11 @@ export async function createTask(ctx: WorkspaceCtx, d: TaskDraft): Promise<TaskV
     completedAt: null,
     source: sourceOf(ctx, d.source ?? "user"),
   };
-  return toView(await repos(ctx).tasks.insert(values));
+  if (!id) return toView(await repos(ctx).tasks.insert(values));
+  const { row } = await insertOrExisting(ctx, wsTask, id, () =>
+    repos(ctx).tasks.insert({ ...values, id }),
+  );
+  return toView(row);
 }
 
 export const taskAdd = defineCommand({
@@ -154,8 +168,12 @@ export const taskAdd = defineCommand({
     sortKey: z.string().max(100).optional(),
   }),
   mutates: true,
-  run: async (input, ctx: WorkspaceCtx): Promise<TaskView> =>
-    createTask(ctx, { ...input, checklist: input.checklist && toItems(input.checklist) }),
+  run: async (input, ctx: WorkspaceCtx, meta): Promise<TaskView> =>
+    createTask(
+      ctx,
+      { ...input, checklist: input.checklist && toItems(input.checklist) },
+      await proposalRowId(meta),
+    ),
 });
 
 export const taskGet = defineCommand({
@@ -523,20 +541,24 @@ export const taskQuick = defineCommand({
     projectId: z.string().optional().describe("project when the phrase has no #tag"),
   }),
   mutates: true,
-  run: async (input, ctx: WorkspaceCtx): Promise<{ parsed: QuickResult; task: TaskView }> => {
+  run: async (input, ctx: WorkspaceCtx, meta): Promise<{ parsed: QuickResult; task: TaskView }> => {
     const parsed = await parseWithProjects(ctx, input.text);
     const d = parsed.draft;
     if (!d.title) throw new WorkspaceError("invalid", "The phrase has no task title");
-    const task = await createTask(ctx, {
-      title: d.title,
-      projectId: d.projectId ?? input.projectId ?? null,
-      priority: d.priority,
-      dueDate: d.dueDate,
-      dueTime: d.dueTime,
-      reminders: d.reminders,
-      repeat: d.repeat,
-      source: "quick",
-    });
+    const task = await createTask(
+      ctx,
+      {
+        title: d.title,
+        projectId: d.projectId ?? input.projectId ?? null,
+        priority: d.priority,
+        dueDate: d.dueDate,
+        dueTime: d.dueTime,
+        reminders: d.reminders,
+        repeat: d.repeat,
+        source: "quick",
+      },
+      await proposalRowId(meta),
+    );
     return { parsed, task };
   },
 });

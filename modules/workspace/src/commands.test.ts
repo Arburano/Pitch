@@ -1,4 +1,4 @@
-import { Registry } from "@study/commands";
+import { proposalObjectId, Registry } from "@study/commands";
 import { openStore, pendingCount, schema } from "@study/db";
 import { createNodeExecutor } from "@study/db/node";
 import { describe, expect, it } from "vitest";
@@ -710,5 +710,55 @@ describe("ws.task.relink", () => {
     await h.run("ws.task.relink", { from: "Z/A/Sub", to: "", prefix: true });
     expect((await h.run<TaskView>("ws.task.get", { id: b.id })).links[0]?.ref).toBe("N.md");
     await expect(h.run("ws.task.relink", { from: "x.md", to: "" })).rejects.toThrow(/empty/);
+  });
+});
+
+describe("idempotent apply of agent proposals", () => {
+  it("creates rows with ids derived from the proposal and returns them on repeat", async () => {
+    const h = await harness();
+    const asProposal = async <T>(id: string, input: unknown, proposalId = "p-1"): Promise<T> => {
+      const r = await h.registry.invoke(id, input, h.ctx, {
+        caller: "agent",
+        confirmed: true,
+        proposalId,
+      });
+      if (r.status !== "done") throw new Error("not done");
+      return r.output as T;
+    };
+    const t1 = await asProposal<TaskView>("ws.task.add", { title: "Хліб" });
+    const t2 = await asProposal<TaskView>("ws.task.add", { title: "Хліб" });
+    expect(t2.id).toBe(t1.id);
+    expect(t1.id).toBe(await proposalObjectId("p-1"));
+    expect(t1.source).toBe("agent");
+    expect(await h.run<TaskView[]>("ws.task.list")).toHaveLength(1);
+    // Deleted meanwhile: the repeat returns the existing (deleted) row instead of re-creating.
+    await h.run("ws.task.delete", { id: t1.id });
+    expect((await asProposal<TaskView>("ws.task.add", { title: "Хліб" })).id).toBe(t1.id);
+    expect(await h.run<TaskView[]>("ws.task.list")).toEqual([]);
+
+    const p1 = await asProposal<Project>("ws.project.add", { name: "Ремонт" }, "p-2");
+    const p2 = await asProposal<Project>("ws.project.add", { name: "Ремонт" }, "p-2");
+    expect(p2.id).toBe(p1.id);
+
+    const e1 = await asProposal<{ id: string }>(
+      "ws.timer.add",
+      { startedAt: "2026-12-13T08:00:00Z", minutes: 30 },
+      "p-3",
+    );
+    const e2 = await asProposal<{ id: string }>(
+      "ws.timer.add",
+      { startedAt: "2026-12-13T08:00:00Z", minutes: 30 },
+      "p-3",
+    );
+    expect(e2.id).toBe(e1.id);
+    const s1 = await asProposal<{ entry: { id: string } }>("ws.timer.start", {}, "p-4");
+    h.setNow("2026-12-13T10:05:00Z");
+    const s2 = await asProposal<{ entry: { id: string } }>("ws.timer.start", {}, "p-4");
+    expect(s2.entry.id).toBe(s1.entry.id);
+    expect((await h.run<{ total: number }>("ws.timer.list")).total).toBe(2);
+    // Without a proposal ids stay random.
+    const a = await addTask(h, { title: "x" });
+    const b = await addTask(h, { title: "x" });
+    expect(a.id).not.toBe(b.id);
   });
 });

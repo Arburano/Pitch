@@ -3,8 +3,10 @@ import { schema } from "@study/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import {
+  insertOrExisting,
   PROJECT_STATUSES,
   type Project,
+  proposalRowId,
   repos,
   requireProject,
   type TaskView,
@@ -86,16 +88,22 @@ export const projectAdd = defineCommand({
     sortKey: z.string().max(100).optional(),
   }),
   mutates: true,
-  run: async (input, ctx: WorkspaceCtx): Promise<Project> =>
-    repos(ctx).projects.insert({
-      name: input.name,
-      goal: input.goal ?? null,
-      status: input.status,
-      notesFolder: input.notesFolder ?? null,
-      icon: input.icon ?? null,
-      dueDate: input.dueDate ?? null,
-      sortKey: input.sortKey ?? "",
-    }),
+  run: async (input, ctx: WorkspaceCtx, meta): Promise<Project> => {
+    const insert = (id?: string) =>
+      repos(ctx).projects.insert({
+        ...(id ? { id } : {}),
+        name: input.name,
+        goal: input.goal ?? null,
+        status: input.status,
+        notesFolder: input.notesFolder ?? null,
+        icon: input.icon ?? null,
+        dueDate: input.dueDate ?? null,
+        sortKey: input.sortKey ?? "",
+      });
+    const id = await proposalRowId(meta);
+    if (!id) return insert();
+    return (await insertOrExisting(ctx, schema.wsProject, id, () => insert(id))).row;
+  },
 });
 
 export const projectList = defineCommand({

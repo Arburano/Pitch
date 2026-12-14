@@ -38,7 +38,7 @@ export const geminiLimiterKey = (m: GeminiModel) => `gemini.${m.id}`;
 export const geminiLimits = (): Record<string, RateLimit> =>
   Object.fromEntries(Object.values(GEMINI_MODELS).map((m) => [geminiLimiterKey(m), m.limit]));
 
-const BASE = "https://generativelanguage.googleapis.com/v1beta";
+export const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 
 const obj = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -72,7 +72,7 @@ export class GeminiLlm implements Llm {
 
     const res = await this.opts.http.request({
       method: "POST",
-      url: `${BASE}/models/${this.gemini.id}:generateContent`,
+      url: `${GEMINI_BASE}/models/${this.gemini.id}:generateContent`,
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: req.system }] },
@@ -86,53 +86,61 @@ export class GeminiLlm implements Llm {
       timeoutMs: 90_000,
     });
     const body = obj(jsonOf(res));
-    if (res.status !== 200) throw this.errorFor(res.status, body, limiterKey);
+    if (res.status !== 200) {
+      const now = (this.opts.clock ?? (() => new Date()))();
+      throw geminiError(res.status, body, this.opts.limiter, limiterKey, now);
+    }
     return parseGemini(body);
   }
+}
 
-  private errorFor(
-    status: number,
-    body: Record<string, unknown>,
-    limiterKey: string,
-  ): ProviderError {
-    const error = obj(body.error);
-    const message = typeof error.message === "string" ? error.message : `HTTP ${status}`;
-    const reason = JSON.stringify(error);
-    if (status === 429) {
-      const at = this.retryAt(error, message);
-      this.opts.limiter.blockUntil(limiterKey, at);
-      return new QuotaExceeded(message, at);
-    }
-    if (
-      status === 401 ||
-      status === 403 ||
-      reason.includes("API_KEY_INVALID") ||
-      reason.includes("API key not valid")
-    ) {
-      return new InvalidKey(message);
-    }
-    if (status >= 500) return new NetworkError(message);
-    return new BadResponse(message);
+/**
+ * Відповідь Gemini з помилкою → типізована `ProviderError`. 429 блокує ключ лімітера до
+ * `RetryInfo.retryDelay` (або до кінця тихоокеанської доби для денної квоти, або на хвилину).
+ */
+export function geminiError(
+  status: number,
+  body: Record<string, unknown>,
+  limiter: RateLimiter,
+  limiterKey: string,
+  now: Date,
+): ProviderError {
+  const error = obj(body.error);
+  const message = typeof error.message === "string" ? error.message : `HTTP ${status}`;
+  const reason = JSON.stringify(error);
+  if (status === 429) {
+    const at = geminiRetryAt(error, message, now);
+    limiter.blockUntil(limiterKey, at);
+    return new QuotaExceeded(message, at);
   }
+  if (
+    status === 401 ||
+    status === 403 ||
+    reason.includes("API_KEY_INVALID") ||
+    reason.includes("API key not valid")
+  ) {
+    return new InvalidKey(message);
+  }
+  if (status >= 500) return new NetworkError(message);
+  return new BadResponse(message);
+}
 
-  private retryAt(error: Record<string, unknown>, message: string): Date {
-    const now = (this.opts.clock ?? (() => new Date()))();
-    for (const d of Array.isArray(error.details) ? error.details : []) {
-      const delay = obj(d).retryDelay;
-      if (typeof delay === "string") {
-        const secs = Number.parseFloat(delay.replace("s", ""));
-        if (!Number.isNaN(secs)) return new Date(now.getTime() + Math.ceil(secs * 1000));
-      }
+function geminiRetryAt(error: Record<string, unknown>, message: string, now: Date): Date {
+  for (const d of Array.isArray(error.details) ? error.details : []) {
+    const delay = obj(d).retryDelay;
+    if (typeof delay === "string") {
+      const secs = Number.parseFloat(delay.replace("s", ""));
+      if (!Number.isNaN(secs)) return new Date(now.getTime() + Math.ceil(secs * 1000));
     }
-    if (message.toLowerCase().includes("per day")) {
-      const shifted = new Date(now.getTime() - 8 * 3_600_000);
-      return new Date(
-        Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() + 1) +
-          8 * 3_600_000,
-      );
-    }
-    return new Date(now.getTime() + 60_000);
   }
+  if (message.toLowerCase().includes("per day")) {
+    const shifted = new Date(now.getTime() - 8 * 3_600_000);
+    return new Date(
+      Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() + 1) +
+        8 * 3_600_000,
+    );
+  }
+  return new Date(now.getTime() + 60_000);
 }
 
 export function parseGemini(body: Record<string, unknown>): Record<string, unknown> {

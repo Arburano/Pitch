@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { defineCommand, Registry, runCli } from "./index";
+import {
+  CommandError,
+  defineCommand,
+  MAX_PROPOSAL_INPUT_CHARS,
+  MemoryProposalStore,
+  type Proposal,
+  type ProposalDecision,
+  proposalObjectId,
+  Registry,
+  type RunMeta,
+  runCli,
+  uuidv5,
+} from "./index";
 
 interface Ctx {
   log: string[];
@@ -135,5 +147,120 @@ describe("commands", () => {
     expect(tool?.name).toBe("finance__tx__add");
     expect(tool?.input_schema).toMatchObject({ type: "object", required: ["amount"] });
     expect(registry.fromToolName("finance__tx__list")?.id).toBe("finance.tx.list");
+  });
+});
+
+/** Сховище зі статусами (як таблиця agent_proposal). */
+class StatusStore extends MemoryProposalStore {
+  async decide(id: string, d: ProposalDecision) {
+    const p = await this.get(id);
+    if (p) await this.save({ ...p, ...d });
+  }
+}
+
+describe("caller and persistent proposals", () => {
+  interface CallerCtx {
+    seen: Array<{ caller: string | undefined; meta: RunMeta | undefined }>;
+    caller?: "user" | "agent";
+  }
+  const note = defineCommand<CallerCtx, z.ZodObject<{ text: z.ZodString }>, string>({
+    id: "notes.create",
+    summary: "Create a note",
+    input: z.object({ text: z.string() }),
+    mutates: true,
+    run: async (i, ctx, meta) => {
+      ctx.seen.push({ caller: ctx.caller, meta });
+      return i.text;
+    },
+  });
+  const now = () => new Date("2026-12-14T10:00:00Z");
+
+  it("passes the caller to run; applied agent proposals run as the agent", async () => {
+    const registry = new Registry<CallerCtx>([note], undefined, now);
+    const ctx: CallerCtx = { seen: [] };
+    await registry.invoke("notes.create", { text: "a" }, ctx, { caller: "user" });
+    const r = await registry.invoke("notes.create", { text: "b" }, ctx, { caller: "agent" });
+    expect(ctx.seen).toHaveLength(1);
+    if (r.status !== "proposed") throw new Error("expected a proposal");
+    expect(await registry.apply(r.proposal.id, ctx)).toBe("b");
+    expect(ctx.seen).toEqual([
+      { caller: undefined, meta: { caller: "user" } },
+      { caller: "agent", meta: { caller: "agent", proposalId: r.proposal.id } },
+    ]);
+    expect(ctx.caller).toBeUndefined();
+    // Store without statuses: removed after apply.
+    expect(await registry.proposals.list()).toEqual([]);
+  });
+
+  it("keeps decided proposals with a status when the store supports it", async () => {
+    const registry = new Registry<CallerCtx>([note], new StatusStore(), now);
+    const ctx: CallerCtx = { seen: [] };
+    const a = await registry.invoke("notes.create", { text: "a" }, ctx, { caller: "agent" });
+    const b = await registry.invoke("notes.create", { text: "b" }, ctx, { caller: "agent" });
+    if (a.status !== "proposed" || b.status !== "proposed") throw new Error("expected proposals");
+    await registry.apply(a.proposal.id, ctx);
+    await registry.reject(b.proposal.id);
+    const byId = async (id: string) => {
+      const p = (await registry.proposals.get(id)) as Proposal;
+      return [p.status, p.decidedAt, p.result];
+    };
+    expect(await byId(a.proposal.id)).toEqual(["applied", "2026-12-14T10:00:00.000Z", "a"]);
+    expect(await byId(b.proposal.id)).toEqual(["rejected", "2026-12-14T10:00:00.000Z", undefined]);
+    expect(await registry.proposals.list()).toHaveLength(2);
+    expect(await registry.pendingProposals()).toEqual([]);
+    await expect(registry.apply(a.proposal.id, ctx)).rejects.toMatchObject({
+      code: "proposal_decided",
+    });
+    await expect(registry.reject(b.proposal.id)).rejects.toBeInstanceOf(CommandError);
+    expect(ctx.seen).toHaveLength(1);
+  });
+
+  it("runs a proposal once when apply is called twice at the same time", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const slow = defineCommand<CallerCtx, z.ZodObject<{ text: z.ZodString }>, string>({
+      ...note,
+      run: async (i, ctx, meta) => {
+        ctx.seen.push({ caller: ctx.caller, meta });
+        await gate;
+        return i.text;
+      },
+    });
+    const registry = new Registry<CallerCtx>([slow], new StatusStore(), now);
+    const ctx: CallerCtx = { seen: [] };
+    const r = await registry.invoke("notes.create", { text: "x" }, ctx, { caller: "agent" });
+    if (r.status !== "proposed") throw new Error("expected a proposal");
+    const first = registry.apply(r.proposal.id, ctx);
+    const second = registry.apply(r.proposal.id, ctx);
+    release();
+    expect(await Promise.all([first, second])).toEqual(["x", "x"]);
+    expect(ctx.seen).toHaveLength(1);
+    // Afterwards the proposal is decided: a third apply is refused, nothing runs again.
+    await expect(registry.apply(r.proposal.id, ctx)).rejects.toMatchObject({
+      code: "proposal_decided",
+    });
+    expect(ctx.seen).toHaveLength(1);
+  });
+
+  it("refuses oversized proposals with a typed error", async () => {
+    const registry = new Registry<CallerCtx>([note], undefined, now);
+    const text = "x".repeat(MAX_PROPOSAL_INPUT_CHARS + 1);
+    await expect(
+      registry.invoke("notes.create", { text }, { seen: [] }, { caller: "agent" }),
+    ).rejects.toMatchObject({ code: "proposal_too_large" });
+    expect(await registry.proposals.list()).toEqual([]);
+  });
+
+  it("derives deterministic object ids from a proposal id", async () => {
+    const a = await proposalObjectId("019b1c00-0000-7000-8000-000000000001");
+    expect(a).toBe(await proposalObjectId("019b1c00-0000-7000-8000-000000000001", 0));
+    expect(a).not.toBe(await proposalObjectId("019b1c00-0000-7000-8000-000000000001", 1));
+    expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    // RFC 9562 test vector: DNS namespace, "www.example.com".
+    expect(await uuidv5("www.example.com", "6ba7b810-9dad-11d1-80b4-00c04fd430c8")).toBe(
+      "2ed6657d-e927-568b-95e1-2665a8aea6a2",
+    );
   });
 });

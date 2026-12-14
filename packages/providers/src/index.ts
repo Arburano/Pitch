@@ -1,5 +1,7 @@
+export * from "./chat";
 export * from "./errors";
 export * from "./feeds";
+export * from "./geminiSchema";
 export * from "./http";
 export * from "./llm";
 export * from "./page";

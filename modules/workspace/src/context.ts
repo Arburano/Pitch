@@ -1,5 +1,7 @@
+import { proposalObjectId, type RunMeta } from "@study/commands";
 import { uuidv7 } from "@study/core";
 import { createRepository, type LocalStore, type Row, schema } from "@study/db";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { assertTimeZone, deviceTimeZone, isValidDate, zonedToUtc } from "./dates";
 import { WorkspaceError } from "./errors";
@@ -50,6 +52,50 @@ export const repos = (ctx: WorkspaceCtx) => ({
   tasks: createRepository(ctx.store, schema.wsTask),
   timeEntries: createRepository(ctx.store, schema.wsTimeEntry),
 });
+
+/**
+ * Id `n`-го рядка, який створює застосування пропозиції (`meta.proposalId`), — детермінований,
+ * щоб повтор (подвійний клік, другий пристрій до синку) не дублював, а LWW зливав рядки.
+ * Без пропозиції — undefined (звичайний UUIDv7 репозиторію).
+ */
+export const proposalRowId = (meta: RunMeta | undefined, n = 0): Promise<string> | undefined =>
+  meta?.proposalId ? proposalObjectId(meta.proposalId, n) : undefined;
+
+type WsTable = typeof schema.wsProject | typeof schema.wsTask | typeof schema.wsTimeEntry;
+
+/** Рядок за id разом із м'яко видаленими (для ідемпотентного створення з пропозиції). */
+export async function anyRow<T extends WsTable>(
+  ctx: WorkspaceCtx,
+  table: T,
+  id: string,
+): Promise<Row<T> | undefined> {
+  return (await ctx.store.db
+    .select()
+    .from(table as typeof schema.wsTask)
+    .where(eq((table as typeof schema.wsTask).id, id))
+    .get()) as Row<T> | undefined;
+}
+
+/**
+ * Вставити з явним id або повернути наявний рядок (вже створений тією самою пропозицією,
+ * зокрема паралельним викликом, що встиг першим — PRIMARY KEY).
+ */
+export async function insertOrExisting<T extends WsTable>(
+  ctx: WorkspaceCtx,
+  table: T,
+  id: string,
+  insert: () => Promise<Row<T>>,
+): Promise<{ row: Row<T>; created: boolean }> {
+  const before = await anyRow(ctx, table, id);
+  if (before) return { row: before, created: false };
+  try {
+    return { row: await insert(), created: true };
+  } catch (e) {
+    const row = await anyRow(ctx, table, id);
+    if (row) return { row, created: false };
+    throw e;
+  }
+}
 
 export const timeZoneOf = (ctx: WorkspaceCtx) => assertTimeZone(ctx.timeZone ?? deviceTimeZone());
 

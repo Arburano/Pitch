@@ -180,7 +180,7 @@ export async function runCli<Ctx>(
         await registry.reject(id);
         io.out(json ? JSON.stringify({ rejected: id }) : `Rejected ${id}`);
       } else {
-        const list = await registry.proposals.list();
+        const list = await registry.pendingProposals();
         io.out(
           json
             ? JSON.stringify(list, null, 2)

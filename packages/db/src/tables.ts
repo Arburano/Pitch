@@ -26,6 +26,10 @@ export const SYNCED_TABLES = {
   ws_project: { table: s.wsProject, mode: "lww" },
   ws_task: { table: s.wsTask, mode: "lww" },
   ws_time_entry: { table: s.wsTimeEntry, mode: "lww" },
+  agent_thread: { table: s.agentThread, mode: "lww" },
+  agent_message: { table: s.agentMessage, mode: "lww" },
+  agent_proposal: { table: s.agentProposal, mode: "lww" },
+  agent_proposal_decision: { table: s.agentProposalDecision, mode: "append" },
 } as const satisfies Record<string, { table: SQLiteTable; mode: "lww" | "append" }>;
 
 export type SyncedTableName = keyof typeof SYNCED_TABLES;

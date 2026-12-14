@@ -85,6 +85,8 @@ interface NoteRecord {
   size: number;
   preview: string;
   body: string;
+  /** `proposal` з front matter: пропозиція агента, що створила нотатку (ідемпотентне застосування). */
+  proposal: string | null;
 }
 
 export interface NoteSummary {
@@ -319,6 +321,7 @@ export class NotesStore {
       size: byteLength(text),
       preview: previewOf(parsed.body),
       body: parsed.body,
+      proposal: stringOrNull(fmGet(fm, "proposal")),
     };
     this.notes.set(path, rec);
     const key = rec.title.toLowerCase();
@@ -784,8 +787,15 @@ export class NotesStore {
     body?: string | undefined;
     tags?: string[] | undefined;
     now: Date;
+    /** Id пропозиції агента: якщо нотатка з тим самим `proposal` уже є — повертається вона. */
+    proposal?: string | undefined;
   }): Promise<NoteSummary> {
     return this.exclusive(async () => {
+      if (opts.proposal) {
+        for (const rec of this.notes.values()) {
+          if (rec.proposal === opts.proposal) return this.summary(rec);
+        }
+      }
       const folder = await this.canonicalFolder(sanitizeFolder(opts.folder ?? ""));
       await this.ensureFolderFs(folder);
       const name = await this.uniqueName(folder, sanitizeName(opts.title), ".md");
@@ -795,6 +805,7 @@ export class NotesStore {
         { key: "created", value: ts },
         { key: "updated", value: ts },
         { key: "tags", value: cleanTags(opts.tags ?? []) },
+        ...(opts.proposal ? [{ key: "proposal", value: opts.proposal }] : []),
       ];
       let rec: NoteRecord | undefined;
       await this.preservingLinks(async () => {

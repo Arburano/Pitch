@@ -16,7 +16,10 @@
       "packages/db/src/agent.test.ts",
       "docs/ARCHITECTURE.md",
       "docs/workspace/PLAN.md",
-      "pnpm-lock.yaml"
+      "pnpm-lock.yaml",
+      "modules/workspace/**",
+      "modules/notes/**",
+      "tasks/agent-core/report.md"
     ],
     "read": [
       "docs/ECOSYSTEM.md (agent sections: commands as the single entry, proposals, safety), docs/workspace/PLAN.md, docs/workspace/SCREENS.md (Агент, Пропозиції)",
@@ -36,5 +39,5 @@
     "Add decision 8 (agent) to docs/workspace/PLAN.md; ARCHITECTURE §4 for new tables.",
     "Finish with node scripts/task.mjs verify agent-core and tasks/agent-core/report.md."
   ],
-  "status": "open"
+  "status": "done"
 }

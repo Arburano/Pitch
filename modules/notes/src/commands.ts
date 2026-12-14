@@ -60,7 +60,12 @@ export const noteCreate = defineCommand({
     body: z.string().default(""),
     tags: tags.default([]),
   }),
-  run: (i, ctx: NotesCtx) => storeOf(ctx).create({ ...i, now: ctx.now() }),
+  run: (i, ctx: NotesCtx, meta) =>
+    storeOf(ctx).create({
+      ...i,
+      now: ctx.now(),
+      ...(meta?.proposalId ? { proposal: meta.proposalId } : {}),
+    }),
 });
 
 export const noteUpdate = defineCommand({

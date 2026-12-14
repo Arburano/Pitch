@@ -1,0 +1,3 @@
+{
+  "candidates": [{ "content": { "role": "model", "parts": [] }, "finishReason": "MALFORMED_FUNCTION_CALL" }]
+}

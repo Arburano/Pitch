@@ -1,0 +1,26 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          { "text": "Шукаю нотатки.", "thought": true },
+          {
+            "functionCall": {
+              "name": "notes__search",
+              "args": { "query": "чанки", "limit": 5 }
+            },
+            "thoughtSignature": "c2lnLTE="
+          },
+          {
+            "functionCall": { "name": "ws__today", "args": {} }
+          }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": { "promptTokenCount": 812, "candidatesTokenCount": 31, "totalTokenCount": 843 },
+  "modelVersion": "gemini-flash-latest"
+}

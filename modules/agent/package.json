@@ -1,0 +1,26 @@
+{
+  "name": "@study/agent-module",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@study/commands": "workspace:*",
+    "@study/core": "workspace:*",
+    "@study/db": "workspace:*",
+    "@study/providers": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@study/notes-module": "workspace:*",
+    "@study/vault": "workspace:*",
+    "@study/workspace-module": "workspace:*",
+    "@types/node": "^26.6.11"
+  }
+}

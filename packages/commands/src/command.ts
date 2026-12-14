@@ -13,7 +13,18 @@ export interface Command<Ctx, I extends z.ZodObject = z.ZodObject, O = unknown> 
   summary: string;
   input: I;
   mutates: boolean;
-  run(input: z.output<I>, ctx: Ctx): Promise<O>;
+  /**
+   * `meta.caller` — хто викликав (для агента в простому об'єкті-контексті ще й `ctx.caller`,
+   * див. `Registry.invoke`). Старі команди третій аргумент ігнорують.
+   */
+  run(input: z.output<I>, ctx: Ctx, meta?: RunMeta): Promise<O>;
+}
+
+/** Відомості про виклик, які `Registry` передає в `run`. */
+export interface RunMeta {
+  caller: Caller;
+  /** Пропозиція, яку зараз застосовує користувач. */
+  proposalId?: string;
 }
 
 export function defineCommand<Ctx, I extends z.ZodObject, O>(
@@ -31,6 +42,8 @@ export type AnyCommand<Ctx> = Command<Ctx, any, any>;
 /** Хто викликає команду: людина в UI/терміналі чи агент. */
 export type Caller = "user" | "agent";
 
+export type ProposalStatus = "pending" | "applied" | "rejected";
+
 export interface Proposal {
   id: string;
   command: string;
@@ -39,14 +52,48 @@ export interface Proposal {
   createdAt: string;
   /** Пояснення агента, навіщо зміна (показується користувачу). */
   reason?: string;
+  /** Немає — `pending` (сховища без статусу просто видаляють вирішені). */
+  status?: ProposalStatus;
+  /** UTC ISO 8601, коли користувач вирішив. */
+  decidedAt?: string;
+  /** Вихід команди після `apply`. */
+  result?: unknown;
+  /** Примітка до рішення (`ProposalDecision.note`). */
+  decisionNote?: string;
 }
 
+export interface ProposalDecision {
+  status: "applied" | "rejected";
+  decidedAt: string;
+  result?: unknown;
+  /** Чому так вирішено без користувача, напр. `policy` (команда поза політикою агента). */
+  note?: string;
+}
+
+/**
+ * Сховище пропозицій. Без `decide` вирішена пропозиція видаляється (`remove`) — так працюють
+ * пам'ять і файли CLI. Зі `decide` вона лишається зі статусом (історія «Рішення», синк між пристроями).
+ */
 export interface ProposalStore {
   save(p: Proposal): Promise<void>;
   list(): Promise<Proposal[]>;
   get(id: string): Promise<Proposal | null>;
   remove(id: string): Promise<void>;
+  /** Вирішену пропозицію не перезаписує (no-op, якщо вона вже не `pending`). */
+  decide?(id: string, decision: ProposalDecision): Promise<void>;
 }
+
+/** Злиття статусів з різних пристроїв: applied > rejected > pending. */
+export const PROPOSAL_STATUS_RANK: Record<ProposalStatus, number> = {
+  pending: 0,
+  rejected: 1,
+  applied: 2,
+};
+
+/** Найбільший вхід пропозиції (символів JSON): більше — `proposal_too_large`. */
+export const MAX_PROPOSAL_INPUT_CHARS = 20_000;
+
+export const isPending = (p: Proposal): boolean => (p.status ?? "pending") === "pending";
 
 export class MemoryProposalStore implements ProposalStore {
   private readonly items = new Map<string, Proposal>();
@@ -70,7 +117,12 @@ export type InvokeResult =
 
 export class CommandError extends Error {
   constructor(
-    readonly code: "unknown_command" | "invalid_input" | "unknown_proposal",
+    readonly code:
+      | "unknown_command"
+      | "invalid_input"
+      | "unknown_proposal"
+      | "proposal_decided"
+      | "proposal_too_large",
     message: string,
     readonly issues?: z.core.$ZodIssue[],
   ) {
@@ -83,6 +135,8 @@ export interface InvokeOptions {
   /** Агент отримав явне «так» (`--yes`) — змінювати одразу. */
   confirmed?: boolean;
   reason?: string;
+  /** Внутрішнє: `apply` виконує цю пропозицію. */
+  proposalId?: string;
 }
 
 export interface ToolDefinition {
@@ -93,6 +147,7 @@ export interface ToolDefinition {
 
 export class Registry<Ctx> {
   private readonly byId = new Map<string, AnyCommand<Ctx>>();
+  private readonly applying = new Map<string, Promise<unknown>>();
 
   constructor(
     commands: Iterable<AnyCommand<Ctx>>,
@@ -131,6 +186,13 @@ export class Registry<Ctx> {
       );
     }
     if (command.mutates && opts.caller === "agent" && !opts.confirmed) {
+      const size = JSON.stringify(parsed.data ?? {}).length;
+      if (size > MAX_PROPOSAL_INPUT_CHARS) {
+        throw new CommandError(
+          "proposal_too_large",
+          `${id}: input is ${size} characters; a proposal takes at most ${MAX_PROPOSAL_INPUT_CHARS}`,
+        );
+      }
       const now = this.clock();
       const proposal: Proposal = {
         id: uuidv7(now.getTime()),
@@ -143,23 +205,71 @@ export class Registry<Ctx> {
       await this.proposals.save(proposal);
       return { status: "proposed", proposal };
     }
-    return { status: "done", output: await command.run(parsed.data, ctx) };
+    const meta: RunMeta = {
+      caller: opts.caller,
+      ...(opts.proposalId ? { proposalId: opts.proposalId } : {}),
+    };
+    return {
+      status: "done",
+      output: await command.run(parsed.data, withCaller(ctx, opts.caller), meta),
+    };
   }
 
-  /** Користувач погодився: виконати пропозицію й прибрати її. */
-  async apply(proposalId: string, ctx: Ctx): Promise<unknown> {
+  /** Пропозиції, які ще чекають рішення користувача. */
+  async pendingProposals(): Promise<Proposal[]> {
+    return (await this.proposals.list()).filter(isPending);
+  }
+
+  private async pending(proposalId: string): Promise<Proposal> {
     const p = await this.proposals.get(proposalId);
     if (!p) throw new CommandError("unknown_proposal", `No proposal ${proposalId}`);
-    const result = await this.invoke(p.command, p.input, ctx, { caller: "user" });
-    await this.proposals.remove(p.id);
-    return result.status === "done" ? result.output : undefined;
+    if (!isPending(p)) {
+      throw new CommandError("proposal_decided", `Proposal ${proposalId} is already ${p.status}`);
+    }
+    return p;
+  }
+
+  /**
+   * Користувач погодився: виконати пропозицію від імені агента (`caller: "agent"`, підтверджено —
+   * модулі бачать `ctx.caller === "agent"`, напр. задачі отримують `source = "agent"`) і
+   * позначити її `applied` (або прибрати, якщо сховище без статусів).
+   */
+  async apply(proposalId: string, ctx: Ctx): Promise<unknown> {
+    // Подвійний клік: той самий id, поки перший виклик триває, — той самий проміс.
+    const running = this.applying.get(proposalId);
+    if (running) return running;
+    const task = this.applyOnce(proposalId, ctx).finally(() => this.applying.delete(proposalId));
+    this.applying.set(proposalId, task);
+    return task;
+  }
+
+  private async applyOnce(proposalId: string, ctx: Ctx): Promise<unknown> {
+    // Перечитати безпосередньо перед виконанням: інший виклик/пристрій міг уже вирішити.
+    const p = await this.pending(proposalId);
+    const result = await this.invoke(p.command, p.input, ctx, {
+      caller: "agent",
+      confirmed: true,
+      proposalId: p.id,
+    });
+    const output = result.status === "done" ? result.output : undefined;
+    if (this.proposals.decide) {
+      await this.proposals.decide(p.id, {
+        status: "applied",
+        decidedAt: this.clock().toISOString(),
+        ...(output === undefined ? {} : { result: output }),
+      });
+    } else await this.proposals.remove(p.id);
+    return output;
   }
 
   async reject(proposalId: string): Promise<void> {
-    if (!(await this.proposals.get(proposalId))) {
-      throw new CommandError("unknown_proposal", `No proposal ${proposalId}`);
-    }
-    await this.proposals.remove(proposalId);
+    const p = await this.pending(proposalId);
+    if (this.proposals.decide) {
+      await this.proposals.decide(p.id, {
+        status: "rejected",
+        decidedAt: this.clock().toISOString(),
+      });
+    } else await this.proposals.remove(p.id);
   }
 
   /** Інструменти для function calling у чаті агента. */
@@ -167,7 +277,7 @@ export class Registry<Ctx> {
     return this.commands
       .filter((c) => !prefix || c.id === prefix || c.id.startsWith(`${prefix}.`))
       .map((c) => ({
-        name: c.id.replaceAll(".", "__").replaceAll("-", "_"),
+        name: toolName(c.id),
         description: c.mutates ? `${c.summary} (changes data; the user confirms it)` : c.summary,
         input_schema: inputJsonSchema(c),
       }));
@@ -175,9 +285,27 @@ export class Registry<Ctx> {
 
   /** Команда за іменем інструмента з `toolDefinitions`. */
   fromToolName(name: string): AnyCommand<Ctx> | undefined {
-    return this.commands.find((c) => c.id.replaceAll(".", "__").replaceAll("-", "_") === name);
+    return this.commands.find((c) => toolName(c.id) === name);
   }
 }
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> => {
+  if (!v || typeof v !== "object") return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+};
+
+/**
+ * Контекст для `run`: для агента в простому об'єкті ставить `caller: "agent"` (копія, оригінал
+ * не змінюється). Користувацькі виклики й контексти-класи передаються як є.
+ */
+function withCaller<Ctx>(ctx: Ctx, caller: Caller): Ctx {
+  if (caller !== "agent" || !isPlainObject(ctx) || ctx.caller === "agent") return ctx;
+  return { ...ctx, caller } as Ctx;
+}
+
+/** Ім'я інструмента для function calling (`ws.task.add` → `ws__task__add`). */
+export const toolName = (id: string): string => id.replaceAll(".", "__").replaceAll("-", "_");
 
 export function inputJsonSchema(c: AnyCommand<unknown>): Record<string, unknown> {
   const { $schema: _, ...schema } = z.toJSONSchema(c.input, { io: "input" }) as Record<

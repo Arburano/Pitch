@@ -339,6 +339,75 @@ export const wsTimeEntry = sqliteTable(
   ],
 );
 
+// ── Агент ────────────────────────────────────────────────────────────────
+// Історія чату агента й пропозиції (docs/workspace/PLAN.md, рішення 8). JSON-колонки — рядки.
+
+export const agentThread = sqliteTable("agent_thread", {
+  ...syncColumns(),
+  title: text("title").notNull(),
+});
+
+export const agentMessage = sqliteTable(
+  "agent_message",
+  {
+    ...syncColumns(),
+    threadId: text("thread_id").notNull(),
+    /** `tool` — службова подія в розмові (напр. рішення щодо пропозиції), не вихід інструмента. */
+    role: text("role", { enum: ["user", "assistant", "tool"] }).notNull(),
+    text: text("text").notNull().default(""),
+    /** Позиція в розмові (мс UTC + лічильник) — для порядку, коли created_at однаковий. */
+    seq: integer("seq").notNull().default(0),
+    /** JSON: TraceEntry[] — рядки активності інструментів, ліміти, помилки. */
+    traceJson: text("trace_json").notNull().default("[]"),
+    /** JSON: string[] — id рядків agent_proposal, створених цією відповіддю. */
+    proposalIdsJson: text("proposal_ids_json").notNull().default("[]"),
+  },
+  (t) => [index("agent_message_thread_idx").on(t.threadId, t.seq)],
+);
+
+export const agentProposal = sqliteTable(
+  "agent_proposal",
+  {
+    ...syncColumns(),
+    /** Id команди, напр. `ws.task.add`. */
+    command: text("command").notNull(),
+    /** JSON: розібраний вхід команди. */
+    inputJson: text("input_json").notNull(),
+    summary: text("summary").notNull(),
+    reason: text("reason"),
+    status: text("status", { enum: ["pending", "applied", "rejected"] })
+      .notNull()
+      .default("pending"),
+    decidedAt: text("decided_at"), // UTC ISO 8601
+    /** JSON: вихід команди після застосування (обрізаний). */
+    resultJson: text("result_json"),
+    /** Розмова, у якій агент запропонував зміну (null — CLI чи інше джерело). */
+    threadId: text("thread_id"),
+  },
+  (t) => [index("agent_proposal_status_idx").on(t.status)],
+);
+
+/**
+ * Рішення щодо пропозиції — журнал (append): рядок на (пропозиція, статус) з id
+ * `uuidv5("decision:<proposal>:<status>")`. Рядок `agent_proposal` синкається LWW, і «відхилено»
+ * з іншого пристрою могло б перезаписати «застосовано»; журнал зберігає обидва рішення, а
+ * ефективний статус = найвищий за правилом applied > rejected > pending.
+ */
+export const agentProposalDecision = sqliteTable(
+  "agent_proposal_decision",
+  {
+    ...syncColumns(),
+    proposalId: text("proposal_id").notNull(),
+    status: text("status", { enum: ["applied", "rejected"] }).notNull(),
+    decidedAt: text("decided_at").notNull(), // UTC ISO 8601
+    /** JSON: вихід команди (валідний JSON; завеликий — `{truncated, preview}`). */
+    resultJson: text("result_json"),
+    /** Напр. `policy` — відхилено автоматично: команда поза політикою агента. */
+    note: text("note"),
+  },
+  (t) => [index("agent_proposal_decision_proposal_idx").on(t.proposalId)],
+);
+
 // ── Локальні (не синхронізуються) ────────────────────────────────────────
 
 /** Черга змін для відправки. Один запис на кожну локальну зміну. */

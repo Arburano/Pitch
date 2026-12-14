@@ -586,3 +586,35 @@ describe("node fs", () => {
     );
   });
 });
+
+describe("notes.create from an agent proposal", () => {
+  it("records the proposal in front matter and returns the same note on repeat", async () => {
+    const h = harness();
+    const apply = async () => {
+      const r = await h.registry.invoke("notes.create", { title: "Ідея", body: "текст" }, h.ctx, {
+        caller: "agent",
+        confirmed: true,
+        proposalId: "p-1",
+      });
+      if (r.status !== "done") throw new Error("not done");
+      return r.output as NoteSummary;
+    };
+    const a = await apply();
+    h.tick();
+    const b = await apply();
+    expect(b.path).toBe(a.path);
+    expect(await h.run<NoteSummary[]>("notes.list")).toHaveLength(1);
+    expect(await h.read(a.path)).toContain("proposal: p-1");
+    // A fresh index over the same files (another session) still finds it.
+    const fresh = harness(h.fs);
+    const r = await fresh.registry.invoke("notes.create", { title: "Ідея" }, fresh.ctx, {
+      caller: "agent",
+      confirmed: true,
+      proposalId: "p-1",
+    });
+    expect((r as { output: NoteSummary }).output.path).toBe(a.path);
+    expect(await h.run<NoteSummary>("notes.create", { title: "Ідея" })).toMatchObject({
+      path: "Ідея 2.md",
+    });
+  });
+});
