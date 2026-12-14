@@ -2,13 +2,15 @@ import { Button, LayoutProvider, Skeleton, useLayoutClass } from "@study/ui";
 import type { CompleteResult, TaskView, TimeEntryView, TimerView } from "@study/workspace-module";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AgentDock } from "../features/agent/AgentDock";
+import { AgentProvider } from "../features/agent/AgentProvider";
+import { AgentScreen, ProposalsScreen } from "../features/agent/AgentScreen";
 import { NotesScreen } from "../features/notes/NotesScreen";
 import { INBOX_FOLDER, NotesProvider } from "../features/notes/NotesSheets";
 import { ProjectScreen } from "../features/projects/ProjectScreen";
 import { ProjectsScreen } from "../features/projects/ProjectsScreen";
 import { QuickAddSheet } from "../features/quick/QuickAddSheet";
 import { ReviewScreen } from "../features/review/ReviewScreen";
-import { SoonScreen } from "../features/soon/SoonScreen";
 import { TaskSheet } from "../features/task/TaskSheet";
 import { MiniBar } from "../features/timer/MiniBar";
 import { TimerAlerts } from "../features/timer/TimerAlerts";
@@ -200,7 +202,12 @@ function Shell() {
       screen = <NotesScreen view={route.notes} />;
       break;
     case "agent":
-      screen = <SoonScreen kind="agent" />;
+      screen =
+        route.view === "proposals" ? (
+          <ProposalsScreen />
+        ) : (
+          <AgentScreen threadId={route.threadId} />
+        );
       break;
     default:
       screen = <TodayScreen />;
@@ -210,70 +217,76 @@ function Shell() {
     <TaskActionsContext.Provider value={actions}>
       <TimerActionsContext.Provider value={timer}>
         <NotesProvider onNotice={notify}>
-          <WsShell
-            route={route}
-            footer={<LanguageToggle />}
-            miniBar={
-              view
-                ? (variant: "bar" | "top" | "rail") => <MiniBar view={view} variant={variant} />
-                : undefined
-            }
-          >
-            {mock && (
-              <p className="t-caption border-b border-outline-variant px-4 py-1.5 pt-[calc(var(--s-2)+var(--safe-top))] text-center text-on-surface-muted">
-                {t("mock.banner")}
-              </p>
-            )}
-            {readOnly && (
-              <p
-                role="status"
-                className="t-body bg-surface-high px-4 py-2 text-center text-on-surface"
-              >
-                {t("readonly.banner")}
-              </p>
-            )}
-            {/* Landscape: FAB стоїть у власному правому «жолобі» й не лягає на рядки. */}
-            {layout === "compact-landscape" && fabTab ? (
-              <div className="pr-fab">{screen}</div>
-            ) : (
-              screen
-            )}
-          </WsShell>
-          {phone && fabTab && !notesFab && (
-            <Fab
-              label={t("today.newTask")}
-              onClick={() => actions.quick(route.tab === "projects" ? route.projectId : undefined)}
-              raised={layout === "compact"}
-              lifted={layout === "compact" && view !== null}
-            />
-          )}
-          {phone && notesFab && (
-            <NotesFab
-              folder={
-                route.tab === "notes" && route.notes?.view === "folder"
-                  ? route.notes.folder
+          <AgentProvider route={route} onNotice={notify}>
+            <WsShell
+              route={route}
+              dock={layout === "expanded" && route.tab !== "agent" ? <AgentDock /> : undefined}
+              footer={<LanguageToggle />}
+              miniBar={
+                view
+                  ? (variant: "bar" | "top" | "rail") => <MiniBar view={view} variant={variant} />
                   : undefined
               }
+            >
+              {/* Чат агента займає рівно екран — банер демо там зайвий (шапка каже «Демо-модель»). */}
+              {mock && !(route.tab === "agent" && route.view !== "proposals") && (
+                <p className="t-caption border-b border-outline-variant px-4 py-1.5 pt-[calc(var(--s-2)+var(--safe-top))] text-center text-on-surface-muted">
+                  {t("mock.banner")}
+                </p>
+              )}
+              {readOnly && (
+                <p
+                  role="status"
+                  className="t-body bg-surface-high px-4 py-2 text-center text-on-surface"
+                >
+                  {t("readonly.banner")}
+                </p>
+              )}
+              {/* Landscape: FAB стоїть у власному правому «жолобі» й не лягає на рядки. */}
+              {layout === "compact-landscape" && fabTab ? (
+                <div className="pr-fab">{screen}</div>
+              ) : (
+                screen
+              )}
+            </WsShell>
+            {phone && fabTab && !notesFab && (
+              <Fab
+                label={t("today.newTask")}
+                onClick={() =>
+                  actions.quick(route.tab === "projects" ? route.projectId : undefined)
+                }
+                raised={layout === "compact"}
+                lifted={layout === "compact" && view !== null}
+              />
+            )}
+            {phone && notesFab && (
+              <NotesFab
+                folder={
+                  route.tab === "notes" && route.notes?.view === "folder"
+                    ? route.notes.folder
+                    : undefined
+                }
+                raised={layout === "compact"}
+                lifted={layout === "compact" && view !== null}
+              />
+            )}
+            <TaskSheet taskId={taskId} onClose={closeTask} onNotice={showNotice} />
+            <QuickAddSheet target={quick} onClose={closeQuick} onNotice={showNotice} />
+            <TimerStartSheet target={timerTarget} onClose={closeTimerStart} onNotice={showNotice} />
+            <TimerSheet
+              open={timerOpen}
+              loading={current.status === "loading"}
+              view={view}
+              onClose={closeTimer}
+            />
+            <TimerAlerts view={view} onNotice={showNotice} />
+            <NoticeBar
+              text={taskId || quick || timerTarget || timerOpen ? null : (notice?.text ?? null)}
+              action={notice?.action ?? null}
               raised={layout === "compact"}
               lifted={layout === "compact" && view !== null}
             />
-          )}
-          <TaskSheet taskId={taskId} onClose={closeTask} onNotice={showNotice} />
-          <QuickAddSheet target={quick} onClose={closeQuick} onNotice={showNotice} />
-          <TimerStartSheet target={timerTarget} onClose={closeTimerStart} onNotice={showNotice} />
-          <TimerSheet
-            open={timerOpen}
-            loading={current.status === "loading"}
-            view={view}
-            onClose={closeTimer}
-          />
-          <TimerAlerts view={view} onNotice={showNotice} />
-          <NoticeBar
-            text={taskId || quick || timerTarget || timerOpen ? null : (notice?.text ?? null)}
-            action={notice?.action ?? null}
-            raised={layout === "compact"}
-            lifted={layout === "compact" && view !== null}
-          />
+          </AgentProvider>
         </NotesProvider>
       </TimerActionsContext.Provider>
     </TaskActionsContext.Provider>

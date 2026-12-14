@@ -1,0 +1,65 @@
+import type { AgentError, ContextChip, ProposalView, SendResult } from "@study/agent-module";
+import type { ReviewPeriod } from "@study/workspace-module";
+import { createContext, useContext } from "react";
+
+/** Результат надсилання: відповідь або типізована помилка агента (вона ж — у розмові). */
+export type SendOutcome =
+  | { ok: true; threadId: string; result: SendResult }
+  | { ok: false; threadId: string | null; error: AgentError | null };
+
+export interface AgentUi {
+  /** Розмова в правій панелі (ПК) і за замовчуванням на вкладці «Агент». */
+  threadId: string | null;
+  setThreadId(id: string | null): void;
+  /** Розмови, де зараз чекаємо відповідь → текст надісланого повідомлення. */
+  pending: Readonly<Record<string, string>>;
+  /** Чипи контексту поточного екрана (Сьогодні, проєкт, нотатка). */
+  routeChips: ContextChip[];
+  /** Надіслати повідомлення; без `threadId` — нова розмова (`title` — її назва). */
+  send(opts: {
+    threadId: string | null;
+    text: string;
+    context: ContextChip[];
+    title?: string;
+    /** Відкрити нову розмову, щойно її створено (ще до відповіді). */
+    onThread?(id: string): void;
+  }): Promise<SendOutcome>;
+  /** Повторити останнє повідомлення після помилки (квота, мережа, ключ). */
+  retry(threadId: string): Promise<SendOutcome>;
+  /** Відкрити розмову: права панель на ПК або вкладка «Агент». */
+  open(threadId: string | null): void;
+  /** «Спланувати день» з брифінгу: розмова «План дня» + шаблонний запит. */
+  planDay(): Promise<void>;
+  /** «Попросити огляд»: текст агента за період (розмова «Огляди»). */
+  askReview(period: ReviewPeriod, range: string): Promise<SendOutcome>;
+  /** «Змінити» пропозицію: редактор цілі з заповненими полями. */
+  edit(p: ProposalView): void;
+  openSettings(): void;
+  /** Права панель (ПК): розгорнута / згорнута для поточної вкладки. */
+  dockOpen: boolean;
+  setDockOpen(open: boolean): void;
+  /** Показати тост. */
+  notice(text: string, action?: { label: string; run(): void }): void;
+}
+
+const noop = () => {};
+const fail = async (): Promise<SendOutcome> => ({ ok: false, threadId: null, error: null });
+
+export const AgentUiContext = createContext<AgentUi>({
+  threadId: null,
+  setThreadId: noop,
+  pending: {},
+  routeChips: [],
+  send: fail,
+  retry: fail,
+  open: noop,
+  planDay: async () => {},
+  askReview: fail,
+  edit: noop,
+  openSettings: noop,
+  dockOpen: false,
+  setDockOpen: noop,
+  notice: noop,
+});
+
+export const useAgentUi = () => useContext(AgentUiContext);

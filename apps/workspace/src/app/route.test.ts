@@ -15,6 +15,8 @@ describe("route", () => {
       { tab: "notes", notes: { view: "search", q: "чанк & co", tag: "minecraft-rust" } },
       { tab: "notes", notes: { view: "trash" } },
       { tab: "agent" },
+      { tab: "agent", threadId: "0193-th/1" },
+      { tab: "agent", view: "proposals" },
       { tab: "review" },
     ];
     for (const r of routes) expect(parseRoute(href(r))).toEqual(r);

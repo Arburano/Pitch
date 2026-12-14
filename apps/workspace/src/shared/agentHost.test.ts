@@ -1,0 +1,190 @@
+import { AgentError, type Message, type ProposalView, type SendResult } from "@study/agent-module";
+import { Registry } from "@study/commands";
+import { openStore } from "@study/db";
+import { type NotesCtx, notesCommands } from "@study/notes-module";
+import { MemoryFs } from "@study/vault";
+import {
+  type Project,
+  type TaskView,
+  type WorkspaceCtx,
+  workspaceCommands,
+} from "@study/workspace-module";
+import initSqlJs from "sql.js";
+import { afterEach, describe, expect, it } from "vitest";
+import { createPersistedSql } from "../platform/sqlPersist";
+import { createAgentHost, geminiKeyStore, setAgentLanguage } from "./agentHost";
+import { createDemoLlm } from "./demoAgent";
+
+const NOW = Date.parse("2026-12-14T10:00:00Z");
+
+async function harness(opts: { demo?: boolean } = {}) {
+  const now = () => new Date(NOW);
+  // Той самий sql.js, що й у браузері (mock-платформа), без збереження на диск.
+  const SQL = await initSqlJs();
+  const sql = createPersistedSql(
+    new SQL.Database(),
+    { load: async () => null, save: async () => {} },
+    { delayMs: 60_000 },
+  );
+  const store = await openStore(sql.executor, { deviceKind: "pc", now: () => NOW });
+  const notesCtx: NotesCtx = { fs: new MemoryFs(), root: "/vault", now };
+  const wsCtx: WorkspaceCtx = { store, now, timeZone: "Europe/Kyiv" };
+  const ws = new Registry(workspaceCommands);
+  const notes = new Registry(notesCommands);
+  const user = async <T>(id: string, input: unknown = {}): Promise<T> => {
+    const r = id.startsWith("notes.")
+      ? await notes.invoke(id, input, notesCtx, { caller: "user" })
+      : await ws.invoke(id, input, wsCtx, { caller: "user" });
+    if (r.status !== "done") throw new Error(`${id} not applied`);
+    return r.output as T;
+  };
+  const host = createAgentHost({
+    store,
+    now,
+    notesCtx: async () => notesCtx,
+    demo: opts.demo === false ? null : createDemoLlm({ delayMs: 0, now }),
+  });
+  const project = await user<Project>("ws.project.add", { name: "Minecraft Rust" });
+  return { host, user, project };
+}
+
+const threadOf = async (h: Awaited<ReturnType<typeof harness>>) =>
+  (await h.host.run<{ id: string }>("agent.thread.create", {})).id;
+
+afterEach(() => {
+  setAgentLanguage("uk");
+  geminiKeyStore.set(null);
+});
+
+describe("agent host with the demo model", () => {
+  it("turns 'create 3 tasks' into 3 proposals and applies them as agent tasks", async () => {
+    const h = await harness();
+    const threadId = await threadOf(h);
+    const r = await h.host.run<SendResult>("agent.send", {
+      threadId,
+      text: "створи 3 задачі для чанків у Minecraft Rust",
+    });
+    expect(r.proposals).toHaveLength(3);
+    expect(r.proposals.every((p) => p.command === "ws.task.add")).toBe(true);
+    expect(r.proposals[0]?.input).toMatchObject({ projectId: h.project.id });
+    // Нічого не створено до підтвердження.
+    expect(await h.user<TaskView[]>("ws.task.list", {})).toHaveLength(0);
+    for (const p of r.proposals) await h.host.run("agent.proposal.apply", { id: p.id });
+    const tasks = await h.user<TaskView[]>("ws.task.list", {});
+    expect(tasks).toHaveLength(3);
+    expect(tasks.every((x) => x.source === "agent" && x.projectId === h.project.id)).toBe(true);
+    expect(await h.host.run<ProposalView[]>("agent.proposal.list", {})).toHaveLength(0);
+  });
+
+  it("rejecting leaves the data untouched", async () => {
+    const h = await harness();
+    const threadId = await threadOf(h);
+    const r = await h.host.run<SendResult>("agent.send", {
+      threadId,
+      text: "створи 2 задачі для чанків у Minecraft Rust",
+    });
+    expect(r.proposals).toHaveLength(2);
+    for (const p of r.proposals) await h.host.run("agent.proposal.reject", { id: p.id });
+    expect(await h.user<TaskView[]>("ws.task.list", {})).toHaveLength(0);
+    const all = await h.host.run<ProposalView[]>("agent.proposal.list", { status: "all" });
+    expect(all.map((p) => p.status)).toEqual(["rejected", "rejected"]);
+  });
+
+  it("applies an edited proposal as a user action and marks it applied", async () => {
+    const h = await harness();
+    const threadId = await threadOf(h);
+    const r = await h.host.run<SendResult>("agent.send", {
+      threadId,
+      text: "створи 1 задачу для чанків у Minecraft Rust",
+    });
+    const p = r.proposals[0] as ProposalView;
+    const out = await h.host.applyEdited(
+      p.id,
+      { title: "Чанки 32×32", projectId: h.project.id, priority: 1 },
+      (command, input) => h.user(command, input),
+    );
+    expect(out.proposal.status).toBe("applied");
+    expect(out.proposal.decisionNote).toBe("edited");
+    const [task] = await h.user<TaskView[]>("ws.task.list", {});
+    expect(task).toMatchObject({ title: "Чанки 32×32", priority: 1, source: "user" });
+    await expect(
+      h.host.applyEdited(p.id, { title: "x" }, (c, i) => h.user(c, i)),
+    ).rejects.toMatchObject({ code: "conflict" });
+  });
+
+  it("plans the day from ws.today", async () => {
+    const h = await harness();
+    await h.user("ws.task.add", {
+      title: "Замовити ламінат",
+      dueDate: "2026-12-14",
+      dueTime: "15:00",
+    });
+    const threadId = await threadOf(h);
+    const r = await h.host.run<SendResult>("agent.send", {
+      threadId,
+      text: "Сплануй мій день",
+      context: [{ kind: "today", ref: "" }],
+    });
+    expect(r.reply.text).toContain("**15:00** — Замовити ламінат");
+    expect(r.reply.trace[0]).toMatchObject({ kind: "tool", command: "ws.today", status: "done" });
+  });
+
+  it("finds notes and links them with [[…]] and trace refs", async () => {
+    const h = await harness();
+    await h.user("notes.create", {
+      folder: "Minecraft Rust",
+      title: "Формат чанків",
+      body: "Чанк — колонка 16×16×256",
+    });
+    const threadId = await threadOf(h);
+    const r = await h.host.run<SendResult>("agent.send", {
+      threadId,
+      text: "Що я записав про чанки?",
+    });
+    expect(r.reply.text).toContain("[[Формат чанків]]");
+    const trace = r.reply.trace[0] as Extract<Message["trace"][number], { kind: "tool" }>;
+    expect(trace.refs?.[0]).toMatchObject({ kind: "note", ref: "Minecraft Rust/Формат чанків.md" });
+  });
+
+  it("answers in English when asked in English", async () => {
+    setAgentLanguage("en");
+    const h = await harness();
+    const threadId = await threadOf(h);
+    const r = await h.host.run<SendResult>("agent.send", { threadId, text: "hello" });
+    expect(r.reply.text).toContain("demo agent");
+  });
+
+  it("keeps the quota error in the thread with a retry time", async () => {
+    const h = await harness();
+    const threadId = await threadOf(h);
+    const err = await h.host
+      .run("agent.send", { threadId, text: "перевір ліміт" })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AgentError);
+    expect((err as AgentError).code).toBe("quota");
+    expect((err as AgentError).retryAt?.getTime()).toBe(NOW + 60_000);
+    const thread = await h.host.run<{ messages: Message[] }>("agent.thread.get", { id: threadId });
+    expect(thread.messages.at(-1)?.trace[0]).toMatchObject({ kind: "error", code: "quota" });
+  });
+});
+
+describe("agent host without a key", () => {
+  it("reports missing_key on a device build (no demo model)", async () => {
+    const h = await harness({ demo: false });
+    expect(h.host.llm.usesDemo).toBe(false);
+    const threadId = await threadOf(h);
+    await expect(h.host.run("agent.send", { threadId, text: "привіт" })).rejects.toMatchObject({
+      code: "missing_key",
+    });
+  });
+
+  it("switches from the demo model to Gemini once a key is set (memory only)", async () => {
+    const h = await harness();
+    expect(h.host.llm.usesDemo).toBe(true);
+    geminiKeyStore.set("  AIza-test  ");
+    expect(geminiKeyStore.has()).toBe(true);
+    expect(h.host.llm.usesDemo).toBe(false);
+    geminiKeyStore.set("");
+    expect(geminiKeyStore.has()).toBe(false);
+  });
+});

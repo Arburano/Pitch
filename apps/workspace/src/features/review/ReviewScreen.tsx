@@ -2,8 +2,11 @@ import { cn, ScreenShell, SegmentedControl, Skeleton, useLayoutClass } from "@st
 import type { ReviewPeriod, ReviewSummary } from "@study/workspace-module";
 import { type ReactNode, useState } from "react";
 import { useI18n } from "../../i18n";
-import { useCommand } from "../../shared/data";
+import { useAgentUi } from "../../shared/agent";
+import { noteTitleFrom } from "../../shared/agentFormat";
+import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
 import { dayMonth, monthLabel, rangeLabel, weekdayShort } from "../../shared/format";
+import { useNotesActions } from "../../shared/notes";
 import { formatMinutes } from "../../shared/timer";
 import { ActionButton, AgentMark, Empty, ErrorCard } from "../../shared/ui";
 
@@ -11,6 +14,8 @@ export function ReviewScreen() {
   const { t, locale } = useI18n();
   const layout = useLayoutClass();
   const [period, setPeriod] = useState<ReviewPeriod>("week");
+  /** Тексти агента за період (`period:from`) — лишаються при перемиканні періодів. */
+  const [texts, setTexts] = useState<Record<string, string>>({});
   const q = useCommand<ReviewSummary>("ws.review.summary", { period });
   const expanded = layout === "expanded";
   const r = q.data;
@@ -57,7 +62,16 @@ export function ReviewScreen() {
       />
     );
   } else {
-    const hero = <Hero r={r} showPlan={expanded} />;
+    const key = `${r.period}:${r.from}`;
+    const hero = (
+      <Hero
+        r={r}
+        range={meta ?? ""}
+        showPlan={expanded}
+        text={texts[key] ?? null}
+        onText={(text) => setTexts((x) => ({ ...x, [key]: text }))}
+      />
+    );
     const chart = <DoneChart r={r} />;
     const focus = <Focus r={r} />;
     const streak = <Streak r={r} />;
@@ -147,8 +161,59 @@ function Card({
   );
 }
 
-function Hero({ r, showPlan }: { r: ReviewSummary; showPlan: boolean }) {
+/**
+ * Hero огляду: «Попросити огляд» — текст агента за період (розмова «Огляди») прямо в картці;
+ * «Зберегти як нотатку» — дія користувача: `notes.create` у теці «Огляди».
+ */
+function Hero({
+  r,
+  range,
+  showPlan,
+  text,
+  onText,
+}: {
+  r: ReviewSummary;
+  range: string;
+  showPlan: boolean;
+  text: string | null;
+  onText(text: string): void;
+}) {
   const { t } = useI18n();
+  const agent = useAgentUi();
+  const notes = useNotesActions();
+  const { mutate, readOnly } = useWorkspace();
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const ask = async () => {
+    setAsking(true);
+    setError(null);
+    const out = await agent.askReview(r.period, range);
+    setAsking(false);
+    if (out.ok) onText(out.result.reply.text);
+    else if (out.error) setError(out.error.message);
+  };
+  const save = async () => {
+    if (!text) return;
+    setSaving(true);
+    try {
+      const n = await mutate<{ path: string; title: string }>("notes.create", {
+        folder: REVIEW_FOLDER,
+        title: noteTitleFrom(t("review.noteTitle", { range }), t("review.title")),
+        body: text,
+        tags: ["огляд"],
+      });
+      agent.notice(t("review.saved"), {
+        label: t("agent.open"),
+        run: () => notes.openNote(n.path),
+      });
+    } catch (e) {
+      console.error("workspace: saving the review note failed", e);
+      agent.notice(e instanceof ReadOnlyError ? t("readonly.error") : errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <section className="bg-brief flex w-full flex-col gap-3 rounded-3xl p-5">
       <div className="t-meta flex items-center gap-2.5 tracking-wide text-on-hero-muted uppercase">
@@ -158,24 +223,55 @@ function Hero({ r, showPlan }: { r: ReviewSummary; showPlan: boolean }) {
       <p className="t-task text-on-hero">
         {t("review.summary", { done: r.plannedDone, planned: r.planned })}
       </p>
-      <p className="t-body text-on-hero-muted">{t("review.placeholder")}</p>
+      <div aria-live="polite" className="flex flex-col gap-2">
+        {asking ? (
+          <p className="t-body flex items-center gap-2 text-on-hero-muted" aria-busy>
+            <span className="flex gap-1" aria-hidden="true">
+              {[0, 1, 2].map((i) => (
+                <i key={i} className="typing-dot size-1.5 rounded-full bg-on-surface-variant" />
+              ))}
+            </span>
+            {t("review.asking")}
+          </p>
+        ) : error ? (
+          <p role="alert" className="t-body text-on-hero">
+            {t("review.askFailed", { message: error })}
+          </p>
+        ) : text ? (
+          <p className="t-body whitespace-pre-wrap text-on-hero">{text.replace(/\*\*/g, "")}</p>
+        ) : (
+          <p className="t-body text-on-hero-muted">{t("review.placeholder")}</p>
+        )}
+      </div>
       <div className="mt-auto flex flex-wrap gap-2 pt-2">
-        <ActionButton tone="accent" icon="description" disabled>
+        <ActionButton
+          tone="accent"
+          icon="description"
+          disabled={!text || saving || readOnly}
+          onClick={() => void save()}
+        >
           {t("review.saveNote")}
         </ActionButton>
         {showPlan && (
-          <ActionButton tone="dark" disabled>
+          <ActionButton tone="dark" disabled title={t("common.soon")}>
             {t("review.planWeek")}
           </ActionButton>
         )}
-        <ActionButton tone="dark" disabled>
+        <ActionButton
+          tone="dark"
+          icon={error ? "refresh" : "auto_awesome"}
+          disabled={asking || readOnly}
+          onClick={() => void ask()}
+        >
           {t("review.ask")}
         </ActionButton>
       </div>
-      <p className="t-caption text-on-hero-muted">{t("common.soon")}</p>
     </section>
   );
 }
+
+/** Тека оглядів агента у сховищі нотаток (SCREENS §12). */
+const REVIEW_FOLDER = "Огляди";
 
 function DoneChart({ r }: { r: ReviewSummary }) {
   const { t, locale } = useI18n();

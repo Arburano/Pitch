@@ -25,7 +25,7 @@ import { NotePicker } from "../../shared/notes";
 import { customReminder, REMINDER_UNITS, type ReminderUnit } from "../../shared/reminderInput";
 import { draftFromTask, savePlan, type TaskDraft } from "../../shared/taskForm";
 import { useTimerActions } from "../../shared/timerActions";
-import { ActionButton, ErrorCard, TaskCheck } from "../../shared/ui";
+import { ActionButton, AgentMark, ErrorCard, TaskCheck } from "../../shared/ui";
 
 /**
  * Повна картка задачі (макет 5/5б, D2): назва з чекбоксом, проєкт і статус, пріоритет P1–P4,
@@ -73,6 +73,97 @@ export function TaskEditor({
       onClose={onClose}
     />
   );
+}
+
+/**
+ * Задача з пропозиції агента («Змінити»): та сама форма над чернеткою `ws.task.add`, без
+ * таймера, статусу й видалення; «Зберегти» віддає чернетку викликачу (застосування — його справа).
+ */
+export function ProposalTaskEditor({
+  input,
+  onSubmit,
+  onDone,
+  onClose,
+}: {
+  input: Record<string, unknown>;
+  onSubmit(draft: TaskDraft): Promise<void>;
+  onDone(text: string): void;
+  onClose(): void;
+}) {
+  const { t } = useI18n();
+  const projects = useCommand<ProjectWithStats[]>("ws.project.list", { all: true });
+  if (projects.status === "error") {
+    return (
+      <div className="p-4">
+        <ErrorCard title={t("task.notFound")} message={projects.message} onRetry={projects.retry} />
+      </div>
+    );
+  }
+  if (!projects.data) {
+    return (
+      <div className="flex flex-col gap-4 p-4" aria-busy>
+        <Skeleton className="h-16" />
+        <Skeleton className="h-40" />
+      </div>
+    );
+  }
+  return (
+    <TaskForm
+      task={taskFromInput(input)}
+      projects={projects.data}
+      variant="sheet"
+      onDone={onDone}
+      onClose={onClose}
+      onSubmitDraft={onSubmit}
+    />
+  );
+}
+
+const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+
+/** Вхід `ws.task.add` → вигляд задачі для форми (чернетка, ще не в базі). */
+function taskFromInput(i: Record<string, unknown>): TaskView {
+  const checklist = Array.isArray(i.checklist)
+    ? i.checklist.map((c, n) =>
+        typeof c === "string"
+          ? { id: `draft-${n}`, text: c, done: false }
+          : { id: `draft-${n}`, text: String((c as { text?: unknown }).text ?? ""), done: false },
+      )
+    : [];
+  return {
+    id: "draft",
+    title: str(i.title) ?? "",
+    projectId: str(i.projectId),
+    parentId: str(i.parentId),
+    noteMd: str(i.note),
+    status: i.status === "doing" ? "doing" : "todo",
+    priority: typeof i.priority === "number" ? i.priority : 4,
+    dueLocalDate: str(i.dueDate),
+    dueLocalTime: str(i.dueTime),
+    repeatRule: str(i.repeat),
+    reminders: Array.isArray(i.reminders) ? i.reminders.filter((m) => typeof m === "number") : [],
+    checklist,
+    links: Array.isArray(i.links) ? (i.links as TaskView["links"]) : [],
+  } as unknown as TaskView;
+}
+
+/** Чернетка форми → вхід `ws.task.add` (для «Змінити» пропозицію). */
+export function addInputOf(d: TaskDraft): Record<string, unknown> {
+  return {
+    title: d.title.trim(),
+    projectId: d.projectId,
+    priority: d.priority,
+    ...(d.status === "doing" ? { status: "doing" } : {}),
+    ...(d.dueDate ? { dueDate: d.dueDate } : {}),
+    ...(d.dueDate && d.dueTime ? { dueTime: d.dueTime } : {}),
+    ...(d.reminders.length ? { reminders: d.reminders } : {}),
+    ...(d.repeat && d.dueDate ? { repeat: d.repeat } : {}),
+    ...(d.checklist.length
+      ? { checklist: d.checklist.map((c) => ({ text: c.text, done: c.done })) }
+      : {}),
+    ...(d.note.trim() ? { note: d.note } : {}),
+    ...(d.links.length ? { links: d.links } : {}),
+  };
 }
 
 function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
@@ -125,13 +216,17 @@ function TaskForm({
   variant,
   onDone,
   onClose,
+  onSubmitDraft,
 }: {
   task: TaskView;
   projects: ProjectWithStats[];
   variant: "sheet" | "panel";
   onDone(text: string): void;
   onClose(): void;
+  /** Чернетка пропозиції: «Зберегти» віддає форму сюди замість ws.task.update. */
+  onSubmitDraft?: (draft: TaskDraft) => Promise<void>;
 }) {
+  const isDraft = onSubmitDraft !== undefined;
   const { t, locale } = useI18n();
   const { mutate } = useWorkspace();
   const timer = useTimerActions();
@@ -165,6 +260,12 @@ function TaskForm({
     setBusy(true);
     setError(null);
     try {
+      if (onSubmitDraft) {
+        await onSubmitDraft(draft);
+        setBusy(false);
+        onDone(t("agent.edit.applied"));
+        return;
+      }
       const plan = savePlan(task, draft);
       if (plan.status === "reopen") await mutate("ws.task.reopen", { id: task.id });
       if (plan.update) await mutate("ws.task.update", plan.update);
@@ -272,25 +373,27 @@ function TaskForm({
             <Icon name="expand_more" size={16} />
           </span>
         </label>
-        <label className="t-meta relative inline-flex h-8 items-center gap-1.5 rounded-full bg-surface-high pr-3 pl-2.5 text-on-surface-variant touch:h-11">
-          <Icon name="schedule" size={16} />
-          <span className="sr-only">{t("task.status")}</span>
-          <select
-            value={draft.status}
-            onChange={(e) => set({ status: e.target.value as TaskDraft["status"] })}
-            className="cursor-pointer appearance-none bg-transparent pr-4 text-on-surface outline-none"
-          >
-            {(["todo", "doing", "done"] as const).map((s) => (
-              <option key={s} value={s} className="bg-surface">
-                {t(`status.${s}`)}
-              </option>
-            ))}
-          </select>
-          <span className="pointer-events-none absolute right-2 inline-flex">
-            <Icon name="expand_more" size={16} />
-          </span>
-        </label>
-        {(timing || task.status !== "done") && (
+        {!isDraft && (
+          <label className="t-meta relative inline-flex h-8 items-center gap-1.5 rounded-full bg-surface-high pr-3 pl-2.5 text-on-surface-variant touch:h-11">
+            <Icon name="schedule" size={16} />
+            <span className="sr-only">{t("task.status")}</span>
+            <select
+              value={draft.status}
+              onChange={(e) => set({ status: e.target.value as TaskDraft["status"] })}
+              className="cursor-pointer appearance-none bg-transparent pr-4 text-on-surface outline-none"
+            >
+              {(["todo", "doing", "done"] as const).map((s) => (
+                <option key={s} value={s} className="bg-surface">
+                  {t(`status.${s}`)}
+                </option>
+              ))}
+            </select>
+            <span className="pointer-events-none absolute right-2 inline-flex">
+              <Icon name="expand_more" size={16} />
+            </span>
+          </label>
+        )}
+        {!isDraft && (timing || task.status !== "done") && (
           <button
             type="button"
             onClick={() => (timing ? timer.open() : timer.start({ taskId: task.id }))}
@@ -614,20 +717,22 @@ function TaskForm({
         }}
       />
 
-      <button
-        type="button"
-        onClick={remove}
-        disabled={busy}
-        className={cn(
-          "t-label mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full border transition-state",
-          confirmDelete
-            ? "border-danger text-danger"
-            : "border-outline-variant text-on-surface-variant hover:text-on-surface",
-        )}
-      >
-        <Icon name="delete" size={18} />
-        {confirmDelete ? t("task.deleteConfirm") : t("task.delete")}
-      </button>
+      {!isDraft && (
+        <button
+          type="button"
+          onClick={remove}
+          disabled={busy}
+          className={cn(
+            "t-label mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full border transition-state",
+            confirmDelete
+              ? "border-danger text-danger"
+              : "border-outline-variant text-on-surface-variant hover:text-on-surface",
+          )}
+        >
+          <Icon name="delete" size={18} />
+          {confirmDelete ? t("task.deleteConfirm") : t("task.delete")}
+        </button>
+      )}
     </>
   );
 
@@ -636,12 +741,14 @@ function TaskForm({
       <div className={cn("flex-1", variant === "panel" ? "px-5 pt-5" : "px-1")}>
         <div className="flex items-start gap-3.5 pb-3">
           <span className="pt-1">
-            <TaskCheck
-              square
-              done={draft.status === "done"}
-              label={t("task.markDone")}
-              onClick={() => set({ status: draft.status === "done" ? "todo" : "done" })}
-            />
+            {!isDraft && (
+              <TaskCheck
+                square
+                done={draft.status === "done"}
+                label={t("task.markDone")}
+                onClick={() => set({ status: draft.status === "done" ? "todo" : "done" })}
+              />
+            )}
           </span>
           <textarea
             value={draft.title}
@@ -656,6 +763,12 @@ function TaskForm({
             )}
           />
         </div>
+        {!isDraft && task.source === "agent" && (
+          <p className="t-meta -mt-1 flex items-center gap-2 pb-3 text-on-surface-muted">
+            <AgentMark ghost small />
+            {t("task.fromAgent")}
+          </p>
+        )}
         {fields}
         {extra}
         {error && (

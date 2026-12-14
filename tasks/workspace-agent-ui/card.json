@@ -27,5 +27,5 @@
     "Update docs/workspace/SCREENS.md (Агент, Пропозиції, implementation status) and PLAN (decision 9: agent UI).",
     "Finish with node scripts/task.mjs verify workspace-agent-ui, pnpm lint, pnpm test, and tasks/workspace-agent-ui/report.md (screenshot paths)."
   ],
-  "status": "open"
+  "status": "done"
 }

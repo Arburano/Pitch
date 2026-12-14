@@ -356,3 +356,40 @@ body {
 @utility pb-editor-toolbar {
   padding-bottom: calc(var(--s-12) + var(--s-12));
 }
+
+/* ---------- Агент (features/agent) ---------- */
+:root {
+  /* Розгорнута права панель агента на ПК (D1). */
+  --ws-agent-panel: 420px;
+}
+/* Картка пропозиції: м'який акцентний контур (макет D1, 07). */
+@utility ring-accent-soft {
+  outline: var(--ws-line) solid color-mix(in srgb, var(--c-accent) 45%, transparent);
+  outline-offset: calc(-1 * var(--ws-line));
+}
+/* Три крапки «агент думає»: згасання по черзі; без руху при prefers-reduced-motion. */
+.typing-dot {
+  animation: typing-dot 1.2s infinite ease-in-out;
+}
+.typing-dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.typing-dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes typing-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .typing-dot {
+    animation: none;
+    opacity: 0.6;
+  }
+}

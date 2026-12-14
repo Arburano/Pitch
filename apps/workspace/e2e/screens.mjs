@@ -1,4 +1,5 @@
-// Скріншоти Workspace у трьох в'юпортах + сценарії (швидке додавання, таймер, нотатки) + збір помилок консолі.
+// Скріншоти Workspace у трьох в'юпортах + сценарії (швидке додавання, таймер, нотатки, агент) + збір помилок консолі.
+// Агент відповідає демо-моделлю (ScriptedChatLlm без ключа) — справжніх викликів Gemini немає.
 // Потрібен запущений preview: `pnpm --filter @study/workspace build && pnpm --filter @study/workspace preview`
 // Запуск (з кореня репозиторію): BASE_URL=http://localhost:4450 OUT=artifacts/workspace node apps/workspace/e2e/screens.mjs
 import { mkdirSync } from "node:fs";
@@ -37,6 +38,17 @@ async function shot(page, name) {
   const file = `${OUT}/${name}.png`;
   await page.screenshot({ path: file });
   files.push(file);
+}
+
+/** Надіслати повідомлення агенту з поля вводу вкладки або панелі (Enter). */
+async function sendToAgent(page, text, opts = {}) {
+  if (!opts.here && !page.url().includes("#/agent")) {
+    await page.goto(`${BASE_URL}/#/agent`);
+    await ready(page);
+  }
+  const input = page.getByLabel("Повідомлення агенту").last();
+  await input.fill(text);
+  await input.press("Enter");
 }
 
 async function openProject(page, name) {
@@ -100,6 +112,14 @@ for (const vp of viewports) {
         await ready(page);
         await shot(page, `${tab}.${suffix}`);
       }
+      // Агент: пропозиція в чаті, екран «Пропозиції».
+      await sendToAgent(page, "створи 3 задачі для чанків у Minecraft Rust");
+      await page.getByRole("button", { name: "Підтвердити" }).first().waitFor({ timeout: 8000 });
+      await page.waitForTimeout(300);
+      await shot(page, `agent-proposal.${suffix}`);
+      await page.goto(`${BASE_URL}/#/agent/proposals`);
+      await ready(page);
+      await shot(page, `proposals.${suffix}`);
       await page.goto(`${BASE_URL}/#/review`);
       await ready(page);
       await page.getByRole("radio", { name: "Місяць" }).click();
@@ -700,15 +720,261 @@ const notesFlow = [];
   await context.close();
 }
 
+// Агент (W5b) з демо-моделлю: пропозиція → Підтвердити / Відхилити / Змінити, швидкі нотатка й задача,
+// «Спланувати день», помилка квоти, огляд, налаштування ключа, ПК-панель.
+const agentFlow = [];
+{
+  const ok = (cond, what) => agentFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  watch(page, "agent");
+  const card = () => page.locator('section[aria-label^="Пропозиція"]').last();
+  const projectRows = async (title) => {
+    await openProject(page, "Minecraft Rust");
+    // Рядок задачі (назва на початку імені); кнопка таймера «Таймер для «…»» не рахується.
+    return page.getByRole("button", { name: new RegExp(`^${title}`) }).count();
+  };
+  const T1 = "Генерація висот чанка шумом Перліна";
+  const T2 = "Збереження чанків у region-файли";
+  const T3 = "Підвантаження чанків навколо гравця";
+  ok((await projectRows(T1)) === 0, "no agent tasks before the proposal");
+
+  await page.goto(`${BASE_URL}/#/agent`);
+  await ready(page);
+  const active = await page.evaluate(() => document.activeElement?.tagName ?? "");
+  ok(active !== "TEXTAREA", `phone: the agent input is not autofocused (${active})`);
+  await sendToAgent(page, "створи 3 задачі для чанків у Minecraft Rust");
+  await page.getByText("Агент думає…").waitFor({ timeout: 3000 });
+  await shot(page, "agent-flow-typing.compact");
+  await card().waitFor({ timeout: 8000 });
+  ok((await card().getByText("Задачі · 3").count()) === 1, "proposal card lists 3 tasks");
+  const threadUrl = page.url();
+  ok(decodeURIComponent(threadUrl).includes("#/agent/t/"), "new thread opens in the URL");
+  ok((await projectRows(T1)) === 0, "nothing changes before «Підтвердити»");
+  await page.goto(threadUrl);
+  await ready(page);
+  await card().waitFor();
+  await card().getByRole("button", { name: "Підтвердити" }).click();
+  await page.getByText("Застосовано: 3").waitFor({ timeout: 4000 });
+  await shot(page, "agent-flow-applied.compact");
+  ok((await card().getByText("Підтверджено").count()) === 3, "card shows every item confirmed");
+  ok(
+    (await projectRows(T1)) === 1 &&
+      (await page.getByRole("button", { name: new RegExp(`^${T3}`) }).count()) === 1,
+    "«Підтвердити» adds the 3 tasks to Minecraft Rust",
+  );
+  await page
+    .getByRole("button", { name: new RegExp(T2) })
+    .first()
+    .click();
+  await page.waitForSelector('[role="dialog"] textarea');
+  ok(
+    (await page.locator('[role="dialog"]').getByText("Додав агент").count()) === 1,
+    "the confirmed task has source agent",
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+
+  // Відхилити: нічого не додається.
+  await page.goto(`${BASE_URL}/#/agent`);
+  await ready(page);
+  await page.getByRole("button", { name: "Нова розмова" }).click();
+  await sendToAgent(page, "створи 2 задачі для чанків у Minecraft Rust");
+  await card().waitFor({ timeout: 8000 });
+  await card().getByRole("button", { name: "Відхилити" }).click();
+  await page.getByText("Відхилено: 2").waitFor({ timeout: 4000 });
+  ok((await card().getByText("Відхилено").count()) === 2, "«Відхилити» marks both rejected");
+  ok((await projectRows(T1)) === 1, "«Відхилити» adds no tasks");
+
+  // Змінити: шторка задачі з полями пропозиції → «Зберегти» застосовує змінену.
+  await page.goto(`${BASE_URL}/#/agent`);
+  await ready(page);
+  await page.getByRole("button", { name: "Нова розмова" }).click();
+  await sendToAgent(page, "створи 1 задачу для чанків у Minecraft Rust");
+  await card().waitFor({ timeout: 8000 });
+  await card().getByRole("button", { name: "Змінити" }).click();
+  const title = page.getByLabel("Назва задачі");
+  await title.waitFor();
+  ok((await title.inputValue()) === T1, "«Змінити» opens the task sheet prefilled");
+  await page.waitForTimeout(400);
+  await shot(page, "agent-flow-edit.compact");
+  await title.fill("Чанки 32×32 замість 16×16");
+  await page.getByRole("button", { name: "Зберегти", exact: true }).click();
+  await page.waitForTimeout(800);
+  ok(
+    (await card().getByText("Підтверджено зі змінами").count()) === 1,
+    "edited proposal is applied",
+  );
+  ok((await projectRows("Чанки 32×32")) === 1, "the edited task is in the project");
+
+  // Швидко: «Як нотатку» (Вхідні) і «Як задачу» — без моделі.
+  await page.goto(`${BASE_URL}/#/agent`);
+  await ready(page);
+  const input = page.getByLabel("Повідомлення агенту");
+  await input.fill("Ідея: кешувати меші чанків");
+  await page.getByRole("button", { name: "Як нотатку", exact: true }).click();
+  await page.getByText(/Нотатку «.*» створено/).waitFor({ timeout: 4000 });
+  ok((await input.inputValue()) === "", "«Як нотатку» clears the input");
+  await page.goto(`${BASE_URL}/#/notes/folder/${encodeURIComponent("Вхідні")}`);
+  await ready(page);
+  await page.waitForTimeout(400);
+  ok(
+    (await page.getByText("Ідея кешувати меші чанків").count()) >= 1,
+    "«Як нотатку» creates a note in Вхідні",
+  );
+  await page.goto(`${BASE_URL}/#/agent`);
+  await ready(page);
+  await page.getByLabel("Повідомлення агенту").fill("купити термопасту завтра");
+  await page.getByRole("button", { name: "Як задачу", exact: true }).click();
+  await page.getByText("Задачу «купити термопасту» додано").waitFor({ timeout: 4000 });
+  ok(true, "«Як задачу» adds a task via ws.task.quick");
+
+  // Enter — надіслати, Shift+Enter — новий рядок.
+  const box = page.getByLabel("Повідомлення агенту");
+  await box.fill("");
+  await box.type("рядок 1");
+  await box.press("Shift+Enter");
+  await box.type("рядок 2");
+  ok((await box.inputValue()) === "рядок 1\nрядок 2", "Shift+Enter inserts a new line");
+  await box.fill("");
+
+  // Квота: відповідь-помилка з часом і «Повторити».
+  await page.getByRole("button", { name: "Нова розмова" }).click();
+  await sendToAgent(page, "перевір ліміт");
+  const alert = page.locator('[role="alert"]', { hasText: "Ліміт безкоштовної моделі" });
+  await alert.waitFor({ timeout: 8000 });
+  ok((await alert.getByText(/о \d\d:\d\d/).count()) === 1, "quota error shows the retry time");
+  ok(
+    (await alert.getByRole("button", { name: "Повторити" }).count()) === 1,
+    "quota error has «Повторити»",
+  );
+  await shot(page, "agent-flow-quota.compact");
+
+  // «Спланувати день» з брифінгу → розмова «План дня».
+  await page.goto(`${BASE_URL}/#/`);
+  await ready(page);
+  await page.getByRole("button", { name: "Спланувати день" }).click();
+  await page.waitForURL(/#\/agent\/t\//, { timeout: 5000 });
+  await page
+    .getByText(/План на сьогодні|На сьогодні/)
+    .first()
+    .waitFor({ timeout: 8000 });
+  ok(
+    (await page.getByRole("heading", { name: "Агент" }).count()) >= 1,
+    "«Спланувати день» opens the agent",
+  );
+  ok(
+    (await page.getByText("Сплануй мій день", { exact: false }).count()) >= 1,
+    "plan request is sent",
+  );
+  await page.getByRole("button", { name: "Розмови" }).click();
+  await page.waitForTimeout(500);
+  ok(
+    (await page.locator('[role="dialog"]').getByText("План дня").count()) === 1,
+    "thread list has «План дня»",
+  );
+  await shot(page, "agent-flow-threads.compact");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+
+  // Огляд: текст агента в картці → «Зберегти як нотатку».
+  await page.goto(`${BASE_URL}/#/review`);
+  await ready(page);
+  await page.getByRole("button", { name: "Попросити огляд" }).click();
+  await page.getByText(/Огляд за тиждень/).waitFor({ timeout: 8000 });
+  await page.getByRole("button", { name: "Зберегти як нотатку" }).click();
+  await page.getByText("Огляд збережено в «Огляди»").waitFor({ timeout: 4000 });
+  await shot(page, "agent-flow-review.compact");
+  ok(true, "review text is generated and saved as a note");
+
+  // Налаштування: ключ лише в пам'яті (не в localStorage / URL).
+  await page.goto(`${BASE_URL}/#/`);
+  await ready(page);
+  await page.getByRole("button", { name: "Налаштування агента" }).click();
+  await page.getByLabel("Ключ Gemini API").fill("AIzaTEST-not-a-real-key");
+  await page.getByRole("button", { name: "Використати ключ" }).click();
+  await page.getByText("Ключ задано — до закриття вкладки").waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, "agent-flow-settings.compact");
+  const leaked = await page.evaluate(async () => {
+    const ls = JSON.stringify({ ...localStorage });
+    return ls.includes("AIzaTEST") || location.href.includes("AIzaTEST");
+  });
+  ok(!leaked, "the key is not in localStorage or the URL");
+  await page.getByRole("button", { name: "Забути ключ" }).click();
+  await page.getByText("Ключа немає — відповідає демо-модель").waitFor();
+  await page.keyboard.press("Escape");
+  await context.close();
+}
+
+// ПК: панель агента праворуч, автофокус поля, відповідь з чипами нотаток → нотатка.
+{
+  const ok = (cond, what) => agentFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  watch(page, "agent.desktop");
+  await page.goto(`${BASE_URL}/#/`);
+  await ready(page);
+  const dock = page.locator('aside[aria-label="Агент"]');
+  ok(
+    (await dock.getByLabel("Повідомлення агенту").count()) === 1,
+    "desktop: agent docked on Сьогодні",
+  );
+  await sendToAgent(page, "Що я записав про чанки?", { here: true });
+  await dock
+    .getByText(/Знайшов \d+ нотат/)
+    .first()
+    .waitFor({ timeout: 8000 });
+  await page.waitForTimeout(300);
+  await shot(page, "agent-dock.expanded");
+  await dock.getByRole("button", { name: "Згорнути панель агента" }).click();
+  await page.waitForTimeout(300);
+  ok(
+    (await dock.getByLabel("Повідомлення агенту").count()) === 0,
+    "desktop: the panel collapses to the strip",
+  );
+  await shot(page, "agent-dock-collapsed.expanded");
+  await dock.getByRole("button", { name: "Розгорнути панель агента" }).first().click();
+  await page.waitForTimeout(300);
+  await dock.getByRole("button", { name: "Формат чанків" }).first().click();
+  await page.waitForTimeout(800);
+  ok(
+    decodeURIComponent(page.url()).includes("Формат чанків.md"),
+    "desktop: a note chip in the activity row opens the note",
+  );
+  ok(
+    (await dock.getByLabel("Повідомлення агенту").count()) === 1,
+    "desktop: the panel stays open on Нотатки",
+  );
+  await page.goto(`${BASE_URL}/#/agent`);
+  await ready(page);
+  await page.waitForTimeout(300);
+  const tag = await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
+  ok(tag === "Повідомлення агенту", `desktop: the agent input is autofocused (${tag})`);
+  await shot(page, "agent-tab.expanded");
+  const unlabeled = await page.evaluate(
+    () =>
+      [...document.querySelectorAll("button")].filter(
+        (b) => !b.textContent?.trim() && !b.getAttribute("aria-label"),
+      ).length,
+  );
+  ok(unlabeled === 0, `agent: every icon-only button has a label (${unlabeled} without)`);
+  await context.close();
+}
+
 await browser.close();
 for (const f of files) console.log(f);
-for (const f of [...a11y, ...flow, ...timerFlow, ...notesFlow]) console.log(f);
+for (const f of [...a11y, ...flow, ...timerFlow, ...notesFlow, ...agentFlow]) console.log(f);
 if (errors.length) {
   console.error(`${errors.length} console error(s):\n${errors.join("\n")}`);
 }
 if (
   errors.length ||
-  [...a11y, ...flow, ...timerFlow, ...notesFlow].some((f) => f.startsWith("FAIL"))
+  [...a11y, ...flow, ...timerFlow, ...notesFlow, ...agentFlow].some((f) => f.startsWith("FAIL"))
 ) {
   process.exit(1);
 }

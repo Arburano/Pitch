@@ -1,3 +1,4 @@
+import type { ProposalView } from "@study/agent-module";
 import type { FolderNode } from "@study/notes-module";
 import { cn, Icon, useLayoutClass } from "@study/ui";
 import type { ProjectWithStats } from "@study/workspace-module";
@@ -6,7 +7,6 @@ import { useI18n } from "../i18n";
 import { useCommand } from "../shared/data";
 import { FolderTree, useNotesActions } from "../shared/notes";
 import { folderOf } from "../shared/notesFormat";
-import { AgentMark } from "../shared/ui";
 import { href, type Route, type Tab } from "./route";
 
 interface NavEntry {
@@ -35,9 +35,12 @@ export function WsShell({
   route,
   footer,
   miniBar,
+  dock,
   children,
 }: {
   route: Route;
+  /** Агент праворуч (ПК): панель або згорнута смуга. */
+  dock?: ReactNode;
   footer?: ReactNode;
   /** Міні-панель активного таймера: compact — над вкладками, ПК — у підвалі рейки, інакше — зверху. */
   miniBar?: (variant: "bar" | "top" | "rail") => ReactNode;
@@ -74,7 +77,7 @@ export function WsShell({
         {(layout === "medium" || layout === "compact-landscape") && miniBar?.("top")}
         {children}
       </div>
-      {layout === "expanded" && <AgentStrip />}
+      {layout === "expanded" && dock}
       {layout === "compact" && miniBar?.("bar")}
       {layout === "compact" && <BottomNav nav={nav} route={route} />}
     </div>
@@ -112,9 +115,7 @@ function Rail({ nav, route, footer }: { nav: NavEntry[]; route: Route; footer?: 
                 <Icon name={item.icon} filled={active} size={20} />
               </span>
               <span className="flex-1 truncate">{item.label}</span>
-              {item.tab === "agent" && (
-                <span className="t-caption text-on-surface-muted">{t("common.soon")}</span>
-              )}
+              {item.tab === "agent" && <AgentBadge />}
             </a>
           );
         })}
@@ -221,11 +222,12 @@ function IconRail({ nav, route }: { nav: NavEntry[]; route: Route }) {
           >
             <span
               className={cn(
-                "flex h-7 w-12 items-center justify-center rounded-full",
+                "relative flex h-7 w-12 items-center justify-center rounded-full",
                 current && "bg-accent-container text-accent",
               )}
             >
               <Icon name={item.icon} filled={current} size={20} />
+              {item.tab === "agent" && <AgentDot />}
             </span>
             <span className="t-nav">{item.label}</span>
           </a>
@@ -256,11 +258,12 @@ function BottomNav({ nav, route }: { nav: NavEntry[]; route: Route }) {
           >
             <span
               className={cn(
-                "flex h-7.5 w-14 items-center justify-center rounded-full transition-state",
+                "relative flex h-7.5 w-14 items-center justify-center rounded-full transition-state",
                 current && "bg-accent-container text-accent",
               )}
             >
               <Icon name={item.icon} filled={current} size={20} />
+              {item.tab === "agent" && <AgentDot />}
             </span>
             <span className="t-nav">{item.label}</span>
           </a>
@@ -270,19 +273,34 @@ function BottomNav({ nav, route }: { nav: NavEntry[]; route: Route }) {
   );
 }
 
-/** Згорнута смуга агента праворуч (ПК): лише знак і підпис «скоро». */
-function AgentStrip() {
+function usePending(): number {
+  return useCommand<ProposalView[]>("agent.proposal.list", { status: "pending" }).data?.length ?? 0;
+}
+
+/** Лічильник пропозицій біля «Агент» у рейці ПК. */
+function AgentBadge() {
   const { t } = useI18n();
+  const n = usePending();
+  if (n === 0) return null;
   return (
-    <aside
-      aria-label={t("agentStrip.title")}
-      title={`${t("agentStrip.title")}. ${t("agentStrip.text")}`}
-      className="sticky top-0 flex h-dvh w-(--ws-agent-strip) shrink-0 flex-col items-center gap-4 border-l border-outline-variant bg-surface-low pt-[calc(var(--s-6)+var(--safe-top))] pr-safe"
+    <span
+      title={t("agent.proposalsBadge", { n })}
+      className="t-caption flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 font-semibold text-on-accent tabular-nums"
     >
-      <AgentMark ghost />
-      <span className="t-caption text-on-surface-muted [writing-mode:vertical-rl]">
-        {t("agentStrip.title")}
-      </span>
-    </aside>
+      <span aria-hidden="true">{n}</span>
+      <span className="sr-only">{t("agent.proposalsBadge", { n })}</span>
+    </span>
+  );
+}
+
+/** Крапка «є пропозиції» на іконці «Агент» (нижня панель, рейка з іконок). */
+function AgentDot() {
+  const { t } = useI18n();
+  const n = usePending();
+  if (n === 0) return null;
+  return (
+    <span className="absolute top-0.5 right-2.5 size-2 rounded-full bg-accent">
+      <span className="sr-only">{t("agent.proposalsBadge", { n })}</span>
+    </span>
   );
 }

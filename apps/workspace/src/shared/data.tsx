@@ -1,3 +1,4 @@
+import { AgentError, type ProposalView } from "@study/agent-module";
 import { CommandError, Registry } from "@study/commands";
 import { getMeta, openStore, setMeta } from "@study/db";
 import { type NotesCtx, NotesError, notesCommands } from "@study/notes-module";
@@ -19,8 +20,11 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useI18n } from "../i18n";
 import { getPlatform, type WorkspacePlatform } from "../platform";
+import { APPLY_EDITED, createAgentHost, type HostLlm, setAgentLanguage } from "./agentHost";
 import { DEMO_PROJECTS, DEMO_TASKS, DEMO_TIME, demoDate } from "./demo";
+import { createDemoLlm } from "./demoAgent";
 import { noteTitleOf } from "./demoNotes";
 import { todayLocal } from "./format";
 import { relinkPlan } from "./relink";
@@ -34,9 +38,13 @@ export interface Workspace {
   version: number;
   /** Виконати мутацію й перечитати екрани. */
   mutate: Invoke;
+  /** Перечитати екрани без мутації (агент записав відповідь-помилку й кинув виняток). */
+  refresh(): void;
   mock: boolean;
   /** Відкрито в іншій вкладці — лише перегляд. */
   readOnly: boolean;
+  /** Модель агента (Gemini з ключем або демо). */
+  agentLlm: HostLlm;
 }
 
 /** Зміна в режимі «лише читання» (база відкрита в іншій вкладці). */
@@ -52,7 +60,7 @@ export const DEMO_SEEDED = "workspace_demo_seeded";
 /** Маркер записів часу (T2): демо-бази, засіяні до таймера, отримують їх один раз. */
 export const DEMO_TIME_SEEDED = "workspace_demo_time_seeded";
 
-type Ready = Omit<Workspace, "version" | "mutate">;
+type Ready = Omit<Workspace, "version" | "mutate" | "refresh">;
 type Boot =
   | { status: "loading" }
   | { status: "error"; message: string }
@@ -62,7 +70,12 @@ const WorkspaceContext = createContext<Workspace | null>(null);
 
 /** Текст помилки для людини: повідомлення команди без стеку. */
 export function errorMessage(e: unknown): string {
-  if (e instanceof WorkspaceError || e instanceof CommandError || e instanceof NotesError)
+  if (
+    e instanceof WorkspaceError ||
+    e instanceof CommandError ||
+    e instanceof NotesError ||
+    e instanceof AgentError
+  )
     return e.message;
   if (e instanceof Error) return e.message;
   return String(e);
@@ -161,7 +174,7 @@ async function seedTimeLater(invoke: Invoke) {
  * паралельно з базою; помилка сховища не ламає задачі — лише виклики `notes.*` (повторна
  * спроба відкриває його знову).
  */
-function notesInvoker(platform: WorkspacePlatform): Invoke {
+function notesInvoker(platform: WorkspacePlatform): { invoke: Invoke; ctx(): Promise<NotesCtx> } {
   const registry = new Registry(notesCommands);
   let opening: Promise<NotesCtx> | null = null;
   const open = () => {
@@ -176,31 +189,60 @@ function notesInvoker(platform: WorkspacePlatform): Invoke {
   };
   // Почати відкривати одразу, щоб вкладка «Нотатки» не чекала; помилку покаже перший виклик.
   open().catch((e: unknown) => console.error("workspace: could not open the notes vault", e));
-  return async <T,>(id: string, input: unknown = {}): Promise<T> => {
+  const invoke = async <T,>(id: string, input: unknown = {}): Promise<T> => {
     const ctx = await open();
     const r = await registry.invoke(id, input, ctx, { caller: "user" });
     if (r.status !== "done") throw new Error(`${id} was not applied`);
     return r.output as T;
   };
+  return { invoke, ctx: open };
 }
 
 async function boot(): Promise<Ready> {
   const platform = await getPlatform();
-  const notes = notesInvoker(platform);
+  const notesHost = notesInvoker(platform);
+  const notes = notesHost.invoke;
   const sql = await platform.openSql();
   const store = await openStore(sql.executor, { deviceKind: platform.deviceKind });
   let fixedNow: number | null = null;
-  const ctx: WorkspaceCtx = { store, now: () => new Date(fixedNow ?? Date.now()) };
+  const now = () => new Date(fixedNow ?? Date.now());
+  const ctx: WorkspaceCtx = { store, now };
   const registry = new Registry(workspaceCommands);
+  const relink = async (id: string, input: unknown, out: unknown) => {
+    // Шляхи нотаток змінилися — зв'язки задач (`links_json`) ідуть за ними.
+    const plan = relinkPlan(id, input, out);
+    if (plan) {
+      const r = await registry.invoke("ws.task.relink", plan, ctx, { caller: "user" });
+      if (r.status !== "done") throw new Error("ws.task.relink was not applied");
+    }
+  };
+  // Агент: розмови й пропозиції — у тій самій базі; інструменти — ws.* і notes.* (W5).
+  const agent = createAgentHost({
+    store,
+    now,
+    notesCtx: notesHost.ctx,
+    demo: platform.mock ? createDemoLlm() : null,
+  });
   const invoke = async <T,>(id: string, input: unknown = {}): Promise<T> => {
+    if (id === APPLY_EDITED) {
+      const i = input as { id: string; input: unknown };
+      const out = await agent.applyEdited(i.id, i.input, (command, edited) =>
+        invoke(command, edited),
+      );
+      return out as T;
+    }
+    if (id.startsWith("agent.")) {
+      const out = await agent.run<T>(id, input);
+      if (id === "agent.proposal.apply") {
+        const { proposal, result } = out as { proposal: ProposalView; result: unknown };
+        if (proposal.command.startsWith("notes."))
+          await relink(proposal.command, proposal.input, result);
+      }
+      return out;
+    }
     if (id.startsWith("notes.")) {
       const out = await notes<T>(id, input);
-      // Шляхи нотаток змінилися — зв'язки задач (`links_json`) ідуть за ними.
-      const plan = relinkPlan(id, input, out);
-      if (plan) {
-        const r = await registry.invoke("ws.task.relink", plan, ctx, { caller: "user" });
-        if (r.status !== "done") throw new Error("ws.task.relink was not applied");
-      }
+      await relink(id, input, out);
       return out;
     }
     const r = await registry.invoke(id, input, ctx, { caller: "user" });
@@ -228,7 +270,7 @@ async function boot(): Promise<Ready> {
       await setMeta(store.db, DEMO_TIME_SEEDED, new Date().toISOString());
     });
   }
-  return { invoke, mock: platform.mock, readOnly: sql.readOnly };
+  return { invoke, mock: platform.mock, readOnly: sql.readOnly, agentLlm: agent.llm };
 }
 
 let booting: Promise<Ready> | null = null;
@@ -240,8 +282,10 @@ export function WorkspaceProvider({
   children: ReactNode;
   fallback: (state: { status: "loading" } | { status: "error"; message: string }) => ReactNode;
 }) {
+  const { locale } = useI18n();
   const [state, setState] = useState<Boot>({ status: "loading" });
   const [version, setVersion] = useState(0);
+  useEffect(() => setAgentLanguage(locale), [locale]);
   useEffect(() => {
     let alive = true;
     booting ??= boot();
@@ -269,9 +313,10 @@ export function WorkspaceProvider({
     },
     [ready],
   );
+  const refresh = useCallback(() => setVersion((v) => v + 1), []);
   const value = useMemo(
-    () => (ready ? { ...ready, version, mutate } : null),
-    [ready, version, mutate],
+    () => (ready ? { ...ready, version, mutate, refresh } : null),
+    [ready, version, mutate, refresh],
   );
   if (state.status !== "ready" || !value) return <>{fallback(state as never)}</>;
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

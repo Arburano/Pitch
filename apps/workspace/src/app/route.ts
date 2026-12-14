@@ -13,7 +13,7 @@ export type Route =
   | { tab: "today" }
   | { tab: "projects"; projectId?: string }
   | { tab: "notes"; notes?: NotesView }
-  | { tab: "agent" }
+  | { tab: "agent"; threadId?: string; view?: "proposals" }
   | { tab: "review" };
 
 function parseNotes(rest: string[], query: URLSearchParams): Route {
@@ -67,7 +67,11 @@ export function parseRoute(hash: string): Route {
     }
     case "notes":
       return parseNotes(rest, query);
-    case "agent":
+    case "agent": {
+      if (rest[0] === "proposals") return { tab: "agent", view: "proposals" };
+      const id = rest[0] === "t" && rest[1] ? safeDecode(rest[1]) : undefined;
+      return id ? { tab: "agent", threadId: id } : { tab: "agent" };
+    }
     case "review":
       return { tab: head };
     default:
@@ -102,6 +106,9 @@ export function href(route: Route): string {
       return route.projectId ? `#/projects/${encodeURIComponent(route.projectId)}` : "#/projects";
     case "notes":
       return notesHref(route.notes);
+    case "agent":
+      if (route.view === "proposals") return "#/agent/proposals";
+      return route.threadId ? `#/agent/t/${encodeURIComponent(route.threadId)}` : "#/agent";
     default:
       return `#/${route.tab}`;
   }

@@ -1,0 +1,218 @@
+import { AgentError, type ProposalView } from "@study/agent-module";
+import { cn, Icon } from "@study/ui";
+import type { ProjectWithStats } from "@study/workspace-module";
+import { useMemo, useState } from "react";
+import { useI18n } from "../../i18n";
+import { useAgentUi } from "../../shared/agent";
+import { describeProposal, groupKind, isEditable } from "../../shared/agentFormat";
+import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
+import { noteDate } from "../../shared/notesFormat";
+import { ActionButton, TaskCheck } from "../../shared/ui";
+
+const KIND_ICON = { task: "task_alt", note: "description", project: "folder", change: "edit" };
+
+/**
+ * Картка пропозиції (07, D1): перелік змін із галочками, «Підтвердити» (позначені), «Змінити»
+ * (одна позначена задача / нотатка — редактор із полями) і «Відхилити». Нічого не змінюється
+ * без натискання: застосування — `agent.proposal.apply`, відмова — `agent.proposal.reject`.
+ */
+export function ProposalCard({
+  proposals,
+  source,
+}: {
+  proposals: ProposalView[];
+  /** Скринька «Пропозиції»: розмова-джерело й час. */
+  source?: { title: string | null; onOpen?: () => void };
+}) {
+  const { t, locale } = useI18n();
+  const { mutate, readOnly } = useWorkspace();
+  const agent = useAgentUi();
+  const projects = useCommand<ProjectWithStats[]>("ws.project.list", { all: true });
+  const names = useMemo(
+    () => new Map(projects.data?.map((p) => [p.id, p.name]) ?? []),
+    [projects.data],
+  );
+  const pending = proposals.filter((p) => p.status === "pending");
+  const [unchecked, setUnchecked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const checked = pending.filter((p) => !unchecked.has(p.id));
+  const multi = proposals.length > 1;
+  const lines = proposals.map((p) => ({ p, line: describeProposal(p, names, t("inbox")) }));
+  const kind = groupKind(proposals);
+  const title = multi
+    ? t("proposal.groupTitle", { kind: t(`proposal.kind.${kind}`), n: proposals.length })
+    : (lines[0]?.line.title ?? "");
+
+  const run = async (command: "agent.proposal.apply" | "agent.proposal.reject") => {
+    if (busy || checked.length === 0) return;
+    setBusy(true);
+    let ok = 0;
+    for (const p of checked) {
+      try {
+        await mutate(command, { id: p.id });
+        ok++;
+      } catch (e) {
+        if (!(e instanceof AgentError)) console.error(`workspace: ${command} failed`, e);
+        agent.notice(
+          e instanceof ReadOnlyError
+            ? t("readonly.error")
+            : t("proposal.failed", { message: errorMessage(e) }),
+        );
+        break;
+      }
+    }
+    setBusy(false);
+    if (ok > 0) {
+      agent.notice(
+        t(command === "agent.proposal.apply" ? "proposal.appliedN" : "proposal.rejectedN", {
+          n: ok,
+        }),
+      );
+    }
+  };
+
+  const one = checked.length === 1 ? checked[0] : undefined;
+  const canEdit = one !== undefined && isEditable(one);
+  const editHint = canEdit
+    ? undefined
+    : checked.length === 1
+      ? t("proposal.notEditable")
+      : t("proposal.editOne");
+  const statusOf = (p: ProposalView) =>
+    p.status === "applied"
+      ? p.decisionNote === "edited"
+        ? t("proposal.appliedEdited")
+        : t("proposal.applied")
+      : p.status === "rejected"
+        ? t("proposal.rejected")
+        : null;
+
+  return (
+    <section
+      aria-label={`${t("proposal.label")}: ${title}`}
+      className={cn(
+        "flex flex-col gap-3 rounded-2xl p-4",
+        pending.length ? "ring-accent-soft bg-surface" : "bg-surface-low",
+      )}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <p
+          className={cn(
+            "t-section flex items-center gap-2",
+            pending.length ? "text-accent" : "text-on-surface-muted",
+          )}
+        >
+          <Icon name="diamond" size={16} />
+          {t("proposal.label")}
+        </p>
+        {source && (
+          <span className="t-caption text-on-surface-muted">
+            {noteDate(proposals[0]?.createdAt ?? null, locale, t)}
+          </span>
+        )}
+      </div>
+      {multi && (
+        <h3 className={cn("t-title break-words", !pending.length && "text-on-surface-variant")}>
+          {title}
+        </h3>
+      )}
+      {source?.title && (
+        <button
+          type="button"
+          onClick={source.onOpen}
+          className="t-meta -mt-2 self-start text-left text-on-surface-muted underline-offset-2 hover:text-on-surface hover:underline touch:min-h-11"
+        >
+          {t("proposal.fromThread", { title: source.title })}
+        </button>
+      )}
+      <ul className="flex flex-col">
+        {lines.map(({ p, line }) => {
+          const status = statusOf(p);
+          const isChecked = p.status === "pending" && !unchecked.has(p.id);
+          return (
+            <li
+              key={p.id}
+              className={cn(
+                "flex min-h-11 items-center gap-3 py-1",
+                status && "text-on-surface-muted",
+              )}
+            >
+              {multi && p.status === "pending" ? (
+                <span className="pl-2.5">
+                  <TaskCheck
+                    square
+                    done={isChecked}
+                    label={t("proposal.select", { title: line.title })}
+                    onClick={() =>
+                      setUnchecked((s) => {
+                        const next = new Set(s);
+                        if (next.has(p.id)) next.delete(p.id);
+                        else next.add(p.id);
+                        return next;
+                      })
+                    }
+                  />
+                </span>
+              ) : (
+                <Icon
+                  name={
+                    p.status === "applied"
+                      ? "check_circle"
+                      : p.status === "rejected"
+                        ? "cancel"
+                        : KIND_ICON[line.kind]
+                  }
+                  size={20}
+                  className={p.status === "applied" ? "text-accent" : "text-on-surface-muted"}
+                />
+              )}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span
+                  className={cn(
+                    multi ? "t-label break-words" : "t-task break-words",
+                    p.status === "rejected" && "line-through decoration-surface-bright",
+                  )}
+                >
+                  {line.title}
+                </span>
+                {(line.details.length > 0 || status) && (
+                  <span className="t-caption truncate text-on-surface-muted">
+                    {[status, ...line.details].filter(Boolean).join(" · ")}
+                  </span>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {pending.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <ActionButton
+            tone="accent"
+            disabled={busy || readOnly || checked.length === 0}
+            onClick={() => run("agent.proposal.apply")}
+          >
+            {multi && checked.length !== pending.length
+              ? t("proposal.applyN", { n: checked.length })
+              : t("proposal.apply")}
+          </ActionButton>
+          <ActionButton
+            disabled={busy || readOnly || !canEdit}
+            title={editHint}
+            onClick={() => one && agent.edit(one)}
+          >
+            {t("proposal.edit")}
+          </ActionButton>
+          <button
+            type="button"
+            disabled={busy || readOnly || checked.length === 0}
+            onClick={() => run("agent.proposal.reject")}
+            className="t-label h-10 rounded-full px-3 text-on-surface-variant transition-state hover:text-on-surface disabled:opacity-50 touch:h-11"
+          >
+            {t("proposal.reject")}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

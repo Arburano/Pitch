@@ -6,10 +6,11 @@ import type {
   TodayResult,
   WeekDay,
 } from "@study/workspace-module";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { href } from "../../app/route";
 import { useI18n } from "../../i18n";
-import { type Query, useCommand } from "../../shared/data";
+import { useAgentUi } from "../../shared/agent";
+import { type Query, useCommand, useWorkspace } from "../../shared/data";
 import { longDate, percent, rangeLabel, todayLocal, weekdayShort } from "../../shared/format";
 import { LanguageToggle } from "../../shared/LanguageToggle";
 import { formatMinutes } from "../../shared/timer";
@@ -28,6 +29,7 @@ export function TodayScreen() {
   const { t, locale } = useI18n();
   const layout = useLayoutClass();
   const actions = useTaskActions();
+  const agent = useAgentUi();
   const today = todayLocal();
   const data = useCommand<TodayResult>("ws.today", {});
   const week = useCommand<ReviewSummary>("ws.review.summary", { period: "week" });
@@ -52,11 +54,13 @@ export function TodayScreen() {
         <ActionButton tone="accent" icon="add" onClick={() => actions.quick()}>
           {t("today.newTask")}
         </ActionButton>
+        <IconButton icon="settings" label={t("brief.settings")} onClick={agent.openSettings} />
       </>
     ) : (
       <>
         <IconButton icon="calendar_month" label={t("today.plan")} disabled />
         <LanguageToggle compact />
+        <IconButton icon="settings" label={t("brief.settings")} onClick={agent.openSettings} />
       </>
     ),
   };
@@ -113,6 +117,17 @@ export function TodayScreen() {
 
 function Brief({ data }: { data: Query<TodayResult> }) {
   const { t } = useI18n();
+  const agent = useAgentUi();
+  const { readOnly } = useWorkspace();
+  const [planning, setPlanning] = useState(false);
+  const plan = async () => {
+    setPlanning(true);
+    try {
+      await agent.planDay();
+    } finally {
+      setPlanning(false);
+    }
+  };
   return (
     <section aria-label={t("brief.label")} className="bg-brief rounded-3xl p-4 pr-5">
       <div className="t-meta flex items-center gap-2.5 text-on-hero-muted uppercase tracking-wide">
@@ -132,10 +147,15 @@ function Brief({ data }: { data: Query<TodayResult> }) {
         <Skeleton className="mt-3 h-12" />
       )}
       <div className="mt-3.5 flex items-center gap-2.5">
-        <ActionButton tone="accent" icon="auto_fix_high" disabled>
-          {t("brief.plan")}
+        <ActionButton
+          tone="accent"
+          icon="auto_fix_high"
+          disabled={planning || readOnly}
+          aria-busy={planning}
+          onClick={() => void plan()}
+        >
+          {planning ? t("brief.planning") : t("brief.plan")}
         </ActionButton>
-        <span className="t-meta text-on-hero-muted">{t("common.soon")}</span>
       </div>
     </section>
   );
