@@ -24,5 +24,5 @@
     "Write decisions in modules/notes/README.md (short) and tasks/notes-core/notes.md; the orchestrator will merge them into docs/workspace/PLAN.md.",
     "Finish with node scripts/task.mjs verify notes-core and tasks/notes-core/report.md."
   ],
-  "status": "open"
+  "status": "done"
 }
