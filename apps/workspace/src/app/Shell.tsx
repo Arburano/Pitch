@@ -31,29 +31,48 @@ function useNav(): NavEntry[] {
 export function WsShell({
   route,
   footer,
+  miniBar,
   children,
 }: {
   route: Route;
   footer?: ReactNode;
+  /** Міні-панель активного таймера: compact — над вкладками, ПК — у підвалі рейки, інакше — зверху. */
+  miniBar?: (variant: "bar" | "top" | "rail") => ReactNode;
   children: ReactNode;
 }) {
   const layout = useLayoutClass();
   const nav = useNav();
   return (
     <div className="flex min-h-dvh bg-bg text-on-surface">
-      {layout === "expanded" && <Rail nav={nav} route={route} footer={footer} />}
+      {layout === "expanded" && (
+        <Rail
+          nav={nav}
+          route={route}
+          footer={
+            <>
+              {miniBar?.("rail")}
+              {footer}
+            </>
+          }
+        />
+      )}
       {(layout === "medium" || layout === "compact-landscape") && (
         <IconRail nav={nav} route={route} />
       )}
       <div
         className={cn(
           "flex min-w-0 flex-1 flex-col",
-          layout === "compact" && "pb-[calc(var(--shell-bottomnav-h)+var(--safe-bottom))]",
+          layout === "compact" &&
+            (miniBar
+              ? "pb-[calc(var(--shell-bottomnav-h)+var(--ws-minibar)+var(--safe-bottom))]"
+              : "pb-[calc(var(--shell-bottomnav-h)+var(--safe-bottom))]"),
         )}
       >
+        {(layout === "medium" || layout === "compact-landscape") && miniBar?.("top")}
         {children}
       </div>
       {layout === "expanded" && <AgentStrip />}
+      {layout === "compact" && miniBar?.("bar")}
       {layout === "compact" && <BottomNav nav={nav} route={route} />}
     </div>
   );

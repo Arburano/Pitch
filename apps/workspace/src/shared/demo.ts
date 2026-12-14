@@ -188,3 +188,59 @@ export const DEMO_TASKS: DemoTask[] = [
 export function demoDate(today: string, offset: number): string {
   return addDays(today, offset);
 }
+
+export interface DemoTime {
+  /** Зсув дня від сьогодні (≤ 0). */
+  day: number;
+  project: string | null;
+  /** Назва задачі з DEMO_TASKS; без неї — запис лише на проєкт. */
+  task?: string;
+  /** Місцевий час початку. */
+  at: string;
+  /** Скільки тривав. */
+  minutes: number;
+  /** Помодоро з планом (хв); без нього — секундомір. */
+  planned?: number;
+  note?: string;
+}
+
+const PERLIN = "Генерація чанків шумом Перліна";
+const CI = "Налаштувати CI для cargo test";
+const WORDS = "Повторення слів — 24 картки";
+
+/**
+ * Записи часу за останні два тижні: вечори — Minecraft Rust, ранки — англійська, вихідні —
+ * ремонт. Записи сьогодні, що ще не закінчились, сід пропускає.
+ */
+export const DEMO_TIME: DemoTime[] = [
+  { day: -13, project: "mc", at: "19:00", minutes: 50, planned: 50, note: "Структура крейтів" },
+  { day: -13, project: "en", at: "08:10", minutes: 25, planned: 25 },
+  { day: -12, project: "mc", at: "20:05", minutes: 75, note: "Перший чанк на екрані" },
+  { day: -12, project: "site", at: "13:00", minutes: 40 },
+  { day: -11, project: "en", at: "08:15", minutes: 25, planned: 25 },
+  { day: -11, project: "mc", at: "19:30", minutes: 50, planned: 50 },
+  { day: -10, project: "room", at: "11:00", minutes: 120, note: "Зняли шпалери" },
+  { day: -9, project: "room", at: "10:30", minutes: 95 },
+  { day: -9, project: "mc", at: "21:00", minutes: 30, planned: 25 },
+  { day: -8, project: "en", at: "08:05", minutes: 25, planned: 25 },
+  { day: -8, project: "mc", at: "19:15", minutes: 50, planned: 50 },
+  { day: -7, project: "site", at: "12:30", minutes: 55, note: "Порівняв Astro і Zola" },
+  { day: -7, project: "mc", task: CI, at: "20:00", minutes: 35 },
+  { day: -6, project: "mc", at: "19:00", minutes: 100, note: "Cargo workspace" },
+  { day: -6, project: "en", at: "08:20", minutes: 25, planned: 25 },
+  { day: -5, project: "mc", at: "19:40", minutes: 50, planned: 50, note: "Специфікація пакетів" },
+  { day: -5, project: "en", task: WORDS, at: "08:00", minutes: 20 },
+  { day: -4, project: "room", at: "10:00", minutes: 150, note: "Стара фарба й шпалери" },
+  { day: -4, project: "en", at: "17:30", minutes: 45, planned: 50 },
+  { day: -3, project: "mc", at: "20:10", minutes: 55, planned: 50 },
+  { day: -3, project: "en", task: WORDS, at: "08:10", minutes: 25, planned: 25 },
+  { day: -2, project: "mc", at: "19:00", minutes: 80, note: "Рендер одного чанка" },
+  { day: -2, project: "room", at: "12:00", minutes: 90 },
+  { day: -1, project: "mc", task: PERLIN, at: "19:20", minutes: 50, planned: 50 },
+  { day: -1, project: "mc", task: PERLIN, at: "20:20", minutes: 28, planned: 25 },
+  { day: -1, project: "en", task: WORDS, at: "08:05", minutes: 15 },
+  { day: -1, project: null, at: "21:30", minutes: 10, note: "Рахунки" },
+  { day: 0, project: "en", task: WORDS, at: "07:40", minutes: 25, planned: 25 },
+  { day: 0, project: "mc", task: PERLIN, at: "09:00", minutes: 50, planned: 50 },
+  { day: 0, project: "mc", task: CI, at: "10:05", minutes: 30 },
+];

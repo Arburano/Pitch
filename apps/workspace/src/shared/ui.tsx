@@ -4,6 +4,7 @@ import { type ButtonHTMLAttributes, createContext, type ReactNode, useContext } 
 import { useI18n } from "../i18n";
 import { dueLabel } from "./format";
 import { isOverdue } from "./taskList";
+import { useTimerActions } from "./timerActions";
 
 /** Картка помилки: причина й «Повторити»; решта екрана лишається доступною. */
 export function ErrorCard({
@@ -89,15 +90,25 @@ export function Empty({
   );
 }
 
-/** Короткий статус знизу. */
-export function NoticeBar({ text, raised }: { text: string | null; raised: boolean }) {
+/** Короткий статус знизу. `lifted` — над міні-панеллю таймера (compact). */
+export function NoticeBar({
+  text,
+  raised,
+  lifted,
+}: {
+  text: string | null;
+  raised: boolean;
+  lifted?: boolean;
+}) {
   if (!text) return null;
   return (
     <output
       className={cn(
         "t-label fixed inset-x-4 z-30 mx-auto block max-w-sm rounded-xl bg-surface-highest px-4 py-3 text-center text-on-surface",
         raised
-          ? "bottom-[calc(var(--shell-bottomnav-h)+var(--s-12)+var(--s-8)+var(--safe-bottom))]"
+          ? lifted
+            ? "bottom-[calc(var(--shell-bottomnav-h)+var(--ws-minibar)+var(--s-12)+var(--s-8)+var(--safe-bottom))]"
+            : "bottom-[calc(var(--shell-bottomnav-h)+var(--s-12)+var(--s-8)+var(--safe-bottom))]"
           : "bottom-[calc(var(--s-6)+var(--safe-bottom))]",
       )}
     >
@@ -106,15 +117,17 @@ export function NoticeBar({ text, raised }: { text: string | null; raised: boole
   );
 }
 
-/** Плаваюча кнопка «+» (зелений квадрат із заокругленням, як у макеті). */
+/** Плаваюча кнопка «+» (зелений квадрат із заокругленням, як у макеті). `lifted` — над міні-панеллю таймера. */
 export function Fab({
   label,
   onClick,
   raised,
+  lifted,
 }: {
   label: string;
   onClick(): void;
   raised: boolean;
+  lifted?: boolean;
 }) {
   return (
     <button
@@ -125,7 +138,9 @@ export function Fab({
       className={cn(
         "fixed right-5 z-30 flex size-14 items-center justify-center rounded-xl bg-accent text-on-accent transition-state hover:brightness-110",
         raised
-          ? "bottom-[calc(var(--shell-bottomnav-h)+var(--s-6)+var(--safe-bottom))]"
+          ? lifted
+            ? "bottom-[calc(var(--shell-bottomnav-h)+var(--ws-minibar)+var(--s-4)+var(--safe-bottom))]"
+            : "bottom-[calc(var(--shell-bottomnav-h)+var(--s-6)+var(--safe-bottom))]"
           : "bottom-[calc(var(--s-6)+var(--safe-bottom))]",
       )}
     >
@@ -277,7 +292,9 @@ export function TaskRow({
 }) {
   const { t, locale } = useI18n();
   const actions = useTaskActions();
+  const timer = useTimerActions();
   const done = task.status === "done";
+  const timing = timer.current?.entry.taskId === task.id;
   const overdue = isOverdue(task, today);
   const open = () => (onOpen ?? actions.open)(task.id);
   const due = task.dueLocalDate
@@ -303,7 +320,8 @@ export function TaskRow({
   return (
     <li
       className={cn(
-        "flex min-h-14 items-start gap-3.5 rounded-xl px-3 py-2.5 transition-state hover:bg-surface",
+        "group flex min-h-14 items-start gap-3.5 rounded-xl py-2.5 pl-3 transition-state hover:bg-surface",
+        timing || !done ? "pr-1" : "pr-3",
         selected && "ring-accent bg-surface",
       )}
     >
@@ -374,6 +392,22 @@ export function TaskRow({
           )}
         </span>
       </button>
+      {(timing || !done) && (
+        <button
+          type="button"
+          onClick={() => (timing ? timer.open() : timer.start({ taskId: task.id }))}
+          aria-label={timing ? t("timer.runningTask") : t("timer.forTask", { title: task.title })}
+          title={timing ? t("timer.runningTask") : t("timer.button")}
+          className={cn(
+            "-my-1.5 flex size-9 shrink-0 items-center justify-center rounded-full transition-state touch:size-11",
+            timing
+              ? "bg-accent-container text-accent"
+              : "text-on-surface-muted opacity-0 group-hover:opacity-100 hover:bg-surface-high hover:text-on-surface focus-visible:opacity-100 touch:opacity-100",
+          )}
+        >
+          <Icon name="timer" size={18} filled={timing} />
+        </button>
+      )}
     </li>
   );
 }

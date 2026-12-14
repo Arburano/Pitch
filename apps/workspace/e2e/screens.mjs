@@ -217,11 +217,184 @@ const flow = [];
   await context.close();
 }
 
+// Таймер: старт 25 хв із задачі → міні-панель і шторка таймера в 3 в'юпортах; пауза /
+// продовження; reload лишає таймер (він з бази); заміна активного з підтвердженням;
+// стоп із нотаткою → запис у «Журналі» проєкту.
+const timerFlow = [];
+{
+  const ok = (cond, what) => timerFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  const task = "Генерація чанків шумом Перліна";
+  const mini = (page) => page.locator('section[aria-label="Активний таймер"]');
+  for (const vp of viewports) {
+    const context = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+      hasTouch: vp.touch,
+      isMobile: vp.touch,
+    });
+    const page = await context.newPage();
+    watch(page, `timer.${vp.name}`);
+    await page.goto(`${BASE_URL}/#/`);
+    await ready(page);
+    await page
+      .getByRole("button", { name: `Таймер для задачі: ${task}` })
+      .first()
+      .click();
+    await page.waitForSelector('[role="dialog"] [role="radiogroup"]');
+    await page.waitForTimeout(600);
+    await shot(page, `timer-start.${vp.name}`);
+    ok(
+      (await page.getByRole("radio", { name: "25 хв" }).getAttribute("aria-checked")) === "true",
+      `${vp.name}: 25 min is the default mode`,
+    );
+    ok(
+      (await page.locator('[role="dialog"]').textContent()).includes("Minecraft Rust"),
+      `${vp.name}: the task's project is preselected`,
+    );
+    await page.getByRole("button", { name: "Почати" }).click();
+    await mini(page).waitFor({ timeout: 5000 });
+    await page.waitForTimeout(1500);
+    ok((await mini(page).textContent()).includes(task), `${vp.name}: mini bar shows the task`);
+    await shot(page, `timer-mini.${vp.name}`);
+    if (vp.name === "compact") {
+      // FAB не налазить на міні-панель.
+      const fab = await page.getByRole("button", { name: "Нова задача" }).boundingBox();
+      const bar = await mini(page).boundingBox();
+      ok(fab && bar && fab.y + fab.height <= bar.y, "compact: the FAB sits above the mini bar");
+    }
+    await page
+      .getByRole("button", { name: /Відкрити таймер/ })
+      .first()
+      .click();
+    await page.waitForSelector('[role="dialog"] [role="timer"]');
+    await page.waitForTimeout(700);
+    await shot(page, `timer-sheet.${vp.name}`);
+
+    if (vp.name === "compact") {
+      const dialog = page.locator('[role="dialog"]');
+      await dialog.getByRole("button", { name: "Пауза" }).click();
+      await dialog.getByRole("button", { name: "Продовжити" }).waitFor({ timeout: 3000 });
+      const a = await dialog.locator('[role="timer"]').textContent();
+      await page.waitForTimeout(2100);
+      const b = await dialog.locator('[role="timer"]').textContent();
+      ok(a === b, `paused clock does not tick (${a} → ${b})`);
+      await shot(page, "timer-paused.compact");
+      await dialog.getByRole("button", { name: "Продовжити" }).click();
+      await dialog.getByRole("button", { name: "Пауза" }).waitFor({ timeout: 3000 });
+      await page.waitForTimeout(2100);
+      const c = await dialog.locator('[role="timer"]').textContent();
+      ok(c !== b, `resumed clock ticks (${b} → ${c})`);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(500);
+
+      await page.reload();
+      await ready(page);
+      await mini(page).waitFor({ timeout: 5000 });
+      ok(
+        (await mini(page).textContent()).includes(task),
+        "after reload the timer is still running",
+      );
+
+      // Другий старт питає підтвердження.
+      await openProject(page, "Minecraft Rust");
+      await page.getByRole("button", { name: "Запустити таймер" }).click();
+      await page.waitForSelector('[role="dialog"] [role="radiogroup"]');
+      await page.waitForTimeout(500);
+      await page.getByRole("radio", { name: "Секундомір" }).click();
+      await page.getByRole("button", { name: "Почати" }).click();
+      ok(
+        (await page.getByText("Зупинити поточний і почати новий?").count()) === 1,
+        "starting a second timer asks to confirm",
+      );
+      await shot(page, "timer-replace.compact");
+      await page.getByRole("button", { name: "Скасувати" }).click();
+      await page.waitForTimeout(500);
+
+      await page
+        .getByRole("button", { name: /Відкрити таймер/ })
+        .first()
+        .click();
+      await page.waitForSelector('[role="dialog"] [role="timer"]');
+      await page.getByLabel("Нотатка до запису").fill("Октави працюють");
+      await page.getByRole("button", { name: "Стоп і записати" }).click();
+      await page.waitForTimeout(900);
+      ok((await mini(page).count()) === 0, "stop removes the mini bar");
+      await page.getByRole("tab", { name: "Журнал" }).click();
+      await page.waitForTimeout(500);
+      const log = await page.locator("main").textContent();
+      ok(log.includes("Октави працюють"), "the stopped entry with its note is in the project log");
+      await shot(page, "project-log.compact");
+      await page.getByRole("button", { name: "Додати запис" }).click();
+      await page.waitForTimeout(300);
+      await shot(page, "project-log-add.compact");
+    }
+    await context.close();
+  }
+
+  // Журнал проєкту на landscape і ПК (з демо-записами).
+  for (const vp of viewports.filter((v) => v.name !== "compact")) {
+    const context = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+      hasTouch: vp.touch,
+      isMobile: vp.touch,
+    });
+    const page = await context.newPage();
+    watch(page, `log.${vp.name}`);
+    await openProject(page, "Minecraft Rust");
+    await page.getByRole("tab", { name: "Журнал" }).click();
+    await page.waitForTimeout(500);
+    await shot(page, `project-log.${vp.name}`);
+    await context.close();
+  }
+
+  // Кінець помодоро: годинник браузера прокручується на 28 хв → тост і «понад план».
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    watch(page, "timer.overrun");
+    await page.clock.install();
+    await page.goto(`${BASE_URL}/#/`);
+    await ready(page);
+    await page
+      .getByRole("button", { name: `Таймер для задачі: ${task}` })
+      .first()
+      .click();
+    await page.waitForSelector('[role="dialog"] [role="radiogroup"]');
+    await page.waitForTimeout(500);
+    await page.getByRole("button", { name: "Почати" }).click();
+    await mini(page).waitFor({ timeout: 5000 });
+    await page.clock.fastForward("28:12");
+    await page.waitForTimeout(300);
+    ok(
+      (await page.getByText(`Час вийшов: ${task}`).count()) === 1,
+      "pomodoro end shows a toast while visible",
+    );
+    await shot(page, "timer-done-toast.compact");
+    await page
+      .getByRole("button", { name: /Відкрити таймер/ })
+      .first()
+      .click();
+    await page.waitForSelector('[role="dialog"] [role="timer"]');
+    await page.waitForTimeout(700);
+    ok(
+      (await page.getByText(/^\+03:1\d понад план$/).count()) === 1,
+      "overrun line «+03:12 понад план»",
+    );
+    await shot(page, "timer-overrun.compact");
+    await context.close();
+  }
+}
+
 await browser.close();
 for (const f of files) console.log(f);
-for (const f of [...a11y, ...flow]) console.log(f);
+for (const f of [...a11y, ...flow, ...timerFlow]) console.log(f);
 if (errors.length) {
   console.error(`${errors.length} console error(s):\n${errors.join("\n")}`);
 }
-if (errors.length || [...a11y, ...flow].some((f) => f.startsWith("FAIL"))) process.exit(1);
+if (errors.length || [...a11y, ...flow, ...timerFlow].some((f) => f.startsWith("FAIL"))) {
+  process.exit(1);
+}
 console.log("no console errors");

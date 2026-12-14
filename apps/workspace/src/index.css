@@ -180,3 +180,15 @@ body {
 @utility pr-fab {
   padding-right: calc(var(--ws-fab) + var(--s-4));
 }
+
+/* Висота міні-панелі таймера (compact, над нижньою навігацією) — зі шкали відступів. */
+:root {
+  --ws-minibar: calc(var(--s-12) + var(--s-4));
+}
+/* Великі цифри таймера: дисплейний шрифт, табличні цифри. */
+@utility t-clock {
+  font: var(--t-ws-hero);
+  font-family: var(--ff-display);
+  letter-spacing: var(--tracking-ws-hero);
+  font-variant-numeric: tabular-nums;
+}

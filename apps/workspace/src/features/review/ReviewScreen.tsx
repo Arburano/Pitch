@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { useI18n } from "../../i18n";
 import { useCommand } from "../../shared/data";
 import { dayMonth, monthLabel, rangeLabel, weekdayShort } from "../../shared/format";
+import { formatMinutes } from "../../shared/timer";
 import { ActionButton, AgentMark, Empty, ErrorCard } from "../../shared/ui";
 
 export function ReviewScreen() {
@@ -43,7 +44,7 @@ export function ReviewScreen() {
         <Skeleton className="h-40 rounded-2xl" />
       </div>
     );
-  } else if (r.planned === 0 && r.done === 0) {
+  } else if (r.planned === 0 && r.done === 0 && r.focusMinutes === 0) {
     body = (
       <Empty
         icon="bar_chart"
@@ -247,12 +248,16 @@ function DoneChart({ r }: { r: ReviewSummary }) {
 
 function Focus({ r }: { r: ReviewSummary }) {
   const { t } = useI18n();
-  const max = Math.max(1, ...r.focus.map((f) => f.done));
+  const max = Math.max(1, ...r.focus.map((f) => f.minutes));
   return (
     <Card
       title={t("review.focus")}
       aside={<span className="t-meta text-on-surface-muted">{t("review.focusUnit")}</span>}
     >
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
+        <span className="t-big">{formatMinutes(r.focusMinutes, t)}</span>
+        <span className="t-meta text-on-surface-muted">{t("review.focusTotal")}</span>
+      </p>
       {r.focus.length === 0 ? (
         <p className="t-body mt-3 text-on-surface-muted">{t("review.focusEmpty")}</p>
       ) : (
@@ -260,16 +265,23 @@ function Focus({ r }: { r: ReviewSummary }) {
           {r.focus.map((f) => (
             <li
               key={f.projectId ?? "inbox"}
-              className="t-label grid grid-cols-[minmax(0,7fr)_minmax(0,5fr)_auto] items-center gap-2.5 font-normal"
+              className="t-label grid grid-cols-[minmax(0,6fr)_minmax(0,4fr)_auto] items-center gap-2.5 font-normal"
             >
               <span className="truncate text-on-surface-variant">{f.name ?? t("inbox")}</span>
               <span className="h-2 overflow-hidden rounded-full bg-surface-high">
                 <span
                   className="block h-full rounded-full bg-accent"
-                  style={{ width: `${(f.done / max) * 100}%` }}
+                  style={{ width: `${(f.minutes / max) * 100}%` }}
                 />
               </span>
-              <b className="t-meta min-w-6 text-right font-semibold tabular-nums">{f.done}</b>
+              <span className="flex min-w-16 flex-col items-end">
+                <b className="t-meta font-semibold whitespace-nowrap tabular-nums">
+                  {formatMinutes(f.minutes, t)}
+                </b>
+                <span className="t-caption whitespace-nowrap text-on-surface-muted tabular-nums">
+                  {t("review.focusDone", { n: f.done })}
+                </span>
+              </span>
             </li>
           ))}
         </ul>

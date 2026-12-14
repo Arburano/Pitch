@@ -19,7 +19,7 @@ import {
   useState,
 } from "react";
 import { getPlatform } from "../platform";
-import { DEMO_PROJECTS, DEMO_TASKS, demoDate } from "./demo";
+import { DEMO_PROJECTS, DEMO_TASKS, DEMO_TIME, demoDate } from "./demo";
 import { todayLocal } from "./format";
 
 type Invoke = <T>(id: string, input?: unknown) => Promise<T>;
@@ -46,6 +46,8 @@ export class ReadOnlyError extends Error {
 
 /** Маркер у `local_meta`: демо-дані вже засіяні (пишеться в тій самій транзакції). */
 export const DEMO_SEEDED = "workspace_demo_seeded";
+/** Маркер записів часу (T2): демо-бази, засіяні до таймера, отримують їх один раз. */
+export const DEMO_TIME_SEEDED = "workspace_demo_time_seeded";
 
 type Ready = Omit<Workspace, "version" | "mutate">;
 type Boot =
@@ -70,6 +72,7 @@ async function seedDemo(invoke: Invoke, setNow: (ms: number | null) => void) {
   const today = todayLocal();
   const tz = deviceTimeZone();
   const ids = new Map<string, string>();
+  const taskIds = new Map<string, string>();
   for (const [i, p] of DEMO_PROJECTS.entries()) {
     const row = await invoke<Project>("ws.project.add", {
       name: p.name,
@@ -93,6 +96,7 @@ async function seedDemo(invoke: Invoke, setNow: (ms: number | null) => void) {
       ...(d.note ? { note: d.note } : {}),
       ...(d.status ? { status: d.status } : {}),
     });
+    if (!taskIds.has(d.title)) taskIds.set(d.title, task.id);
     if (d.done === undefined) continue;
     setNow(d.done === 0 ? null : zonedToUtc(demoDate(today, d.done), d.time ?? "18:00", tz));
     try {
@@ -101,6 +105,48 @@ async function seedDemo(invoke: Invoke, setNow: (ms: number | null) => void) {
       setNow(null);
     }
   }
+  await seedTime(invoke, ids, taskIds);
+}
+
+/** Демо-записи часу за два тижні через `ws.timer.add`; ще не закінчені сьогоднішні — пропускаються. */
+async function seedTime(invoke: Invoke, projects: Map<string, string>, tasks: Map<string, string>) {
+  const today = todayLocal();
+  const tz = deviceTimeZone();
+  const now = Date.now();
+  for (const e of DEMO_TIME) {
+    const start = zonedToUtc(demoDate(today, e.day), e.at, tz);
+    if (start + e.minutes * 60_000 > now) continue;
+    const projectId = e.project ? projects.get(e.project) : undefined;
+    if (e.project && !projectId) continue;
+    const taskId = e.task ? tasks.get(e.task) : undefined;
+    await invoke("ws.timer.add", {
+      startedAt: new Date(start).toISOString(),
+      minutes: e.minutes,
+      ...(projectId ? { projectId } : {}),
+      ...(taskId ? { taskId } : {}),
+      ...(e.planned ? { kind: "pomodoro", plannedMinutes: e.planned } : {}),
+      ...(e.note ? { note: e.note } : {}),
+    });
+  }
+}
+
+/** Демо-база з часів до таймера: проєкти й задачі шукаються за назвами. */
+async function seedTimeLater(invoke: Invoke) {
+  const existing = await invoke<{ total: number }>("ws.timer.list", { limit: 1 });
+  if (existing.total > 0) return;
+  const rows = await invoke<Project[]>("ws.project.list", { all: true });
+  const byName = new Map(rows.map((p) => [p.name, p.id]));
+  const projects = new Map<string, string>();
+  for (const p of DEMO_PROJECTS) {
+    const id = byName.get(p.name);
+    if (id) projects.set(p.key, id);
+  }
+  if (projects.size === 0) return;
+  const tasks = new Map<string, string>();
+  for (const x of await invoke<TaskView[]>("ws.task.list", {})) {
+    if (!tasks.has(x.title)) tasks.set(x.title, x.id);
+  }
+  await seedTime(invoke, projects, tasks);
 }
 
 async function boot(): Promise<Ready> {
@@ -118,7 +164,13 @@ async function boot(): Promise<Ready> {
   if (!sql.readOnly && platform.mock) {
     // Демо — одна транзакція з маркером: reload посеред сіду не лишає півбази.
     await sql.transaction(async () => {
-      if (await getMeta(store.db, DEMO_SEEDED)) return;
+      if (await getMeta(store.db, DEMO_SEEDED)) {
+        if (!(await getMeta(store.db, DEMO_TIME_SEEDED))) {
+          await seedTimeLater(invoke);
+          await setMeta(store.db, DEMO_TIME_SEEDED, new Date().toISOString());
+        }
+        return;
+      }
       // Бази без маркера, де вже є проєкти, не засіваємо вдруге.
       const existing = await invoke<Project[]>("ws.project.list", { all: true });
       if (existing.length === 0) {
@@ -127,6 +179,7 @@ async function boot(): Promise<Ready> {
         });
       }
       await setMeta(store.db, DEMO_SEEDED, new Date().toISOString());
+      await setMeta(store.db, DEMO_TIME_SEEDED, new Date().toISOString());
     });
   }
   return { invoke, mock: platform.mock, readOnly: sql.readOnly };

@@ -1,5 +1,5 @@
 import { Button, LayoutProvider, Skeleton, useLayoutClass } from "@study/ui";
-import type { CompleteResult, TaskView } from "@study/workspace-module";
+import type { CompleteResult, TaskView, TimeEntryView, TimerView } from "@study/workspace-module";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ProjectScreen } from "../features/projects/ProjectScreen";
@@ -8,10 +8,21 @@ import { QuickAddSheet } from "../features/quick/QuickAddSheet";
 import { ReviewScreen } from "../features/review/ReviewScreen";
 import { SoonScreen } from "../features/soon/SoonScreen";
 import { TaskSheet } from "../features/task/TaskSheet";
+import { MiniBar } from "../features/timer/MiniBar";
+import { TimerAlerts } from "../features/timer/TimerAlerts";
+import { TimerSheet, TimerStartSheet } from "../features/timer/TimerSheets";
 import { TodayScreen } from "../features/today/TodayScreen";
 import { I18nProvider, useI18n } from "../i18n";
-import { errorMessage, ReadOnlyError, useWorkspace, WorkspaceProvider } from "../shared/data";
+import {
+  errorMessage,
+  ReadOnlyError,
+  useCommand,
+  useWorkspace,
+  WorkspaceProvider,
+} from "../shared/data";
 import { LanguageToggle } from "../shared/LanguageToggle";
+import { formatDuration } from "../shared/timer";
+import { type TimerActions, TimerActionsContext, type TimerTarget } from "../shared/timerActions";
 import { Empty, Fab, NoticeBar, type TaskActions, TaskActionsContext } from "../shared/ui";
 import { useRoute } from "./route";
 import { WsShell } from "./Shell";
@@ -48,6 +59,10 @@ function Shell() {
   const [taskId, setTaskId] = useState<string | null>(null);
   const [quick, setQuick] = useState<{ projectId?: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [timerTarget, setTimerTarget] = useState<TimerTarget | null>(null);
+  const [timerOpen, setTimerOpen] = useState(false);
+  const current = useCommand<TimerView | null>("ws.timer.current", {});
+  const view = current.data ?? null;
   /** Кнопка, що відкрила шторку: після закриття фокус повертається на неї. */
   const opener = useRef<HTMLElement | null>(null);
   const closeTask = useCallback(() => {
@@ -58,6 +73,17 @@ function Shell() {
     setQuick(null);
     returnFocus(opener.current);
   }, []);
+  const closeTimerStart = useCallback(() => {
+    setTimerTarget(null);
+    returnFocus(opener.current);
+  }, []);
+  const closeTimer = useCallback(() => {
+    setTimerOpen(false);
+    returnFocus(opener.current);
+  }, []);
+  /** Відкрита шторка (задача чи таймер) закривається перед іншою: дві vaul-шторки не накладаються. */
+  const sheetOpen = useRef(false);
+  sheetOpen.current = Boolean(taskId || quick || timerTarget || timerOpen);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(null), 3000);
@@ -97,6 +123,54 @@ function Shell() {
     [mutate, showNotice, t],
   );
 
+  const timerFail = useCallback(
+    (e: unknown) => {
+      console.error("workspace: timer action failed", e);
+      showNotice(
+        e instanceof ReadOnlyError
+          ? t("readonly.error")
+          : t("timer.error", { message: errorMessage(e) }),
+        0,
+      );
+    },
+    [showNotice, t],
+  );
+  const timer = useMemo<TimerActions>(() => {
+    const swap = (open: () => void) => {
+      const busy = sheetOpen.current;
+      if (busy) {
+        setTaskId(null);
+        setQuick(null);
+        setTimerTarget(null);
+        setTimerOpen(false);
+      } else {
+        opener.current = activeElement();
+      }
+      setTimeout(open, busy ? 350 : 0);
+    };
+    return {
+      current: view,
+      start: (target) => swap(() => setTimerTarget(target ?? {})),
+      open: () => swap(() => setTimerOpen(true)),
+      pause: () => {
+        mutate("ws.timer.pause").catch(timerFail);
+      },
+      resume: () => {
+        mutate("ws.timer.resume").catch(timerFail);
+      },
+      stop: async (note) => {
+        try {
+          const done = await mutate<TimeEntryView>("ws.timer.stop", note ? { note } : {});
+          showNotice(t("timer.stopped", { time: formatDuration(done.durationMs, t) }));
+          return true;
+        } catch (e) {
+          timerFail(e);
+          return false;
+        }
+      },
+    };
+  }, [view, mutate, showNotice, t, timerFail]);
+
   const phone = layout === "compact" || layout === "compact-landscape";
   const fabTab = route.tab === "today" || route.tab === "projects";
   let screen: ReactNode;
@@ -123,30 +197,60 @@ function Shell() {
 
   return (
     <TaskActionsContext.Provider value={actions}>
-      <WsShell route={route} footer={<LanguageToggle />}>
-        {mock && (
-          <p className="t-caption border-b border-outline-variant px-4 py-1.5 pt-[calc(var(--s-2)+var(--safe-top))] text-center text-on-surface-muted">
-            {t("mock.banner")}
-          </p>
+      <TimerActionsContext.Provider value={timer}>
+        <WsShell
+          route={route}
+          footer={<LanguageToggle />}
+          miniBar={
+            view
+              ? (variant: "bar" | "top" | "rail") => <MiniBar view={view} variant={variant} />
+              : undefined
+          }
+        >
+          {mock && (
+            <p className="t-caption border-b border-outline-variant px-4 py-1.5 pt-[calc(var(--s-2)+var(--safe-top))] text-center text-on-surface-muted">
+              {t("mock.banner")}
+            </p>
+          )}
+          {readOnly && (
+            <p
+              role="status"
+              className="t-body bg-surface-high px-4 py-2 text-center text-on-surface"
+            >
+              {t("readonly.banner")}
+            </p>
+          )}
+          {/* Landscape: FAB стоїть у власному правому «жолобі» й не лягає на рядки. */}
+          {layout === "compact-landscape" && fabTab ? (
+            <div className="pr-fab">{screen}</div>
+          ) : (
+            screen
+          )}
+        </WsShell>
+        {phone && fabTab && (
+          <Fab
+            label={t("today.newTask")}
+            onClick={() => actions.quick(route.tab === "projects" ? route.projectId : undefined)}
+            raised={layout === "compact"}
+            lifted={layout === "compact" && view !== null}
+          />
         )}
-        {readOnly && (
-          <p role="status" className="t-body bg-surface-high px-4 py-2 text-center text-on-surface">
-            {t("readonly.banner")}
-          </p>
-        )}
-        {/* Landscape: FAB стоїть у власному правому «жолобі» й не лягає на рядки. */}
-        {layout === "compact-landscape" && fabTab ? <div className="pr-fab">{screen}</div> : screen}
-      </WsShell>
-      {phone && fabTab && (
-        <Fab
-          label={t("today.newTask")}
-          onClick={() => actions.quick(route.tab === "projects" ? route.projectId : undefined)}
-          raised={layout === "compact"}
+        <TaskSheet taskId={taskId} onClose={closeTask} onNotice={showNotice} />
+        <QuickAddSheet target={quick} onClose={closeQuick} onNotice={showNotice} />
+        <TimerStartSheet target={timerTarget} onClose={closeTimerStart} onNotice={showNotice} />
+        <TimerSheet
+          open={timerOpen}
+          loading={current.status === "loading"}
+          view={view}
+          onClose={closeTimer}
         />
-      )}
-      <TaskSheet taskId={taskId} onClose={closeTask} onNotice={showNotice} />
-      <QuickAddSheet target={quick} onClose={closeQuick} onNotice={showNotice} />
-      <NoticeBar text={taskId || quick ? null : notice} raised={layout === "compact"} />
+        <TimerAlerts view={view} onNotice={showNotice} />
+        <NoticeBar
+          text={taskId || quick || timerTarget || timerOpen ? null : notice}
+          raised={layout === "compact"}
+          lifted={layout === "compact" && view !== null}
+        />
+      </TimerActionsContext.Provider>
     </TaskActionsContext.Provider>
   );
 }

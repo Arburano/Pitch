@@ -12,6 +12,7 @@ import { useI18n } from "../../i18n";
 import { type Query, useCommand } from "../../shared/data";
 import { longDate, percent, rangeLabel, todayLocal, weekdayShort } from "../../shared/format";
 import { LanguageToggle } from "../../shared/LanguageToggle";
+import { formatMinutes } from "../../shared/timer";
 import {
   ActionButton,
   AgentMark,
@@ -30,6 +31,7 @@ export function TodayScreen() {
   const today = todayLocal();
   const data = useCommand<TodayResult>("ws.today", {});
   const week = useCommand<ReviewSummary>("ws.review.summary", { period: "week" });
+  const day = useCommand<ReviewSummary>("ws.review.summary", { period: "day" });
   const projects = useCommand<ProjectWithStats[]>("ws.project.list", { all: true });
   const names = new Map(projects.data?.map((p) => [p.id, p.name]));
   const expanded = layout === "expanded";
@@ -61,7 +63,7 @@ export function TodayScreen() {
 
   const brief = <Brief data={data} />;
   const strip = <WeekStrip days={data.data?.week} today={today} />;
-  const weekCard = <WeekCard week={week} />;
+  const weekCard = <WeekCard week={week} focusMinutes={day.data?.focusMinutes} />;
   const signals = <Signals />;
   const groups = <Groups data={data} today={today} names={names} />;
 
@@ -187,7 +189,13 @@ function WeekStrip({ days, today }: { days: WeekDay[] | undefined; today: string
   );
 }
 
-function WeekCard({ week }: { week: Query<ReviewSummary> }) {
+function WeekCard({
+  week,
+  focusMinutes,
+}: {
+  week: Query<ReviewSummary>;
+  focusMinutes: number | undefined;
+}) {
   const { t, locale } = useI18n();
   if (week.status === "error") {
     return <ErrorCard title={t("review.error")} message={week.message} onRetry={week.retry} />;
@@ -232,6 +240,12 @@ function WeekCard({ week }: { week: Query<ReviewSummary> }) {
           </span>
           <b className="t-label text-accent tabular-nums">{pct} %</b>
         </div>
+      )}
+      {focusMinutes !== undefined && (
+        <p className="t-meta mt-2 flex items-center gap-1.5 text-on-surface-variant">
+          <Icon name="timer" size={16} className="text-on-surface-muted" />
+          {t("today.focus", { time: formatMinutes(focusMinutes, t) })}
+        </p>
       )}
     </section>
   );

@@ -25,5 +25,5 @@
     "Update docs/workspace/SCREENS.md with a Таймер section and PLAN decision 5 (UI part).",
     "Finish with node scripts/task.mjs verify workspace-timer-ui, pnpm lint, and tasks/workspace-timer-ui/report.md (screenshot paths)."
   ],
-  "status": "open"
+  "status": "done"
 }

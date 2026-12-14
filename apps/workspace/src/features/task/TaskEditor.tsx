@@ -21,6 +21,7 @@ import {
 } from "../../shared/format";
 import { customReminder, REMINDER_UNITS, type ReminderUnit } from "../../shared/reminderInput";
 import { draftFromTask, savePlan, type TaskDraft } from "../../shared/taskForm";
+import { useTimerActions } from "../../shared/timerActions";
 import { ActionButton, ErrorCard, TaskCheck } from "../../shared/ui";
 
 /**
@@ -130,6 +131,8 @@ function TaskForm({
 }) {
   const { t, locale } = useI18n();
   const { mutate } = useWorkspace();
+  const timer = useTimerActions();
+  const timing = timer.current?.entry.taskId === task.id;
   const ids = useId();
   const today = todayLocal();
   const [draft, setDraft] = useState<TaskDraft>(() => draftFromTask(task));
@@ -284,6 +287,16 @@ function TaskForm({
             <Icon name="expand_more" size={16} />
           </span>
         </label>
+        {(timing || task.status !== "done") && (
+          <button
+            type="button"
+            onClick={() => (timing ? timer.open() : timer.start({ taskId: task.id }))}
+            className="t-meta inline-flex h-8 items-center gap-1.5 rounded-full bg-accent-container px-3 text-accent transition-state hover:brightness-125 touch:h-11"
+          >
+            <Icon name="timer" size={16} filled={timing} />
+            {timing ? t("timer.runningTask") : t("timer.button")}
+          </button>
+        )}
       </div>
 
       <Label>{t("task.priority")}</Label>

@@ -15,6 +15,7 @@ import {
   type TaskFilter,
   type TaskSortUi,
 } from "../../shared/taskList";
+import { useTimerActions } from "../../shared/timerActions";
 import {
   ActionButton,
   Empty,
@@ -25,6 +26,7 @@ import {
   useTaskActions,
 } from "../../shared/ui";
 import { TaskEditor } from "../task/TaskEditor";
+import { TimeLog } from "./TimeLog";
 
 type Tab = "tasks" | "notes" | "log";
 
@@ -38,6 +40,7 @@ export function ProjectScreen({
   const { t, locale } = useI18n();
   const layout = useLayoutClass();
   const actions = useTaskActions();
+  const timer = useTimerActions();
   const today = todayLocal();
   const expanded = layout === "expanded";
   const project = useCommand<ProjectWithStats>("ws.project.get", { id: projectId });
@@ -147,7 +150,7 @@ export function ProjectScreen({
       />
     );
   } else if (tab === "log") {
-    content = <Empty icon="history" title={t("project.logSoon")} text={t("project.logSoonText")} />;
+    content = <TimeLog projectId={projectId} tasks={tasks.data} onNotice={onNotice} />;
   } else if (tasks.status === "error") {
     content = <ErrorCard title={t("today.error")} message={tasks.message} onRetry={tasks.retry} />;
   } else if (!tasks.data || !counts) {
@@ -258,10 +261,21 @@ export function ProjectScreen({
         title: p?.name ?? "…",
         back: expanded ? undefined : <BackButton />,
         actions: expanded ? (
-          <ActionButton tone="accent" icon="add" onClick={() => actions.quick(projectId)}>
-            {t("project.addTask")}
-          </ActionButton>
-        ) : undefined,
+          <>
+            <ActionButton icon="timer" onClick={() => timer.start({ projectId })}>
+              {t("timer.button")}
+            </ActionButton>
+            <ActionButton tone="accent" icon="add" onClick={() => actions.quick(projectId)}>
+              {t("project.addTask")}
+            </ActionButton>
+          </>
+        ) : (
+          <IconButton
+            icon="timer"
+            label={t("timer.startTitle")}
+            onClick={() => timer.start({ projectId })}
+          />
+        ),
       }}
       primary={primary}
       tertiary={

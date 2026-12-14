@@ -200,3 +200,18 @@ export function ruleWeekdays(rule: string | null): Weekday[] {
 /** Відсоток 0–100 (ціле) або null. */
 export const percent = (part: number, total: number) =>
   total > 0 ? Math.round((part / total) * 100) : null;
+
+/** Момент (мс) → «09:05» у поясі пристрою, 24-годинний формат. */
+export function clockTime(ms: number, locale: Locale): string {
+  return new Intl.DateTimeFormat(tags[locale], {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(ms));
+}
+
+/** Поточний місцевий час «HH:MM» (поле «Початок» ручного запису). */
+export function nowTime(now: number = Date.now()): string {
+  const d = new Date(now);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
