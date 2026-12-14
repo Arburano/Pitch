@@ -1,0 +1,182 @@
+@import "tailwindcss";
+@import "@study/ui/styles.css";
+/* Tailwind має бачити класи з пакета ui */
+@source "../../../packages/ui/src";
+
+/* Радіуси карток макета Workspace (20/24) — доповнення шкали --r-* для цього додатка. */
+@theme inline {
+  --radius-2xl: var(--r-ws-card);
+  --radius-3xl: var(--r-ws-hero);
+}
+
+/* Onest (OFL, public/fonts/OFL.txt) — шрифт родини Archive/Finance, у якій намальовано Workspace. */
+@font-face {
+  font-family: "Onest";
+  src: url("/fonts/Onest-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Тема й токени Workspace — packages/ui/src/styles/tokens.css, розділ [data-app="workspace"]. */
+
+body {
+  background: var(--c-bg);
+  color: var(--c-on-surface);
+  font-family: var(--ff-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+@utility t-screen {
+  font: var(--t-ws-screen);
+  letter-spacing: var(--tracking-ws-tight);
+}
+@utility t-headline {
+  font: var(--t-ws-headline);
+  letter-spacing: var(--tracking-ws-title);
+}
+@utility t-title {
+  font: var(--t-ws-title);
+  letter-spacing: var(--tracking-ws-title);
+}
+@utility t-task {
+  font: var(--t-ws-task);
+}
+@utility t-body {
+  font: var(--t-ws-body);
+}
+@utility t-label {
+  font: var(--t-ws-label);
+}
+@utility t-meta {
+  font: var(--t-ws-meta);
+}
+@utility t-caption {
+  font: var(--t-ws-caption);
+}
+@utility t-nav {
+  font: var(--t-ws-nav);
+}
+@utility t-section {
+  font: var(--t-ws-meta);
+  letter-spacing: var(--tracking-ws-caps);
+  text-transform: uppercase;
+}
+@utility t-big {
+  font: var(--t-ws-big);
+  letter-spacing: var(--tracking-ws-tight);
+  font-variant-numeric: tabular-nums;
+}
+@utility t-hero-num {
+  font: var(--t-ws-hero);
+  letter-spacing: var(--tracking-ws-hero);
+  font-variant-numeric: tabular-nums;
+}
+@utility t-quick {
+  font: var(--t-ws-quick);
+  letter-spacing: var(--tracking-ws-quick);
+}
+
+/* Hero (Огляд): градієнт акценту згори, білий текст. */
+@utility bg-hero {
+  background: var(--g-hero);
+  color: var(--c-on-hero);
+}
+/* Картка-брифінг: м'який hero + тонкий акцентний контур. */
+@utility bg-brief {
+  background: var(--g-hero-ws);
+  color: var(--c-on-hero);
+  outline: var(--ws-line) solid color-mix(in srgb, var(--c-accent) 22%, transparent);
+  outline-offset: calc(-1 * var(--ws-line));
+}
+@utility text-on-hero {
+  color: var(--c-on-hero);
+}
+@utility text-on-hero-muted {
+  color: color-mix(in srgb, var(--c-on-hero) 75%, transparent);
+}
+/* Вибраний рядок / поле в фокусі: контур акценту без box-shadow. */
+@utility ring-accent {
+  outline: var(--ws-line) solid var(--c-accent);
+  outline-offset: calc(-1 * var(--ws-line));
+}
+
+/* Стовпці «Виконано / заплановано»: акцент → глибокий акцент. */
+@utility bg-bar-done {
+  background: linear-gradient(
+    180deg,
+    var(--c-accent) 0%,
+    color-mix(in srgb, var(--c-accent) 45%, var(--c-bg)) 100%
+  );
+}
+
+/* Позначки пріоритету P1–P4: лише яскравість і контур, без кольору. */
+@utility pk {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: var(--ws-pk-w);
+  height: var(--ws-pk-h);
+  padding: 0 var(--s-2);
+  border-radius: var(--r-md);
+  font: var(--t-ws-pk);
+  letter-spacing: var(--tracking-ws-pk);
+  font-variant-numeric: tabular-nums;
+}
+@utility pk-1 {
+  background: var(--c-on-surface);
+  color: var(--c-bg);
+}
+@utility pk-2 {
+  outline: var(--ws-line-strong) solid var(--c-on-surface);
+  outline-offset: calc(-1 * var(--ws-line-strong));
+  color: var(--c-on-surface);
+}
+@utility pk-3 {
+  outline: var(--ws-line) solid var(--c-on-surface-muted);
+  outline-offset: calc(-1 * var(--ws-line));
+  color: var(--c-on-surface-variant);
+}
+@utility pk-4 {
+  outline: var(--ws-line) solid var(--c-outline-variant);
+  outline-offset: calc(-1 * var(--ws-line));
+  color: var(--c-on-surface-muted);
+}
+
+/* Крапки акцентів інших додатків у блоці «З інших додатків». */
+@utility dot-finance {
+  background: var(--c-accent-cyan);
+}
+@utility dot-sport {
+  background: var(--c-accent-orange);
+}
+@utility dot-study {
+  background: var(--c-accent-purple);
+}
+@utility dot-archive {
+  background: var(--c-accent-blue);
+}
+
+/* Підсвічені розпізнані фрагменти під прозорим полем швидкого додавання. */
+.quick-mirror mark {
+  background: var(--c-accent-container);
+  color: var(--c-accent);
+  border-radius: var(--r-sm);
+}
+/* Поле з помилкою: контур небезпеки. */
+@utility ring-danger {
+  outline: var(--ws-line) solid var(--c-danger);
+  outline-offset: calc(-1 * var(--ws-line));
+}
+
+/* Нижній відступ списків на телефоні: FAB «+» не перекриває останній рядок. */
+@utility pb-fab {
+  padding-bottom: calc(var(--ws-fab) + var(--s-6) + var(--s-4));
+}
+/* Горизонтальний ряд чипів, що прокручується: край згасає — видно, що є ще. */
+@utility fade-x-end {
+  mask-image: linear-gradient(to right, black calc(100% - var(--s-8)), transparent);
+}
+/* Правий «жолоб» під FAB у compact-landscape. */
+@utility pr-fab {
+  padding-right: calc(var(--ws-fab) + var(--s-4));
+}

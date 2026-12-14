@@ -319,3 +319,69 @@
   --c-on-primary: #000000;
   --c-primary-container: #1f1f1f;
 }
+
+/*
+ * ── Workspace: родина Archive/Finance (design/workspace/workspace.css) ──
+ * Чорне OLED-полотно, сходи сірого, Onest, шкала типографіки й розміри з макета.
+ * Світла тема лишає спільні поверхні з [data-theme="light"]; темні — лише під :not(light).
+ */
+[data-app="workspace"] {
+  --ff-ui: "Onest", system-ui, sans-serif;
+  --ff-display: "Onest", system-ui, sans-serif;
+  /* М'який hero картки-брифінгу (пропозиція макета --g-hero-ws): білий текст лишається читабельним. */
+  --g-hero-ws: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--c-accent) 44%, var(--c-bg)) 0%,
+    color-mix(in srgb, var(--c-accent) 20%, var(--c-bg)) 46%,
+    var(--c-surface) 100%
+  );
+
+  /* Типографіка Workspace (розміри з макета). */
+  --t-ws-screen: 600 28px / 34px var(--ff-ui);
+  --t-ws-headline: 600 20px / 26px var(--ff-ui);
+  --t-ws-title: 600 18px / 24px var(--ff-ui);
+  --t-ws-task: 500 16px / 24px var(--ff-ui);
+  --t-ws-body: 400 15px / 22px var(--ff-ui);
+  --t-ws-label: 500 14px / 20px var(--ff-ui);
+  --t-ws-meta: 500 13px / 18px var(--ff-ui);
+  --t-ws-caption: 500 12px / 16px var(--ff-ui);
+  --t-ws-nav: 500 11px / 14px var(--ff-ui);
+  --t-ws-big: 600 24px / 28px var(--ff-ui);
+  --t-ws-hero: 600 40px / 44px var(--ff-ui);
+  --t-ws-quick: 500 20px / 28px var(--ff-ui);
+  --t-ws-pk: 700 12px / 16px var(--ff-ui);
+  --r-ws-card: 20px;
+  --r-ws-hero: 24px;
+  --ws-pk-h: 22px;
+  --ws-pk-w: 30px;
+  --ws-dot: 8px;
+  --ws-agent-strip: 56px;
+  --ws-rail: 232px;
+  --ws-panel: 400px;
+  --ws-fab: 56px;
+  --ws-line: 1px;
+  --ws-line-strong: 1.5px;
+  --tracking-ws-tight: -0.6px;
+  --tracking-ws-title: -0.3px;
+  --tracking-ws-quick: -0.2px;
+  --tracking-ws-hero: -1px;
+  --tracking-ws-caps: 0.6px;
+  --tracking-ws-pk: 0.2px;
+}
+[data-app="workspace"]:not([data-theme="light"]) {
+  --c-bg: #000000;
+  --c-surface-lowest: #000000;
+  --c-surface-low: #0a0a0a;
+  --c-surface: #141414;
+  --c-surface-high: #1f1f1f;
+  --c-surface-highest: #2b2b2b;
+  --c-surface-bright: #3a3a3a;
+  --c-on-surface: #ededed;
+  --c-on-surface-variant: #a6a6a6;
+  --c-on-surface-muted: #6f6f6f;
+  --c-outline: #6f6f6f;
+  --c-outline-variant: #2b2b2b;
+  --c-primary: #ffffff;
+  --c-on-primary: #000000;
+  --c-primary-container: #1f1f1f;
+}

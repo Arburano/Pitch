@@ -1,0 +1,10 @@
+FAIL
+
+1. apps/workspace/src/features/task/TaskEditor.tsx:310 (пріоритет h-10), :486 (дні тижня size-10), :439/:447 (поля «своє нагадування» h-10), :507 (інтервал h-9), :550 (видалення пункту чекліста size-8) — на pointer:coarse цілі <44px (правило UI №6, --touch-min). ToggleChip (:~100) теж h-9/touch:h-10 = 40px. Відтворити: DevTools → coarse pointer, відкрити задачу, виміряти. Те саме: Shell.tsx:111 (h-9, пункти рейки), QuickAddSheet.tsx:49.
+2. TaskEditor.tsx:~211 addCustomReminder — некоректне значення (0, 1.5, порожнє) мовчки ігнорується без повідомлення; завелике мовчки обрізається до MAX_REMINDER_MINUTES. Відтворити: «Нагадування → Своє», ввести 0 або 99999 «дн», натиснути «Додати».
+3. apps/workspace/src/index.css:61-75 — сирі hex (#000000, #141414…) і px у компонентному CSS замість tokens.css (відомо з notes.md, follow-up). Правило №1 порушене формально; перенести в packages/ui tokens.css.
+4. artifacts/workspace/project.landscape.png — FAB («+») перекриває P-позначку/дату третього рядка; рядок фільтрів обрізано справа («Гот…»), без видимого натяку на скрол.
+5. Перевірки: `node scripts/task.mjs verify` = FAIL (vitest.config.ts поза scope — зміна оркестратора, не виконавця); `pnpm lint` = FAIL: biome format vitest.config.ts:5 (довгий рядок `projects`) — виправити форматування (`pnpm exec biome format --write vitest.config.ts`).
+
+Перенесено коректно (перевірено): PRAGMA foreign_keys повторно після export (sqlPersist.ts:42); flush на pagehide/beforeunload/visibilitychange (mock.ts); помилка читання IDB кидає виняток і не засіває (mock.ts load + data.tsx boot → error, booting=null); сід і маркер в одній транзакції (data.tsx); Web Lock single-writer + readOnly; усі записи через Registry.invoke (прямих store/repos у UI немає); без @tauri-apps; tz/очищення дати й часу (savePlan знімає час і повтор разом з датою, модуль зберігає пояс при зміні лише часу); custom weekly → FREQ=WEEKLY;INTERVAL;BYDAY; Sheet для редактора; uk+en; loading/empty/error є.
+Скріншоти (task-sheet.compact, today.expanded, project.landscape): загалом відповідають макету; інших дефектів не помічено.

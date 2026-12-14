@@ -1,0 +1,238 @@
+import { CommandError, Registry } from "@study/commands";
+import { getMeta, openStore, setMeta } from "@study/db";
+import {
+  deviceTimeZone,
+  type Project,
+  type TaskView,
+  type WorkspaceCtx,
+  WorkspaceError,
+  workspaceCommands,
+  zonedToUtc,
+} from "@study/workspace-module";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { getPlatform } from "../platform";
+import { DEMO_PROJECTS, DEMO_TASKS, demoDate } from "./demo";
+import { todayLocal } from "./format";
+
+type Invoke = <T>(id: string, input?: unknown) => Promise<T>;
+
+export interface Workspace {
+  /** Виклик команди `ws.*` як користувач (без пропозицій). */
+  invoke: Invoke;
+  /** Зростає після кожної зміни — запити перечитуються. */
+  version: number;
+  /** Виконати мутацію й перечитати екрани. */
+  mutate: Invoke;
+  mock: boolean;
+  /** Відкрито в іншій вкладці — лише перегляд. */
+  readOnly: boolean;
+}
+
+/** Зміна в режимі «лише читання» (база відкрита в іншій вкладці). */
+export class ReadOnlyError extends Error {
+  constructor() {
+    super("The database is open in another tab: read-only here");
+    this.name = "ReadOnlyError";
+  }
+}
+
+/** Маркер у `local_meta`: демо-дані вже засіяні (пишеться в тій самій транзакції). */
+export const DEMO_SEEDED = "workspace_demo_seeded";
+
+type Ready = Omit<Workspace, "version" | "mutate">;
+type Boot =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; ws: Ready };
+
+const WorkspaceContext = createContext<Workspace | null>(null);
+
+/** Текст помилки для людини: повідомлення команди без стеку. */
+export function errorMessage(e: unknown): string {
+  if (e instanceof WorkspaceError || e instanceof CommandError) return e.message;
+  if (e instanceof Error) return e.message;
+  return String(e);
+}
+
+/**
+ * Демо-проєкти й задачі. Виконані в минулі дні задачі закриваються з підміненим «зараз»
+ * (`setNow`), щоб Огляд і серія мали історію.
+ */
+async function seedDemo(invoke: Invoke, setNow: (ms: number | null) => void) {
+  const today = todayLocal();
+  const tz = deviceTimeZone();
+  const ids = new Map<string, string>();
+  for (const [i, p] of DEMO_PROJECTS.entries()) {
+    const row = await invoke<Project>("ws.project.add", {
+      name: p.name,
+      goal: p.goal,
+      status: p.status,
+      notesFolder: p.name,
+      sortKey: String(i).padStart(3, "0"),
+    });
+    ids.set(p.key, row.id);
+  }
+  for (const d of DEMO_TASKS) {
+    const task = await invoke<TaskView>("ws.task.add", {
+      title: d.title,
+      projectId: d.project ? ids.get(d.project) : null,
+      priority: d.priority,
+      ...(d.due !== null ? { dueDate: demoDate(today, d.due) } : {}),
+      ...(d.time ? { dueTime: d.time } : {}),
+      ...(d.reminders ? { reminders: d.reminders } : {}),
+      ...(d.repeat ? { repeat: d.repeat } : {}),
+      ...(d.checklist ? { checklist: d.checklist } : {}),
+      ...(d.note ? { note: d.note } : {}),
+      ...(d.status ? { status: d.status } : {}),
+    });
+    if (d.done === undefined) continue;
+    setNow(d.done === 0 ? null : zonedToUtc(demoDate(today, d.done), d.time ?? "18:00", tz));
+    try {
+      await invoke("ws.task.complete", { id: task.id });
+    } finally {
+      setNow(null);
+    }
+  }
+}
+
+async function boot(): Promise<Ready> {
+  const platform = await getPlatform();
+  const sql = await platform.openSql();
+  const store = await openStore(sql.executor, { deviceKind: platform.deviceKind });
+  let fixedNow: number | null = null;
+  const ctx: WorkspaceCtx = { store, now: () => new Date(fixedNow ?? Date.now()) };
+  const registry = new Registry(workspaceCommands);
+  const invoke = async <T,>(id: string, input: unknown = {}): Promise<T> => {
+    const r = await registry.invoke(id, input, ctx, { caller: "user" });
+    if (r.status !== "done") throw new Error(`${id} was not applied`);
+    return r.output as T;
+  };
+  if (!sql.readOnly && platform.mock) {
+    // Демо — одна транзакція з маркером: reload посеред сіду не лишає півбази.
+    await sql.transaction(async () => {
+      if (await getMeta(store.db, DEMO_SEEDED)) return;
+      // Бази без маркера, де вже є проєкти, не засіваємо вдруге.
+      const existing = await invoke<Project[]>("ws.project.list", { all: true });
+      if (existing.length === 0) {
+        await seedDemo(invoke, (ms) => {
+          fixedNow = ms;
+        });
+      }
+      await setMeta(store.db, DEMO_SEEDED, new Date().toISOString());
+    });
+  }
+  return { invoke, mock: platform.mock, readOnly: sql.readOnly };
+}
+
+let booting: Promise<Ready> | null = null;
+
+export function WorkspaceProvider({
+  children,
+  fallback,
+}: {
+  children: ReactNode;
+  fallback: (state: { status: "loading" } | { status: "error"; message: string }) => ReactNode;
+}) {
+  const [state, setState] = useState<Boot>({ status: "loading" });
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    booting ??= boot();
+    booting.then(
+      (ws) => alive && setState({ status: "ready", ws }),
+      (e: unknown) => {
+        console.error("workspace: could not open the database", e);
+        booting = null;
+        if (alive) setState({ status: "error", message: errorMessage(e) });
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const ready = state.status === "ready" ? state.ws : null;
+  const mutate = useCallback(
+    async <T,>(id: string, input?: unknown) => {
+      if (!ready) throw new Error("Database is not open yet");
+      if (ready.readOnly) throw new ReadOnlyError();
+      const out = await ready.invoke<T>(id, input);
+      setVersion((v) => v + 1);
+      return out;
+    },
+    [ready],
+  );
+  const value = useMemo(
+    () => (ready ? { ...ready, version, mutate } : null),
+    [ready, version, mutate],
+  );
+  if (state.status !== "ready" || !value) return <>{fallback(state as never)}</>;
+  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+}
+
+export function useWorkspace(): Workspace {
+  const v = useContext(WorkspaceContext);
+  if (!v) throw new Error("useWorkspace must be used inside <WorkspaceProvider>");
+  return v;
+}
+
+export type Query<T> =
+  | { status: "loading"; data?: undefined; retry(): void }
+  | { status: "error"; message: string; data?: undefined; retry(): void }
+  | { status: "ready"; data: T; retry(): void };
+
+/**
+ * Читання через команду; перечитується, коли змінились `input` або відбулася мутація.
+ * `once` — прочитати один раз (форма: після видалення запис уже не існує).
+ * `keepPrevious` — поки читається новий input, показувати попередні дані (живий розбір фрази).
+ */
+export function useCommand<T>(
+  id: string,
+  input: unknown,
+  opts?: { once?: boolean; keepPrevious?: boolean; skip?: boolean },
+): Query<T> {
+  const ws = useWorkspace();
+  const { invoke } = ws;
+  const version = opts?.once ? 0 : ws.version;
+  const skip = opts?.skip ?? false;
+  const key = JSON.stringify(input ?? {});
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<
+    { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: T }
+  >({ status: "loading" });
+  const [keep, setKeep] = useState<{ key: string; data: T } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` — серіалізований input; version і attempt — тригери перечитування
+  useEffect(() => {
+    if (skip) return;
+    let alive = true;
+    setState((s) => (s.status === "error" ? { status: "loading" } : s));
+    invoke<T>(id, JSON.parse(key)).then(
+      (data) => {
+        if (!alive) return;
+        setState({ status: "ready", data });
+        setKeep({ key, data });
+      },
+      (e: unknown) => {
+        console.error(`workspace: ${id} failed`, e);
+        if (alive) setState({ status: "error", message: errorMessage(e) });
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id, key, version, attempt, invoke, skip]);
+  const retry = useCallback(() => setAttempt((a) => a + 1), []);
+  if (state.status === "error") return { ...state, retry };
+  if (keep && (keep.key === key || opts?.keepPrevious)) {
+    return { status: "ready", data: keep.data, retry };
+  }
+  return { status: "loading", retry };
+}

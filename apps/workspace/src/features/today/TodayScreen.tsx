@@ -1,0 +1,342 @@
+import { cn, Icon, IconButton, ScreenShell, Skeleton, useLayoutClass } from "@study/ui";
+import type {
+  ProjectWithStats,
+  ReviewSummary,
+  TaskView,
+  TodayResult,
+  WeekDay,
+} from "@study/workspace-module";
+import type { ReactNode } from "react";
+import { href } from "../../app/route";
+import { useI18n } from "../../i18n";
+import { type Query, useCommand } from "../../shared/data";
+import { longDate, percent, rangeLabel, todayLocal, weekdayShort } from "../../shared/format";
+import { LanguageToggle } from "../../shared/LanguageToggle";
+import {
+  ActionButton,
+  AgentMark,
+  Empty,
+  ErrorCard,
+  SectionTitle,
+  TaskList,
+  TaskRow,
+  useTaskActions,
+} from "../../shared/ui";
+
+export function TodayScreen() {
+  const { t, locale } = useI18n();
+  const layout = useLayoutClass();
+  const actions = useTaskActions();
+  const today = todayLocal();
+  const data = useCommand<TodayResult>("ws.today", {});
+  const week = useCommand<ReviewSummary>("ws.review.summary", { period: "week" });
+  const projects = useCommand<ProjectWithStats[]>("ws.project.list", { all: true });
+  const names = new Map(projects.data?.map((p) => [p.id, p.name]));
+  const expanded = layout === "expanded";
+
+  const header = {
+    title: t("today.title"),
+    large: true,
+    meta: (
+      <span className="t-label font-normal text-on-surface-variant normal-case tracking-normal">
+        {longDate(today, locale)}
+      </span>
+    ),
+    actions: expanded ? (
+      <>
+        <ActionButton icon="calendar_month" disabled title={t("today.plan")}>
+          {t("today.plan")}
+        </ActionButton>
+        <ActionButton tone="accent" icon="add" onClick={() => actions.quick()}>
+          {t("today.newTask")}
+        </ActionButton>
+      </>
+    ) : (
+      <>
+        <IconButton icon="calendar_month" label={t("today.plan")} disabled />
+        <LanguageToggle compact />
+      </>
+    ),
+  };
+
+  const brief = <Brief data={data} />;
+  const strip = <WeekStrip days={data.data?.week} today={today} />;
+  const weekCard = <WeekCard week={week} />;
+  const signals = <Signals />;
+  const groups = <Groups data={data} today={today} names={names} />;
+
+  let body: ReactNode;
+  if (expanded) {
+    body = (
+      <div className="flex flex-col gap-4">
+        {brief}
+        {strip}
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] items-start gap-6">
+          <div>{groups}</div>
+          <div className="flex flex-col">
+            <SectionTitle title={t("review.week")} />
+            {weekCard}
+            {signals}
+          </div>
+        </div>
+      </div>
+    );
+  } else if (layout === "compact-landscape" || layout === "medium") {
+    body = (
+      <div className="grid grid-cols-2 items-start gap-6 pb-fab">
+        <div className="flex flex-col gap-3">
+          {brief}
+          {strip}
+          {weekCard}
+        </div>
+        <div>
+          {groups}
+          {signals}
+        </div>
+      </div>
+    );
+  } else {
+    body = (
+      <div className="flex flex-col gap-3 pb-fab">
+        {brief}
+        {strip}
+        {weekCard}
+        {groups}
+        {signals}
+      </div>
+    );
+  }
+  return <ScreenShell header={header} primary={body} />;
+}
+
+function Brief({ data }: { data: Query<TodayResult> }) {
+  const { t } = useI18n();
+  return (
+    <section aria-label={t("brief.label")} className="bg-brief rounded-3xl p-4 pr-5">
+      <div className="t-meta flex items-center gap-2.5 text-on-hero-muted uppercase tracking-wide">
+        <AgentMark ghost small />
+        {t("brief.label")}
+      </div>
+      {data.data ? (
+        <p className="t-task mt-2.5 text-on-hero">
+          {t("brief.counts", {
+            today: data.data.today.length,
+            overdue: data.data.overdue.length,
+            noDate: data.data.noDate.length,
+          })}{" "}
+          <span className="text-on-hero-muted">{t("brief.placeholder")}</span>
+        </p>
+      ) : (
+        <Skeleton className="mt-3 h-12" />
+      )}
+      <div className="mt-3.5 flex items-center gap-2.5">
+        <ActionButton tone="accent" icon="auto_fix_high" disabled>
+          {t("brief.plan")}
+        </ActionButton>
+        <span className="t-meta text-on-hero-muted">{t("common.soon")}</span>
+      </div>
+    </section>
+  );
+}
+
+function WeekStrip({ days, today }: { days: WeekDay[] | undefined; today: string }) {
+  const { t, locale } = useI18n();
+  if (!days) return <Skeleton className="h-20 rounded-2xl" />;
+  return (
+    <ol
+      aria-label={t("week.strip")}
+      className="grid grid-cols-7 rounded-2xl bg-surface px-1.5 pt-2.5 pb-3"
+    >
+      {days.map((d) => {
+        const isToday = d.date === today;
+        const load = Math.min(3, d.total);
+        return (
+          <li
+            key={d.date}
+            aria-label={t("week.dayLoad", { day: weekdayShort(d.date, locale), n: d.total })}
+            aria-current={isToday ? "date" : undefined}
+            className={cn(
+              "t-caption flex flex-col items-center gap-1",
+              isToday ? "text-on-surface" : "text-on-surface-muted",
+            )}
+          >
+            <span>{weekdayShort(d.date, locale)}</span>
+            <span
+              className={cn(
+                "t-label flex size-8.5 items-center justify-center rounded-full tabular-nums",
+                isToday ? "bg-on-surface font-semibold text-bg" : "text-on-surface-variant",
+              )}
+            >
+              {Number(d.date.slice(8))}
+            </span>
+            <span aria-hidden="true" className="flex h-1.5 gap-0.5">
+              {[0, 1, 2].map((i) => (
+                <i
+                  key={i}
+                  className={cn(
+                    "size-1.25 rounded-full",
+                    i < load ? "bg-accent" : "bg-surface-bright",
+                  )}
+                />
+              ))}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function WeekCard({ week }: { week: Query<ReviewSummary> }) {
+  const { t, locale } = useI18n();
+  if (week.status === "error") {
+    return <ErrorCard title={t("review.error")} message={week.message} onRetry={week.retry} />;
+  }
+  if (!week.data) return <Skeleton className="h-20 rounded-2xl" />;
+  const w = week.data;
+  const pct = percent(w.plannedDone, w.planned);
+  return (
+    <section className="rounded-2xl bg-surface px-4 pt-3 pb-3.5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="t-caption tracking-wide text-on-surface-muted uppercase">
+          {t("week.card", { range: rangeLabel(w.from, w.to, locale) })}
+        </h2>
+        <a
+          href={href({ tab: "review" })}
+          className="t-label inline-flex items-center gap-0.5 text-accent touch:min-h-11"
+        >
+          {t("week.link")}
+          <Icon name="chevron_right" size={18} />
+        </a>
+      </div>
+      {w.planned === 0 ? (
+        <p className="t-body mt-2 text-on-surface-variant">{t("week.empty")}</p>
+      ) : (
+        <div className="mt-2 flex items-center gap-2.5">
+          <span className="t-big">
+            {w.plannedDone}/{w.planned}
+          </span>
+          <span className="t-label font-normal text-on-surface-variant">{t("week.done")}</span>
+          <span
+            role="progressbar"
+            aria-label={t("week.done")}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct ?? 0}
+            className="ml-1 h-2 flex-1 overflow-hidden rounded-full bg-surface-high"
+          >
+            <span
+              className="block h-full rounded-full bg-accent"
+              style={{ width: `${pct ?? 0}%` }}
+            />
+          </span>
+          <b className="t-label text-accent tabular-nums">{pct} %</b>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Groups({
+  data,
+  today,
+  names,
+}: {
+  data: Query<TodayResult>;
+  today: string;
+  names: Map<string, string>;
+}) {
+  const { t } = useI18n();
+  if (data.status === "error") {
+    return <ErrorCard title={t("today.error")} message={data.message} onRetry={data.retry} />;
+  }
+  if (!data.data) {
+    return (
+      <div className="flex flex-col gap-3 pt-5" aria-busy>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <Skeleton key={i} className="h-12" />
+        ))}
+      </div>
+    );
+  }
+  const d = data.data;
+  const todayTasks = [...d.today, ...d.done.filter((x) => x.dueLocalDate === today)];
+  const doneElsewhere = d.done.filter((x) => x.dueLocalDate !== today);
+  const project = (task: TaskView) =>
+    task.projectId ? (names.get(task.projectId) ?? "") : t("inbox");
+  const rows = (tasks: TaskView[]) => (
+    <TaskList>
+      {tasks.map((task) => (
+        <TaskRow
+          key={task.id}
+          task={task}
+          today={today}
+          projectName={project(task)}
+          variant="today"
+        />
+      ))}
+    </TaskList>
+  );
+  if (!d.overdue.length && !todayTasks.length && !d.noDate.length && !doneElsewhere.length) {
+    return (
+      <div className="pt-5">
+        <Empty icon="wb_sunny" title={t("today.empty")} />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col">
+      {d.overdue.length > 0 && (
+        <section>
+          <SectionTitle title={t("group.overdue")} count={d.overdue.length} danger />
+          {rows(d.overdue)}
+        </section>
+      )}
+      <section>
+        <SectionTitle title={t("group.today")} count={d.today.length} />
+        {todayTasks.length || doneElsewhere.length ? (
+          rows([...todayTasks, ...doneElsewhere])
+        ) : (
+          <p className="t-body py-2 text-on-surface-muted">{t("today.empty")}</p>
+        )}
+      </section>
+      {d.noDate.length > 0 && (
+        <section>
+          <SectionTitle title={t("group.noDate")} count={d.noDate.length} />
+          {rows(d.noDate)}
+        </section>
+      )}
+    </div>
+  );
+}
+
+const APPS = [
+  { key: "finance", dot: "dot-finance" },
+  { key: "sport", dot: "dot-sport" },
+  { key: "study", dot: "dot-study" },
+  { key: "archive", dot: "dot-archive" },
+] as const;
+
+/** «З інших додатків» — заглушка до появи агента й команд інших додатків. */
+function Signals() {
+  const { t } = useI18n();
+  return (
+    <section>
+      <SectionTitle title={t("signals.title")} />
+      <ul className="flex flex-col">
+        {APPS.map((a) => (
+          <li key={a.key} className="flex min-h-13 items-center gap-3.5">
+            <span
+              aria-hidden="true"
+              className={cn("mx-1.5 size-2.5 shrink-0 rounded-full", a.dot)}
+            />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="t-label truncate">{t(`apps.${a.key}`)}</span>
+              <span className="t-meta text-on-surface-muted">{t("signals.soon")}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

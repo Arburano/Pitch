@@ -10,6 +10,7 @@
     "dev:web": "pnpm --filter @study/app dev",
     "build:web": "pnpm --filter @study/app build",
     "dev:finance": "pnpm --filter @study/finance dev",
+    "dev:workspace": "pnpm --filter @study/workspace dev",
     "tauri": "pnpm --filter @study/app tauri",
     "test": "vitest run",
     "typecheck": "pnpm -r --parallel typecheck",

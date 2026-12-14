@@ -1,0 +1,665 @@
+import { cn, Icon, IconButton, Skeleton } from "@study/ui";
+import {
+  type ProjectWithStats,
+  REMINDER_PRESETS,
+  type TaskView,
+  WEEKDAYS,
+  type Weekday,
+} from "@study/workspace-module";
+import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
+import { useI18n } from "../../i18n";
+import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
+import {
+  dateFieldLabel,
+  type RepeatPreset,
+  reminderLabel,
+  repeatPreset,
+  ruleWeekdays,
+  todayLocal,
+  weekdayName,
+  weeklyRule,
+} from "../../shared/format";
+import { customReminder, REMINDER_UNITS, type ReminderUnit } from "../../shared/reminderInput";
+import { draftFromTask, savePlan, type TaskDraft } from "../../shared/taskForm";
+import { ActionButton, ErrorCard, TaskCheck } from "../../shared/ui";
+
+/**
+ * Повна картка задачі (макет 5/5б, D2): назва з чекбоксом, проєкт і статус, пріоритет P1–P4,
+ * дата й час, нагадування (множинний вибір + своє), повтор (+ свої дні тижня), чекліст,
+ * нотатка, видалення. Зміни застосовуються «Зберегти»; «Скасувати» — закрити без змін.
+ */
+export function TaskEditor({
+  taskId,
+  variant,
+  onDone,
+  onClose,
+}: {
+  taskId: string;
+  variant: "sheet" | "panel";
+  onDone(text: string): void;
+  onClose(): void;
+}) {
+  const { t } = useI18n();
+  const task = useCommand<TaskView>("ws.task.get", { id: taskId }, { once: true });
+  const projects = useCommand<ProjectWithStats[]>("ws.project.list", { all: true });
+  const failed = [task, projects].find((q) => q.status === "error");
+  if (failed?.status === "error") {
+    return (
+      <div className="p-4">
+        <ErrorCard title={t("task.notFound")} message={failed.message} onRetry={failed.retry} />
+      </div>
+    );
+  }
+  if (!task.data || !projects.data) {
+    return (
+      <div className="flex flex-col gap-4 p-4" aria-busy>
+        <Skeleton className="h-16" />
+        <Skeleton className="h-10" />
+        <Skeleton className="h-12" />
+        <Skeleton className="h-40" />
+      </div>
+    );
+  }
+  return (
+    <TaskForm
+      task={task.data}
+      projects={projects.data}
+      variant={variant}
+      onDone={onDone}
+      onClose={onClose}
+    />
+  );
+}
+
+function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
+  const cls = "t-caption block pt-5 pb-2 tracking-wide text-on-surface-muted uppercase";
+  return htmlFor ? (
+    <label htmlFor={htmlFor} className={cls}>
+      {children}
+    </label>
+  ) : (
+    <h3 className={cls}>{children}</h3>
+  );
+}
+
+/** Чип-перемикач (нагадування, повтор): вибраний — акцентний контейнер із галочкою. */
+function ToggleChip({
+  selected,
+  onClick,
+  children,
+  icon,
+  label,
+}: {
+  selected: boolean;
+  onClick(): void;
+  children: ReactNode;
+  icon?: string;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      aria-label={label}
+      onClick={onClick}
+      className={cn(
+        "t-label inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 font-medium whitespace-nowrap transition-state touch:h-11",
+        selected
+          ? "bg-accent-container text-accent"
+          : "bg-surface-high text-on-surface hover:bg-surface-highest",
+      )}
+    >
+      {(selected || icon) && <Icon name={selected ? "check" : (icon ?? "")} size={16} />}
+      {children}
+    </button>
+  );
+}
+
+function TaskForm({
+  task,
+  projects,
+  variant,
+  onDone,
+  onClose,
+}: {
+  task: TaskView;
+  projects: ProjectWithStats[];
+  variant: "sheet" | "panel";
+  onDone(text: string): void;
+  onClose(): void;
+}) {
+  const { t, locale } = useI18n();
+  const { mutate } = useWorkspace();
+  const ids = useId();
+  const today = todayLocal();
+  const [draft, setDraft] = useState<TaskDraft>(() => draftFromTask(task));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [customRem, setCustomRem] = useState<{ amount: string; unit: ReminderUnit } | null>(null);
+  const [customRepeat, setCustomRepeat] = useState(repeatPreset(task.repeatRule) === "custom");
+  const [newItem, setNewItem] = useState("");
+  const dateRef = useRef<HTMLInputElement>(null);
+  const timeRef = useRef<HTMLInputElement>(null);
+  const set = (patch: Partial<TaskDraft>) => setDraft((d) => ({ ...d, ...patch }));
+
+  const fail = (err: unknown) => {
+    console.error("workspace: saving the task failed", err);
+    setError(
+      err instanceof ReadOnlyError
+        ? t("readonly.error")
+        : t("task.error", { message: errorMessage(err) }),
+    );
+    setBusy(false);
+  };
+
+  const save = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (busy || !draft.title.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const plan = savePlan(task, draft);
+      if (plan.status === "reopen") await mutate("ws.task.reopen", { id: task.id });
+      if (plan.update) await mutate("ws.task.update", plan.update);
+      if (plan.move) await mutate("ws.task.move", plan.move);
+      if (plan.status === "complete") await mutate("ws.task.complete", { id: task.id });
+      setBusy(false);
+      onDone(plan.status === "complete" ? t("task.completed") : t("task.saved"));
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  const remove = async () => {
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    setBusy(true);
+    try {
+      await mutate("ws.task.delete", { id: task.id });
+      onDone(t("task.deleted"));
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  const toggleReminder = (m: number) =>
+    set({
+      reminders: draft.reminders.includes(m)
+        ? draft.reminders.filter((x) => x !== m)
+        : [...draft.reminders, m].sort((a, b) => a - b),
+    });
+  const customCheck = customRem ? customReminder(customRem.amount, customRem.unit) : null;
+  const addCustomReminder = () => {
+    if (!customCheck?.ok) return;
+    if (!draft.reminders.includes(customCheck.minutes)) toggleReminder(customCheck.minutes);
+    setCustomRem(null);
+  };
+  const customReminders = draft.reminders.filter(
+    (m) => !(REMINDER_PRESETS as readonly number[]).includes(m),
+  );
+
+  const preset = customRepeat ? "custom" : repeatPreset(draft.repeat);
+  const setPreset = (p: RepeatPreset) => {
+    setCustomRepeat(p === "custom");
+    if (p === "none") set({ repeat: null });
+    else if (p === "daily") set({ repeat: "FREQ=DAILY" });
+    else if (p === "weekly") set({ repeat: "FREQ=WEEKLY" });
+    else if (p === "monthly") set({ repeat: "FREQ=MONTHLY" });
+    else {
+      const days = ruleWeekdays(draft.repeat);
+      set({ repeat: weeklyRule(days.length ? days : ["MO"], customInterval) });
+    }
+  };
+  const customInterval = (() => {
+    const m = /INTERVAL=(\d+)/.exec(draft.repeat ?? "");
+    return m ? Number(m[1]) : 1;
+  })();
+  const days = ruleWeekdays(draft.repeat);
+  const toggleDay = (d: Weekday) => {
+    const next = days.includes(d) ? days.filter((x) => x !== d) : [...days, d];
+    set({ repeat: weeklyRule(next.length ? next : [d], customInterval) });
+  };
+
+  const doneCount = draft.checklist.filter((c) => c.done).length;
+  const addItem = () => {
+    const text = newItem.trim();
+    if (!text) return;
+    set({
+      checklist: [...draft.checklist, { id: crypto.randomUUID(), text, done: false }],
+    });
+    setNewItem("");
+  };
+
+  const openPicker = (input: HTMLInputElement | null) => {
+    if (!input) return;
+    try {
+      input.showPicker();
+    } catch {
+      input.focus();
+    }
+  };
+
+  const fields = (
+    <>
+      <div className="flex flex-wrap gap-2">
+        <label className="t-meta relative inline-flex h-8 items-center gap-1.5 rounded-full bg-surface-high pr-3 pl-2.5 text-on-surface-variant touch:h-11">
+          <Icon name="folder" size={16} />
+          <span className="sr-only">{t("task.project")}</span>
+          <select
+            value={draft.projectId ?? ""}
+            onChange={(e) => set({ projectId: e.target.value || null })}
+            className="max-w-44 cursor-pointer appearance-none truncate bg-transparent pr-4 text-on-surface outline-none"
+          >
+            <option value="" className="bg-surface">
+              {t("inbox")}
+            </option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id} className="bg-surface">
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <span className="pointer-events-none absolute right-2 inline-flex">
+            <Icon name="expand_more" size={16} />
+          </span>
+        </label>
+        <label className="t-meta relative inline-flex h-8 items-center gap-1.5 rounded-full bg-surface-high pr-3 pl-2.5 text-on-surface-variant touch:h-11">
+          <Icon name="schedule" size={16} />
+          <span className="sr-only">{t("task.status")}</span>
+          <select
+            value={draft.status}
+            onChange={(e) => set({ status: e.target.value as TaskDraft["status"] })}
+            className="cursor-pointer appearance-none bg-transparent pr-4 text-on-surface outline-none"
+          >
+            {(["todo", "doing", "done"] as const).map((s) => (
+              <option key={s} value={s} className="bg-surface">
+                {t(`status.${s}`)}
+              </option>
+            ))}
+          </select>
+          <span className="pointer-events-none absolute right-2 inline-flex">
+            <Icon name="expand_more" size={16} />
+          </span>
+        </label>
+      </div>
+
+      <Label>{t("task.priority")}</Label>
+      <div
+        role="radiogroup"
+        aria-label={t("task.priority")}
+        className="grid grid-cols-4 gap-1 rounded-xl bg-bg p-1"
+      >
+        {[1, 2, 3, 4].map((p) => (
+          // biome-ignore lint/a11y/useSemanticElements: стилізована радіогрупа, стан через aria-checked
+          <button
+            key={p}
+            type="button"
+            role="radio"
+            aria-checked={draft.priority === p}
+            onClick={() => set({ priority: p })}
+            className={cn(
+              "t-label h-10 rounded-lg transition-state touch:h-11",
+              draft.priority === p
+                ? "bg-on-surface text-bg"
+                : "text-on-surface-variant hover:text-on-surface",
+            )}
+          >
+            P{p}
+          </button>
+        ))}
+      </div>
+      <p className="t-meta pt-2 text-on-surface-muted">
+        {t(`prio.hint.${draft.priority}` as "prio.hint.1")}
+      </p>
+
+      <Label>{t("task.when")}</Label>
+      <div
+        className={cn(
+          "grid gap-2",
+          variant === "panel" ? "grid-cols-1" : "grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]",
+        )}
+      >
+        <div className="relative flex h-12 items-center gap-2.5 rounded-xl bg-bg px-3.5">
+          <Icon name="calendar_today" size={18} className="text-on-surface-muted" />
+          <button
+            type="button"
+            onClick={() => openPicker(dateRef.current)}
+            className="t-task min-w-0 flex-1 truncate text-left"
+          >
+            {draft.dueDate ? dateFieldLabel(draft.dueDate, today, locale, t) : t("date.none")}
+          </button>
+          <input
+            ref={dateRef}
+            type="date"
+            aria-label={t("task.date")}
+            value={draft.dueDate ?? ""}
+            onChange={(e) => set({ dueDate: e.target.value || null })}
+            className="pointer-events-none absolute bottom-0 left-4 size-px opacity-0"
+            tabIndex={-1}
+          />
+        </div>
+        <div className="relative flex h-12 items-center gap-2.5 rounded-xl bg-bg px-3.5">
+          <Icon name="schedule" size={18} className="text-on-surface-muted" />
+          <button
+            type="button"
+            disabled={!draft.dueDate}
+            onClick={() => openPicker(timeRef.current)}
+            className="t-task min-w-0 flex-1 truncate text-left tabular-nums disabled:text-on-surface-muted"
+          >
+            {draft.dueTime ?? t("task.noTime")}
+          </button>
+          <input
+            ref={timeRef}
+            type="time"
+            aria-label={t("task.time")}
+            value={draft.dueTime ?? ""}
+            onChange={(e) => set({ dueTime: e.target.value || null })}
+            className="pointer-events-none absolute bottom-0 left-4 size-px opacity-0"
+            tabIndex={-1}
+          />
+        </div>
+      </div>
+
+      {draft.dueDate && (
+        <div className="flex gap-4 pt-2">
+          <button
+            type="button"
+            onClick={() => set({ dueDate: null, dueTime: null, repeat: null })}
+            className="t-meta min-h-8 text-on-surface-muted hover:text-on-surface touch:min-h-11"
+          >
+            {t("task.clearDate")}
+          </button>
+          {draft.dueTime && (
+            <button
+              type="button"
+              onClick={() => set({ dueTime: null })}
+              className="t-meta min-h-8 text-on-surface-muted hover:text-on-surface touch:min-h-11"
+            >
+              {t("task.clearTime")}
+            </button>
+          )}
+        </div>
+      )}
+
+      <Label>{t("task.reminders")}</Label>
+      <div className="flex flex-wrap gap-2">
+        {REMINDER_PRESETS.map((m) => (
+          <ToggleChip
+            key={m}
+            selected={draft.reminders.includes(m)}
+            onClick={() => toggleReminder(m)}
+          >
+            {reminderLabel(m, t)}
+          </ToggleChip>
+        ))}
+        {customReminders.map((m) => (
+          <ToggleChip
+            key={m}
+            selected
+            onClick={() => toggleReminder(m)}
+            label={t("task.remRemove", { label: reminderLabel(m, t) })}
+          >
+            {reminderLabel(m, t)}
+          </ToggleChip>
+        ))}
+        {!customRem && (
+          <ToggleChip
+            selected={false}
+            icon="add"
+            onClick={() => setCustomRem({ amount: "15", unit: "min" })}
+          >
+            {t("task.remCustom")}
+          </ToggleChip>
+        )}
+      </div>
+      {customRem && (
+        <div className="mt-2 flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              inputMode="numeric"
+              aria-label={t("task.remAmount")}
+              aria-invalid={customCheck?.ok === false}
+              aria-describedby={customCheck?.ok === false ? `${ids}-rem-error` : undefined}
+              value={customRem.amount}
+              onChange={(e) => setCustomRem({ ...customRem, amount: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addCustomReminder();
+                }
+              }}
+              className={cn(
+                "t-label h-10 w-20 rounded-lg bg-bg px-3 outline-none touch:h-11",
+                customCheck?.ok === false ? "ring-danger" : "focus:ring-accent",
+              )}
+            />
+            <select
+              aria-label={t("task.remUnit")}
+              value={customRem.unit}
+              onChange={(e) => setCustomRem({ ...customRem, unit: e.target.value as ReminderUnit })}
+              className="t-label h-10 rounded-lg bg-bg px-2 outline-none touch:h-11"
+            >
+              {(Object.keys(REMINDER_UNITS) as ReminderUnit[]).map((u) => (
+                <option key={u} value={u} className="bg-surface">
+                  {t(`task.unit.${u}`)}
+                </option>
+              ))}
+            </select>
+            <ActionButton onClick={addCustomReminder} disabled={!customCheck?.ok}>
+              {t("task.remAdd")}
+            </ActionButton>
+            <IconButton
+              icon="close"
+              label={t("common.cancel")}
+              onClick={() => setCustomRem(null)}
+            />
+          </div>
+          {customCheck?.ok === false && (
+            <p id={`${ids}-rem-error`} role="alert" className="t-meta text-danger">
+              {t(customCheck.error === "tooLarge" ? "task.remTooLarge" : "task.remInvalid")}
+            </p>
+          )}
+        </div>
+      )}
+      {draft.reminders.length > 0 && (
+        <p className="t-meta pt-2 text-on-surface-muted">{t("task.remindersNote")}</p>
+      )}
+
+      <Label>{t("task.repeat")}</Label>
+      <div className="flex flex-wrap gap-2">
+        {(["none", "daily", "weekly", "monthly"] as const).map((p) => (
+          <ToggleChip key={p} selected={preset === p} onClick={() => setPreset(p)}>
+            {t(`repeat.${p}`)}
+          </ToggleChip>
+        ))}
+        <ToggleChip selected={preset === "custom"} icon="add" onClick={() => setPreset("custom")}>
+          {t("repeat.custom")}
+        </ToggleChip>
+      </div>
+      {preset === "custom" && (
+        <div className="mt-3 flex flex-col gap-2">
+          <fieldset aria-label={t("task.repeatDays")} className="flex min-w-0 flex-wrap gap-1.5">
+            {WEEKDAYS.map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={days.includes(d)}
+                onClick={() => toggleDay(d)}
+                className={cn(
+                  "t-label size-10 rounded-full transition-state touch:size-11",
+                  days.includes(d)
+                    ? "bg-accent-container text-accent"
+                    : "bg-surface-high text-on-surface-variant",
+                )}
+              >
+                {weekdayName(d, locale)}
+              </button>
+            ))}
+          </fieldset>
+          <label className="t-meta flex items-center gap-2 text-on-surface-variant">
+            {t("task.repeatEvery")}
+            <input
+              type="number"
+              min={1}
+              max={52}
+              value={customInterval}
+              onChange={(e) => {
+                const n = Math.max(1, Math.min(52, Number(e.target.value) || 1));
+                set({ repeat: weeklyRule(days.length ? days : ["MO"], n) });
+              }}
+              className="t-label h-9 w-16 rounded-lg bg-bg px-2 text-on-surface outline-none touch:h-11"
+            />
+          </label>
+        </div>
+      )}
+      {draft.repeat && !draft.dueDate && (
+        <p className="t-meta pt-2 text-on-surface-muted">{t("task.repeatNeedsDate")}</p>
+      )}
+    </>
+  );
+
+  const extra = (
+    <>
+      <Label>
+        {draft.checklist.length
+          ? t("task.checklist", { done: doneCount, total: draft.checklist.length })
+          : t("task.checklistEmpty")}
+      </Label>
+      <ul className="flex flex-col">
+        {draft.checklist.map((item, i) => (
+          <li key={item.id} className="group flex min-h-10 items-center gap-3 touch:min-h-11">
+            <TaskCheck
+              square
+              done={item.done}
+              label={item.text}
+              onClick={() =>
+                set({
+                  checklist: draft.checklist.map((c, j) => (j === i ? { ...c, done: !c.done } : c)),
+                })
+              }
+            />
+            <span
+              className={cn(
+                "t-body min-w-0 flex-1",
+                item.done && "text-on-surface-muted line-through decoration-surface-bright",
+              )}
+            >
+              {item.text}
+            </span>
+            <IconButton
+              icon="close"
+              label={t("task.checklistRemove", { text: item.text })}
+              onClick={() => set({ checklist: draft.checklist.filter((_, j) => j !== i) })}
+              className="size-8 text-on-surface-muted touch:size-11"
+            />
+          </li>
+        ))}
+        <li className="flex min-h-10 items-center gap-3 touch:min-h-11">
+          <span className="flex size-6 items-center justify-center text-accent">
+            <Icon name="add" size={20} />
+          </span>
+          <input
+            value={newItem}
+            onChange={(e) => setNewItem(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addItem();
+              }
+            }}
+            onBlur={addItem}
+            placeholder={t("task.checklistAdd")}
+            aria-label={t("task.checklistNew")}
+            className="t-body min-w-0 flex-1 bg-transparent outline-none placeholder:text-on-surface-variant"
+          />
+        </li>
+      </ul>
+
+      <Label htmlFor={`${ids}-note`}>{t("task.note")}</Label>
+      <textarea
+        id={`${ids}-note`}
+        value={draft.note}
+        onChange={(e) => set({ note: e.target.value })}
+        placeholder={t("task.notePlaceholder")}
+        rows={3}
+        className="t-body w-full resize-y rounded-2xl bg-bg px-4 py-3.5 text-on-surface-variant outline-none placeholder:text-on-surface-muted focus:text-on-surface"
+      />
+
+      <button
+        type="button"
+        onClick={remove}
+        disabled={busy}
+        className={cn(
+          "t-label mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full border transition-state",
+          confirmDelete
+            ? "border-danger text-danger"
+            : "border-outline-variant text-on-surface-variant hover:text-on-surface",
+        )}
+      >
+        <Icon name="delete" size={18} />
+        {confirmDelete ? t("task.deleteConfirm") : t("task.delete")}
+      </button>
+    </>
+  );
+
+  return (
+    <form onSubmit={save} className="flex min-h-full flex-col">
+      <div className={cn("flex-1", variant === "panel" ? "px-5 pt-5" : "px-1")}>
+        <div className="flex items-start gap-3.5 pb-3">
+          <span className="pt-1">
+            <TaskCheck
+              square
+              done={draft.status === "done"}
+              label={t("task.markDone")}
+              onClick={() => set({ status: draft.status === "done" ? "todo" : "done" })}
+            />
+          </span>
+          <textarea
+            value={draft.title}
+            onChange={(e) => set({ title: e.target.value.replace(/\n/g, " ") })}
+            aria-label={t("task.name")}
+            // biome-ignore lint/a11y/noAutofocus: у шторці фокус одразу на назві; панель на ПК фокус не забирає
+            autoFocus={variant === "sheet"}
+            rows={2}
+            className={cn(
+              "t-screen min-w-0 flex-1 resize-none bg-transparent outline-none",
+              draft.status === "done" && "text-on-surface-muted line-through",
+            )}
+          />
+        </div>
+        {fields}
+        {extra}
+        {error && (
+          <p role="alert" className="t-body pt-3 text-danger">
+            {error}
+          </p>
+        )}
+      </div>
+      <div
+        className={cn(
+          "sticky mt-5 flex gap-2.5 border-t border-outline-variant pt-4",
+          variant === "panel"
+            ? "bottom-0 bg-surface-low px-5 pb-4"
+            : "-bottom-4 bg-surface px-1 pb-8",
+        )}
+      >
+        <ActionButton tone="outline" size="lg" className="flex-1" onClick={onClose}>
+          {t("common.cancel")}
+        </ActionButton>
+        <ActionButton
+          tone="accent"
+          size="lg"
+          type="submit"
+          disabled={busy || !draft.title.trim()}
+          className="flex-[1.5]"
+        >
+          {t("common.save")}
+        </ActionButton>
+      </div>
+    </form>
+  );
+}

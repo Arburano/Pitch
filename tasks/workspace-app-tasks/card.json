@@ -10,7 +10,9 @@
       "pnpm-lock.yaml",
       "AGENTS.md",
       "docs/workspace/PLAN.md",
-      "docs/workspace/SCREENS.md"
+      "docs/workspace/SCREENS.md",
+      "vitest.config.ts",
+      "packages/ui/src/styles/tokens.css"
     ],
     "read": [
       "design/workspace/index.html and shots/ (the approved look — follow it), design/workspace/workspace.css",
@@ -30,5 +32,5 @@
     "Add commands to AGENTS.md (pnpm --filter @study/workspace dev) and a decision line to docs/workspace/PLAN.md.",
     "Finish with node scripts/task.mjs verify workspace-app-tasks and tasks/workspace-app-tasks/report.md (screenshot paths, console errors)."
   ],
-  "status": "open"
+  "status": "done"
 }
