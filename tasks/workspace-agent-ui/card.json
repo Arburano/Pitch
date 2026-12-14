@@ -1,0 +1,31 @@
+{
+  "id": "workspace-agent-ui",
+  "title": "W5b: Агент tab in Workspace — chat, proposals, docked panel on desktop, briefing, review text, quick note/task",
+  "agent": "worker-hard",
+  "goal": "apps/workspace gets the agent UI on top of modules/agent (agent.* commands via the Registry; agent tools = workspace + notes registries via agentToolRegistry): (1) Агент tab: thread list (new, rename, delete) and chat per design 07 — user/assistant bubbles, trace rows ('Прочитав 12 записів', 'Знайшов 3 нотатки' with chips that open notes/tasks), proposal cards with item list and Підтвердити / Змінити (opens the target editor prefilled — e.g. task sheet — and applies on save) / Відхилити, context chips above the input (Сьогодні, current project, current note), input with send; markdown in assistant text rendered with the same safe renderer as notes; [[links]] clickable. (2) Пропозиції screen (from the header inbox icon with badge): pending across threads with apply/reject, recently decided greyed. (3) Desktop: the agent column docked on the right of every tab (collapsible to the strip), same chat component. (4) Сьогодні briefing card: 'Спланувати день' sends a templated request to a 'План дня' thread and opens it; Огляд: 'Попросити огляд' generates the agent's text for the selected period (shown in the card), 'Зберегти як нотатку' creates a note in Огляди/ via notes.create (user action, not agent). (5) Quick capture from the agent input: buttons 'Як нотатку' (notes.create in Вхідні/ with the typed text) and 'Як задачу' (ws.task.quick) next to send — user actions, no LLM. (6) Settings sheet (gear in Сьогодні header per design): Gemini key — in the browser mock kept in memory only (never localStorage/IndexedDB), with a clear note that the device app stores it in the system keychain (W6); without a key the browser demo uses a ScriptedChatLlm with a few canned scenarios (plan the day, find notes about chunks, create 3 tasks in Minecraft Rust → proposal) so the UI is demonstrable. Errors: missing key, quota with retry time, network — friendly states with retry. uk + en, three layouts, loading/empty/error.",
+  "scope": {
+    "write": [
+      "apps/workspace/**",
+      "docs/workspace/SCREENS.md",
+      "docs/workspace/PLAN.md",
+      "pnpm-lock.yaml"
+    ],
+    "read": [
+      "modules/agent (README/notes, commands, AgentCtx, errors, trace format, proposals), tasks/agent-core/notes.md",
+      "packages/providers/src/chat.ts (ChatLlm, GeminiChatLlm, ScriptedChatLlm), packages/commands",
+      "design/workspace (Агент 07, Пропозиції 08, D1 docked agent), docs/workspace/SCREENS.md",
+      "apps/workspace/** (shell, notes renderer, sheets, task editor, demo seed, e2e)"
+    ]
+  },
+  "check": "pnpm exec biome check apps/workspace && pnpm --filter @study/workspace typecheck && pnpm --filter @study/workspace build && (cd apps/workspace && pnpm vitest run)",
+  "notes": [
+    "Never auto-apply: proposals only change data on the user's click. 'Змінити' edits a copy and applies the edited version (as a user action via the normal command, then marks the proposal applied with the result — use the agent module's API for that; if missing, reject with reason 'edited' and run the user command).",
+    "Real Gemini calls only when the user has entered a key; the browser HTTP client must not log request headers. No key in any persisted state, URL or console.",
+    "Streaming is not required; show a typing indicator and allow cancel (abort the turn — the module should accept an AbortSignal; if it doesn't, disable cancel and note it).",
+    "Focus: chat input autofocus on desktop only; Enter sends, Shift+Enter newline; messages list keeps scroll at bottom unless the user scrolled up; announce new assistant messages via aria-live polite.",
+    "e2e with the scripted LLM: ask 'створи 3 задачі для чанків у Minecraft Rust' → proposal card → Підтвердити → 3 tasks appear in the project with source agent; 'Відхилити' path; quick 'Як нотатку' creates a note in Вхідні; 'Спланувати день' opens the plan thread; desktop docked panel screenshot. Screenshots 3 viewports into artifacts/workspace/. No console errors.",
+    "Update docs/workspace/SCREENS.md (Агент, Пропозиції, implementation status) and PLAN (decision 9: agent UI).",
+    "Finish with node scripts/task.mjs verify workspace-agent-ui, pnpm lint, pnpm test, and tasks/workspace-agent-ui/report.md (screenshot paths)."
+  ],
+  "status": "open"
+}
