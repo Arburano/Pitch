@@ -14,6 +14,16 @@ import {
   taskReopen,
   taskUpdate,
 } from "./task";
+import {
+  timerAdd,
+  timerCurrent,
+  timerDelete,
+  timerList,
+  timerPause,
+  timerResume,
+  timerStart,
+  timerStop,
+} from "./timer";
 import { today } from "./today";
 
 export * from "./context";
@@ -25,6 +35,7 @@ export * from "./reminders";
 export * from "./repeat";
 export * from "./review";
 export * from "./task";
+export * from "./timer";
 export * from "./today";
 export * from "./uuid";
 
@@ -46,4 +57,12 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   taskQuick,
   today,
   reviewSummary,
+  timerStart,
+  timerPause,
+  timerResume,
+  timerStop,
+  timerCurrent,
+  timerList,
+  timerDelete,
+  timerAdd,
 ];

@@ -62,6 +62,12 @@ describe("commands", () => {
         "ws.task.quick",
         "ws.task.reopen",
         "ws.task.update",
+        "ws.timer.add",
+        "ws.timer.delete",
+        "ws.timer.pause",
+        "ws.timer.resume",
+        "ws.timer.start",
+        "ws.timer.stop",
       ].sort(),
     );
     const r = await h.registry.invoke("ws.task.add", { title: "x" }, h.ctx, { caller: "agent" });
@@ -637,9 +643,9 @@ describe("ws.review.summary", () => {
       ["2026-12-20", 0, 0, 0],
     ]);
     expect(r.focus).toEqual([
-      { projectId: mc.id, name: "Minecraft Rust", done: 2 },
-      { projectId: null, name: null, done: 1 },
-      { projectId: rem.id, name: "Ремонт", done: 1 },
+      { projectId: mc.id, name: "Minecraft Rust", done: 2, minutes: 0 },
+      { projectId: null, name: null, done: 1, minutes: 0 },
+      { projectId: rem.id, name: "Ремонт", done: 1, minutes: 0 },
     ]);
 
     const day = await h.run<ReviewSummary>("ws.review.summary", {

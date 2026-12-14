@@ -79,4 +79,37 @@ describe("workspace tables", () => {
     expect(JSON.parse(got?.linksJson ?? "")).toEqual(links);
     expect(got?.dueLocalTime).toBe("11:00");
   });
+
+  it("registers ws_time_entry as lww and applies defaults", async () => {
+    expect(SYNCED_TABLES.ws_time_entry.mode).toBe("lww");
+    const store = await openStore(createNodeExecutor(), { deviceKind: "pc" });
+    const entries = createRepository(store, schema.wsTimeEntry);
+    const e = await entries.insert({
+      kind: "pomodoro",
+      plannedMinutes: 25,
+      startedAt: "2026-12-14T10:00:00.000Z",
+    });
+    expect(e).toMatchObject({
+      taskId: null,
+      projectId: null,
+      endedAt: null,
+      pausedAt: null,
+      pausedMs: 0,
+      note: null,
+      source: "user",
+    });
+    expect(await pendingCount(store)).toBe(1);
+    await entries.update(e.id, { pausedAt: "2026-12-14T10:10:00.000Z" });
+    await entries.update(e.id, {
+      pausedAt: null,
+      pausedMs: 60000,
+      endedAt: "2026-12-14T10:30:00.000Z",
+    });
+    expect(await entries.get(e.id)).toMatchObject({
+      pausedMs: 60000,
+      endedAt: "2026-12-14T10:30:00.000Z",
+    });
+    expect(await entries.remove(e.id)).toBe(true);
+    expect(await entries.list()).toHaveLength(0);
+  });
 });

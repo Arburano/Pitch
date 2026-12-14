@@ -43,6 +43,13 @@
       "when": 1797189419495,
       "tag": "0005_spooky_sasquatch",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797236260952,
+      "tag": "0006_unusual_manta",
+      "breakpoints": true
     }
   ]
 }

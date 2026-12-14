@@ -308,6 +308,37 @@ export const wsTask = sqliteTable(
   ],
 );
 
+/**
+ * Запис тайм-трекера. Активний (running/paused) — `ended_at` null; `paused_at` non-null, поки
+ * на паузі. Тривалість = (ended_at ?? now) − started_at − paused_ms − (paused_at ? now − paused_at : 0).
+ * Час — UTC ISO 8601.
+ */
+export const wsTimeEntry = sqliteTable(
+  "ws_time_entry",
+  {
+    ...syncColumns(),
+    taskId: text("task_id"),
+    projectId: text("project_id"),
+    kind: text("kind", { enum: ["pomodoro", "stopwatch"] }).notNull(),
+    /** Лише для pomodoro: 25, 50 або довільне. */
+    plannedMinutes: integer("planned_minutes"),
+    startedAt: text("started_at").notNull(),
+    endedAt: text("ended_at"),
+    /** Сумарно призупинено, мс (без поточної паузи). */
+    pausedMs: integer("paused_ms").notNull().default(0),
+    pausedAt: text("paused_at"),
+    note: text("note"),
+    source: text("source", { enum: ["user", "agent", "quick"] })
+      .notNull()
+      .default("user"),
+  },
+  (t) => [
+    index("ws_time_entry_started_idx").on(t.startedAt),
+    index("ws_time_entry_project_idx").on(t.projectId),
+    index("ws_time_entry_task_idx").on(t.taskId),
+  ],
+);
+
 // ── Локальні (не синхронізуються) ────────────────────────────────────────
 
 /** Черга змін для відправки. Один запис на кожну локальну зміну. */

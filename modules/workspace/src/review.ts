@@ -1,7 +1,8 @@
 import { defineCommand } from "@study/commands";
 import { z } from "zod";
 import { repos, type Task, timeZoneOf, type WorkspaceCtx } from "./context";
-import { addDays, DATE_RE, datesIn, isValidDate, localDateOf, periodOf } from "./dates";
+import { addDays, DATE_RE, datesIn, isValidDate, localDateOf, periodOf, zonedToUtc } from "./dates";
+import { clippedMs } from "./timer";
 
 export const REVIEW_PERIODS = ["day", "week", "month"] as const;
 export type ReviewPeriod = (typeof REVIEW_PERIODS)[number];
@@ -36,15 +37,20 @@ export interface ProjectFocus {
   /** null — «Вхідні». */
   projectId: string | null;
   name: string | null;
+  /** Виконані за період задачі проєкту. */
   done: number;
+  /** Відстежений час за період, хвилини (записи тайм-трекера, обрізані межами періоду). */
+  minutes: number;
 }
 
 export interface ReviewSummary extends ReviewTotals {
   period: ReviewPeriod;
   timeZone: string;
   days: ReviewDay[];
-  /** Виконані за період по проєктах, від більшого. */
+  /** Фокус по проєктах: від більшого відстеженого часу, далі за виконаними задачами. */
   focus: ProjectFocus[];
+  /** Усього відстежено за період, хвилини. */
+  focusMinutes: number;
   /** Днів поспіль із ≥1 виконаною задачею, що закінчуються кінцем періоду (або сьогодні). */
   streak: number;
   previous: ReviewTotals;
@@ -87,7 +93,8 @@ const change = (cur: number, prev: number): Change => ({
 
 export const reviewSummary = defineCommand({
   id: "ws.review.summary",
-  summary: "Review a day, week or month: done vs planned, focus per project, streak, change",
+  summary:
+    "Review a day, week or month: done vs planned, tracked focus minutes per project (and done counts), streak, change",
   input: z.object({
     period: z.enum(REVIEW_PERIODS).default("week"),
     date: z
@@ -104,7 +111,7 @@ export const reviewSummary = defineCommand({
     const anchor = input.date ?? todayLocal;
     const { from, to } = periodOf(input.period, anchor);
     const prev = periodOf(input.period, addDays(from, -1));
-    const { tasks: taskRepo, projects: projectRepo } = repos(ctx);
+    const { tasks: taskRepo, projects: projectRepo, timeEntries: timeRepo } = repos(ctx);
     const tasks = await taskRepo.list();
 
     const days = totalsOf(tasks, from, to, tz);
@@ -117,14 +124,36 @@ export const reviewSummary = defineCommand({
       return d >= from && d <= to;
     });
     const names = new Map((await projectRepo.list()).map((p) => [p.id, p.name]));
-    const byProject = new Map<string | null, number>();
-    for (const t of doneIn) byProject.set(t.projectId, (byProject.get(t.projectId) ?? 0) + 1);
-    const focus = [...byProject].map(([projectId, done]) => ({
+    const byProject = new Map<string | null, { done: number; ms: number }>();
+    const slot = (id: string | null) => {
+      const v = byProject.get(id) ?? { done: 0, ms: 0 };
+      byProject.set(id, v);
+      return v;
+    };
+    for (const t of doneIn) slot(t.projectId).done++;
+    // Межі періоду — місцева північ: коректно для днів зі зсувом літнього часу.
+    const fromMs = zonedToUtc(from, null, tz);
+    const toMs = zonedToUtc(addDays(to, 1), null, tz);
+    const nowMs = ctx.now().getTime();
+    let totalMs = 0;
+    for (const e of await timeRepo.list()) {
+      const clipped = clippedMs(e, fromMs, toMs, nowMs);
+      if (clipped <= 0) continue;
+      slot(e.projectId).ms += clipped;
+      totalMs += clipped;
+    }
+    const focus = [...byProject].map(([projectId, v]) => ({
       projectId,
       name: projectId === null ? null : (names.get(projectId) ?? null),
-      done,
+      done: v.done,
+      minutes: Math.round(v.ms / 60_000),
     }));
-    focus.sort((a, b) => b.done - a.done || (a.name ?? "").localeCompare(b.name ?? "", "uk"));
+    focus.sort(
+      (a, b) =>
+        b.minutes - a.minutes ||
+        b.done - a.done ||
+        (a.name ?? "").localeCompare(b.name ?? "", "uk"),
+    );
 
     const doneDays = new Set(
       tasks
@@ -147,6 +176,7 @@ export const reviewSummary = defineCommand({
       ...cur,
       days,
       focus,
+      focusMinutes: Math.round(totalMs / 60_000),
       streak,
       previous,
       change: {

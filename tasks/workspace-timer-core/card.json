@@ -29,5 +29,5 @@
     "Add decision details to docs/workspace/PLAN.md decision 5.",
     "Finish with node scripts/task.mjs verify workspace-timer-core and tasks/workspace-timer-core/report.md."
   ],
-  "status": "open"
+  "status": "done"
 }

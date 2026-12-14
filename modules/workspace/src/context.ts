@@ -20,6 +20,7 @@ export interface WorkspaceCtx {
 
 export type Project = Row<typeof schema.wsProject>;
 export type Task = Row<typeof schema.wsTask>;
+export type TimeEntry = Row<typeof schema.wsTimeEntry>;
 
 export const PROJECT_STATUSES = ["active", "paused", "done"] as const;
 export const TASK_STATUSES = ["todo", "doing", "done", "cancelled"] as const;
@@ -47,6 +48,7 @@ export type TaskView = Omit<Task, "remindersJson" | "checklistJson" | "linksJson
 export const repos = (ctx: WorkspaceCtx) => ({
   projects: createRepository(ctx.store, schema.wsProject),
   tasks: createRepository(ctx.store, schema.wsTask),
+  timeEntries: createRepository(ctx.store, schema.wsTimeEntry),
 });
 
 export const timeZoneOf = (ctx: WorkspaceCtx) => assertTimeZone(ctx.timeZone ?? deviceTimeZone());
