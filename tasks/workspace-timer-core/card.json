@@ -1,0 +1,33 @@
+{
+  "id": "workspace-timer-core",
+  "title": "T1: time tracker core — ws_time_entry table and timer commands; focus hours in review",
+  "agent": "worker",
+  "goal": "packages/db gets a synced LWW table ws_time_entry (task_id?, project_id?, kind 'pomodoro'|'stopwatch', planned_minutes? (25|50|custom for pomodoro), started_at (UTC ISO), ended_at? (null = running), paused_ms (total paused), paused_at? (non-null while paused), note?, source) with a generated migration, SYNCED_TABLES entry, tests and ARCHITECTURE §4. modules/workspace gets ws.timer.start (task and/or project; starting stops any running entry first; project defaults to the task's project), ws.timer.pause, ws.timer.resume, ws.timer.stop (optional note), ws.timer.current (running/paused entry with elapsed ms, remaining ms for pomodoro, task title, project name), ws.timer.list (range, project, task; with durations), ws.timer.delete, ws.timer.add (manual entry), and ws.review.summary's focus-per-project switches to tracked hours (minutes per project from entries overlapping the period, clipped to the period) while keeping done-task counts as a second field. A pomodoro past its planned time keeps running until stopped (the UI/notification decides to alert), and current() reports overrun.",
+  "scope": {
+    "write": [
+      "packages/db/src/schema.ts",
+      "packages/db/src/tables.ts",
+      "packages/db/src/migrations.gen.ts",
+      "packages/db/migrations/0006_*.sql",
+      "packages/db/migrations/meta/**",
+      "packages/db/src/workspace.test.ts",
+      "docs/ARCHITECTURE.md",
+      "modules/workspace/**",
+      "docs/workspace/PLAN.md"
+    ],
+    "read": [
+      "docs/workspace/PLAN.md (decisions 3, 5, 6)",
+      "packages/db (ws_* tables, createRepository), modules/workspace/** (ctx, uuid, review.summary, tests)"
+    ]
+  },
+  "check": "pnpm exec biome check packages/db modules/workspace && pnpm --filter @study/db typecheck && (cd packages/db && pnpm vitest run) && pnpm --filter @study/workspace-module typecheck && (cd modules/workspace && pnpm vitest run) && pnpm --filter @study/workspace typecheck",
+  "notes": [
+    "Only one active (running or paused) entry: enforce in start (stop the previous one at now). Two devices may both start timers before sync — current() picks the most recently started active entry and exposes otherActive count; document; do not auto-stop remote entries.",
+    "Elapsed = (ended_at ?? now) − started_at − paused_ms − (paused_at ? now − paused_at : 0). Tests for pause/resume sequences, overrun, stop while paused, entries crossing midnight and period boundaries (clipping), DST.",
+    "apps/workspace review screen reads focus per project — keep the output field names backward compatible or update apps/workspace accordingly is OUT of scope: add new fields (minutes) and keep the old count field so apps/workspace still typechecks (check includes it).",
+    "Mutating commands mutates:true.",
+    "Add decision details to docs/workspace/PLAN.md decision 5.",
+    "Finish with node scripts/task.mjs verify workspace-timer-core and tasks/workspace-timer-core/report.md."
+  ],
+  "status": "open"
+}

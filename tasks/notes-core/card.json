@@ -1,0 +1,28 @@
+{
+  "id": "notes-core",
+  "title": "W4a: modules/notes — Obsidian-compatible .md vault: notes, folders, front matter, wiki links, backlinks, full-text search",
+  "agent": "worker-hard",
+  "goal": "A new workspace package modules/notes (@study/notes-module) exports notesCommands (defineCommand) over a file system abstraction (reuse the VaultFs-style interface from packages/vault/src/fs.ts with its memory and node implementations, importing from @study/vault — do not modify packages/vault): note.list (folder, recursive?, sort), note.get (path → front matter, body, outgoing links, backlinks, headings), note.create (folder, title → '<Title>.md' with YAML front matter created/updated/tags), note.update (body and/or tags; updates 'updated'), note.rename (updates [[links]] to it across the vault), note.move (to folder; links by title keep working), note.delete (to a .trash/ folder inside the vault, restorable), note.restore, folder.list (tree with counts), folder.create|rename|delete (only empty, or move contents to parent), note.search (full-text with ranked results, snippets with match ranges, filters: folder, tag, updated since), note.pin/unpin (front matter 'pinned: true'), note.recent (by updated). Files are the source of truth; an in-memory index (title→path, links graph, inverted index for search) is built from files and updated incrementally on writes; rebuild() on demand.",
+  "scope": {
+    "write": [
+      "modules/notes/**",
+      "pnpm-lock.yaml"
+    ],
+    "read": [
+      "docs/workspace/PLAN.md, docs/workspace/SCREENS.md (Нотатки screens), docs/ECOSYSTEM.md (notes storage)",
+      "packages/vault/src/fs.ts, memory.ts, node.ts (fs abstraction and implementations), packages/vault/src/slugify.ts",
+      "modules/finance or modules/workspace (module layout, ctx, tests), packages/commands"
+    ]
+  },
+  "check": "pnpm exec biome check modules/notes && pnpm --filter @study/notes-module typecheck && (cd modules/notes && pnpm vitest run)",
+  "notes": [
+    "Obsidian compatibility: folders = directories; note title = file name without .md; links [[Title]], [[Title|alias]], [[Title#Heading]], also [[folder/Title]]; resolution like Obsidian (shortest unique path); tags from front matter 'tags:' list and inline #tag in body (not inside code blocks or headings' '#'). Ignore dot-folders (.obsidian, .trash) in lists/search. Front matter parsing: write a small strict YAML subset parser/serializer for flat keys, string/number/boolean/date and string lists (no new dependency unless clearly justified — document). Preserve unknown front matter keys and their order on update.",
+    "Safety: all paths are vault-relative, normalized, no '..', no absolute paths, no writing outside the vault (test). File names: forbid characters invalid on Windows/Android ( \\ / : * ? \" < > | ), trim, collapse spaces; on collision append ' 2', ' 3'. Writes atomic via temp file + rename if the fs abstraction supports it (check), else document.",
+    "Search: tokenize Ukrainian/English (lowercase, strip diacritics/apostrophes variants ’ ' ʼ), prefix match for the last query token, ranking: title match > heading > body; snippet ±60 chars with match ranges; results grouped-ready (folder in each hit). Performance: index 2000 notes × 2 KB under ~1 s in Node (test with generated data, loose bound).",
+    "Project link: export a helper projectFolder(name) → 'Projects/<Name>' is NOT wanted; the owner's vault layout is free — the project row stores notes_folder; provide folder.ensure(path) for the app to create a project's folder.",
+    "Context: NotesCtx { fs, root, now }. Mutating commands mutates:true (agent → proposals).",
+    "Write decisions in modules/notes/README.md (short) and tasks/notes-core/notes.md; the orchestrator will merge them into docs/workspace/PLAN.md.",
+    "Finish with node scripts/task.mjs verify notes-core and tasks/notes-core/report.md."
+  ],
+  "status": "open"
+}

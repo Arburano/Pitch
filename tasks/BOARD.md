@@ -19,6 +19,7 @@
 | finance-theme | Finance: cyan-teal accent and hero gradient (owner's reference) in tokens and mockups | done | worker | 2026-12-13 | [card](finance-theme/card.json) [receipt](finance-theme/receipt.json) |
 | fix-case-feed | Archive: rename shared/Feed.tsx so Windows resolves the right module | done | zcode-orchestrator | 2026-12-12 | [card](fix-case-feed/card.json) [report](fix-case-feed/report.md) [receipt](fix-case-feed/receipt.json) |
 | map-calendar-moodboard | Map Flutter calendar sheet, activity chart and topic moodboard into port specs + fixtures | done | port-mapper | 2026-12-13 | [card](map-calendar-moodboard/card.json) [receipt](map-calendar-moodboard/receipt.json) |
+| notes-core | W4a: modules/notes — Obsidian-compatible .md vault: notes, folders, front matter, wiki links, backlinks, full-text search | open | worker-hard |  | [card](notes-core/card.json) |
 | port-classify | Classify step: auto-sort items into topics | done | port-implementer | 2026-12-12 | [card](port-classify/card.json) [review](port-classify/review.md) [receipt](port-classify/receipt.json) |
 | port-digest | News digest over feed entries | done | port-implementer | 2026-12-12 | [card](port-digest/card.json) [review](port-digest/review.md) [receipt](port-digest/receipt.json) |
 | port-feeds | Feeds reader (RSS, Atom, YouTube, Telegram preview, Reddit, HN) | done | port-implementer | 2026-12-12 | [card](port-feeds/card.json) [review](port-feeds/review.md) [receipt](port-feeds/receipt.json) |
@@ -45,3 +46,4 @@
 | workspace-design-v3 | W0: Workspace design — 5 tabs with Огляд restored; tokens: workspace accent → green | done | worker | 2026-12-13 | [card](workspace-design-v3/card.json) [report](workspace-design-v3/report.md) [receipt](workspace-design-v3/receipt.json) |
 | workspace-module | W2: modules/workspace — projects, tasks, quick-add parser, today, review | done | worker-hard | 2026-12-13 | [card](workspace-module/card.json) [report](workspace-module/report.md) [review](workspace-module/review.md) [receipt](workspace-module/receipt.json) |
 | workspace-schema | W1: ws_project and ws_task tables in packages/db | done | worker | 2026-12-13 | [card](workspace-schema/card.json) [report](workspace-schema/report.md) [receipt](workspace-schema/receipt.json) |
+| workspace-timer-core | T1: time tracker core — ws_time_entry table and timer commands; focus hours in review | open | worker |  | [card](workspace-timer-core/card.json) |
