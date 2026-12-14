@@ -4,6 +4,7 @@
 
 | id | назва | статус | агент | оновлено | файли |
 | --- | --- | --- | --- | --- | --- |
+| agent-core | W5a: agent core — chat with tool calling over the command registry, proposals, history | open | worker-hard |  | [card](agent-core/card.json) |
 | agent-infra | Task board, statuses and reports for an external executor agent | done | worker | 2026-12-12 | [card](agent-infra/card.json) [receipt](agent-infra/receipt.json) |
 | backup-native | Archive Tauri: streaming zip commands and backup folder scope | done | port-native | 2026-12-12 | [card](backup-native/card.json) [review](backup-native/review.md) [receipt](backup-native/receipt.json) |
 | backup-policy | Backup policy in packages/vault: plan, per-topic limits, rotation, due check, streaming IO | done | worker-hard | 2026-12-12 | [card](backup-policy/card.json) [review](backup-policy/review.md) [receipt](backup-policy/receipt.json) |
