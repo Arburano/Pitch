@@ -1,0 +1,29 @@
+{
+  "id": "workspace-timer-ui",
+  "title": "T2: time tracker in the Workspace app — start from task/project, mini bar, timer sheet, history, focus hours in Огляд",
+  "agent": "worker-hard",
+  "goal": "apps/workspace gets the time tracker on top of ws.timer.* commands: (1) Start: a 'Таймер' button on each task row menu/swipe-equivalent button and in the task sheet/pane, and on the project screen header; a Timer sheet to choose mode (25 хв · 50 хв · Секундомір · своє), task (search/select from open tasks, optional) and project (defaults to the task's). (2) While active: a persistent mini bar above the bottom tabs on compact (and in the left rail footer on expanded / top of the content in landscape) showing ring progress for pomodoro or running time for stopwatch, task title · project, buttons Пауза/Продовжити and Стоп; tap opens a full Timer screen/sheet with a large clock, overrun state ('+03:12 понад план', accent-muted, no red), note field on stop. Time ticks every second without re-rendering the whole app (isolated component). When a pomodoro reaches its planned time while the tab is visible: a toast + optional system Notification API in the browser if permission granted (ask only from an explicit button). (3) History: a 'Час' section in the project screen (Журнал tab becomes Журнал: time entries grouped by day with totals, delete, add manual entry form) and today's total on Сьогодні (small line in the week card: 'Сьогодні у фокусі 2 год 15 хв'). (4) Огляд: 'Фокус по проєктах' shows hours (focusMinutes) with the done-count as a secondary label; a total focus time stat. Demo seed: add realistic time entries for the last 2 weeks. uk + en, three layouts, loading/empty/error.",
+  "scope": {
+    "write": [
+      "apps/workspace/**",
+      "docs/workspace/SCREENS.md",
+      "docs/workspace/PLAN.md"
+    ],
+    "read": [
+      "modules/workspace/src/timer.ts and review.ts (outputs), docs/workspace/PLAN.md decisions 5–6",
+      "apps/workspace/** (shell, screens, sheets, demo seed, e2e/screens.mjs)",
+      "design/workspace (visual language; there is no timer mockup — design it in the same family: monochrome, green accent ring, large tabular digits in the display font)",
+      "packages/ui (Sheet, tokens)"
+    ]
+  },
+  "check": "pnpm exec biome check apps/workspace && pnpm --filter @study/workspace typecheck && pnpm --filter @study/workspace build && (cd apps/workspace && pnpm vitest run)",
+  "notes": [
+    "Only one active timer: starting another asks to confirm 'Зупинити поточний і почати новий?'. If current() reports otherActive > 0, show a small note 'Ще таймер на іншому пристрої'.",
+    "Tick: use one setInterval in an isolated TimerClock component; compute from started_at/paused fields, never accumulate. Respect prefers-reduced-motion for the ring animation.",
+    "Touch targets ≥44px on coarse pointer; tokens only; mini bar must respect --safe-* and not cover list content (extra bottom padding while visible) and must not collide with the FAB.",
+    "Extend e2e/screens.mjs: start 25-min timer from a task, screenshot mini bar (3 viewports) and timer sheet; pause/resume; stop with note → entry appears in project Журнал; reload keeps the running timer (it's derived from DB). No console errors.",
+    "Update docs/workspace/SCREENS.md with a Таймер section and PLAN decision 5 (UI part).",
+    "Finish with node scripts/task.mjs verify workspace-timer-ui, pnpm lint, and tasks/workspace-timer-ui/report.md (screenshot paths)."
+  ],
+  "status": "open"
+}
