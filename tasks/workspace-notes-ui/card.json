@@ -1,0 +1,31 @@
+{
+  "id": "workspace-notes-ui",
+  "title": "W4b: Нотатки tab in Workspace — vault home, folder, search, note view, editor, move, project notes",
+  "agent": "worker-hard",
+  "goal": "apps/workspace gets the Нотатки tab on top of modules/notes (notesCommands via the Registry) with a browser vault: platform adds a notes VaultFs — in the mock a MemoryFs persisted to IndexedDB (same flush/lock rules as the SQL mock) seeded with the design's demo vault (Minecraft Rust/ Архітектура, Формат чанків, Ідеї; Ремонт/; Навчання/; Огляди/Тиждень 7–13 грудня; Щоденник/; Вхідні/) — and screens per design/workspace v2/v3: (a) Нотатки home: search field, Закріплені, Нещодавні, folder tree with counts, FAB new note; (b) Папка: breadcrumbs, subfolders, notes with preview/date, sort; (c) Пошук: results grouped by folder with highlighted ranges, filter chips (папка, тег, змінено), recent searches (local); (d) Нотатка: reading view rendering markdown (headings, lists, checkboxes, code blocks with monospace, tables, quotes, [[wiki links]] clickable incl. ambiguous/broken states, #tags clickable → search), tags, path breadcrumb, Зворотні посилання, Пов'язані задачі (tasks whose links_json point to this note); (e) Редактор: CodeMirror 6 markdown editor (already in the stack) with a toolbar above the keyboard on touch (H, B, I, list, checkbox, [[ ]] with note autocomplete, code, link), Перегляд/Редагувати toggle, autosave debounced with saved state; (f) Перемістити sheet with folder tree; rename, delete (to trash) with undo toast, trash list with restore in a ⋯ menu. Desktop: three panes (folder tree in the left rail under Нотатки | notes list | note view/editor with backlinks column). Project screen 'Нотатки' tab shows the project's folder (ws.project notes_folder; create via notes.folder.ensure when the project has none: folder = project name). Task sheet: link a note ([[ ]] picker) into links_json and open it. uk + en, three layouts, loading/empty/error.",
+  "scope": {
+    "write": [
+      "apps/workspace/**",
+      "pnpm-lock.yaml",
+      "docs/workspace/SCREENS.md",
+      "docs/workspace/PLAN.md",
+      "docs/ECOSYSTEM.md"
+    ],
+    "read": [
+      "modules/notes (README.md, commands, types: NoteDetail, NoteLink ambiguous/broken, error codes frontmatter_invalid, hidden_entries), tasks/notes-core/notes.md",
+      "packages/vault/src/fs.ts, memory.ts",
+      "design/workspace (Нотатки screens, D3 desktop), docs/workspace/SCREENS.md",
+      "apps/workspace/** (current shell, platform mock, sheets, e2e), apps/app (how CodeMirror 6 is used, if anywhere)"
+    ]
+  },
+  "check": "pnpm exec biome check apps/workspace && pnpm --filter @study/workspace typecheck && pnpm --filter @study/workspace build && (cd apps/workspace && pnpm vitest run)",
+  "notes": [
+    "Markdown rendering: sanitize — render to React elements from a parsed AST (no dangerouslySetInnerHTML), or if HTML is produced, run DOMPurify (AGENTS: external HTML via DOMPurify). Pick a small, maintained parser (e.g. markdown-it or micromark/mdast) with a licence check; justify the dependency in notes.md. Links: external links open in a new tab with rel=noopener; no raw HTML from notes.",
+    "CodeMirror 6: lazy-load the editor chunk so the reading view stays light; respect tokens (editor theme from CSS variables).",
+    "Merge the notes-core decisions into docs/workspace/PLAN.md (new decision 7: module, index in memory instead of FTS5 for now, command ids notes.*, ambiguity, trash) and fix the FTS5 wording in SCREENS/ECOSYSTEM.",
+    "Extend e2e: create note in Minecraft Rust, type text with [[Формат чанків]] and #tag, autosave, reload → persists; search finds it with highlight; rename 'Формат чанків' → links update; move; delete → undo. Screenshots of all screens in 3 viewports into artifacts/workspace/. No console errors.",
+    "Touch ≥44px, tokens only, Sheet for move/rename dialogs, focus management like the task sheet.",
+    "Finish with node scripts/task.mjs verify workspace-notes-ui, pnpm lint, pnpm test, and tasks/workspace-notes-ui/report.md (screenshot paths)."
+  ],
+  "status": "open"
+}
