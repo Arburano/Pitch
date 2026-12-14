@@ -9,7 +9,8 @@
       "pnpm-lock.yaml",
       "docs/workspace/SCREENS.md",
       "docs/workspace/PLAN.md",
-      "docs/ECOSYSTEM.md"
+      "docs/ECOSYSTEM.md",
+      "modules/workspace/**"
     ],
     "read": [
       "modules/notes (README.md, commands, types: NoteDetail, NoteLink ambiguous/broken, error codes frontmatter_invalid, hidden_entries), tasks/notes-core/notes.md",
@@ -27,5 +28,5 @@
     "Touch ≥44px, tokens only, Sheet for move/rename dialogs, focus management like the task sheet.",
     "Finish with node scripts/task.mjs verify workspace-notes-ui, pnpm lint, pnpm test, and tasks/workspace-notes-ui/report.md (screenshot paths)."
   ],
-  "status": "open"
+  "status": "done"
 }

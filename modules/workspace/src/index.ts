@@ -11,6 +11,7 @@ import {
   taskMove,
   taskParse,
   taskQuick,
+  taskRelink,
   taskReopen,
   taskUpdate,
 } from "./task";
@@ -53,6 +54,7 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   taskReopen,
   taskDelete,
   taskMove,
+  taskRelink,
   taskParse,
   taskQuick,
   today,

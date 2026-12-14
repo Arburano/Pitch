@@ -1,8 +1,11 @@
+import type { FolderNode } from "@study/notes-module";
 import { cn, Icon, useLayoutClass } from "@study/ui";
 import type { ProjectWithStats } from "@study/workspace-module";
 import type { ReactNode } from "react";
 import { useI18n } from "../i18n";
 import { useCommand } from "../shared/data";
+import { FolderTree, useNotesActions } from "../shared/notes";
+import { folderOf } from "../shared/notesFormat";
 import { AgentMark } from "../shared/ui";
 import { href, type Route, type Tab } from "./route";
 
@@ -80,7 +83,6 @@ export function WsShell({
 
 function Rail({ nav, route, footer }: { nav: NavEntry[]; route: Route; footer?: ReactNode }) {
   const { t } = useI18n();
-  const projects = useCommand<ProjectWithStats[]>("ws.project.list", { status: "active" });
   const activeId = route.tab === "projects" ? route.projectId : undefined;
   return (
     <aside className="sticky top-0 flex h-dvh w-(--ws-rail) shrink-0 flex-col gap-1 border-r border-outline-variant bg-surface-low px-3.5 pt-[calc(var(--s-6)+var(--safe-top))] pb-[calc(var(--s-6)+var(--safe-bottom))] pl-[calc(var(--s-3)+var(--safe-left))]">
@@ -110,13 +112,60 @@ function Rail({ nav, route, footer }: { nav: NavEntry[]; route: Route; footer?: 
                 <Icon name={item.icon} filled={active} size={20} />
               </span>
               <span className="flex-1 truncate">{item.label}</span>
-              {(item.tab === "notes" || item.tab === "agent") && (
+              {item.tab === "agent" && (
                 <span className="t-caption text-on-surface-muted">{t("common.soon")}</span>
               )}
             </a>
           );
         })}
       </nav>
+      {route.tab === "notes" ? (
+        <RailFolders route={route} />
+      ) : (
+        <ActiveProjects activeId={activeId} />
+      )}
+      <div className="flex-1" />
+      <div className="flex flex-col gap-3 px-1">
+        {footer}
+        <p className="t-caption px-2 text-on-surface-muted">{t("nav.sync")}</p>
+      </div>
+    </aside>
+  );
+}
+
+/** Дерево тек сховища під пунктами рейки (вкладка «Нотатки», D3). */
+function RailFolders({ route }: { route: Route }) {
+  const { t } = useI18n();
+  const notes = useNotesActions();
+  const tree = useCommand<FolderNode>("notes.folder.list", {});
+  const view = route.tab === "notes" ? route.notes : undefined;
+  const selected =
+    view?.view === "folder" ? view.folder : view?.view === "note" ? folderOf(view.path) : null;
+  return (
+    <>
+      <p className="t-caption px-3 pt-5 pb-1.5 tracking-wide text-on-surface-muted uppercase">
+        {tree.data ? t("notes.railTitle", { n: tree.data.total }) : t("notes.vault")}
+      </p>
+      <div className="-mx-1.5 min-h-0 overflow-y-auto">
+        {tree.data && (
+          <FolderTree
+            root={tree.data}
+            selected={selected}
+            onSelect={(p) => notes.openFolder(p)}
+            size="sm"
+            label={t("notes.folders")}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+function ActiveProjects({ activeId }: { activeId: string | undefined }) {
+  const { t } = useI18n();
+  const projects = useCommand<ProjectWithStats[]>("ws.project.list", { status: "active" });
+  return (
+    <>
       <p className="t-caption px-3 pt-5 pb-1.5 tracking-wide text-on-surface-muted uppercase">
         {t("nav.activeProjects")}
       </p>
@@ -146,12 +195,7 @@ function Rail({ nav, route, footer }: { nav: NavEntry[]; route: Route; footer?: 
           </li>
         ))}
       </ul>
-      <div className="flex-1" />
-      <div className="flex flex-col gap-3 px-1">
-        {footer}
-        <p className="t-caption px-2 text-on-surface-muted">{t("nav.sync")}</p>
-      </div>
-    </aside>
+    </>
   );
 }
 

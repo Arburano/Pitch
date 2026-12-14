@@ -1,3 +1,4 @@
+import type { NoteSummary } from "@study/notes-module";
 import { cn, Icon, IconButton, Skeleton } from "@study/ui";
 import {
   type ProjectWithStats,
@@ -7,6 +8,7 @@ import {
   type Weekday,
 } from "@study/workspace-module";
 import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
+import { goNotes } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
 import {
@@ -19,6 +21,7 @@ import {
   weekdayName,
   weeklyRule,
 } from "../../shared/format";
+import { NotePicker } from "../../shared/notes";
 import { customReminder, REMINDER_UNITS, type ReminderUnit } from "../../shared/reminderInput";
 import { draftFromTask, savePlan, type TaskDraft } from "../../shared/taskForm";
 import { useTimerActions } from "../../shared/timerActions";
@@ -602,6 +605,15 @@ function TaskForm({
         className="t-body w-full resize-y rounded-2xl bg-bg px-4 py-3.5 text-on-surface-variant outline-none placeholder:text-on-surface-muted focus:text-on-surface"
       />
 
+      <NoteLinks
+        links={draft.links}
+        onChange={(links) => set({ links })}
+        onOpen={(path) => {
+          onClose();
+          goNotes({ view: "note", path });
+        }}
+      />
+
       <button
         type="button"
         onClick={remove}
@@ -674,5 +686,101 @@ function TaskForm({
         </ActionButton>
       </div>
     </form>
+  );
+}
+
+/**
+ * Пов'язані нотатки задачі (`links_json`, `kind: note`): рядок — відкрити нотатку, «×» —
+ * відв'язати; «Прив'язати нотатку» — пошук [[ ]] по сховищу. Видалена нотатка — «Нотатка недоступна».
+ */
+function NoteLinks({
+  links,
+  onChange,
+  onOpen,
+}: {
+  links: TaskDraft["links"];
+  onChange(links: TaskDraft["links"]): void;
+  onOpen(path: string): void;
+}) {
+  const { t } = useI18n();
+  const [picking, setPicking] = useState(false);
+  const notes = links.filter((l) => l.kind === "note");
+  const all = useCommand<NoteSummary[]>(
+    "notes.list",
+    { recursive: true },
+    { skip: notes.length === 0 },
+  );
+  const exists = (ref: string) => !all.data || all.data.some((n) => n.path === ref);
+  return (
+    <>
+      <Label>{t("task.links")}</Label>
+      {notes.length > 0 && (
+        <ul className="flex flex-col overflow-hidden rounded-2xl bg-bg">
+          {notes.map((l) => {
+            const ok = exists(l.ref);
+            const title = l.title || l.ref.replace(/^.*\//, "").replace(/\.md$/i, "");
+            return (
+              <li
+                key={l.ref}
+                className="flex items-center gap-1 border-b border-outline-variant last:border-b-0"
+              >
+                <button
+                  type="button"
+                  disabled={!ok}
+                  onClick={() => onOpen(l.ref)}
+                  aria-label={ok ? t("task.openNote", { title }) : undefined}
+                  className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left transition-state enabled:hover:bg-surface-high"
+                >
+                  <Icon
+                    name={ok ? "description" : "link_off"}
+                    size={20}
+                    className={ok ? "text-accent" : "text-on-surface-muted"}
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className={cn("t-label truncate", !ok && "text-on-surface-muted")}>
+                      {title}
+                    </span>
+                    <span className="t-caption truncate text-on-surface-muted">
+                      {ok ? l.ref : t("task.noteMissing")}
+                    </span>
+                  </span>
+                  {ok && <Icon name="chevron_right" size={18} className="text-on-surface-muted" />}
+                </button>
+                <IconButton
+                  icon="close"
+                  label={t("task.unlinkNote", { title })}
+                  onClick={() => onChange(links.filter((x) => x !== l))}
+                  className="mr-1 text-on-surface-muted"
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {picking ? (
+        <div className="mt-2 flex flex-col gap-2 rounded-2xl bg-bg p-3">
+          <NotePicker
+            autoFocus
+            exclude={notes.map((l) => l.ref)}
+            onPick={(n) => {
+              onChange([...links, { kind: "note", ref: n.path, title: n.title }]);
+              setPicking(false);
+            }}
+          />
+          <ActionButton tone="outline" onClick={() => setPicking(false)}>
+            {t("task.linkCancel")}
+          </ActionButton>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setPicking(true)}
+          className="t-label mt-2 flex min-h-10 items-center gap-2 font-medium text-accent touch:min-h-11"
+        >
+          <span className="font-mono">[[ ]]</span>
+          {t("task.linkNote")}
+        </button>
+      )}
+    </>
   );
 }

@@ -1,10 +1,15 @@
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
-import type { OpenedSql, WorkspacePlatform } from "./index";
+import type { OpenedNotes, OpenedSql, WorkspacePlatform } from "./index";
+import { asSnapshot, createPersistedVault, type VaultSnapshotStore } from "./notesPersist";
 import { createPersistedSql, type DbSnapshotStore } from "./sqlPersist";
 
 const IDB_NAME = "lifeos-workspace";
 const IDB_STORE = "db";
 const IDB_KEY = "workspace.sqlite";
+/** Знімок сховища нотаток (той самий object store, окремий ключ). */
+const IDB_VAULT_KEY = "notes.vault";
+/** Корінь сховища в `MemoryFs`. */
+const VAULT_ROOT = "/vault";
 /** Web Lock: лише одна вкладка пише базу (інші — лише читання). */
 const WRITER_LOCK = "lifeos-workspace-writer";
 
@@ -48,11 +53,24 @@ function idbSnapshots(idb: IDBDatabase): DbSnapshotStore {
   };
 }
 
+/** Знімок сховища нотаток в IndexedDB. Чуже значення — виняток, а не «сховища немає». */
+function idbVault(idb: IDBDatabase): VaultSnapshotStore {
+  return {
+    async load() {
+      const v = await idbRequest<unknown>(idb, "readonly", (s) => s.get(IDB_VAULT_KEY));
+      return v === undefined ? null : asSnapshot(v);
+    },
+    async save(snapshot) {
+      await idbRequest(idb, "readwrite", (s) => s.put(snapshot, IDB_VAULT_KEY));
+    },
+  };
+}
+
 /**
  * Перша вкладка тримає Web Lock до закриття й пише базу; наступні відкриваються лише для
  * читання (без збереження), поки перша не закриється. Без Web Locks — пишемо (одна вкладка).
  */
-function acquireWriter(): Promise<boolean> {
+function requestWriter(): Promise<boolean> {
   const locks = globalThis.navigator?.locks;
   if (!locks) return Promise.resolve(true);
   return new Promise((resolve) => {
@@ -69,6 +87,22 @@ function acquireWriter(): Promise<boolean> {
   });
 }
 
+let writerLock: Promise<boolean> | null = null;
+/** Один замок на сторінку: база й сховище нотаток пишуться (чи ні) разом. */
+const acquireWriter = () => {
+  writerLock ??= requestWriter();
+  return writerLock;
+};
+
+/** Збереження при `pagehide` / закритті / прихованні вкладки. */
+function flushOnHide(flush: () => void) {
+  addEventListener("pagehide", flush);
+  addEventListener("beforeunload", flush);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flush();
+  });
+}
+
 /**
  * SQLite у браузері (sql.js, як `apps/app/src/platform/webSql.ts`) з копією в IndexedDB:
  * збереження через 150 мс після запису, примусово — при `pagehide` / прихованні вкладки.
@@ -81,19 +115,29 @@ async function openMockSql(): Promise<OpenedSql> {
   const saved = await snapshots.load();
   const db = new SQL.Database(saved ?? undefined);
   const sql = createPersistedSql(db, snapshots, { readOnly: !writer });
-  if (writer) {
-    const flush = () => void sql.flush();
-    addEventListener("pagehide", flush);
-    addEventListener("beforeunload", flush);
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") flush();
-    });
-  }
+  if (writer) flushOnHide(() => void sql.flush());
   return { ...sql, readOnly: !writer };
+}
+
+/**
+ * Сховище нотаток у браузері: `MemoryFs` з копією в IndexedDB (ті самі правила, що й для бази:
+ * збереження через 150 мс після зміни, примусово — при прихованні; друга вкладка — лише читання).
+ * Порожнє сховище засівається демо-нотатками макета.
+ */
+async function openMockNotes(): Promise<OpenedNotes> {
+  const writer = await acquireWriter();
+  const { seedDemoVault } = await import("../shared/demoNotes");
+  const vault = await createPersistedVault(idbVault(await openIdb()), VAULT_ROOT, {
+    readOnly: !writer,
+    seed: (fs) => seedDemoVault(fs, VAULT_ROOT),
+  });
+  if (writer) flushOnHide(() => void vault.flush());
+  return { fs: vault.fs, root: VAULT_ROOT, readOnly: !writer, flush: vault.flush };
 }
 
 export const mockPlatform: WorkspacePlatform = {
   mock: true,
   deviceKind: "web",
   openSql: openMockSql,
+  openNotes: openMockNotes,
 };

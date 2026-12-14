@@ -2,6 +2,8 @@ import { Button, LayoutProvider, Skeleton, useLayoutClass } from "@study/ui";
 import type { CompleteResult, TaskView, TimeEntryView, TimerView } from "@study/workspace-module";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { NotesScreen } from "../features/notes/NotesScreen";
+import { INBOX_FOLDER, NotesProvider } from "../features/notes/NotesSheets";
 import { ProjectScreen } from "../features/projects/ProjectScreen";
 import { ProjectsScreen } from "../features/projects/ProjectsScreen";
 import { QuickAddSheet } from "../features/quick/QuickAddSheet";
@@ -20,36 +22,21 @@ import {
   useWorkspace,
   WorkspaceProvider,
 } from "../shared/data";
+import { activeElement, returnFocus } from "../shared/focus";
 import { LanguageToggle } from "../shared/LanguageToggle";
+import { useNotesActions } from "../shared/notes";
 import { formatDuration } from "../shared/timer";
 import { type TimerActions, TimerActionsContext, type TimerTarget } from "../shared/timerActions";
-import { Empty, Fab, NoticeBar, type TaskActions, TaskActionsContext } from "../shared/ui";
+import {
+  Empty,
+  Fab,
+  type NoticeAction,
+  NoticeBar,
+  type TaskActions,
+  TaskActionsContext,
+} from "../shared/ui";
 import { useRoute } from "./route";
 import { WsShell } from "./Shell";
-
-const activeElement = () =>
-  document.activeElement instanceof HTMLElement && document.activeElement !== document.body
-    ? document.activeElement
-    : null;
-
-/**
- * Повернути фокус на кнопку, що відкрила шторку. vaul знімає шторку після анімації й лишає
- * фокус на body (відкриття без Drawer.Trigger), тож чекаємо, доки шторка зникне.
- */
-function returnFocus(el: HTMLElement | null) {
-  if (!el) return;
-  let tries = 0;
-  const tick = () => {
-    tries++;
-    const open = document.querySelector('[role="dialog"]');
-    if (!open && el.isConnected) {
-      if (!activeElement()) el.focus();
-      return;
-    }
-    if (tries < 40) setTimeout(tick, 50);
-  };
-  setTimeout(tick, 50);
-}
 
 function Shell() {
   const { t } = useI18n();
@@ -58,7 +45,7 @@ function Shell() {
   const layout = useLayoutClass();
   const [taskId, setTaskId] = useState<string | null>(null);
   const [quick, setQuick] = useState<{ projectId?: string } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; action?: NoticeAction } | null>(null);
   const [timerTarget, setTimerTarget] = useState<TimerTarget | null>(null);
   const [timerOpen, setTimerOpen] = useState(false);
   const current = useCommand<TimerView | null>("ws.timer.current", {});
@@ -86,13 +73,35 @@ function Shell() {
   sheetOpen.current = Boolean(taskId || quick || timerTarget || timerOpen);
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 3000);
+    // Тост із дією («Скасувати») живе довше.
+    const timer = setTimeout(() => setNotice(null), notice.action ? 6000 : 3000);
     return () => clearTimeout(timer);
   }, [notice]);
   // Шторка закривається з анімацією (vaul) — тост з'являється після неї.
-  const showNotice = useCallback((text: string, delay = 350) => {
-    setTimeout(() => setNotice(text), delay);
+  const notify = useCallback((text: string, action?: NoticeAction, delay = 350) => {
+    setTimeout(
+      () =>
+        setNotice({
+          text,
+          ...(action
+            ? {
+                action: {
+                  label: action.label,
+                  run: () => {
+                    setNotice(null);
+                    action.run();
+                  },
+                },
+              }
+            : {}),
+        }),
+      delay,
+    );
   }, []);
+  const showNotice = useCallback(
+    (text: string, delay = 350) => notify(text, undefined, delay),
+    [notify],
+  );
 
   const actions = useMemo<TaskActions>(
     () => ({
@@ -172,7 +181,9 @@ function Shell() {
   }, [view, mutate, showNotice, t, timerFail]);
 
   const phone = layout === "compact" || layout === "compact-landscape";
-  const fabTab = route.tab === "today" || route.tab === "projects";
+  const notesFab =
+    route.tab === "notes" && (route.notes === undefined || route.notes.view === "folder");
+  const fabTab = route.tab === "today" || route.tab === "projects" || notesFab;
   let screen: ReactNode;
   switch (route.tab) {
     case "projects":
@@ -186,7 +197,7 @@ function Shell() {
       screen = <ReviewScreen />;
       break;
     case "notes":
-      screen = <SoonScreen kind="notes" />;
+      screen = <NotesScreen view={route.notes} />;
       break;
     case "agent":
       screen = <SoonScreen kind="agent" />;
@@ -198,60 +209,97 @@ function Shell() {
   return (
     <TaskActionsContext.Provider value={actions}>
       <TimerActionsContext.Provider value={timer}>
-        <WsShell
-          route={route}
-          footer={<LanguageToggle />}
-          miniBar={
-            view
-              ? (variant: "bar" | "top" | "rail") => <MiniBar view={view} variant={variant} />
-              : undefined
-          }
-        >
-          {mock && (
-            <p className="t-caption border-b border-outline-variant px-4 py-1.5 pt-[calc(var(--s-2)+var(--safe-top))] text-center text-on-surface-muted">
-              {t("mock.banner")}
-            </p>
+        <NotesProvider onNotice={notify}>
+          <WsShell
+            route={route}
+            footer={<LanguageToggle />}
+            miniBar={
+              view
+                ? (variant: "bar" | "top" | "rail") => <MiniBar view={view} variant={variant} />
+                : undefined
+            }
+          >
+            {mock && (
+              <p className="t-caption border-b border-outline-variant px-4 py-1.5 pt-[calc(var(--s-2)+var(--safe-top))] text-center text-on-surface-muted">
+                {t("mock.banner")}
+              </p>
+            )}
+            {readOnly && (
+              <p
+                role="status"
+                className="t-body bg-surface-high px-4 py-2 text-center text-on-surface"
+              >
+                {t("readonly.banner")}
+              </p>
+            )}
+            {/* Landscape: FAB стоїть у власному правому «жолобі» й не лягає на рядки. */}
+            {layout === "compact-landscape" && fabTab ? (
+              <div className="pr-fab">{screen}</div>
+            ) : (
+              screen
+            )}
+          </WsShell>
+          {phone && fabTab && !notesFab && (
+            <Fab
+              label={t("today.newTask")}
+              onClick={() => actions.quick(route.tab === "projects" ? route.projectId : undefined)}
+              raised={layout === "compact"}
+              lifted={layout === "compact" && view !== null}
+            />
           )}
-          {readOnly && (
-            <p
-              role="status"
-              className="t-body bg-surface-high px-4 py-2 text-center text-on-surface"
-            >
-              {t("readonly.banner")}
-            </p>
+          {phone && notesFab && (
+            <NotesFab
+              folder={
+                route.tab === "notes" && route.notes?.view === "folder"
+                  ? route.notes.folder
+                  : undefined
+              }
+              raised={layout === "compact"}
+              lifted={layout === "compact" && view !== null}
+            />
           )}
-          {/* Landscape: FAB стоїть у власному правому «жолобі» й не лягає на рядки. */}
-          {layout === "compact-landscape" && fabTab ? (
-            <div className="pr-fab">{screen}</div>
-          ) : (
-            screen
-          )}
-        </WsShell>
-        {phone && fabTab && (
-          <Fab
-            label={t("today.newTask")}
-            onClick={() => actions.quick(route.tab === "projects" ? route.projectId : undefined)}
+          <TaskSheet taskId={taskId} onClose={closeTask} onNotice={showNotice} />
+          <QuickAddSheet target={quick} onClose={closeQuick} onNotice={showNotice} />
+          <TimerStartSheet target={timerTarget} onClose={closeTimerStart} onNotice={showNotice} />
+          <TimerSheet
+            open={timerOpen}
+            loading={current.status === "loading"}
+            view={view}
+            onClose={closeTimer}
+          />
+          <TimerAlerts view={view} onNotice={showNotice} />
+          <NoticeBar
+            text={taskId || quick || timerTarget || timerOpen ? null : (notice?.text ?? null)}
+            action={notice?.action ?? null}
             raised={layout === "compact"}
             lifted={layout === "compact" && view !== null}
           />
-        )}
-        <TaskSheet taskId={taskId} onClose={closeTask} onNotice={showNotice} />
-        <QuickAddSheet target={quick} onClose={closeQuick} onNotice={showNotice} />
-        <TimerStartSheet target={timerTarget} onClose={closeTimerStart} onNotice={showNotice} />
-        <TimerSheet
-          open={timerOpen}
-          loading={current.status === "loading"}
-          view={view}
-          onClose={closeTimer}
-        />
-        <TimerAlerts view={view} onNotice={showNotice} />
-        <NoticeBar
-          text={taskId || quick || timerTarget || timerOpen ? null : notice}
-          raised={layout === "compact"}
-          lifted={layout === "compact" && view !== null}
-        />
+        </NotesProvider>
       </TimerActionsContext.Provider>
     </TaskActionsContext.Provider>
+  );
+}
+
+/** FAB «Нова нотатка» (домівка — у «Вхідні», папка — у неї). */
+function NotesFab({
+  folder,
+  raised,
+  lifted,
+}: {
+  folder: string | undefined;
+  raised: boolean;
+  lifted: boolean;
+}) {
+  const { t } = useI18n();
+  const notes = useNotesActions();
+  return (
+    <Fab
+      icon="edit"
+      label={t("notes.new")}
+      onClick={() => notes.newNote(folder ?? INBOX_FOLDER)}
+      raised={raised}
+      lifted={lifted}
+    />
   );
 }
 

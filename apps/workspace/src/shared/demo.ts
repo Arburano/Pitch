@@ -10,6 +10,8 @@ export interface DemoProject {
   name: string;
   goal: string;
   status: "active" | "paused" | "done";
+  /** Папка нотаток у демо-сховищі; без неї вкладка «Нотатки» пропонує створити папку. */
+  notesFolder?: string;
 }
 
 export interface DemoTask {
@@ -24,6 +26,8 @@ export interface DemoTask {
   repeat?: string;
   checklist?: { text: string; done: boolean }[];
   note?: string;
+  /** Пов'язані нотатки (шляхи в демо-сховищі, `shared/demoNotes.ts`). */
+  notes?: string[];
   status?: "doing";
   /** Виконано в день «сьогодні + done» (≤ 0) о `time` або 18:00. */
   done?: number;
@@ -35,14 +39,22 @@ export const DEMO_PROJECTS: DemoProject[] = [
     name: "Minecraft Rust",
     goal: "Воксельна пісочниця на Rust: світ, мережа, рендер.",
     status: "active",
+    notesFolder: "Minecraft Rust",
   },
   {
     key: "room",
     name: "Ремонт кімнати",
     goal: "Закінчити до Нового року і переїхати в кімнату",
     status: "active",
+    notesFolder: "Ремонт",
   },
-  { key: "en", name: "Англійська B2", goal: "Скласти тест B2 до березня", status: "active" },
+  {
+    key: "en",
+    name: "Англійська B2",
+    goal: "Скласти тест B2 до березня",
+    status: "active",
+    notesFolder: "Навчання",
+  },
   {
     key: "site",
     name: "Особистий сайт",
@@ -72,6 +84,7 @@ export const DEMO_TASKS: DemoTask[] = [
       { text: "Біоми за температурою", done: false },
     ],
     note: "Октави: 4, lacunarity 2.0. Формат збереження — у [[Формат чанків]], межі чанка — [[Архітектура]].",
+    notes: ["Minecraft Rust/Формат чанків.md", "Minecraft Rust/Архітектура.md"],
   },
   {
     project: "mc",
@@ -89,6 +102,7 @@ export const DEMO_TASKS: DemoTask[] = [
     due: 2,
     time: "19:00",
     reminders: [0],
+    notes: ["Minecraft Rust/Архітектура.md"],
   },
   {
     project: "mc",

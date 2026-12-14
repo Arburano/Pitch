@@ -90,13 +90,21 @@ export function Empty({
   );
 }
 
-/** Короткий статус знизу. `lifted` — над міні-панеллю таймера (compact). */
+/** Дія в тості (наприклад, «Скасувати» після видалення нотатки). */
+export interface NoticeAction {
+  label: string;
+  run(): void;
+}
+
+/** Короткий статус знизу (з необов'язковою дією). `lifted` — над міні-панеллю таймера (compact). */
 export function NoticeBar({
   text,
+  action,
   raised,
   lifted,
 }: {
   text: string | null;
+  action?: NoticeAction | null;
   raised: boolean;
   lifted?: boolean;
 }) {
@@ -104,7 +112,8 @@ export function NoticeBar({
   return (
     <output
       className={cn(
-        "t-label fixed inset-x-4 z-30 mx-auto block max-w-sm rounded-xl bg-surface-highest px-4 py-3 text-center text-on-surface",
+        "t-label fixed inset-x-4 z-30 mx-auto flex max-w-sm items-center gap-3 rounded-xl bg-surface-highest py-1.5 pr-1.5 pl-4 text-on-surface",
+        action ? "justify-between" : "justify-center px-4 py-3 text-center",
         raised
           ? lifted
             ? "bottom-[calc(var(--shell-bottomnav-h)+var(--ws-minibar)+var(--s-12)+var(--s-8)+var(--safe-bottom))]"
@@ -112,7 +121,16 @@ export function NoticeBar({
           : "bottom-[calc(var(--s-6)+var(--safe-bottom))]",
       )}
     >
-      {text}
+      <span className="min-w-0 py-1.5">{text}</span>
+      {action && (
+        <button
+          type="button"
+          onClick={action.run}
+          className="t-label h-10 shrink-0 rounded-lg px-3 font-semibold text-accent transition-state hover:bg-surface-bright touch:h-11"
+        >
+          {action.label}
+        </button>
+      )}
     </output>
   );
 }
@@ -123,7 +141,9 @@ export function Fab({
   onClick,
   raised,
   lifted,
+  icon = "add",
 }: {
+  icon?: string;
   label: string;
   onClick(): void;
   raised: boolean;
@@ -144,7 +164,7 @@ export function Fab({
           : "bottom-[calc(var(--s-6)+var(--safe-bottom))]",
       )}
     >
-      <Icon name="add" size={24} />
+      <Icon name={icon} size={24} />
     </button>
   );
 }

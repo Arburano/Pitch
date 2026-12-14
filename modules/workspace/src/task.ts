@@ -431,6 +431,72 @@ export const taskMove = defineCommand({
   },
 });
 
+/** Назва нотатки з шляху: `A/Назва.md` → `Назва`. */
+const noteTitle = (path: string) => (path.split("/").pop() ?? path).replace(/\.md$/i, "");
+
+/**
+ * Нове значення `ref` після перейменування / переміщення: точний шлях або (з `prefix`) усе
+ * всередині теки `from/`. `null` — посилання не стосується.
+ */
+export function relinkRef(ref: string, from: string, to: string, prefix: boolean): string | null {
+  if (ref === from) return to || null;
+  if (prefix && ref.startsWith(`${from}/`)) {
+    return to === "" ? ref.slice(from.length + 1) : to + ref.slice(from.length);
+  }
+  return null;
+}
+
+export const taskRelink = defineCommand({
+  id: "ws.task.relink",
+  summary:
+    "Rewrite note links of all tasks (done ones too) after a note or folder was renamed or moved",
+  input: z.object({
+    from: z.string().min(1).describe("old vault-relative path (note .md or folder)"),
+    to: z.string().describe("new path; '' (vault root) only with prefix"),
+    prefix: z
+      .boolean()
+      .default(false)
+      .describe("also rewrite links inside the folder `from/` (folder rename / move)"),
+  }),
+  mutates: true,
+  run: async (input, ctx: WorkspaceCtx): Promise<{ updated: number; ids: string[] }> => {
+    if (input.from === input.to) return { updated: 0, ids: [] };
+    if (input.to === "" && !input.prefix) {
+      throw new WorkspaceError("invalid", "An empty target is only allowed for a folder prefix");
+    }
+    const { tasks } = repos(ctx);
+    const ids: string[] = [];
+    for (const t of await tasks.list()) {
+      let raw: unknown;
+      try {
+        raw = JSON.parse(t.linksJson);
+      } catch {
+        continue; // битий JSON з іншого пристрою не чіпаємо
+      }
+      if (!Array.isArray(raw)) continue;
+      let changed = false;
+      const next = raw.map((l: unknown) => {
+        if (!l || typeof l !== "object") return l;
+        const link = l as { kind?: unknown; ref?: unknown; title?: unknown };
+        if (link.kind !== "note" || typeof link.ref !== "string") return l;
+        const ref = relinkRef(link.ref, input.from, input.to, input.prefix);
+        if (ref === null) return l;
+        changed = true;
+        // Назва, що збігалася зі старою назвою файлу, іде за файлом.
+        const title =
+          typeof link.title === "string" && link.title !== noteTitle(link.ref)
+            ? link.title
+            : noteTitle(ref);
+        return { ...link, ref, title };
+      });
+      if (!changed) continue;
+      await tasks.update(t.id, { linksJson: JSON.stringify(next) });
+      ids.push(t.id);
+    }
+    return { updated: ids.length, ids };
+  },
+});
+
 async function parseWithProjects(ctx: WorkspaceCtx, text: string): Promise<QuickResult> {
   const projects = (await repos(ctx).projects.list()).sort(
     // Активні проєкти мають перевагу над завершеними з тим самим слагом.

@@ -1,25 +1,96 @@
 import { useEffect, useState } from "react";
 
 export type Tab = "today" | "projects" | "notes" | "agent" | "review";
+
+/** Екран вкладки «Нотатки»: домівка, папка, нотатка (читання / редактор), пошук, кошик. */
+export type NotesView =
+  | { view: "folder"; folder: string }
+  | { view: "note"; path: string; edit?: boolean }
+  | { view: "search"; q?: string; tag?: string }
+  | { view: "trash" };
+
 export type Route =
   | { tab: "today" }
   | { tab: "projects"; projectId?: string }
-  | { tab: "notes" }
+  | { tab: "notes"; notes?: NotesView }
   | { tab: "agent" }
   | { tab: "review" };
 
-/** `#/projects/<id>` → `{ tab: "projects", projectId }`. */
+function parseNotes(rest: string[], query: URLSearchParams): Route {
+  const [kind, raw] = rest;
+  const arg = raw === undefined ? undefined : safeDecode(raw);
+  switch (kind) {
+    case "folder":
+      return arg ? { tab: "notes", notes: { view: "folder", folder: arg } } : { tab: "notes" };
+    case "note":
+    case "edit":
+      if (!arg) return { tab: "notes" };
+      return {
+        tab: "notes",
+        notes:
+          kind === "edit" ? { view: "note", path: arg, edit: true } : { view: "note", path: arg },
+      };
+    case "search": {
+      const q = query.get("q") ?? undefined;
+      const tag = query.get("tag") ?? undefined;
+      return {
+        tab: "notes",
+        notes: { view: "search", ...(q ? { q } : {}), ...(tag ? { tag } : {}) },
+      };
+    }
+    case "trash":
+      return { tab: "notes", notes: { view: "trash" } };
+    default:
+      return { tab: "notes" };
+  }
+}
+
+function safeDecode(s: string): string | undefined {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return undefined;
+  }
+}
+
+/** `#/projects/<id>` → `{ tab: "projects", projectId }`; `#/notes/note/<шлях>` → нотатка. */
 export function parseRoute(hash: string): Route {
-  const [head, id] = hash.replace(/^#\/?/, "").split("/");
+  const raw = hash.replace(/^#\/?/, "");
+  const qi = raw.indexOf("?");
+  const path = qi < 0 ? raw : raw.slice(0, qi);
+  const query = new URLSearchParams(qi < 0 ? "" : raw.slice(qi + 1));
+  const [head, ...rest] = path.split("/");
   switch (head) {
-    case "projects":
-      return id ? { tab: "projects", projectId: decodeURIComponent(id) } : { tab: "projects" };
+    case "projects": {
+      const id = rest[0] ? safeDecode(rest[0]) : undefined;
+      return id ? { tab: "projects", projectId: id } : { tab: "projects" };
+    }
     case "notes":
+      return parseNotes(rest, query);
     case "agent":
     case "review":
       return { tab: head };
     default:
       return { tab: "today" };
+  }
+}
+
+function notesHref(v: NotesView | undefined): string {
+  if (!v) return "#/notes";
+  switch (v.view) {
+    case "folder":
+      return `#/notes/folder/${encodeURIComponent(v.folder)}`;
+    case "note":
+      return `#/notes/${v.edit ? "edit" : "note"}/${encodeURIComponent(v.path)}`;
+    case "search": {
+      const q = new URLSearchParams();
+      if (v.q) q.set("q", v.q);
+      if (v.tag) q.set("tag", v.tag);
+      const s = q.toString();
+      return s ? `#/notes/search?${s}` : "#/notes/search";
+    }
+    case "trash":
+      return "#/notes/trash";
   }
 }
 
@@ -29,6 +100,8 @@ export function href(route: Route): string {
       return "#/";
     case "projects":
       return route.projectId ? `#/projects/${encodeURIComponent(route.projectId)}` : "#/projects";
+    case "notes":
+      return notesHref(route.notes);
     default:
       return `#/${route.tab}`;
   }
@@ -44,6 +117,14 @@ export function useRoute(): Route {
   return route;
 }
 
-export function go(route: Route): void {
-  location.hash = href(route);
+export function go(route: Route, opts?: { replace?: boolean }): void {
+  const next = href(route);
+  if (opts?.replace) {
+    history.replaceState(history.state, "", next);
+    dispatchEvent(new HashChangeEvent("hashchange"));
+  } else location.hash = next;
 }
+
+/** Перейти до нотатки, папки чи пошуку вкладки «Нотатки». */
+export const goNotes = (notes?: NotesView, opts?: { replace?: boolean }) =>
+  go(notes ? { tab: "notes", notes } : { tab: "notes" }, opts);

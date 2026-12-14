@@ -60,6 +60,7 @@ describe("commands", () => {
         "ws.task.delete",
         "ws.task.move",
         "ws.task.quick",
+        "ws.task.relink",
         "ws.task.reopen",
         "ws.task.update",
         "ws.timer.add",
@@ -659,5 +660,55 @@ describe("ws.review.summary", () => {
     expect(month).toMatchObject({ from: "2026-12-01", to: "2026-12-31", done: 5, planned: 6 });
     expect(month.previous).toMatchObject({ from: "2026-11-01", to: "2026-11-30", done: 0 });
     expect(month.change.done.pct).toBeNull();
+  });
+});
+
+describe("ws.task.relink", () => {
+  const note = (ref: string, title = "") => ({ kind: "note", ref, title });
+  it("rewrites exact note links and folder prefixes, done tasks too, through the repository", async () => {
+    const h = await harness();
+    const a = await addTask(h, {
+      title: "a",
+      links: [
+        note("A/Формат чанків.md", "Формат чанків"),
+        { kind: "archive", ref: "x", title: "" },
+      ],
+    });
+    const b = await addTask(h, { title: "b", links: [note("A/Sub/N.md", "Своя назва")] });
+    const c = await addTask(h, { title: "c", links: [note("AB/N.md")] });
+    await h.run("ws.task.complete", { id: a.id });
+    const before = await pendingCount(h.store);
+
+    const r1 = await h.run<{ updated: number }>("ws.task.relink", {
+      from: "A/Формат чанків.md",
+      to: "A/Формат чанку.md",
+    });
+    expect(r1.updated).toBe(1);
+    const a1 = await h.run<TaskView>("ws.task.get", { id: a.id });
+    expect(a1.status).toBe("done");
+    expect(a1.links).toEqual([
+      note("A/Формат чанку.md", "Формат чанку"),
+      { kind: "archive", ref: "x", title: "" },
+    ]);
+    expect(await pendingCount(h.store)).toBeGreaterThan(before);
+
+    // Тека: без prefix нічого, з prefix — лише вміст `A/`, не `AB/`.
+    expect(
+      (await h.run<{ updated: number }>("ws.task.relink", { from: "A", to: "Z" })).updated,
+    ).toBe(0);
+    const r2 = await h.run<{ ids: string[] }>("ws.task.relink", {
+      from: "A",
+      to: "Z/A",
+      prefix: true,
+    });
+    expect(r2.ids.sort()).toEqual([a.id, b.id].sort());
+    expect((await h.run<TaskView>("ws.task.get", { id: b.id })).links).toEqual([
+      note("Z/A/Sub/N.md", "Своя назва"),
+    ]);
+    expect((await h.run<TaskView>("ws.task.get", { id: c.id })).links[0]?.ref).toBe("AB/N.md");
+    // Тека видалена з переносом у корінь.
+    await h.run("ws.task.relink", { from: "Z/A/Sub", to: "", prefix: true });
+    expect((await h.run<TaskView>("ws.task.get", { id: b.id })).links[0]?.ref).toBe("N.md");
+    await expect(h.run("ws.task.relink", { from: "x.md", to: "" })).rejects.toThrow(/empty/);
   });
 });

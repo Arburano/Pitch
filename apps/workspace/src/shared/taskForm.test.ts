@@ -14,9 +14,20 @@ const prev = {
   repeatRule: "FREQ=WEEKLY",
   checklist: [{ id: "c1", text: "a", done: false }],
   noteMd: null,
+  links: [{ kind: "note", ref: "A/Формат чанків.md", title: "Формат чанків" }],
 } as unknown as TaskView;
 
 describe("savePlan", () => {
+  it("sends links only when they changed", () => {
+    const d = draftFromTask(prev);
+    d.links.push({ kind: "note", ref: "A/Архітектура.md", title: "Архітектура" });
+    expect(savePlan(prev, d).update).toEqual({ id: "t1", links: d.links });
+    d.links = d.links.slice(1);
+    expect(savePlan(prev, d).update?.links).toEqual([
+      { kind: "note", ref: "A/Архітектура.md", title: "Архітектура" },
+    ]);
+  });
+
   it("sends nothing for an untouched draft", () => {
     expect(savePlan(prev, draftFromTask(prev))).toEqual({ update: null, move: null, status: null });
   });

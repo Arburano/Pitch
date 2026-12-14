@@ -8,6 +8,12 @@ describe("route", () => {
       { tab: "projects" },
       { tab: "projects", projectId: "0193-ab/c" },
       { tab: "notes" },
+      { tab: "notes", notes: { view: "folder", folder: "Minecraft Rust/Світ" } },
+      { tab: "notes", notes: { view: "note", path: "A/Формат чанків.md" } },
+      { tab: "notes", notes: { view: "note", path: "A/b?c#d.md", edit: true } },
+      { tab: "notes", notes: { view: "search" } },
+      { tab: "notes", notes: { view: "search", q: "чанк & co", tag: "minecraft-rust" } },
+      { tab: "notes", notes: { view: "trash" } },
       { tab: "agent" },
       { tab: "review" },
     ];
@@ -17,5 +23,7 @@ describe("route", () => {
   it("falls back to today for unknown hashes", () => {
     expect(parseRoute("")).toEqual({ tab: "today" });
     expect(parseRoute("#/nope")).toEqual({ tab: "today" });
+    expect(parseRoute("#/notes/note/%E0%A4%A")).toEqual({ tab: "notes" });
+    expect(parseRoute("#/notes/whatever")).toEqual({ tab: "notes" });
   });
 });

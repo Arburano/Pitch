@@ -1,4 +1,4 @@
-import type { ChecklistItem, TaskView } from "@study/workspace-module";
+import type { ChecklistItem, TaskLink, TaskView } from "@study/workspace-module";
 
 /** Стан форми задачі (шторка / панель). */
 export interface TaskDraft {
@@ -12,6 +12,8 @@ export interface TaskDraft {
   repeat: string | null;
   checklist: ChecklistItem[];
   note: string;
+  /** Зв'язки (`links_json`): нотатки (`kind: note`, `ref` — шлях у сховищі) та інше. */
+  links: TaskLink[];
 }
 
 export function draftFromTask(t: TaskView): TaskDraft {
@@ -26,6 +28,7 @@ export function draftFromTask(t: TaskView): TaskDraft {
     repeat: t.repeatRule,
     checklist: t.checklist.map((c) => ({ ...c })),
     note: t.noteMd ?? "",
+    links: t.links.map((l) => ({ ...l })),
   };
 }
 
@@ -55,6 +58,7 @@ export function savePlan(prev: TaskView, d: TaskDraft): SavePlan {
   const repeat = d.dueDate === null && base.dueDate !== null ? null : d.repeat;
   if (repeat !== base.repeat) patch.repeat = repeat;
   if (!same(d.checklist, base.checklist)) patch.checklist = d.checklist;
+  if (!same(d.links, base.links)) patch.links = d.links;
   const wantsOpen = d.status !== "done";
   if (wantsOpen && d.status !== base.status && base.status !== "done") patch.status = d.status;
   if (wantsOpen && base.status === "done" && d.status === "doing") patch.status = "doing";

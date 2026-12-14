@@ -1,10 +1,12 @@
+import type { NoteSummary } from "@study/notes-module";
 import { cn, Icon, IconButton, ScreenShell, Skeleton, useLayoutClass } from "@study/ui";
-import type { ProjectWithStats, TaskView } from "@study/workspace-module";
+import type { Project, ProjectWithStats, TaskView } from "@study/workspace-module";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { go } from "../../app/route";
 import { useI18n } from "../../i18n";
-import { useCommand } from "../../shared/data";
+import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
 import { todayLocal } from "../../shared/format";
+import { useNotesActions } from "../../shared/notes";
 import {
   FILTERS,
   filterCounts,
@@ -25,6 +27,7 @@ import {
   TaskRow,
   useTaskActions,
 } from "../../shared/ui";
+import { FolderContents } from "../notes/FolderContents";
 import { TaskEditor } from "../task/TaskEditor";
 import { TimeLog } from "./TimeLog";
 
@@ -50,6 +53,12 @@ export function ProjectScreen({
   const [sort, setSort] = useState<TaskSortUi>("priority");
   const [selected, setSelected] = useState<string | null>(null);
   const sortId = useId();
+  const folder = project.data?.notesFolder ?? null;
+  const notesCount = useCommand<NoteSummary[]>(
+    "notes.list",
+    { folder: folder ?? "", recursive: true },
+    { skip: folder === null },
+  );
 
   const shown = tasks.data
     ? sortTasks(
@@ -133,7 +142,9 @@ export function ProjectScreen({
                 : "t-task text-on-surface-muted hover:text-on-surface",
             )}
           >
-            {t(`project.${id}`)}
+            {id === "notes" && folder !== null && notesCount.data
+              ? t("project.notesCount", { n: notesCount.data.length })
+              : t(`project.${id}`)}
           </button>
         ))}
       </div>
@@ -142,13 +153,7 @@ export function ProjectScreen({
 
   let content: ReactNode;
   if (tab === "notes") {
-    content = (
-      <Empty
-        icon="description"
-        title={t("project.notesSoon")}
-        text={t("project.notesSoonText", { folder: p?.notesFolder ?? p?.name ?? "" })}
-      />
-    );
+    content = p ? <ProjectNotes project={p} onNotice={onNotice} /> : <Skeleton className="h-16" />;
   } else if (tab === "log") {
     content = <TimeLog projectId={projectId} tasks={tasks.data} onNotice={onNotice} />;
   } else if (tasks.status === "error") {
@@ -307,5 +312,73 @@ function BackButton() {
       label={t("common.back")}
       onClick={() => go({ tab: "projects" })}
     />
+  );
+}
+
+/**
+ * Вкладка «Нотатки» проєкту: вміст його папки у сховищі (ті самі рядки, що й «Папка»).
+ * Без папки — створити (`notes.folder.ensure`, назва = назва проєкту) і записати в проєкт.
+ */
+function ProjectNotes({
+  project,
+  onNotice,
+}: {
+  project: Project;
+  onNotice(text: string, delay?: number): void;
+}) {
+  const { t } = useI18n();
+  const { mutate } = useWorkspace();
+  const notes = useNotesActions();
+  const [busy, setBusy] = useState(false);
+  const folder = project.notesFolder;
+  if (!folder) {
+    const create = async () => {
+      setBusy(true);
+      try {
+        const r = await mutate<{ path: string }>("notes.folder.ensure", { path: project.name });
+        await mutate("ws.project.update", { id: project.id, notesFolder: r.path });
+      } catch (e) {
+        console.error("workspace: creating the project folder failed", e);
+        onNotice(
+          e instanceof ReadOnlyError
+            ? t("readonly.error")
+            : t("notes.error", { message: errorMessage(e) }),
+          0,
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+    return (
+      <Empty
+        icon="create_new_folder"
+        title={t("project.notesNoFolder")}
+        text={t("project.notesNoFolderText", { name: project.name })}
+        action={
+          <ActionButton tone="accent" icon="create_new_folder" disabled={busy} onClick={create}>
+            {t("project.notesCreateFolder")}
+          </ActionButton>
+        }
+      />
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => notes.openFolder(folder)}
+          className="t-meta inline-flex min-h-9 items-center gap-1.5 text-on-surface-muted transition-state hover:text-on-surface touch:min-h-11"
+        >
+          <Icon name="folder_open" size={16} />
+          {t("project.notesFolder", { folder })}
+          <Icon name="chevron_right" size={16} />
+        </button>
+        <ActionButton icon="edit" onClick={() => notes.newNote(folder)}>
+          {t("notes.new")}
+        </ActionButton>
+      </div>
+      <FolderContents folder={folder} sort="updated" />
+    </div>
   );
 }

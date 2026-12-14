@@ -1,4 +1,4 @@
-// Скріншоти Workspace у трьох в'юпортах + сценарій швидкого додавання + збір помилок консолі.
+// Скріншоти Workspace у трьох в'юпортах + сценарії (швидке додавання, таймер, нотатки) + збір помилок консолі.
 // Потрібен запущений preview: `pnpm --filter @study/workspace build && pnpm --filter @study/workspace preview`
 // Запуск (з кореня репозиторію): BASE_URL=http://localhost:4450 OUT=artifacts/workspace node apps/workspace/e2e/screens.mjs
 import { mkdirSync } from "node:fs";
@@ -95,7 +95,7 @@ for (const vp of viewports) {
       await page.keyboard.press("Escape");
       await page.waitForTimeout(400);
 
-      for (const tab of ["review", "notes", "agent"]) {
+      for (const tab of ["review", "agent"]) {
         await page.goto(`${BASE_URL}/#/${tab}`);
         await ready(page);
         await shot(page, `${tab}.${suffix}`);
@@ -388,13 +388,328 @@ const timerFlow = [];
   }
 }
 
+// Нотатки: усі екрани в 3 в'юпортах (домівка, папка, пошук, нотатка, редактор, шторки, кошик,
+// вкладка проєкту, зв'язки задачі).
+{
+  const note = (p) => `${BASE_URL}/#/notes/note/${encodeURIComponent(p)}`;
+  const FORMAT = "Minecraft Rust/Формат чанків.md";
+  for (const vp of viewports) {
+    for (const lang of ["uk", "en"]) {
+      const context = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        hasTouch: vp.touch,
+        isMobile: vp.touch,
+      });
+      const page = await context.newPage();
+      const suffix = `${vp.name}${lang === "en" ? ".en" : ""}`;
+      watch(page, `notes.${suffix}`);
+      const go = async (hash, name) => {
+        await page.goto(`${BASE_URL}/?lang=${lang}#/${hash}`);
+        await ready(page);
+        await page.waitForTimeout(500);
+        await shot(page, `${name}.${suffix}`);
+      };
+      await go("notes", "notes-home");
+      if (lang === "en") {
+        await go(`notes/note/${encodeURIComponent(FORMAT)}`, "notes-note");
+        await context.close();
+        continue;
+      }
+      await go(`notes/folder/${encodeURIComponent("Minecraft Rust")}`, "notes-folder");
+      await go("notes/search", "notes-search");
+      await page.goto(`${BASE_URL}/#/notes/search?q=${encodeURIComponent("чанк")}`);
+      await ready(page);
+      await page.waitForTimeout(700);
+      await shot(page, `notes-search-results.${suffix}`);
+      await go(`notes/note/${encodeURIComponent(FORMAT)}`, "notes-note");
+      if (vp.name === "compact") {
+        await page.mouse.wheel(0, 1400);
+        await page.waitForTimeout(400);
+        await shot(page, `notes-note-scrolled.${suffix}`);
+      }
+      // Неоднозначне посилання (дві «Ідеї») і шторка вибору.
+      await go(
+        `notes/note/${encodeURIComponent("Огляди/Тиждень 7–13 грудня.md")}`,
+        "notes-review-note",
+      );
+      await page.locator('[data-wikilink="Ідеї"][data-state="ambiguous"]').first().click();
+      await page.waitForSelector('[role="dialog"]');
+      await page.waitForTimeout(600);
+      await shot(page, `notes-ambiguous.${suffix}`);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+      await go(`notes/edit/${encodeURIComponent(FORMAT)}`, "notes-editor");
+      await page.waitForSelector(".cm-content");
+      await page.waitForTimeout(300);
+      await shot(page, `notes-editor.${suffix}`);
+      // Меню «⋯» і шторки.
+      await page.goto(note(FORMAT));
+      await ready(page);
+      await page.getByRole("button", { name: "Ще" }).last().click();
+      await page.waitForTimeout(200);
+      await shot(page, `notes-menu.${suffix}`);
+      await page.getByRole("menuitem", { name: "Перемістити" }).click();
+      await page.waitForSelector('[role="dialog"]');
+      await page.waitForTimeout(600);
+      await shot(page, `notes-move.${suffix}`);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(500);
+      await page.getByRole("button", { name: "Ще" }).last().click();
+      await page.getByRole("menuitem", { name: "Перейменувати" }).click();
+      await page.waitForSelector('[role="dialog"] input');
+      await page.waitForTimeout(600);
+      await shot(page, `notes-rename.${suffix}`);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(500);
+      await go(`notes/folder/${encodeURIComponent("Minecraft Rust")}`, "notes-folder");
+      await page.getByRole("button", { name: "Нова нотатка" }).first().click();
+      await page.waitForSelector('[role="dialog"] input');
+      await page.waitForTimeout(600);
+      await shot(page, `notes-new.${suffix}`);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(500);
+      await go("notes/trash", "notes-trash");
+      await openProject(page, "Minecraft Rust");
+      await page.getByRole("tab", { name: /^Нотатки/ }).click();
+      await page.waitForTimeout(600);
+      await shot(page, `project-notes.${suffix}`);
+      await openProject(page, "Особистий сайт");
+      await page.getByRole("tab", { name: /^Нотатки/ }).click();
+      await page.waitForTimeout(400);
+      await shot(page, `project-notes-nofolder.${suffix}`);
+      if (vp.name === "compact") {
+        // Задача з пов'язаними нотатками (шторка) і вибір нотатки.
+        await page.goto(`${BASE_URL}/#/`);
+        await ready(page);
+        await page
+          .getByRole("button", { name: /Генерація чанків шумом Перліна/ })
+          .first()
+          .click();
+        await page.waitForSelector('[role="dialog"] textarea');
+        await page.waitForTimeout(500);
+        await page.getByRole("button", { name: "Привʼязати нотатку" }).scrollIntoViewIfNeeded();
+        await page.getByRole("button", { name: "Привʼязати нотатку" }).click();
+        await page.waitForTimeout(500);
+        await shot(page, `task-links.${suffix}`);
+      }
+      await context.close();
+    }
+  }
+}
+
+// Сценарій нотаток (compact): створити в «Minecraft Rust» з [[Формат чанків]] і #тегом →
+// автозбереження → reload зберігає → пошук із підсвіткою → перейменування оновлює посилання →
+// переміщення → видалення з «Скасувати». Плюс фокус шторки нової нотатки.
+const notesFlow = [];
+{
+  const ok = (cond, what) => notesFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  watch(page, "notes.flow");
+  const title = "Біоми й шум";
+  const active = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      return {
+        label: el?.getAttribute("aria-label") ?? el?.id ?? "",
+        inDialog: Boolean(el?.closest('[role="dialog"]')),
+      };
+    });
+  await page.goto(`${BASE_URL}/#/notes/folder/${encodeURIComponent("Minecraft Rust")}`);
+  await ready(page);
+  const fab = page.getByRole("button", { name: "Нова нотатка" }).last();
+  await fab.focus();
+  await fab.press("Enter");
+  await page.waitForSelector('[role="dialog"] input');
+  await page.waitForTimeout(600);
+  let a = await active();
+  ok(a.inDialog && a.label === "new-note-title", `new note sheet: focus on the title (${a.label})`);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(700);
+  a = await active();
+  ok(a.label === "Нова нотатка", `new note sheet: Esc returns focus to the FAB (${a.label})`);
+  await fab.click();
+  await page.waitForSelector('[role="dialog"] input');
+  ok(
+    (await page.locator("#new-note-folder").inputValue()) === "Minecraft Rust",
+    "new note goes to the open folder",
+  );
+  await page.locator("#new-note-title").fill(title);
+  await page.getByRole("button", { name: "Створити й писати" }).click();
+  await page.waitForSelector(".cm-content");
+  await page.waitForTimeout(500);
+  ok(page.url().includes("/notes/edit/"), "creating opens the editor");
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("Шум для біомів, формат — [[Формат чанків", { delay: 5 });
+  await page.keyboard.press("Escape"); // закрити підказку [[
+  await page.keyboard.press("End");
+  await page.keyboard.type(" #perlin-noise", { delay: 5 });
+  await page.getByText("збережено").first().waitFor({ timeout: 5000 });
+  await page.waitForTimeout(400);
+  const typed = await page.locator(".cm-content").textContent();
+  ok(typed.includes("[[Формат чанків]]"), `editor text has the link (${typed})`);
+  await shot(page, "notes-flow-typed.compact");
+  await page.reload();
+  await ready(page);
+  await page.waitForSelector(".cm-content");
+  const reloaded = await page.locator(".cm-content").textContent();
+  ok(
+    reloaded.includes("[[Формат чанків]]") && reloaded.includes("#perlin-noise"),
+    "after reload the note text persists",
+  );
+  await page.getByRole("button", { name: "Готово" }).click();
+  await page.waitForTimeout(500);
+  ok(
+    (await page.locator('[data-wikilink="Формат чанків"][data-state="ok"]').count()) === 1,
+    "reading view renders the [[link]]",
+  );
+  ok(
+    (await page.getByRole("button", { name: "Шукати за тегом #perlin-noise" }).count()) >= 1,
+    "reading view renders the #tag",
+  );
+  await shot(page, "notes-flow-view.compact");
+
+  await page.goto(`${BASE_URL}/#/notes/search`);
+  await ready(page);
+  await page.getByLabel("Пошук у нотатках").fill("біомів");
+  await page.waitForTimeout(700);
+  const hit = page.locator("main li", { hasText: title });
+  ok((await hit.count()) === 1, "search finds the new note");
+  ok((await hit.locator("mark").first().textContent()) === "біомів", "search highlights the match");
+  await shot(page, "notes-flow-search.compact");
+
+  // Перейменувати «Формат чанків» → посилання в новій нотатці оновлюється.
+  await page.goto(
+    `${BASE_URL}/#/notes/note/${encodeURIComponent("Minecraft Rust/Формат чанків.md")}`,
+  );
+  await ready(page);
+  await page.getByRole("button", { name: "Ще" }).first().click();
+  await page.getByRole("menuitem", { name: "Перейменувати" }).click();
+  await page.waitForSelector("#rename-note");
+  await page.locator("#rename-note").fill("Формат чанку");
+  await page.getByRole("button", { name: "Перейменувати" }).last().click();
+  await page.waitForTimeout(900);
+  ok(page.url().includes(encodeURIComponent("Формат чанку")), "rename updates the route");
+  await page.goto(`${BASE_URL}/#/notes/note/${encodeURIComponent(`Minecraft Rust/${title}.md`)}`);
+  await ready(page);
+  await page.waitForTimeout(400);
+  ok(
+    (await page.locator('[data-wikilink="Формат чанку"][data-state="ok"]').count()) === 1,
+    "rename rewrites [[Формат чанків]] → [[Формат чанку]]",
+  );
+
+  // Задача з посиланням на перейменовану нотатку (ws.task.relink) і далі її відкриває.
+  await page.goto(`${BASE_URL}/#/`);
+  await ready(page);
+  await page
+    .getByRole("button", { name: /Генерація чанків шумом Перліна/ })
+    .first()
+    .click();
+  await page.waitForSelector('[role="dialog"] textarea');
+  await page.waitForTimeout(500);
+  const dialog = page.locator('[role="dialog"]');
+  ok(
+    (await dialog.getByText("Нотатка недоступна").count()) === 0,
+    "relinked task: no «Нотатка недоступна»",
+  );
+  await dialog.getByRole("button", { name: "Відкрити нотатку «Формат чанку»" }).click();
+  await page.waitForTimeout(800);
+  ok(
+    decodeURIComponent(page.url()).includes("Minecraft Rust/Формат чанку.md") &&
+      (await page.locator("h1", { hasText: "Формат чанку" }).count()) >= 1,
+    "relinked task opens the renamed note",
+  );
+  await page.goto(`${BASE_URL}/#/notes/note/${encodeURIComponent(`Minecraft Rust/${title}.md`)}`);
+  await ready(page);
+  await page.waitForTimeout(400);
+
+  // Перемістити в «Світ».
+  await page.getByRole("button", { name: "Ще" }).first().click();
+  await page.getByRole("menuitem", { name: "Перемістити" }).click();
+  await page.waitForSelector('[role="dialog"]');
+  await page.waitForTimeout(500);
+  await page.locator('[role="dialog"]').getByRole("button", { name: /^Світ/ }).click();
+  await shot(page, "notes-flow-move.compact");
+  await page.getByRole("button", { name: "Перемістити сюди" }).click();
+  await page.waitForTimeout(900);
+  ok(
+    decodeURIComponent(page.url()).includes(`Minecraft Rust/Світ/${title}.md`),
+    "move changes the note's folder",
+  );
+
+  // Видалити → «Скасувати» повертає нотатку.
+  await page.getByRole("button", { name: "Ще" }).first().click();
+  await page.getByRole("menuitem", { name: "Видалити (у кошик)" }).click();
+  await page.getByText(`«${title}» у кошику`).waitFor({ timeout: 3000 });
+  await shot(page, "notes-flow-deleted.compact");
+  ok(page.url().includes("/notes/folder/"), "delete leaves the note for its folder");
+  await page.getByRole("button", { name: "Скасувати" }).click();
+  await page.waitForTimeout(900);
+  await page.goto(`${BASE_URL}/#/notes/folder/${encodeURIComponent("Minecraft Rust/Світ")}`);
+  await ready(page);
+  await page.waitForTimeout(400);
+  ok((await page.locator("main", { hasText: title }).count()) === 1, "undo restores the note");
+  const unlabeled = await page.evaluate(
+    () =>
+      [...document.querySelectorAll("button")].filter(
+        (b) => !b.textContent?.trim() && !b.getAttribute("aria-label"),
+      ).length,
+  );
+  ok(unlabeled === 0, `notes: every icon-only button has a label (${unlabeled} without)`);
+  await context.close();
+}
+
+// ПК: набрати текст і одразу перейменувати з «⋯» у режимі редагування — текст не губиться.
+{
+  const ok = (cond, what) => notesFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  watch(page, "notes.rename-while-editing");
+  await page.goto(`${BASE_URL}/#/notes/edit/${encodeURIComponent("Minecraft Rust/Ідеї.md")}`);
+  await ready(page);
+  await page.waitForSelector(".cm-content");
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" Швидкий рядок перед перейменуванням", { delay: 2 });
+  await page.getByRole("button", { name: "Ще" }).last().click();
+  await page.getByRole("menuitem", { name: "Перейменувати" }).click();
+  await page.waitForSelector("#rename-note");
+  await page.locator("#rename-note").fill("Ідеї світу");
+  await page.getByRole("button", { name: "Перейменувати" }).last().click();
+  await page.waitForTimeout(1200);
+  ok(
+    decodeURIComponent(page.url()).includes("/notes/edit/Minecraft Rust/Ідеї світу.md"),
+    "desktop: rename while editing keeps the editor on the new path",
+  );
+  await page.waitForTimeout(600);
+  await page.reload();
+  await ready(page);
+  await page.waitForSelector(".cm-content");
+  ok(
+    (await page.locator(".cm-content").textContent()).includes(
+      "Швидкий рядок перед перейменуванням",
+    ),
+    "desktop: text typed right before rename is in the renamed note",
+  );
+  await shot(page, "notes-rename-while-editing.expanded");
+  await context.close();
+}
+
 await browser.close();
 for (const f of files) console.log(f);
-for (const f of [...a11y, ...flow, ...timerFlow]) console.log(f);
+for (const f of [...a11y, ...flow, ...timerFlow, ...notesFlow]) console.log(f);
 if (errors.length) {
   console.error(`${errors.length} console error(s):\n${errors.join("\n")}`);
 }
-if (errors.length || [...a11y, ...flow, ...timerFlow].some((f) => f.startsWith("FAIL"))) {
+if (
+  errors.length ||
+  [...a11y, ...flow, ...timerFlow, ...notesFlow].some((f) => f.startsWith("FAIL"))
+) {
   process.exit(1);
 }
 console.log("no console errors");

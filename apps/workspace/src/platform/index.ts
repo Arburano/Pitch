@@ -1,8 +1,19 @@
+import type { VaultFs } from "@study/vault";
 import type { PersistedSql } from "./sqlPersist";
 
 export interface OpenedSql extends PersistedSql {
   /** База відкрита лише для читання (уже відкрита в іншій вкладці). */
   readOnly: boolean;
+}
+
+/** Сховище нотаток: ФС і абсолютний корінь (`NotesCtx` модуля `@study/notes-module`). */
+export interface OpenedNotes {
+  fs: VaultFs;
+  root: string;
+  /** Лише читання (уже відкрито в іншій вкладці). */
+  readOnly: boolean;
+  /** Записати відкладені зміни зараз. */
+  flush(): Promise<void>;
 }
 
 /**
@@ -17,6 +28,11 @@ export interface WorkspacePlatform {
   readonly deviceKind: string;
   /** Відкрити SQLite. Помилка читання збереженої бази — виняток (не нова порожня база). */
   openSql(): Promise<OpenedSql>;
+  /**
+   * Відкрити сховище нотаток (`.md`). У браузері — `MemoryFs` з копією в IndexedDB і демо-сховищем;
+   * у Tauri (W6) — тека на диску. Помилка читання — виняток (не порожнє сховище).
+   */
+  openNotes(): Promise<OpenedNotes>;
 }
 
 let current: Promise<WorkspacePlatform> | null = null;

@@ -1,5 +1,6 @@
 import { CommandError, Registry } from "@study/commands";
 import { getMeta, openStore, setMeta } from "@study/db";
+import { type NotesCtx, NotesError, notesCommands } from "@study/notes-module";
 import {
   deviceTimeZone,
   type Project,
@@ -18,14 +19,16 @@ import {
   useMemo,
   useState,
 } from "react";
-import { getPlatform } from "../platform";
+import { getPlatform, type WorkspacePlatform } from "../platform";
 import { DEMO_PROJECTS, DEMO_TASKS, DEMO_TIME, demoDate } from "./demo";
+import { noteTitleOf } from "./demoNotes";
 import { todayLocal } from "./format";
+import { relinkPlan } from "./relink";
 
 type Invoke = <T>(id: string, input?: unknown) => Promise<T>;
 
 export interface Workspace {
-  /** Виклик команди `ws.*` як користувач (без пропозицій). */
+  /** Виклик команди `ws.*` або `notes.*` як користувач (без пропозицій). */
   invoke: Invoke;
   /** Зростає після кожної зміни — запити перечитуються. */
   version: number;
@@ -59,7 +62,8 @@ const WorkspaceContext = createContext<Workspace | null>(null);
 
 /** Текст помилки для людини: повідомлення команди без стеку. */
 export function errorMessage(e: unknown): string {
-  if (e instanceof WorkspaceError || e instanceof CommandError) return e.message;
+  if (e instanceof WorkspaceError || e instanceof CommandError || e instanceof NotesError)
+    return e.message;
   if (e instanceof Error) return e.message;
   return String(e);
 }
@@ -78,7 +82,7 @@ async function seedDemo(invoke: Invoke, setNow: (ms: number | null) => void) {
       name: p.name,
       goal: p.goal,
       status: p.status,
-      notesFolder: p.name,
+      ...(p.notesFolder ? { notesFolder: p.notesFolder } : {}),
       sortKey: String(i).padStart(3, "0"),
     });
     ids.set(p.key, row.id);
@@ -94,6 +98,9 @@ async function seedDemo(invoke: Invoke, setNow: (ms: number | null) => void) {
       ...(d.repeat ? { repeat: d.repeat } : {}),
       ...(d.checklist ? { checklist: d.checklist } : {}),
       ...(d.note ? { note: d.note } : {}),
+      ...(d.notes
+        ? { links: d.notes.map((ref) => ({ kind: "note", ref, title: noteTitleOf(ref) })) }
+        : {}),
       ...(d.status ? { status: d.status } : {}),
     });
     if (!taskIds.has(d.title)) taskIds.set(d.title, task.id);
@@ -149,14 +156,53 @@ async function seedTimeLater(invoke: Invoke) {
   await seedTime(invoke, projects, tasks);
 }
 
+/**
+ * Команди нотаток (`notes.*`) — окремий реєстр над сховищем `.md`. Сховище відкривається
+ * паралельно з базою; помилка сховища не ламає задачі — лише виклики `notes.*` (повторна
+ * спроба відкриває його знову).
+ */
+function notesInvoker(platform: WorkspacePlatform): Invoke {
+  const registry = new Registry(notesCommands);
+  let opening: Promise<NotesCtx> | null = null;
+  const open = () => {
+    opening ??= platform.openNotes().then(
+      (n): NotesCtx => ({ fs: n.fs, root: n.root, now: () => new Date() }),
+      (e: unknown) => {
+        opening = null;
+        throw e;
+      },
+    );
+    return opening;
+  };
+  // Почати відкривати одразу, щоб вкладка «Нотатки» не чекала; помилку покаже перший виклик.
+  open().catch((e: unknown) => console.error("workspace: could not open the notes vault", e));
+  return async <T,>(id: string, input: unknown = {}): Promise<T> => {
+    const ctx = await open();
+    const r = await registry.invoke(id, input, ctx, { caller: "user" });
+    if (r.status !== "done") throw new Error(`${id} was not applied`);
+    return r.output as T;
+  };
+}
+
 async function boot(): Promise<Ready> {
   const platform = await getPlatform();
+  const notes = notesInvoker(platform);
   const sql = await platform.openSql();
   const store = await openStore(sql.executor, { deviceKind: platform.deviceKind });
   let fixedNow: number | null = null;
   const ctx: WorkspaceCtx = { store, now: () => new Date(fixedNow ?? Date.now()) };
   const registry = new Registry(workspaceCommands);
   const invoke = async <T,>(id: string, input: unknown = {}): Promise<T> => {
+    if (id.startsWith("notes.")) {
+      const out = await notes<T>(id, input);
+      // Шляхи нотаток змінилися — зв'язки задач (`links_json`) ідуть за ними.
+      const plan = relinkPlan(id, input, out);
+      if (plan) {
+        const r = await registry.invoke("ws.task.relink", plan, ctx, { caller: "user" });
+        if (r.status !== "done") throw new Error("ws.task.relink was not applied");
+      }
+      return out;
+    }
     const r = await registry.invoke(id, input, ctx, { caller: "user" });
     if (r.status !== "done") throw new Error(`${id} was not applied`);
     return r.output as T;
@@ -274,7 +320,11 @@ export function useCommand<T>(
         setKeep({ key, data });
       },
       (e: unknown) => {
-        console.error(`workspace: ${id} failed`, e);
+        // Нотатки немає (перейменовано / переміщено / видалено, поки екран ще відкритий) —
+        // звичайний стан екрана «не знайдено», а не збій.
+        if (e instanceof NotesError && e.code === "not_found")
+          console.warn(`workspace: ${id}: ${e.message}`);
+        else console.error(`workspace: ${id} failed`, e);
         if (alive) setState({ status: "error", message: errorMessage(e) });
       },
     );
