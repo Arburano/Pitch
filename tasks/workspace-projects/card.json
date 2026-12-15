@@ -1,0 +1,30 @@
+{
+  "id": "workspace-projects",
+  "title": "Workspace: finish Проєкти — create/edit/delete projects, board view, subtasks, manual order, project stats",
+  "agent": "worker-hard",
+  "goal": "The owner must be able to create their own projects (e.g. «Minecraft Rust») and manage them fully — today the app has no UI to create a project. Add: (1) Новий проєкт sheet — FAB on Проєкти (compact), '+ Проєкт' button in the header (landscape/expanded) and in the desktop rail under 'Активні проєкти'; fields: назва (required, unique case-insensitive), мета, дедлайн (date), іконка (small monochrome set of ~16 line icons), статус; checkbox 'Створити теку нотаток' (on by default → notes.folder.ensure + notesFolder). Also from quick-add/task sheet: an unknown #tag offers 'Створити проєкт «…»'. (2) Редагувати проєкт sheet from the project header ⋯ menu: all fields; renaming offers to rename its notes folder too (notes.folder.rename + ws.task.relink prefix); status Активний / На паузі / Завершено; Видалити — confirm dialog with a choice: move its tasks to Вхідні or delete them (soft), the notes folder is kept (say so); undo toast for 10 s. (3) Project screen: view toggle Список / Дошка. Дошка = columns Зараз (status doing) · Далі (todo due within 7 days or P1) · Згодом (other todo) · Готово (done, last 20); move between columns by drag on fine pointer and by a 'Перемістити в…' menu on touch (Зараз = doing, Далі/Згодом = todo with no date change except that moving to Далі with no date asks for a date or sets priority — pick the simplest: Далі sets status todo and keeps date; document), card shows title, priority, due, checklist, timer button. Manual order: 'Вручну' sort option with drag handles (fine pointer) / move up-down buttons (touch), persisted in sort_key via a new ws.task.reorder command (fractional keys). (4) Subtasks: in the task sheet/pane a 'Підзадачі' section (add, toggle, open, delete) using parent_id; list rows show 'n/m' subtasks; completing a parent with open subtasks asks to complete them too. (5) Project header stats: progress, open/overdue counts, tracked time this week and total (ws.timer.list), next deadline; project dedline shown with overdue state. (6) Projects list: search field, sort (активність, дедлайн, назва), counts per status tab, empty states with a 'Створити перший проєкт' button. All three layouts, uk+en, loading/empty/error, touch ≥44px, tokens only.",
+  "scope": {
+    "write": [
+      "apps/workspace/**",
+      "modules/workspace/**",
+      "docs/workspace/SCREENS.md",
+      "docs/workspace/PLAN.md",
+      "pnpm-lock.yaml"
+    ],
+    "read": [
+      "design/workspace (Проєкти, Проєкт, D2 desktop board), docs/workspace/SCREENS.md, PLAN.md",
+      "modules/workspace (project.ts, task.ts relink/reorder needs, timer.ts list), modules/notes (folder.ensure/rename)",
+      "apps/workspace/** (projects features, task editor, quick add, shell, e2e)"
+    ]
+  },
+  "check": "pnpm exec biome check apps/workspace modules/workspace && pnpm --filter @study/workspace-module typecheck && (cd modules/workspace && pnpm vitest run) && pnpm --filter @study/workspace typecheck && pnpm --filter @study/workspace build && (cd apps/workspace && pnpm vitest run)",
+  "notes": [
+    "Module additions: ws.project.delete {id, tasks: 'move'|'delete'} (soft delete; moving sets project_id null; mutates:true; tests), ws.project.restore for undo, ws.task.reorder {id, before?, after?} with fractional sort keys (tests incl. many inserts between the same neighbours → rebalance), uniqueness of project names (case-insensitive, non-deleted) in add/update with a typed error.",
+    "Agent tools: new mutating commands must be mutates:true so agent calls become proposals; ws.project.delete must NOT be exposed to the agent policy (add it to the deny list in modules/agent if the policy is allow-by-prefix — check modules/agent; that file is out of scope, so if a change is needed write it in notes.md for the orchestrator).",
+    "Drag and drop: use native pointer events or a tiny dependency only if justified; keyboard alternative (move with buttons) required.",
+    "Extend e2e: create project «Minecraft Rust 2» with notes folder → appears in list and rail; add task with subtasks; board view move task Згодом → Зараз; manual reorder; edit name (folder renamed, task note links still work); delete with 'move tasks to Вхідні' → undo. Screenshots in 3 viewports into artifacts/workspace/. No console errors.",
+    "Update SCREENS (Проєкти, Проєкт, new sheets) and PLAN decision 12.",
+    "Finish with node scripts/task.mjs verify workspace-projects, pnpm lint, pnpm test, and tasks/workspace-projects/report.md (if blocked, put it in your reply)."
+  ],
+  "status": "open"
+}
