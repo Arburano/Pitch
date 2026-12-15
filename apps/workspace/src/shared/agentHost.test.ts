@@ -51,8 +51,9 @@ async function harness(opts: { demo?: boolean } = {}) {
 const threadOf = async (h: Awaited<ReturnType<typeof harness>>) =>
   (await h.host.run<{ id: string }>("agent.thread.create", {})).id;
 
-afterEach(() => {
+afterEach(async () => {
   setAgentLanguage("uk");
+  await geminiKeyStore.attach(null);
   geminiKeyStore.set(null);
 });
 
@@ -169,7 +170,7 @@ describe("agent host with the demo model", () => {
 });
 
 describe("agent host without a key", () => {
-  it("reports missing_key on a device build (no demo model)", async () => {
+  it("reports missing_key when there is no demo model", async () => {
     const h = await harness({ demo: false });
     expect(h.host.llm.usesDemo).toBe(false);
     const threadId = await threadOf(h);
@@ -186,5 +187,55 @@ describe("agent host without a key", () => {
     expect(h.host.llm.usesDemo).toBe(false);
     geminiKeyStore.set("");
     expect(geminiKeyStore.has()).toBe(false);
+  });
+});
+
+describe("Gemini key in the system keychain", () => {
+  const keychain = (initial: string | null = null, fail = false) => {
+    let value = initial;
+    const writes: (string | null)[] = [];
+    return {
+      writes,
+      get value() {
+        return value;
+      },
+      host: {
+        get: async () => {
+          if (fail) throw "secret store: the system keychain is locked or not accessible";
+          return value;
+        },
+        set: async (_key: string, v: string | null) => {
+          if (fail) throw "secret store: the system keychain failed";
+          writes.push(v);
+          value = v;
+        },
+      },
+    };
+  };
+
+  it("loads the saved key on start and saves / forgets it through the keychain", async () => {
+    const k = keychain("AIza-saved");
+    await geminiKeyStore.attach(k.host);
+    expect(geminiKeyStore.persistent()).toBe(true);
+    expect(geminiKeyStore.has()).toBe(true);
+    await geminiKeyStore.save("  AIza-new  ");
+    expect(k.value).toBe("AIza-new");
+    await geminiKeyStore.save(null);
+    expect(geminiKeyStore.has()).toBe(false);
+    expect(k.writes).toEqual(["AIza-new", null]);
+  });
+
+  it("keeps the key in memory when the keychain fails", async () => {
+    const k = keychain(null, true);
+    await expect(geminiKeyStore.attach(k.host)).rejects.toBeDefined();
+    await expect(geminiKeyStore.save("AIza-x")).rejects.toBeDefined();
+    expect(geminiKeyStore.has()).toBe(true);
+  });
+
+  it("is memory-only without a keychain (browser)", async () => {
+    await geminiKeyStore.attach(null);
+    expect(geminiKeyStore.persistent()).toBe(false);
+    await geminiKeyStore.save("AIza-tab");
+    expect(geminiKeyStore.has()).toBe(true);
   });
 });

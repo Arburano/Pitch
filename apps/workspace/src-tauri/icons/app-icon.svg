@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" shape-rendering="crispEdges">
+  <title>Workspace</title>
+  <!-- Джерело іконок Workspace (pnpm tauri icon src-tauri/icons/app-icon.svg у apps/workspace):
+       піксельна галочка з public/favicon.svg в акценті green (#2fd66b) на чорному. -->
+  <rect width="1024" height="1024" rx="224" fill="#000000"/>
+  <path fill="#2fd66b" d="M192 512h96v96h-96zM288 608h96v96h-96zM384 704h96v96h-96zM480 608h96v96h-96zM576 512h96v96h-96zM672 416h96v96h-96zM768 320h96v96h-96z"/>
+</svg>

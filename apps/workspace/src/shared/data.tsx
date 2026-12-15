@@ -21,8 +21,14 @@ import {
   useState,
 } from "react";
 import { useI18n } from "../i18n";
-import { getPlatform, type WorkspacePlatform } from "../platform";
-import { APPLY_EDITED, createAgentHost, type HostLlm, setAgentLanguage } from "./agentHost";
+import { getPlatform, type NotesFolderHost, type WorkspacePlatform } from "../platform";
+import {
+  APPLY_EDITED,
+  createAgentHost,
+  geminiKeyStore,
+  type HostLlm,
+  setAgentLanguage,
+} from "./agentHost";
 import { DEMO_PROJECTS, DEMO_TASKS, DEMO_TIME, demoDate } from "./demo";
 import { createDemoLlm } from "./demoAgent";
 import { noteTitleOf } from "./demoNotes";
@@ -45,6 +51,17 @@ export interface Workspace {
   readOnly: boolean;
   /** Модель агента (Gemini з ключем або демо). */
   agentLlm: HostLlm;
+  /** Тека нотаток на диску (Tauri); `null` — браузерне демо. */
+  notesFolder: NotesFolder | null;
+  /** Браузерні сповіщення (`Notification`); у Tauri вимкнено до нативного плагіна (W7). */
+  browserNotifications: boolean;
+}
+
+/** Тека нотаток і перевідкриття сховища після її зміни. */
+export interface NotesFolder {
+  host: NotesFolderHost;
+  /** Змінити теку (`null` — типова) і перевідкрити нотатки; повертає шлях, що діє. */
+  change(path: string | null): Promise<string>;
 }
 
 /** Зміна в режимі «лише читання» (база відкрита в іншій вкладці). */
@@ -174,7 +191,12 @@ async function seedTimeLater(invoke: Invoke) {
  * паралельно з базою; помилка сховища не ламає задачі — лише виклики `notes.*` (повторна
  * спроба відкриває його знову).
  */
-function notesInvoker(platform: WorkspacePlatform): { invoke: Invoke; ctx(): Promise<NotesCtx> } {
+function notesInvoker(platform: WorkspacePlatform): {
+  invoke: Invoke;
+  ctx(): Promise<NotesCtx>;
+  /** Забути відкрите сховище (змінилась тека) — наступний виклик відкриє його заново. */
+  reset(): void;
+} {
   const registry = new Registry(notesCommands);
   let opening: Promise<NotesCtx> | null = null;
   const open = () => {
@@ -195,7 +217,13 @@ function notesInvoker(platform: WorkspacePlatform): { invoke: Invoke; ctx(): Pro
     if (r.status !== "done") throw new Error(`${id} was not applied`);
     return r.output as T;
   };
-  return { invoke, ctx: open };
+  return {
+    invoke,
+    ctx: open,
+    reset: () => {
+      opening = null;
+    },
+  };
 }
 
 async function boot(): Promise<Ready> {
@@ -221,8 +249,16 @@ async function boot(): Promise<Ready> {
     store,
     now,
     notesCtx: notesHost.ctx,
-    demo: platform.mock ? createDemoLlm() : null,
+    // Демо-модель відповідає лише без ключа (і в браузері, і на пристрої) — HostLlm.
+    demo: createDemoLlm(),
+    fetch: platform.fetch,
   });
+  // Ключ із системного сховища; недоступне сховище не зупиняє запуск (ключ — лише до закриття).
+  await geminiKeyStore
+    .attach(platform.secrets)
+    .catch((e: unknown) =>
+      console.warn("workspace: could not read the Gemini key", errorMessage(e)),
+    );
   const invoke = async <T,>(id: string, input: unknown = {}): Promise<T> => {
     if (id === APPLY_EDITED) {
       const i = input as { id: string; input: unknown };
@@ -270,7 +306,25 @@ async function boot(): Promise<Ready> {
       await setMeta(store.db, DEMO_TIME_SEEDED, new Date().toISOString());
     });
   }
-  return { invoke, mock: platform.mock, readOnly: sql.readOnly, agentLlm: agent.llm };
+  const folder = platform.notesFolder;
+  const notesFolder: NotesFolder | null = folder
+    ? {
+        host: folder,
+        async change(path) {
+          const out = await folder.set(path);
+          notesHost.reset();
+          return out;
+        },
+      }
+    : null;
+  return {
+    invoke,
+    mock: platform.mock,
+    readOnly: sql.readOnly,
+    agentLlm: agent.llm,
+    notesFolder,
+    browserNotifications: platform.browserNotifications,
+  };
 }
 
 let booting: Promise<Ready> | null = null;

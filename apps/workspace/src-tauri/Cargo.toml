@@ -1,0 +1,55 @@
+[package]
+name = "lifeos-workspace"
+version = "0.1.0"
+description = "Workspace — LifeOS tasks, projects, time and notes with an AI agent"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+
+[lib]
+# _lib-суфікс уникає конфлікту імен бінарника й бібліотеки на Windows.
+name = "lifeos_workspace_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+# Тека нотаток (.md); scope — лише ця тека (notes_dir.rs, capabilities/default.json).
+tauri-plugin-fs = "2"
+# Gemini без CORS; scope у capabilities — лише generativelanguage.googleapis.com.
+tauri-plugin-http = "2"
+# Вибір теки нотаток на ПК (налаштування).
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Та сама SQLite, що й у apps/app та Finance (bundled — однаково на ПК і Android, з FTS5).
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+# Ключ Gemini — у системному сховищі (secrets.rs): API keyring-core + сховище під кожну ОС.
+keyring-core = "1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# SharedPreferences, зашифровані ключем з Android Keystore; ndk-context ініціалізує Tauri.
+android-native-keyring-store = "2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# Windows Credential Manager.
+windows-native-keyring-store = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
+# Secret Service (GNOME Keyring / KWallet) через zbus — чистий Rust, без libdbus.
+zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

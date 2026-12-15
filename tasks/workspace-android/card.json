@@ -30,5 +30,5 @@
     "Commands in AGENTS.md; decision 10 in PLAN.md.",
     "Finish with node scripts/task.mjs verify workspace-android, pnpm lint, and tasks/workspace-android/report.md (if writing report.md is blocked, put its text in your final reply)."
   ],
-  "status": "open"
+  "status": "done"
 }

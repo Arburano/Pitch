@@ -21,20 +21,47 @@ import {
   MissingKey,
 } from "@study/providers";
 import { type WorkspaceCtx, workspaceCommands } from "@study/workspace-module";
+import type { FetchFn, SecretsHost } from "../platform";
 
 /**
- * Ключ Gemini — лише в пам'яті вкладки (браузерне демо): не в localStorage, IndexedDB, URL
- * чи консолі. Додаток на пристрої (W6) зберігатиме його в системному сховищі ключів.
+ * Ключ Gemini. Браузерне демо — лише в пам'яті вкладки (не в localStorage, IndexedDB, URL чи
+ * консолі). Додаток на пристрої — ще й у системному сховищі ключів (`SecretsHost`, Rust
+ * `secrets.rs`): читається на старті, пишеться при «Використати ключ». Ніколи не в SQLite і не
+ * в теці нотаток.
  */
 let geminiKey: string | null = null;
+let keyHost: SecretsHost | null = null;
 const keyListeners = new Set<() => void>();
+
+const setKey = (key: string | null) => {
+  const k = key?.trim() ?? "";
+  geminiKey = k ? k : null;
+  for (const l of keyListeners) l();
+};
 
 export const geminiKeyStore = {
   has: (): boolean => geminiKey !== null,
-  set(key: string | null) {
-    const k = key?.trim() ?? "";
-    geminiKey = k ? k : null;
-    for (const l of keyListeners) l();
+  /** Лише в пам'яті (тести, браузер). */
+  set: setKey,
+  /** Чи переживає ключ перезапуск (є системне сховище). */
+  persistent: (): boolean => keyHost !== null,
+  /**
+   * Підключити системне сховище й прочитати збережений ключ. Помилка читання — виняток
+   * (сховище недоступне); ключ тоді можна ввести, але він житиме лише до закриття.
+   */
+  async attach(host: SecretsHost | null): Promise<void> {
+    keyHost = host;
+    if (!host) return;
+    const saved = await host.get("gemini.key");
+    if (saved) setKey(saved);
+  },
+  /**
+   * Ввести (`null` — забути) ключ: у пам'яті одразу, у системному сховищі — якщо воно є.
+   * Помилка сховища — виняток; ключ у пам'яті вже змінено.
+   */
+  async save(key: string | null): Promise<void> {
+    setKey(key);
+    if (keyHost) await keyHost.set("gemini.key", geminiKey);
   },
   subscribe(listener: () => void): () => void {
     keyListeners.add(listener);
@@ -43,16 +70,20 @@ export const geminiKeyStore = {
 };
 
 /**
- * Модель агента: Gemini, коли користувач увів ключ; інакше демо-модель (лише mock-платформа)
- * або `MissingKey` («Додайте ключ Gemini в налаштуваннях»).
+ * Модель агента: Gemini, коли користувач увів ключ; інакше демо-модель (`ScriptedChatLlm`)
+ * або `MissingKey` («Додайте ключ Gemini в налаштуваннях»), якщо демо не передано.
  */
 export class HostLlm implements ChatLlm {
   private readonly gemini: GeminiChatLlm;
 
-  constructor(private readonly demo: ChatLlm | null) {
+  constructor(
+    private readonly demo: ChatLlm | null,
+    fetchImpl: FetchFn | null = null,
+  ) {
     this.gemini = new GeminiChatLlm({
       // `fetchClient` нічого не логує: заголовок із ключем не потрапляє в консоль.
-      http: fetchClient(),
+      // У Tauri — plugin-http (scope лише generativelanguage.googleapis.com), у браузері — fetch.
+      http: fetchImpl ? fetchClient(fetchImpl) : fetchClient(),
       apiKey: async () => geminiKey,
       limiter: new RateLimiter(geminiLimits()),
     });
@@ -103,6 +134,8 @@ export function createAgentHost(opts: {
   now(): Date;
   notesCtx(): Promise<NotesCtx>;
   demo: ChatLlm | null;
+  /** HTTP для Gemini; `null` / не задано — `globalThis.fetch`. */
+  fetch?: FetchFn | null;
 }): AgentHost {
   const { store } = opts;
   const tools = agentToolRegistry<ToolCtx>(
@@ -111,7 +144,7 @@ export function createAgentHost(opts: {
     opts.now,
   );
   const registry = new Registry(agentCommands as AnyCommand<AgentCtx<ToolCtx>>[]);
-  const llm = new HostLlm(opts.demo);
+  const llm = new HostLlm(opts.demo, opts.fetch ?? null);
   const ctx = async (): Promise<AgentCtx<ToolCtx>> => {
     const notes = await opts.notesCtx();
     return {

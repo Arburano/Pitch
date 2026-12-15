@@ -345,16 +345,18 @@ function NoTimer({ onClose }: { onClose(): void }) {
 }
 
 type NotifyState = "unsupported" | NotificationPermission;
-const notifyState = (): NotifyState =>
-  typeof Notification === "undefined" ? "unsupported" : Notification.permission;
+/** У Tauri браузерні сповіщення вимкнено (`browserNotifications`) — їх дасть нативний плагін (W7). */
+const notifyState = (enabled: boolean): NotifyState =>
+  !enabled || typeof Notification === "undefined" ? "unsupported" : Notification.permission;
 
 function TimerPanel({ view, onClose }: { view: TimerView; onClose(): void }) {
   const { t } = useI18n();
   const timer = useTimerActions();
   const ids = useId();
+  const { browserNotifications } = useWorkspace();
   const [note, setNote] = useState(view.entry.note ?? "");
   const [busy, setBusy] = useState(false);
-  const [notify, setNotify] = useState<NotifyState>(notifyState);
+  const [notify, setNotify] = useState<NotifyState>(() => notifyState(browserNotifications));
   const paused = view.state === "paused";
   const pomodoro = view.entry.kind === "pomodoro" && view.entry.plannedMinutes;
 
@@ -369,7 +371,7 @@ function TimerPanel({ view, onClose }: { view: TimerView; onClose(): void }) {
       setNotify(await Notification.requestPermission());
     } catch (err) {
       console.warn("workspace: notification permission request failed", err);
-      setNotify(notifyState());
+      setNotify(notifyState(browserNotifications));
     }
   };
 

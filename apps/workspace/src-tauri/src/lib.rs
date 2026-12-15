@@ -1,0 +1,37 @@
+//! Нативне ядро Workspace: локальна SQLite (`workspace.sqlite` в app data dir), тека нотаток
+//! (`notes_dir.rs`, fs-scope лише на неї) і ключ Gemini у системному сховищі (`secrets.rs`).
+//! Фронтенд кличе команди й плагіни лише з `apps/workspace/src/platform/`.
+//! Сповіщення-нагадування — окремий нативний плагін (W7), тут їх немає.
+
+mod db;
+mod notes_dir;
+mod secrets;
+
+use tauri::Manager;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        // Читання й запис нотаток; scope — лише тека нотаток (notes_dir.rs дозволяє її під час роботи).
+        .plugin(tauri_plugin_fs::init())
+        // Gemini без CORS; хост у capabilities — лише generativelanguage.googleapis.com.
+        .plugin(tauri_plugin_http::init())
+        // Вибір теки нотаток на ПК.
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            app.manage(db::Db::open(&dir.join("workspace.sqlite"))?);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            db::db_execute,
+            db::db_batch,
+            notes_dir::notes_default_dir,
+            notes_dir::notes_allow_dir,
+            secrets::secret_get,
+            secrets::secret_set
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Workspace");
+}

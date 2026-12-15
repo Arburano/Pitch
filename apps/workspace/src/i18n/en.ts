@@ -565,9 +565,24 @@ export const en: Record<keyof typeof uk, string> = {
   "settings.keyClear": "Forget the key",
   "settings.keySet": "Key set — until this tab closes",
   "settings.keyNone": "No key — the demo model answers",
-  "settings.keyNoneDevice": "No key — the agent can't answer",
+  "settings.keySetDevice": "Key saved in the system keychain",
+  "settings.keyNoteDevice":
+    "The key is kept in the system keychain (Android Keystore, Windows Credential Manager, Secret Service): not in the database, the notes folder or the logs. Requests go only to generativelanguage.googleapis.com.",
+  "settings.keySavedDevice": "Key saved in the system keychain",
+  "settings.keyStoreFailed":
+    "The system keychain is not available — the key works until the app closes",
+  "settings.notes": "Notes",
+  "settings.notesFolder": "Notes folder",
+  "settings.notesFolderDefault": "Default folder",
+  "settings.notesFolderChosen": "Chosen folder",
+  "settings.notesFolderChange": "Change folder",
+  "settings.notesFolderReset": "Use the default",
+  "settings.notesFolderChanged": "Notes now live in this folder",
+  "settings.notesFolderNote":
+    "Plain .md files: open the folder in Obsidian or sync it with Syncthing.",
+  "settings.notesFolderPhone": "On the phone, notes live in the app's private folder.",
   "settings.keyNote":
-    "In the browser demo the key lives only in this tab's memory: it is never written to disk, the URL or the console and is gone after a reload. The device app will keep it in the system keychain.",
+    "In the browser demo the key lives only in this tab's memory: it is never written to disk, the URL or the console and is gone after a reload. The device app keeps it in the system keychain.",
   "settings.free": "Free Gemini models only; requests go straight from the device.",
   "settings.keySaved": "Key kept in this tab's memory",
   "settings.keyForgotten": "Key forgotten",

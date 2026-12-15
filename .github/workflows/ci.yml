@@ -179,6 +179,41 @@ jobs:
           path: apps/finance/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
+  workspace-android:
+    name: Workspace APK (debug-signed)
+    needs: check
+    runs-on: ubuntu-latest
+    env:
+      # Той самий постійний debug-keystore, що й у Study, Archive і Finance: оновлення ставиться поверх.
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: apps/workspace/src-tauri }
+      - run: pnpm install --frozen-lockfile
+      - name: Stable signing key
+        if: env.ANDROID_KEYSTORE_B64 != ''
+        run: |
+          mkdir -p ~/.android
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+      # Android-проєкт Workspace закомічений (gen/android, за зразком Finance).
+      - working-directory: apps/workspace
+        run: pnpm tauri android build --apk --debug --target aarch64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workspace-android-apk
+          path: apps/workspace/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+
   release:
     name: GitHub Release (оновлення)
     needs: [desktop, android]

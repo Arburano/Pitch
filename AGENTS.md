@@ -113,6 +113,9 @@ pnpm --filter @study/finance dev          # Finance у браузері з mock-
 pnpm --filter @study/finance tauri dev    # Finance як десктоп-вікно (SQLite: <app data>/finance.sqlite)
 pnpm --filter @study/finance tauri android build --apk --debug --target aarch64   # APK Finance (gen/android закомічений; потрібні Android SDK + NDK)
 pnpm --filter @study/workspace dev        # Workspace у браузері з mock-базою sql.js і демо-проєктами (http://localhost:1450)
+pnpm --filter @study/workspace tauri dev  # Workspace як десктоп-вікно (SQLite: <app data>/workspace.sqlite, нотатки: ~/Documents/LifeOS/Notes, ключ Gemini — системне сховище ключів)
+pnpm --filter @study/workspace tauri android build --apk --debug --target aarch64   # APK Workspace (gen/android закомічений; потрібні Android SDK + NDK)
+cargo clippy --manifest-path apps/workspace/src-tauri/Cargo.toml -- -D warnings
 node apps/workspace/e2e/screens.mjs       # скріншоти Workspace у 3 в'юпортах + сценарій швидкого додавання (потрібен `pnpm --filter @study/workspace preview`, порт 4450)
 pnpm life help                            # CLI агента; LIFE_INBOX=<тека Inbox> pnpm life inbox list --since today
 LIFE_GEMINI_KEY=… LIFE_GROQ_KEY=… pnpm life inbox process # обробити нові записи на ПК: сторінки → транскрипція (Groq, ключ необов'язковий) → Gemini (підсумок, теми) → переклад; LIFE_TRANSLATE_TO (uk|en, типово uk), LIFE_TRANSLATE_KEEP (мови через кому, типово uk,en,ru); ключі лише в змінних середовища

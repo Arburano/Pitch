@@ -1,6 +1,7 @@
 import type { TimerView } from "@study/workspace-module";
 import { useEffect, useRef } from "react";
 import { useI18n } from "../../i18n";
+import { useWorkspace } from "../../shared/data";
 import { msUntilPlanned } from "../../shared/timer";
 
 /**
@@ -16,6 +17,8 @@ export function TimerAlerts({
   onNotice(text: string, delay?: number): void;
 }) {
   const { t } = useI18n();
+  // У Tauri — лише тост: сповіщення пристрою дасть нативний плагін (W7).
+  const { browserNotifications } = useWorkspace();
   const seen = useRef(new Set<string>());
   const entry = view?.entry ?? null;
   const title = view?.taskTitle ?? view?.projectName ?? t("timer.taskNone");
@@ -33,7 +36,11 @@ export function TimerAlerts({
     const fire = () => {
       seen.current.add(entry.id);
       const text = t("timer.done", { title });
-      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      if (
+        browserNotifications &&
+        typeof Notification !== "undefined" &&
+        Notification.permission === "granted"
+      ) {
         try {
           new Notification(text, {
             body: t("timer.doneBody", { n: entry.plannedMinutes ?? 0 }),
@@ -61,7 +68,7 @@ export function TimerAlerts({
       clearTimeout(id);
       if (onVisible) document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [entry, title, t, onNotice]);
+  }, [entry, title, t, onNotice, browserNotifications]);
 
   return null;
 }

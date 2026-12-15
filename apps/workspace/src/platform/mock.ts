@@ -140,4 +140,9 @@ export const mockPlatform: WorkspacePlatform = {
   deviceKind: "web",
   openSql: openMockSql,
   openNotes: openMockNotes,
+  // Ключ Gemini — лише в пам'яті вкладки; тека нотаток — у IndexedDB; HTTP — fetch браузера.
+  secrets: null,
+  notesFolder: null,
+  fetch: null,
+  browserNotifications: true,
 };

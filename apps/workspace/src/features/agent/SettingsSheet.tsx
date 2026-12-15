@@ -1,14 +1,15 @@
 import { Icon, Sheet } from "@study/ui";
-import { type FormEvent, useId, useState, useSyncExternalStore } from "react";
+import { type FormEvent, useEffect, useId, useState, useSyncExternalStore } from "react";
 import { useI18n } from "../../i18n";
 import { geminiKeyStore } from "../../shared/agentHost";
-import { useWorkspace } from "../../shared/data";
+import { errorMessage, type NotesFolder, useWorkspace } from "../../shared/data";
 import { LanguageToggle } from "../../shared/LanguageToggle";
 import { ActionButton } from "../../shared/ui";
 
 /**
- * Налаштування (шестерня в шапці «Сьогодні»): ключ Gemini і мова. Ключ — лише в пам'яті вкладки
- * (`geminiKeyStore`): поле не має `name`/автозаповнення, значення не пишеться ні в сховище, ні в URL.
+ * Налаштування (шестерня в шапці «Сьогодні»): ключ Gemini, тека нотаток (пристрій) і мова.
+ * Ключ (`geminiKeyStore`): у браузері — лише в пам'яті вкладки, на пристрої — ще й у системному
+ * сховищі ключів. Поле не має `name`/автозаповнення, значення не пишеться в URL, базу чи логи.
  */
 export function SettingsSheet({ open, onClose }: { open: boolean; onClose(): void }) {
   const { t } = useI18n();
@@ -26,17 +27,28 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose(): voi
 
 function SettingsBody() {
   const { t } = useI18n();
-  const { mock } = useWorkspace();
+  const { notesFolder } = useWorkspace();
   const ids = useId();
   const hasKey = useSyncExternalStore(geminiKeyStore.subscribe, geminiKeyStore.has);
+  const device = geminiKeyStore.persistent();
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState<string | null>(null);
+  /** Ключ у пам'яті змінено одразу; помилка системного сховища — лише повідомлення (без значення). */
+  const store = async (key: string | null, done: string) => {
+    try {
+      await geminiKeyStore.save(key);
+      setStatus(done);
+    } catch (err) {
+      console.warn("workspace: could not update the system keychain", errorMessage(err));
+      setStatus(t("settings.keyStoreFailed"));
+    }
+  };
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) return;
-    geminiKeyStore.set(draft);
+    const key = draft;
     setDraft("");
-    setStatus(t("settings.keySaved"));
+    void store(key, device ? t("settings.keySavedDevice") : t("settings.keySaved"));
   };
   return (
     <div className="flex flex-col gap-5 px-1 pb-6">
@@ -53,10 +65,10 @@ function SettingsBody() {
               className={hasKey ? "text-accent" : "text-on-surface-muted"}
             />
             {hasKey
-              ? t("settings.keySet")
-              : mock
-                ? t("settings.keyNone")
-                : t("settings.keyNoneDevice")}
+              ? device
+                ? t("settings.keySetDevice")
+                : t("settings.keySet")
+              : t("settings.keyNone")}
           </p>
           <input
             id={`${ids}-key`}
@@ -76,10 +88,7 @@ function SettingsBody() {
             {hasKey && (
               <ActionButton
                 tone="outline"
-                onClick={() => {
-                  geminiKeyStore.set(null);
-                  setStatus(t("settings.keyForgotten"));
-                }}
+                onClick={() => void store(null, t("settings.keyForgotten"))}
               >
                 {t("settings.keyClear")}
               </ActionButton>
@@ -91,15 +100,104 @@ function SettingsBody() {
             </p>
           )}
           <p id={`${ids}-note`} className="t-meta text-on-surface-muted">
-            {t("settings.keyNote")}
+            {device ? t("settings.keyNoteDevice") : t("settings.keyNote")}
           </p>
           <p className="t-meta text-on-surface-muted">{t("settings.free")}</p>
         </form>
       </section>
+      {notesFolder && <NotesFolderSection folder={notesFolder} />}
       <section className="flex flex-col gap-3">
         <h3 className="t-section text-on-surface-muted">{t("settings.language")}</h3>
         <LanguageToggle />
       </section>
     </div>
+  );
+}
+
+/** Тека нотаток на пристрої: шлях, вибір іншої (ПК) і повернення до типової. */
+function NotesFolderSection({ folder }: { folder: NotesFolder }) {
+  const { t } = useI18n();
+  const { refresh } = useWorkspace();
+  const [path, setPath] = useState<string | null>(null);
+  const [isDefault, setIsDefault] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    folder.host.path().then(
+      (p) => {
+        if (!alive) return;
+        setPath(p);
+        setIsDefault(folder.host.isDefault());
+      },
+      (err: unknown) => alive && setStatus(errorMessage(err)),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [folder]);
+  const change = async (next: string | null) => {
+    setBusy(true);
+    try {
+      const p = await folder.change(next);
+      setPath(p);
+      setIsDefault(folder.host.isDefault());
+      setStatus(t("settings.notesFolderChanged"));
+      refresh();
+    } catch (err) {
+      setStatus(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pick = folder.host.pick;
+  const choose = async () => {
+    if (!pick) return;
+    try {
+      const chosen = await pick();
+      if (chosen) await change(chosen);
+    } catch (err) {
+      setStatus(errorMessage(err));
+    }
+  };
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="t-section text-on-surface-muted">{t("settings.notes")}</h3>
+      <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
+        <p className="t-label">{t("settings.notesFolder")}</p>
+        <p className="t-meta flex items-center gap-2 text-on-surface-variant">
+          <Icon name="folder" size={18} className="shrink-0 text-on-surface-muted" />
+          <span className="min-w-0 break-all">
+            {path ?? "…"}
+            {path && (
+              <span className="text-on-surface-muted">
+                {" · "}
+                {isDefault ? t("settings.notesFolderDefault") : t("settings.notesFolderChosen")}
+              </span>
+            )}
+          </span>
+        </p>
+        {pick && (
+          <div className="flex flex-wrap gap-2">
+            <ActionButton tone="secondary" icon="folder_open" disabled={busy} onClick={choose}>
+              {t("settings.notesFolderChange")}
+            </ActionButton>
+            {!isDefault && (
+              <ActionButton tone="outline" disabled={busy} onClick={() => void change(null)}>
+                {t("settings.notesFolderReset")}
+              </ActionButton>
+            )}
+          </div>
+        )}
+        {status && (
+          <p role="status" className="t-meta text-on-surface-variant">
+            {status}
+          </p>
+        )}
+        <p className="t-meta text-on-surface-muted">
+          {pick ? t("settings.notesFolderNote") : t("settings.notesFolderPhone")}
+        </p>
+      </div>
+    </section>
   );
 }
