@@ -1,0 +1,35 @@
+{
+  "id": "workspace-notify",
+  "title": "W7: Android notification shade for Workspace — timer, today's tasks, agent replies, quick note/task, reminders",
+  "agent": "port-native",
+  "goal": "A new Tauri v2 plugin plugins/lifeos-notify (Rust + Kotlin, modelled on plugins/share-target; desktop = no-op with the same API) and its use in apps/workspace give Android system notifications: (1) Timer — an ongoing (non-dismissable while running) notification with a chronometer (setUsesChronometer / setChronometerCountDown for pomodoro, base derived from started_at/paused_ms), text 'Задача · Проєкт', actions Пауза/Продовжити and Стоп; updates when the timer changes in the app; on pomodoro end a separate alert notification. (2) Today — a summary notification 'Сьогодні: N задач' expandable (InboxStyle, up to 6 lines, overdue marked) with action 'Виконано' for the first task and tap → opens Сьогодні; refreshed on app start/resume and when tasks change; can be turned off in Settings. (3) Agent — when the agent replies while the app is in background, a notification (MessagingStyle) with inline reply (RemoteInput) that sends a message to the same thread. (4) Quick capture — an optional persistent low-priority notification with actions 'Нотатка', 'Задача', 'Агент', each with RemoteInput; the text becomes a note in Вхідні/, a task via ws.task.quick, or an agent message. (5) Reminders — task reminders scheduled with AlarmManager (setExactAndAllowWhileIdle when SCHEDULE_EXACT_ALARM is granted, else setWindow with a note in Settings), rescheduled on boot (BOOT_COMPLETED) and on app start from nextReminders(); tap opens the task; actions 'Виконано' and 'Відкласти 10 хв'. Actions taken while the app process is dead are written by Kotlin to an append-only queue file in app-private storage and applied by the app on next start/resume through the normal commands (user caller); if the app process is alive the plugin emits an event to JS and the action is applied immediately; the notification UI updates optimistically in Kotlin. POST_NOTIFICATIONS runtime permission (Android 13) requested from an explicit Settings button and on first timer start; separate notification channels (Таймер, Сьогодні, Агент, Швидкий запис, Нагадування) with sensible importance.",
+  "scope": {
+    "write": [
+      "plugins/lifeos-notify/**",
+      "apps/workspace/**",
+      "docs/workspace/PLAN.md",
+      "docs/workspace/SCREENS.md",
+      "БОРГИ.md",
+      "pnpm-lock.yaml",
+      ".github/workflows/ci.yml"
+    ],
+    "read": [
+      "plugins/share-target/** (plugin layout, Kotlin threading/locks, permissions files, how Archive registers it)",
+      "apps/workspace/src-tauri/** (Cargo.toml, lib.rs, capabilities, gen/android manifest)",
+      "apps/workspace/src (timer, tasks, agentHost, notes quick capture, settings, platform)",
+      "modules/workspace (timer.ts current(), nextReminders), docs/workspace/PLAN.md decisions 5, 6, 10"
+    ]
+  },
+  "check": "pnpm exec biome check apps/workspace && pnpm --filter @study/workspace typecheck && pnpm --filter @study/workspace build && (cd apps/workspace && pnpm vitest run) && cargo check --manifest-path apps/workspace/src-tauri/Cargo.toml && cargo clippy --manifest-path apps/workspace/src-tauri/Cargo.toml -- -D warnings && cargo clippy --manifest-path plugins/lifeos-notify/Cargo.toml -- -D warnings",
+  "notes": [
+    "No Android SDK here: Kotlin compiles only in CI (the workspace-android job builds the APK incl. the plugin) — write it carefully against the documented Android APIs (NotificationCompat, RemoteInput, PendingIntent FLAG_IMMUTABLE/FLAG_MUTABLE for RemoteInput, AlarmManager, BroadcastReceiver exported=false), keep it small, and add unit-testable pure Kotlin/Rust/TS pieces (queue format parsing, chronometer base math) with tests where the toolchain allows (TS side always).",
+    "Queue file: JSON lines {id, kind, payload, at}, written atomically by Kotlin under a lock, consumed by JS idempotently (action ids remembered so a crash between apply and truncate doesn't double-apply).",
+    "Privacy: notification content may show task titles; respect a Settings toggle 'Ховати текст на заблокованому екрані' (VISIBILITY_PRIVATE with a public version).",
+    "Capabilities: only the plugin's own permissions, each with a comment. Manifest: POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM (or USE_EXACT_ALARM only if justified — prefer SCHEDULE_EXACT_ALARM), RECEIVE_BOOT_COMPLETED, FOREGROUND_SERVICE not needed (ongoing notification without a service is fine since the chronometer is system-rendered) — justify in notes.",
+    "Desktop: API returns unsupported; keep the in-app toast path. Browser mock: a fake that records calls, used by tests.",
+    "Owner checks in БОРГИ.md (each notification type, reply from shade with app killed, reminders after reboot, Doze).",
+    "PLAN decision 11; SCREENS section 'Сповіщення'.",
+    "Finish with node scripts/task.mjs verify workspace-notify and tasks/workspace-notify/report.md (if blocked, put its text in the reply)."
+  ],
+  "status": "open"
+}
