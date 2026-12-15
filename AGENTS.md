@@ -131,6 +131,8 @@ pnpm life inbox backup --auto --yes                       # для планув�
 # Windows: schtasks /Create /SC HOURLY /TN LifeBackup /TR "cmd /c cd /d %USERPROFILE%\Pitch && pnpm life inbox backup --auto --yes"
 pnpm life inbox restore --path ~/share-archive.zip         # відновити з zip: нічого не перезаписує
 pnpm life inbox trash list|restore --id <id>|empty [--olderThanDays 30]  # кошик (записи живуть 30 днів)
+pnpm life finance tx add --amount 120 --kind expense --category Продукти --account Картка --yes  # Finance на ПК: власна база ~/.config/lifeos/finance.sqlite (LIFE_FINANCE_DB), міграції й finance.setup при першому відкритті; назви рахунків/категорій без регістру; без --yes — пропозиція; пояс — LIFE_TZ або пристрою
+pnpm life finance tx list --month 2026-12 | summary month | account list | category list | settings get   # читання; `life help finance` — усі команди й прапорці
 pnpm --filter @study/tg-inbox build       # services/tg-inbox/dist/Code.js — бот на Apps Script
 pnpm --filter @study/cli build            # apps/cli/dist/life.mjs — один файл для PATH на ПК
 node scripts/task.mjs new|open|verify|close <id>   # картки задач для субагентів (скіли delegate, port)

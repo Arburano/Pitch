@@ -1,0 +1,45 @@
+{
+  "id": "finance-cli",
+  "status": "PASS",
+  "base": "HEAD",
+  "changed": [
+    "AGENTS.md",
+    "apps/cli/package.json",
+    "apps/cli/src/cli.test.ts",
+    "apps/cli/src/finance.test.ts",
+    "apps/cli/src/finance.ts",
+    "apps/cli/src/main.ts",
+    "apps/cli/src/sqlite.ts"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "pnpm exec biome check apps/cli && pnpm --filter @study/cli typecheck && (cd apps/cli && pnpm vitest run) && pnpm --filter @study/cli build",
+    "exit": 0,
+    "seconds": 21.5,
+    "tail": [
+      "",
+      "> @study/cli@0.1.0 typecheck /home/user/Pitch/apps/cli",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/apps/cli",
+      "",
+      "",
+      " Test Files  2 passed (2)",
+      "      Tests  8 passed (8)",
+      "   Start at  12:35:23",
+      "   Duration  18.11s (tests 97%, import 2%, transform 1%)",
+      "",
+      "",
+      "> @study/cli@0.1.0 build /home/user/Pitch/apps/cli",
+      "> esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/life.mjs --banner:js=\"#!/usr/bin/env node\"",
+      "",
+      "Checked 11 files in 13ms. No fixes applied.",
+      "",
+      "  dist/life.mjs  2.2mb ⚠️",
+      "",
+      "⚡ Done in 165ms"
+    ]
+  },
+  "at": "2026-12-15T12:35:42.400Z"
+}

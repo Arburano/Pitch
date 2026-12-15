@@ -27,5 +27,5 @@
     "Add the commands to AGENTS.md Commands section.",
     "Finish with node scripts/task.mjs verify finance-cli and tasks/finance-cli/report.md (if blocked, put it in your reply)."
   ],
-  "status": "open"
+  "status": "done"
 }

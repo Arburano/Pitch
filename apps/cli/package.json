@@ -15,6 +15,7 @@
     "@study/commands": "workspace:*",
     "@study/core": "workspace:*",
     "@study/db": "workspace:*",
+    "@study/finance-module": "workspace:*",
     "@study/inbox": "workspace:*",
     "@study/messages": "workspace:*",
     "@study/providers": "workspace:*",
