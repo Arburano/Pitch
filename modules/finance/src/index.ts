@@ -13,6 +13,9 @@ import {
   settingsSet,
 } from "./catalog";
 import type { FinanceCtx } from "./context";
+import { holdingAdd, holdingBuy, holdingDelete, holdingList, holdingUpdate } from "./holdings";
+import { marketFx, marketHistory, marketQuote, marketRefresh } from "./marketCommands";
+import { netWorth, savingsOverview } from "./savings";
 import { financeSetup } from "./setup";
 import {
   subAdd,
@@ -35,13 +38,21 @@ export * from "./budget";
 export * from "./catalog";
 export * from "./context";
 export * from "./dates";
+export * from "./decimal";
 export * from "./errors";
+export * from "./holdings";
+export * from "./market/cached";
+export * from "./market/providers";
+export * from "./market/types";
+export * from "./marketCommands";
 export * from "./money";
+export * from "./savings";
 export * from "./setup";
 export * from "./subs";
 export * from "./summary";
 export * from "./tx";
 export * from "./uuid";
+export * from "./valuation";
 
 export const financeCommands: AnyCommand<FinanceCtx>[] = [
   financeSetup,
@@ -79,4 +90,15 @@ export const financeCommands: AnyCommand<FinanceCtx>[] = [
   subDue,
   subCharge,
   subSettle,
+  holdingAdd,
+  holdingUpdate,
+  holdingList,
+  holdingDelete,
+  holdingBuy,
+  savingsOverview,
+  netWorth,
+  marketQuote,
+  marketHistory,
+  marketFx,
+  marketRefresh,
 ];

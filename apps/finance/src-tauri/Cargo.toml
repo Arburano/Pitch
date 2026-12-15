@@ -22,6 +22,9 @@ serde_json = "1"
 rusqlite = { version = "0.40.2", features = ["bundled"] }
 # Нагадування про підписки в шторці Android (той самий плагін, що й у Workspace, W7).
 tauri-plugin-lifeos-notify = { path = "../../../plugins/lifeos-notify" }
+# Ринкові дані (F8): котирування й курси з НБУ, Yahoo, CoinGecko. Scope — лише ці хости
+# (capabilities/default.json); фронтенд кличе fetch лише з src/platform/http.ts.
+tauri-plugin-http = "2"
 
 [profile.release]
 codegen-units = 1

@@ -157,3 +157,78 @@ export const DEMO_SUBS: readonly DemoSub[] = [
     active: false,
   },
 ];
+
+export interface DemoSavingsAccount {
+  name: string;
+  kind: "broker" | "deposit" | "crypto";
+  currency: string;
+  icon: string;
+  institution?: string;
+  /** Внесено на рахунок (мінімальні одиниці валюти рахунку). */
+  openingBalanceMinor: number;
+  /** Депозит: ставка в bp і строк (місяців від сьогодні). */
+  rateBp?: number;
+  maturesInMonths?: number;
+  holdings?: {
+    symbol: string;
+    asset: "stock" | "etf" | "fund" | "crypto" | "bond";
+    quantity: string;
+    costMinor: number;
+    currency: string;
+  }[];
+}
+
+/**
+ * Демо «Заощаджень»: брокер у USD з 5 позиціями (внесено $5 000, куплено на $4 724 —
+ * $276 вільні), два гривневі депозити, крипто-гаманець (BTC, ETH). Ціни — з фікстур ринку
+ * (`platform/mockMarket.ts`), не ринкові.
+ */
+export const DEMO_SAVINGS: { accounts: readonly DemoSavingsAccount[] } = {
+  accounts: [
+    {
+      name: "Interactive Brokers",
+      kind: "broker",
+      currency: "USD",
+      icon: "monitoring",
+      openingBalanceMinor: 500_000,
+      holdings: [
+        { symbol: "VOO", asset: "etf", quantity: "4", costMinor: 182_000, currency: "USD" },
+        { symbol: "AAPL", asset: "stock", quantity: "3.5", costMinor: 79_800, currency: "USD" },
+        { symbol: "MSFT", asset: "stock", quantity: "2", costMinor: 86_000, currency: "USD" },
+        { symbol: "VXUS", asset: "etf", quantity: "12", costMinor: 74_400, currency: "USD" },
+        { symbol: "BND", asset: "etf", quantity: "7", costMinor: 50_200, currency: "USD" },
+      ],
+    },
+    {
+      name: "Депозит Mono",
+      kind: "deposit",
+      currency: "UAH",
+      icon: "account_balance",
+      institution: "monobank",
+      openingBalanceMinor: 15_000_000,
+      rateBp: 1350,
+      maturesInMonths: 3,
+    },
+    {
+      name: "Ощадний ПриватБанк",
+      kind: "deposit",
+      currency: "UAH",
+      icon: "account_balance",
+      institution: "ПриватБанк",
+      openingBalanceMinor: 6_000_000,
+      rateBp: 1100,
+      maturesInMonths: 8,
+    },
+    {
+      name: "Крипто-гаманець",
+      kind: "crypto",
+      currency: "USD",
+      icon: "currency_bitcoin",
+      openingBalanceMinor: 260_000,
+      holdings: [
+        { symbol: "BTC", asset: "crypto", quantity: "0.031", costMinor: 140_000, currency: "USD" },
+        { symbol: "ETH", asset: "crypto", quantity: "0.85", costMinor: 120_000, currency: "USD" },
+      ],
+    },
+  ],
+};

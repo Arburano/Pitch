@@ -1,0 +1,103 @@
+{
+ "chart": {
+  "result": [
+   {
+    "meta": {
+     "currency": "USD",
+     "symbol": "VOO",
+     "exchangeName": "PCX",
+     "isCMEFuture": false,
+     "fullExchangeName": "NYSEArca",
+     "instrumentType": "ETF",
+     "firstTradeDate": 1284039000,
+     "regularMarketTime": 1797350329,
+     "hasPrePostMarketData": true,
+     "gmtoffset": -18000,
+     "timezone": "EST",
+     "exchangeTimezoneName": "America/New_York",
+     "regularMarketPrice": 637.802,
+     "regularMarketChangePercent": -0.502,
+     "fulldayPrice": 637.802,
+     "fulldayChange": -3.218,
+     "fulldayChangePercent": -0.502,
+     "fiftyTwoWeekHigh": 718.47,
+     "fiftyTwoWeekLow": 578.46,
+     "regularMarketDayHigh": 645.13,
+     "regularMarketDayLow": 637.54,
+     "regularMarketVolume": 4522249,
+     "longName": "Vanguard S&P 500 ETF",
+     "shortName": "Vanguard S&P 500 ETF",
+     "chartPreviousClose": 641.02,
+     "priceHint": 2,
+     "currentTradingPeriod": {
+      "pre": {
+       "timezone": "EST",
+       "end": 1797345000,
+       "start": 1797325200,
+       "gmtoffset": -18000
+      },
+      "regular": {
+       "timezone": "EST",
+       "end": 1797368400,
+       "start": 1797345000,
+       "gmtoffset": -18000
+      },
+      "post": {
+       "timezone": "EST",
+       "end": 1797382800,
+       "start": 1797368400,
+       "gmtoffset": -18000
+      }
+     },
+     "dataGranularity": "1d",
+     "range": "1d",
+     "validRanges": [
+      "1d",
+      "5d",
+      "1mo",
+      "3mo",
+      "6mo",
+      "1y",
+      "2y",
+      "5y",
+      "10y",
+      "ytd",
+      "max"
+     ]
+    },
+    "timestamp": [
+     1797350329
+    ],
+    "indicators": {
+     "quote": [
+      {
+       "low": [
+        637.5399780273438
+       ],
+       "volume": [
+        4522249
+       ],
+       "open": [
+        644.469970703125
+       ],
+       "high": [
+        645.1300048828125
+       ],
+       "close": [
+        637.8024291992188
+       ]
+      }
+     ],
+     "adjclose": [
+      {
+       "adjclose": [
+        637.8024291992188
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "error": null
+ }
+}

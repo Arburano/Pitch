@@ -8,7 +8,8 @@ export type Route =
   | { tab: "operations"; kind: Kind }
   | { tab: "analytics"; view: AnalyticsView }
   | { tab: "budget"; view: BudgetView }
-  | { tab: "subs" };
+  | { tab: "subs" }
+  | { tab: "savings" };
 
 const ANALYTICS: readonly AnalyticsView[] = ["structure", "dynamics", "summary"];
 
@@ -26,6 +27,7 @@ export function parseRoute(hash: string): Route {
     return { tab: "budget", view: parts[1] === "history" ? "history" : "month" };
   }
   if (parts[0] === "subs") return { tab: "subs" };
+  if (parts[0] === "savings") return { tab: "savings" };
   return { tab: "overview" };
 }
 
@@ -39,6 +41,8 @@ export function href(route: Route): string {
       return route.view === "history" ? "#/budget/history" : "#/budget";
     case "subs":
       return "#/subs";
+    case "savings":
+      return "#/savings";
     default:
       return "#/";
   }

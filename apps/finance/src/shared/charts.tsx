@@ -173,7 +173,8 @@ export function AreaChart(props: AreaChartProps) {
                 key={i}
                 x={x(i)}
                 y={height - 4}
-                textAnchor="middle"
+                // Крайні підписі — до краю, щоб довгі дати («15 груд») не обрізались.
+                textAnchor={i === n - 1 && n > 2 ? "end" : "middle"}
                 className="fill-on-surface-muted t-label-sm"
               >
                 {props.label(i)}

@@ -1,5 +1,6 @@
 import type { SqlExecutor, SqlQuery, SqlResult } from "@study/db";
 import { invoke } from "@tauri-apps/api/core";
+import { type PluginFetch, pluginHttp } from "./http";
 import type { FinancePlatform, OpenedSql } from "./index";
 import { createTauriNotify, type FinanceNotify } from "./notify";
 
@@ -54,6 +55,8 @@ export const tauriPlatform: FinancePlatform = {
   mock: false,
   deviceKind: /android/i.test(navigator.userAgent) ? "android" : "pc",
   openSql: openTauriSql,
+  // Ринок: plugin-http вантажиться при першому запиті (scope — лише хости провайдерів).
+  http: pluginHttp(async () => (await import("@tauri-apps/plugin-http")).fetch as PluginFetch),
   // Android — плагін lifeos-notify; ПК — status() каже supported: false → null.
   notify: () => {
     notify ??= createTauriNotify({ invoke: (cmd, args) => invoke(cmd, args) });

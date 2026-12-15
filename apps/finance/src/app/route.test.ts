@@ -16,6 +16,7 @@ describe("route", () => {
     expect(parseRoute("#/budget/history")).toEqual({ tab: "budget", view: "history" });
     expect(parseRoute("#/budget")).toEqual({ tab: "budget", view: "month" });
     expect(parseRoute("#/subs")).toEqual({ tab: "subs" });
+    expect(parseRoute("#/savings")).toEqual({ tab: "savings" });
     const all: Route[] = [
       { tab: "analytics", view: "structure" },
       { tab: "analytics", view: "dynamics" },
@@ -23,6 +24,7 @@ describe("route", () => {
       { tab: "budget", view: "month" },
       { tab: "budget", view: "history" },
       { tab: "subs" },
+      { tab: "savings" },
     ];
     for (const r of all) expect(parseRoute(href(r))).toEqual(r);
   });

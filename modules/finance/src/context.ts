@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { deviceTimeZone } from "./dates";
 import { FinanceError } from "./errors";
+import type { MarketData } from "./market/types";
 import { isCurrency } from "./money";
 import { setupKeys, uuidv5 } from "./uuid";
 
@@ -13,6 +14,11 @@ export interface FinanceCtx {
   store: LocalStore;
   now(): Date;
   rates?: RatesLookup;
+  /**
+   * Котирування й курси з кешем на день (`createMarketData`). Немає — позиції оцінюються за
+   * собівартістю, команди `finance.market.*` відповідають `{ ok: false, error: "unsupported" }`.
+   */
+  market?: MarketData;
   /** IANA-пояс для `local_date`; типово — пояс пристрою. Тести передають явно. */
   timeZone?: string;
 }
@@ -22,6 +28,7 @@ export type Category = Row<typeof schema.finCategory>;
 export type Tx = Row<typeof schema.finTx>;
 export type Budget = Row<typeof schema.finBudget>;
 export type Subscription = Row<typeof schema.finSubscription>;
+export type Holding = Row<typeof schema.finHolding>;
 
 export const repos = (ctx: FinanceCtx) => ({
   accounts: createRepository(ctx.store, schema.finAccount),
@@ -30,6 +37,7 @@ export const repos = (ctx: FinanceCtx) => ({
   settings: createRepository(ctx.store, schema.finSetting),
   budgets: createRepository(ctx.store, schema.finBudget),
   subs: createRepository(ctx.store, schema.finSubscription),
+  holdings: createRepository(ctx.store, schema.finHolding),
 });
 
 export const timeZoneOf = (ctx: FinanceCtx) => ctx.timeZone ?? deviceTimeZone();
@@ -124,6 +132,7 @@ const TABLES = {
   setting: schema.finSetting,
   tx: schema.finTx,
   subscription: schema.finSubscription,
+  holding: schema.finHolding,
 } as const;
 
 /** Чи є рядок із цим id, разом із м'яко видаленими (репозиторій їх приховує). */

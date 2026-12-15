@@ -9,6 +9,12 @@ export {
   removeDictionary,
 } from "./dictionary";
 export type { SqlExecutor, SqlMethod, SqlQuery, SqlResult } from "./executor";
+export {
+  listMarketCache,
+  type MarketCacheRow,
+  readMarketCache,
+  writeMarketCache,
+} from "./marketCache";
 export { MIGRATIONS, type Migration, migrate } from "./migrate";
 export {
   type ApplyResult,

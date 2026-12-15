@@ -12,6 +12,7 @@ import { AnalyticsScreen } from "../features/analytics/AnalyticsScreen";
 import { BudgetScreen } from "../features/budget/BudgetScreen";
 import { OperationsScreen } from "../features/operations/OperationsScreen";
 import { OverviewScreen } from "../features/overview/OverviewScreen";
+import { SavingsScreen } from "../features/savings/SavingsScreen";
 import { SubsBanner } from "../features/subs/SubsBanner";
 import { SubsScreen } from "../features/subs/SubsScreen";
 import { TxSheet, type TxSheetTarget } from "../features/tx/TxSheet";
@@ -77,6 +78,14 @@ function Shell() {
     active: route.tab === "subs",
   };
 
+  const savingsItem = {
+    id: "savings",
+    to: href({ tab: "savings" }),
+    label: t("nav.savings"),
+    icon: "trending_up",
+    active: route.tab === "savings",
+  };
+
   return (
     <TxActionsContext.Provider value={actions}>
       <AppShell
@@ -116,8 +125,8 @@ function Shell() {
             icon: "savings",
             active: route.tab === "budget",
           },
-          // Нижня панель телефону лишається з 4 пунктів: туди Підписки ведуть з Огляду.
-          ...(layout === "compact" ? [] : [subsItem]),
+          // Нижня панель телефону лишається з 4 пунктів: Підписки й Заощадження — з Огляду.
+          ...(layout === "compact" ? [] : [subsItem, savingsItem]),
         ]}
       >
         {mock && (
@@ -142,6 +151,8 @@ function Shell() {
           <BudgetScreen view={route.view} />
         ) : route.tab === "subs" ? (
           <SubsScreen />
+        ) : route.tab === "savings" ? (
+          <SavingsScreen />
         ) : (
           <OverviewScreen languageAction={<LanguageToggle />} />
         )}

@@ -1,8 +1,7 @@
 import { defineCommand } from "@study/commands";
 import { schema } from "@study/db";
-import { and, desc, eq, gte, lte, min, sql } from "drizzle-orm";
+import { and, eq, gte, lte, min, sql } from "drizzle-orm";
 import { z } from "zod";
-import { accountsWithBalances } from "./catalog";
 import { type Category, type FinanceCtx, readSettings, repos, timeZoneOf } from "./context";
 import {
   addMonths,
@@ -15,8 +14,9 @@ import {
   weekdayOf,
 } from "./dates";
 import { FinanceError } from "./errors";
-import { convertMinor, divRoundHalfEven, isRate } from "./money";
+import { divRoundHalfEven } from "./money";
 import { type Change, changeBetween } from "./summary";
+import { computeNetWorth } from "./valuation";
 
 const { finTx } = schema;
 
@@ -426,7 +426,7 @@ export interface NetWorthAccount {
   name: string;
   currency: string;
   balanceMinor: number;
-  /** У базовій валюті; null — курсу немає. */
+  /** У базовій валюті (вільні гроші + позиції рахунку); null — курсу немає. */
   baseMinor: number | null;
 }
 
@@ -436,6 +436,8 @@ export interface SummaryResult {
   /** Чистий капітал сьогодні: сума балансів рахунків у базовій валюті. */
   netWorthMinor: number;
   netWorthAsOf: string;
+  /** З них — позиції (акції, фонди, крипта) за ринковою вартістю. */
+  holdingsMinor: number;
   accounts: NetWorthAccount[];
   /** Рахунки в іншій валюті без курсу — не входять у `netWorthMinor`. */
   unconverted: string[];
@@ -455,24 +457,6 @@ export interface SummaryResult {
   months: StackedBar[];
   /** Категорії зі стовпців — за сумою за 6 місяців. */
   legend: CategoryRef[];
-}
-
-/** Курс валюти до базової: із `ctx.rates` на сьогодні або останній знімок в операціях. */
-async function rateToBase(
-  ctx: FinanceCtx,
-  currency: string,
-  base: string,
-  today: string,
-): Promise<string | null> {
-  const r = ctx.rates ? await ctx.rates(currency, base, today) : null;
-  if (r && isRate(r)) return r;
-  const row = await ctx.store.db
-    .select({ fx: finTx.fxRate })
-    .from(finTx)
-    .where(and(eq(finTx.isDeleted, false), eq(finTx.currency, currency)))
-    .orderBy(desc(finTx.occurredAt))
-    .get();
-  return row?.fx && isRate(row.fx) ? row.fx : null;
 }
 
 function stack(rows: Bucket[], idx: CategoryIndex, from: string, to: string): StackedBar {
@@ -505,25 +489,17 @@ export const analyticsSummary = defineCommand({
     const { baseCurrency } = await readSettings(ctx);
     const idx = await categoryIndex(ctx);
 
-    const accounts: NetWorthAccount[] = [];
-    const unconverted: string[] = [];
-    let netWorth = 0;
-    for (const a of await accountsWithBalances(ctx, true)) {
-      let baseMinor: number | null = a.balanceMinor;
-      if (a.currency !== baseCurrency) {
-        const rate = await rateToBase(ctx, a.currency, baseCurrency, today);
-        baseMinor = rate ? convertMinor(a.balanceMinor, a.currency, baseCurrency, rate) : null;
-      }
-      if (baseMinor === null) unconverted.push(a.id);
-      else netWorth += baseMinor;
-      accounts.push({
-        accountId: a.id,
-        name: a.name,
-        currency: a.currency,
-        balanceMinor: a.balanceMinor,
-        baseMinor,
-      });
-    }
+    // Капітал: вільні гроші рахунків + позиції за ринком (кеш дня), див. valuation.ts.
+    const nw = await computeNetWorth(ctx, today);
+    const netWorth = nw.totalMinor;
+    const unconverted = nw.unconverted;
+    const accounts: NetWorthAccount[] = nw.lines.map((l) => ({
+      accountId: l.accountId,
+      name: l.name,
+      currency: l.currency,
+      balanceMinor: l.balanceMinor,
+      baseMinor: l.baseMinor,
+    }));
 
     const from = dayOf(month, 1);
     const to = dayOf(month, days);
@@ -583,6 +559,7 @@ export const analyticsSummary = defineCommand({
       baseCurrency,
       netWorthMinor: netWorth,
       netWorthAsOf: today,
+      holdingsMinor: nw.holdingsMinor,
       accounts,
       unconverted,
       expense: { totalMinor: sum(exp), count: cnt(exp) },

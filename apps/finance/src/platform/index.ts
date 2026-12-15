@@ -1,4 +1,4 @@
-import type { RatesLookup } from "@study/finance-module";
+import type { HttpGet, RatesLookup } from "@study/finance-module";
 import { isTauri } from "@tauri-apps/api/core";
 import type { FinanceNotify } from "./notify";
 import type { PersistedSql } from "./sqlPersist";
@@ -21,7 +21,12 @@ export interface FinancePlatform {
   openSql(): Promise<OpenedSql>;
   /** Шторка сповіщень (нагадування про підписки); null — немає (ПК). */
   notify(): Promise<FinanceNotify | null>;
-  /** Курси валют для `FinanceCtx.rates` (демо — фіксовані; у Tauri — поки немає, F8). */
+  /**
+   * GET для ринкових даних (`MarketData` у modules/finance): у Tauri — plugin-http зі scope лише
+   * на хости НБУ, Yahoo і CoinGecko; у браузерному демо — фікстури без мережі.
+   */
+  readonly http?: HttpGet;
+  /** Фіксовані курси замість ринку (лише якщо `http` немає). */
   readonly rates?: RatesLookup;
 }
 

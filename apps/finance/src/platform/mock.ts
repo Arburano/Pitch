@@ -1,5 +1,6 @@
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import type { FinancePlatform, OpenedSql } from "./index";
+import { mockMarketHttp } from "./mockMarket";
 import { createFakeNotify } from "./notify";
 import { createPersistedSql, type DbSnapshotStore } from "./sqlPersist";
 
@@ -93,9 +94,6 @@ async function openMockSql(): Promise<OpenedSql> {
   return { ...sql, readOnly: !writer };
 }
 
-/** Фіксовані курси демо (не ринкові): щоб підписки в USD/EUR мали суму в гривнях. */
-const DEMO_RATES: Record<string, string> = { "USD:UAH": "41.50", "EUR:UAH": "45.20" };
-
 const fakeNotify = createFakeNotify();
 
 export const mockPlatform: FinancePlatform = {
@@ -107,5 +105,7 @@ export const mockPlatform: FinancePlatform = {
     (globalThis as { __financeNotify?: unknown }).__financeNotify = fakeNotify;
     return fakeNotify;
   },
-  rates: async (from, to) => DEMO_RATES[`${from}:${to}`] ?? null,
+  // Ринок демо — фікстури у форматі провайдерів (mockMarket.ts), мережі немає. Курси НБУ демо
+  // ті самі, що були фіксованими в F7 (USD 41,50, EUR 45,20).
+  http: mockMarketHttp(),
 };

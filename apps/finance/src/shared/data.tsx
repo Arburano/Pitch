@@ -4,9 +4,14 @@ import {
   type AccountWithBalance,
   addDays,
   type Category,
+  createMarketData,
+  defaultChains,
+  deviceTimeZone,
   type FinanceCtx,
   FinanceError,
   financeCommands,
+  type Holding,
+  ratesFromMarket,
   type SettleResult,
   type TxListResult,
 } from "@study/finance-module";
@@ -21,7 +26,7 @@ import {
 } from "react";
 import { getPlatform } from "../platform";
 import type { FinanceNotify } from "../platform/notify";
-import { DEMO_SUBS, demoBudgets, demoPlan } from "./demo";
+import { DEMO_SAVINGS, DEMO_SUBS, demoBudgets, demoPlan } from "./demo";
 import { todayLocal } from "./format";
 
 export interface Finance {
@@ -31,6 +36,8 @@ export interface Finance {
   version: number;
   /** Виконати мутацію й перечитати екрани. */
   mutate<T>(id: string, input?: unknown): Promise<T>;
+  /** Перечитати екрани без мутації (після оновлення котирувань; працює й у режимі перегляду). */
+  reload(): void;
   mock: boolean;
   /** Відкрито в іншій вкладці — лише перегляд. */
   readOnly: boolean;
@@ -50,11 +57,13 @@ export class ReadOnlyError extends Error {
 
 /** Маркер у `local_meta`: демо-дані вже засіяні (пишеться в тій самій транзакції). */
 export const DEMO_SEEDED = "finance_demo_seeded";
+/** Маркер демо-заощаджень (F8): бази, засіяні до F8, отримують їх окремо. */
+export const DEMO_SAVINGS_SEEDED = "finance_demo_savings_seeded";
 
 type Boot =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "ready"; finance: Omit<Finance, "version" | "mutate"> };
+  | { status: "ready"; finance: Omit<Finance, "version" | "mutate" | "reload"> };
 
 const FinanceContext = createContext<Finance | null>(null);
 
@@ -116,14 +125,47 @@ async function seedDemo(invoke: <T>(id: string, input?: unknown) => Promise<T>) 
   }
 }
 
-async function boot(): Promise<Omit<Finance, "version" | "mutate">> {
+/** Брокер (5 позицій), два депозити й крипто-гаманець (BTC, ETH) — демо екрана «Заощадження». */
+async function seedSavings(invoke: <T>(id: string, input?: unknown) => Promise<T>) {
+  const existing = await invoke<Holding[]>("finance.holding.list", {});
+  if (existing.length > 0) return;
+  const today = todayLocal();
+  for (const a of DEMO_SAVINGS.accounts) {
+    const acc = await invoke<{ id: string }>("finance.account.add", {
+      name: a.name,
+      kind: a.kind,
+      currency: a.currency,
+      icon: a.icon,
+      openingBalanceMinor: a.openingBalanceMinor,
+      ...(a.institution ? { institution: a.institution } : {}),
+      ...(a.rateBp ? { rateBp: a.rateBp } : {}),
+      ...(a.maturesInMonths ? { maturesOn: addDays(today, a.maturesInMonths * 30) } : {}),
+    });
+    for (const h of a.holdings ?? []) {
+      await invoke("finance.holding.add", { accountId: acc.id, ...h });
+    }
+  }
+}
+
+async function boot(): Promise<Omit<Finance, "version" | "mutate" | "reload">> {
   const platform = await getPlatform();
   const sql = await platform.openSql();
   const store = await openStore(sql.executor, { deviceKind: platform.deviceKind });
+  // Ринок: кеш на день у fin_market_cache; курси для операцій/підписок/аналітики — з нього ж.
+  const market = platform.http
+    ? createMarketData({
+        store,
+        chains: defaultChains(platform.http),
+        now: () => new Date(),
+        timeZone: deviceTimeZone(),
+      })
+    : undefined;
+  const rates = market ? ratesFromMarket(market) : platform.rates;
   const ctx: FinanceCtx = {
     store,
     now: () => new Date(),
-    ...(platform.rates ? { rates: platform.rates } : {}),
+    ...(market ? { market } : {}),
+    ...(rates ? { rates } : {}),
   };
   const registry = new Registry(financeCommands);
   const invoke = async <T,>(id: string, input: unknown = {}): Promise<T> => {
@@ -141,6 +183,12 @@ async function boot(): Promise<Omit<Finance, "version" | "mutate">> {
       if (existing.count === 0) await seedDemo(invoke);
       await setMeta(store.db, DEMO_SEEDED, new Date().toISOString());
     });
+    if (platform.mock && !(await getMeta(store.db, DEMO_SAVINGS_SEEDED))) {
+      await sql.transaction(async () => {
+        await seedSavings(invoke);
+        await setMeta(store.db, DEMO_SAVINGS_SEEDED, new Date().toISOString());
+      });
+    }
   }
   // Пропущені списання підписок (дата вже минула) — окремо від setup: збій не блокує старт.
   let startup: SettleResult | null = null;
@@ -158,7 +206,7 @@ async function boot(): Promise<Omit<Finance, "version" | "mutate">> {
   return { invoke, mock: platform.mock, readOnly: sql.readOnly, notify, startup };
 }
 
-let booting: Promise<Omit<Finance, "version" | "mutate">> | null = null;
+let booting: Promise<Omit<Finance, "version" | "mutate" | "reload">> | null = null;
 
 export function FinanceProvider({
   children,
@@ -196,9 +244,10 @@ export function FinanceProvider({
     },
     [ready],
   );
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
   const value = useMemo(
-    () => (ready ? { ...ready, version, mutate } : null),
-    [ready, version, mutate],
+    () => (ready ? { ...ready, version, mutate, reload } : null),
+    [ready, version, mutate, reload],
   );
   if (state.status !== "ready" || !value) return <>{fallback(state as never)}</>;
   return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;

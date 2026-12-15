@@ -37,5 +37,5 @@
     "Screenshots of the new screen, detail sheet and Поповнити flow in 3 viewports (+en) via apps/finance/e2e/screens.mjs into artifacts/finance/, no console errors; look at them and fix defects.",
     "Finish with node scripts/task.mjs verify finance-savings-market, pnpm lint, pnpm test, and tasks/finance-savings-market/report.md (if blocked, put it in your reply)."
   ],
-  "status": "todo"
+  "status": "done"
 }

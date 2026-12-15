@@ -37,6 +37,11 @@ const ICONS: Record<string, string> = {
   gift: "redeem",
   "credit-card": "credit_card",
   payments: "payments",
+  // Рахунки заощаджень (демо F8 і рахунки, створені на екрані «Заощадження»).
+  monitoring: "monitoring",
+  account_balance: "account_balance",
+  currency_bitcoin: "currency_bitcoin",
+  savings: "savings",
 };
 
 export const materialIcon = (icon: string | null | undefined, fallback = "category") =>

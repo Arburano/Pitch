@@ -3,6 +3,7 @@ import {
   type Category,
   daysInMonth,
   type MonthSummary,
+  type SavingsOverview,
   type SubDue,
   type TxListResult,
 } from "@study/finance-module";
@@ -24,6 +25,7 @@ import {
   monthTitle,
   todayLocal,
 } from "../../shared/format";
+import { signedPercent } from "../../shared/savingsForm";
 import { ErrorCard, Section, useTxActions } from "../../shared/ui";
 
 export function OverviewScreen({ languageAction }: { languageAction: ReactNode }) {
@@ -38,6 +40,7 @@ export function OverviewScreen({ languageAction }: { languageAction: ReactNode }
   const top = <TopCategories expenses={expenses} />;
   const accounts = <Accounts />;
   const upcoming = <Upcoming />;
+  const savings = <SavingsLink />;
 
   let body: ReactNode;
   if (layout === "expanded") {
@@ -46,6 +49,7 @@ export function OverviewScreen({ languageAction }: { languageAction: ReactNode }
         <div className="overflow-hidden rounded-xl">{hero}</div>
         <div className="flex flex-col gap-6">
           {tiles}
+          {savings}
           {upcoming}
           {accounts}
         </div>
@@ -57,6 +61,7 @@ export function OverviewScreen({ languageAction }: { languageAction: ReactNode }
       <div className="flex flex-col gap-6">
         <div className="-mx-4 -mt-4">{hero}</div>
         {tiles}
+        {savings}
         {upcoming}
         {top}
         {accounts}
@@ -68,6 +73,7 @@ export function OverviewScreen({ languageAction }: { languageAction: ReactNode }
         <div className="overflow-hidden rounded-xl">{hero}</div>
         <div className="flex flex-col gap-6">
           {tiles}
+          {savings}
           {upcoming}
           {top}
           {accounts}
@@ -292,6 +298,42 @@ function Accounts() {
         </ul>
       )}
     </Section>
+  );
+}
+
+/** Плитка «Заощадження»: вартість (кеш ринку дня) і зміна за місяць; тап — екран Заощадження. */
+function SavingsLink() {
+  const { t } = useI18n();
+  const q = useCommand<SavingsOverview>("finance.savings.overview", { range: "1m" });
+  if (q.status === "error") {
+    return <ErrorCard title={t("savings.error")} message={q.message} onRetry={q.retry} />;
+  }
+  if (!q.data) {
+    return (
+      <div aria-busy>
+        <Skeleton className="h-20" />
+      </div>
+    );
+  }
+  const d = q.data;
+  const delta = money(d.month.deltaMinor, d.baseCurrency, "always").replace("-", "−");
+  const change = d.month.pctBp === null ? delta : `${delta} · ${signedPercent(d.month.pctBp)}`;
+  return (
+    <a
+      href={href({ tab: "savings" })}
+      aria-label={t("overview.savings.open")}
+      className="flex items-center gap-3 rounded-lg bg-surface px-4 py-3 transition-state hover:bg-surface-high"
+    >
+      <Icon name="trending_up" className="text-accent" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="t-label-sm text-on-surface-muted">{t("overview.savings")}</span>
+        <span className="t-title-lg tabular-nums">{money(d.totalMinor, d.baseCurrency)}</span>
+        <span className="t-body-md truncate tabular-nums text-on-surface-variant">
+          {d.empty ? t("savings.empty.title") : t("overview.savings.sub", { change })}
+        </span>
+      </span>
+      <Icon name="chevron_right" className="text-on-surface-muted" />
+    </a>
   );
 }
 

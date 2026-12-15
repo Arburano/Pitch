@@ -1,7 +1,7 @@
 //! Нативне ядро Finance: локальна SQLite (`finance.sqlite` в app data dir). Фронтенд кличе
-//! команди лише з `apps/finance/src/platform/tauri.ts`. Ринок (plugin-http) і синхронізація
-//! з'являться в F8/F9 — тоді й нові дозволи в capabilities. Нагадування про підписки в шторці
-//! Android — плагін `plugins/lifeos-notify` (F7).
+//! команди лише з `apps/finance/src/platform/tauri.ts`. Ринкові дані (F8) — `tauri-plugin-http`
+//! зі scope лише на хости НБУ, Yahoo Finance і CoinGecko (capabilities/default.json); синхронізація
+//! — F9. Нагадування про підписки в шторці Android — плагін `plugins/lifeos-notify` (F7).
 
 mod db;
 
@@ -13,6 +13,8 @@ pub fn run() {
         // Нагадування про підписки (AlarmManager). На ПК status() каже supported: false —
         // лишається банер у застосунку.
         .plugin(tauri_plugin_lifeos_notify::init())
+        // Котирування й курси валют (fetch з Rust: без CORS, scope — у capabilities).
+        .plugin(tauri_plugin_http::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
