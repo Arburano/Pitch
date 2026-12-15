@@ -1,0 +1,32 @@
+{
+  "id": "sport-design",
+  "title": "S0: Sport — plan and design (Тренування · План · Аналітика · Вправи), LLM plan template",
+  "agent": "worker-hard",
+  "goal": "Plan and design the Sport app of LifeOS (orange accent, docs/ECOSYSTEM.md 'Sport'), in the same way Finance and Workspace were designed (see design/finance, design/workspace, docs/finance/PLAN.md + SCREENS.md, docs/workspace/PLAN.md + SCREENS.md). The owner pointed at openGym (github.com/DuarteSantos8/openGym) as feature inspiration: weekly routines, starter plans (Push/Pull/Legs, Upper/Lower, Full Body, 5×5), guided session with pre-filled weights from last time, rest timer, RIR/RPE, PR detection, plate math, supersets/warm-up/drop sets, progression rules (linear, double progression), estimated 1RM curve, muscle map (volume / recovering / untrained), activity heatmap, body weight vs goal, progress photos, import/export. openGym is AGPL and its exercise media is proprietary: take ideas only — copy no code, text, images or icons from it. Owner's asks: (1) an Аналітика tab with growth of exercises (e1RM, best set, volume per exercise over time), muscle growth (weekly sets/volume per muscle group, muscle map heat, optional body measurements like arm/chest/waist circumference and body weight), reps growth, PRs, consistency heatmap, and other useful analytics; (2) a Тренування tab (today's session from the active plan, start/continue a guided session, history of past workouts); (3) plan setup where the user can DOWNLOAD A TEMPLATE, paste it into any LLM so it writes a plan, and import the LLM's answer back: design this flow (download/copy prompt template that contains instructions + the user's context — goals, days per week, equipment, injuries, recent bests — and a strict JSON format; paste/import screen with validation errors, preview of the weeks/days/exercises, unknown exercise names mapped to the library or created as custom, then 'Зробити активним'); the Workspace agent can do the same via commands. Propose the tab set (recommended: Тренування · План · Аналітика · Вправи, Налаштування via gear; justify in PLAN), then deliver: docs/sport/PLAN.md (goal, architecture like Finance: modules/sport commands sport.*, apps/sport port 1460, SQLite tables with sync columns sp_* — exercise, plan, plan_day, plan_item, workout, set (append-mostly), body_metric, photo refs; exercise library source with an open licence — evaluate free-exercise-db (Unlicense) and wger (CC-BY-SA) and pick, no proprietary media; e1RM formula choice; progression rules; numbered decisions; stage table S1… like Finance F1–F10), docs/sport/SCREENS.md (every screen in compact / compact-landscape / expanded, data, actions, commands, empty/loading/offline/error), docs/sport/plan-template.md + schemas/sport-plan.v1.json (or docs/sport/sport-plan.schema.json) — the actual LLM template text and JSON Schema with a full example plan, and design/sport/ (index.html static mockups like design/workspace: ~16-22 phone screens 390×844 + 3-4 desktop 1440×900, sport.css as the only place for raw hex, inline SVG charts and a front/back muscle map drawn from scratch, README.md, shots/ PNGs). Update docs/ECOSYSTEM.md Sport section with a link. Ukrainian UI copy and docs.",
+  "scope": {
+    "write": [
+      "design/sport/**",
+      "docs/sport/**",
+      "schemas/sport-plan.v1.json",
+      "docs/ECOSYSTEM.md",
+      "packages/ui/src/styles/tokens.css",
+      "docs/DESIGN_SYSTEM.md"
+    ],
+    "read": [
+      "design/finance/**, design/workspace/** (style, css, shots process)",
+      "docs/finance/PLAN.md, docs/finance/SCREENS.md, docs/workspace/PLAN.md, docs/workspace/SCREENS.md",
+      "docs/ECOSYSTEM.md, docs/DESIGN_SYSTEM.md, packages/ui/src/styles/tokens.css ([data-app] blocks, --g-hero)",
+      "packages/db/src/schema.ts (sync columns, fin_*/ws_* style)"
+    ]
+  },
+  "check": "node -e \"const fs=require('fs');const h=fs.readFileSync('design/sport/index.html','utf8');for(const w of ['Аналітика','Тренування','Шаблон'])if(!h.includes(w))throw w;JSON.parse(fs.readFileSync(fs.existsSync('schemas/sport-plan.v1.json')?'schemas/sport-plan.v1.json':'docs/sport/sport-plan.schema.json','utf8'));console.log('ok')\" && pnpm exec biome check packages/ui docs/sport docs/ECOSYSTEM.md",
+  "notes": [
+    "Orange accent; if Sport needs a hero gradient, add [data-app=\"sport\"] --g-hero and --c-on-hero in tokens.css like Finance/Workspace.",
+    "Colour only for signals and accent: muscle map heat uses accent opacity steps; PRs and growth use accent; the rest monochrome.",
+    "Bottom nav ≥44px targets at 390px, labels not truncated; every gesture has a button equivalent.",
+    "Template must work in any LLM without tools: plain markdown, the JSON format with exercise names in English plus optional uk name, sets/reps ranges, RIR, rest, progression rule, deload week; ask the LLM to output only JSON in a code block.",
+    "Render shots with Playwright (NODE_PATH=/opt/node-tools/node_modules) into design/sport/shots/, look at them and fix defects.",
+    "Finish with node scripts/task.mjs verify sport-design and tasks/sport-design/report.md (if blocked, put it in your reply)."
+  ],
+  "status": "todo"
+}
