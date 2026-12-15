@@ -96,7 +96,10 @@ describe("subscription dates", () => {
 
   it("reminds at 09:00 local time N days before", () => {
     const at = reminderAt({ nextChargeOn: "2026-12-15", remindDaysBefore: 1 }, "Europe/Kyiv");
-    expect(new Date(at).toISOString()).toBe("2026-12-14T07:00:00.000Z");
+    expect(new Date(at ?? 0).toISOString()).toBe("2026-12-14T07:00:00.000Z");
+    expect(reminderAt({ nextChargeOn: "2026-12-15", remindDaysBefore: -1 }, "Europe/Kyiv")).toBe(
+      null,
+    );
   });
 });
 

@@ -92,6 +92,7 @@ function SheetBody({ target, onDone }: { target: SubSheetTarget; onDone(text: st
         accountId: account?.id ?? "",
         currency: account?.currency ?? settings.data.baseCurrency,
         categoryId: cats.data.find((c) => c.name === "Підписки" && !c.archived)?.id ?? null,
+        remindDaysBefore: settings.data.remindDaysDefault,
       });
   return (
     <SubForm
@@ -354,7 +355,11 @@ function SubForm({
               .sort((a, b) => a - b)
               .map((n) => (
                 <option key={n} value={n}>
-                  {n === 0 ? t("sub.remind.same") : t("sub.remind.days", { n })}
+                  {n < 0
+                    ? t("sub.remind.none")
+                    : n === 0
+                      ? t("sub.remind.same")
+                      : t("sub.remind.days", { n })}
                 </option>
               ))}
           </select>

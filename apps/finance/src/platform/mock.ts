@@ -1,5 +1,8 @@
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
+import { createDemoConnector } from "./demoSync";
+import { browserFiles } from "./files";
 import type { FinancePlatform, OpenedSql } from "./index";
+import { memorySecrets } from "./memorySecrets";
 import { mockMarketHttp } from "./mockMarket";
 import { createFakeNotify } from "./notify";
 import { createPersistedSql, type DbSnapshotStore } from "./sqlPersist";
@@ -108,4 +111,8 @@ export const mockPlatform: FinancePlatform = {
   // Ринок демо — фікстури у форматі провайдерів (mockMarket.ts), мережі немає. Курси НБУ демо
   // ті самі, що були фіксованими в F7 (USD 41,50, EUR 45,20).
   http: mockMarketHttp(),
+  secrets: memorySecrets(),
+  // Синхронізація демо — конектор у пам'яті (demoSync.ts): мережі й справжнього аркуша немає.
+  syncTransport: createDemoConnector(),
+  files: browserFiles,
 };

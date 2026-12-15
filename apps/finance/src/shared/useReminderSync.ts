@@ -1,4 +1,4 @@
-import { deviceTimeZone, type Subscription } from "@study/finance-module";
+import { deviceTimeZone, type FinanceSettings, type Subscription } from "@study/finance-module";
 import { useEffect } from "react";
 import { useI18n } from "../i18n";
 import { useFinance } from "./data";
@@ -8,6 +8,7 @@ import { reminderNotes } from "./reminders";
 /**
  * Тримає розклад нагадувань у шторці Android у відповідності з базою: після старту й кожної
  * мутації (зміна, пауза, видалення, списання) — повна заміна розкладу (`reminders`).
+ * Нагадування вимкнено в налаштуваннях (`remindersEnabled`) — розклад порожній.
  */
 export function useReminderSync(): void {
   const { notify, version, invoke } = useFinance();
@@ -26,7 +27,10 @@ export function useReminderSync(): void {
           snooze: t("notify.snooze"),
         },
       });
-      const subs = await invoke<Subscription[]>("finance.sub.list", { active: true });
+      const settings = await invoke<FinanceSettings>("finance.settings.get", {});
+      const subs = settings.remindersEnabled
+        ? await invoke<Subscription[]>("finance.sub.list", { active: true })
+        : [];
       if (!alive) return;
       const notes = reminderNotes(subs, Date.now(), deviceTimeZone(), (s) => ({
         title: t("notify.title", { title: s.title }),

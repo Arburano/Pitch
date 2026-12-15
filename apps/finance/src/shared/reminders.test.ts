@@ -17,6 +17,8 @@ const subs = [
   { ...base, id: "c", title: "C", nextChargeOn: "2026-12-18", active: false },
   // Нагадування вже минуло (14-го о 09:00).
   { ...base, id: "d", title: "D", nextChargeOn: "2026-12-15" },
+  // Без нагадування.
+  { ...base, id: "e", title: "E", nextChargeOn: "2026-12-25", remindDaysBefore: -1 },
 ] as unknown as Subscription[];
 
 describe("reminderNotes", () => {

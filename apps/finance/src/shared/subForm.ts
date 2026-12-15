@@ -21,7 +21,8 @@ export interface SubDraft {
 export type SubField = "title" | "amount" | "every" | "nextChargeOn";
 
 /** Варіанти «нагадати за N днів» у шторці (0 — у день списання). */
-export const REMIND_OPTIONS = [0, 1, 2, 3, 7] as const;
+/** -1 — без нагадування (`NO_REMINDER`), 0 — у день списання. */
+export const REMIND_OPTIONS = [-1, 0, 1, 2, 3, 7] as const;
 
 /** Валюти, які пропонує шторка (плюс валюта рахунку й підписки, якщо їх тут немає). */
 export const SUB_CURRENCIES = ["UAH", "USD", "EUR", "PLN", "GBP"] as const;
@@ -47,6 +48,8 @@ export function newSubDraft(opts: {
   accountId: string;
   currency: string;
   categoryId: string | null;
+  /** Типове «Нагадати» з налаштувань (`remindDaysDefault`). */
+  remindDaysBefore?: number;
 }): SubDraft {
   return {
     title: "",
@@ -57,7 +60,7 @@ export function newSubDraft(opts: {
     period: "month",
     every: "1",
     nextChargeOn: opts.today,
-    remindDaysBefore: 1,
+    remindDaysBefore: opts.remindDaysBefore ?? 1,
     active: true,
     note: "",
   };

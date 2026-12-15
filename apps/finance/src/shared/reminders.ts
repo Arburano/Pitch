@@ -4,7 +4,8 @@ import type { FinanceNotify, ReminderNote } from "../platform/notify";
 /**
  * Розклад нагадувань: одне на активну підписку — о 09:00 місцевого часу за
  * `remind_days_before` днів до `next_charge_on`. Минулі миті відкидаються (плагін теж їх
- * пропускає). Після списання дата зсувається — наступна синхронізація дає нове нагадування.
+ * пропускає), підписки «без нагадування» (-1) — теж. Після списання дата зсувається — наступна
+ * синхронізація дає нове нагадування.
  */
 export function reminderNotes(
   subs: Subscription[],
@@ -14,10 +15,11 @@ export function reminderNotes(
 ): ReminderNote[] {
   return subs
     .filter((s) => s.active)
-    .map((s) => {
+    .flatMap((s) => {
       const at = reminderAt(s, timeZone);
+      if (at === null) return [];
       const taskId = `sub:${s.id}`;
-      return { id: `${taskId}:${at}`, taskId, at, ...text(s) };
+      return [{ id: `${taskId}:${at}`, taskId, at, ...text(s) }];
     })
     .filter((n) => n.at > now)
     .sort((a, b) => a.at - b.at);

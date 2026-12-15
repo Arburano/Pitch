@@ -2,6 +2,7 @@ import {
   AppShell,
   Button,
   EmptyState,
+  IconButton,
   LayoutProvider,
   type NavLinkProps,
   Skeleton,
@@ -9,10 +10,12 @@ import {
 } from "@study/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnalyticsScreen } from "../features/analytics/AnalyticsScreen";
+import { BudgetAlert } from "../features/budget/BudgetAlert";
 import { BudgetScreen } from "../features/budget/BudgetScreen";
 import { OperationsScreen } from "../features/operations/OperationsScreen";
 import { OverviewScreen } from "../features/overview/OverviewScreen";
 import { SavingsScreen } from "../features/savings/SavingsScreen";
+import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { SubsBanner } from "../features/subs/SubsBanner";
 import { SubsScreen } from "../features/subs/SubsScreen";
 import { TxSheet, type TxSheetTarget } from "../features/tx/TxSheet";
@@ -41,6 +44,20 @@ function LanguageToggle() {
     >
       {t("lang.switch")}
     </Button>
+  );
+}
+
+/** Шестірня в шапці Огляду (телефон): Налаштування. На ширших екранах — пункт рейки. */
+function SettingsLink() {
+  const { t } = useI18n();
+  return (
+    <IconButton
+      icon="settings"
+      label={t("nav.settings")}
+      onClick={() => {
+        location.hash = href({ tab: "settings", section: null });
+      }}
+    />
   );
 }
 
@@ -76,6 +93,14 @@ function Shell() {
     label: t("nav.subs"),
     icon: "autorenew",
     active: route.tab === "subs",
+  };
+
+  const settingsItem = {
+    id: "settings",
+    to: href({ tab: "settings", section: null }),
+    label: t("nav.settings"),
+    icon: "settings",
+    active: route.tab === "settings",
   };
 
   const savingsItem = {
@@ -126,7 +151,8 @@ function Shell() {
             active: route.tab === "budget",
           },
           // Нижня панель телефону лишається з 4 пунктів: Підписки й Заощадження — з Огляду.
-          ...(layout === "compact" ? [] : [subsItem, savingsItem]),
+          // Налаштування на телефоні — шестірня в шапці Огляду.
+          ...(layout === "compact" ? [] : [subsItem, savingsItem, settingsItem]),
         ]}
       >
         {mock && (
@@ -143,6 +169,7 @@ function Shell() {
           </p>
         )}
         {!readOnly && <SubsBanner />}
+        {!readOnly && route.tab !== "settings" && <BudgetAlert />}
         {route.tab === "operations" ? (
           <OperationsScreen kind={route.kind} />
         ) : route.tab === "analytics" ? (
@@ -153,8 +180,12 @@ function Shell() {
           <SubsScreen />
         ) : route.tab === "savings" ? (
           <SavingsScreen />
+        ) : route.tab === "settings" ? (
+          <SettingsScreen section={route.section} />
         ) : (
-          <OverviewScreen languageAction={<LanguageToggle />} />
+          <OverviewScreen
+            languageAction={layout === "compact" ? <SettingsLink /> : <LanguageToggle />}
+          />
         )}
       </AppShell>
       {route.tab === "operations" && layout === "compact" && (

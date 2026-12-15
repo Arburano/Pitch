@@ -309,7 +309,8 @@ export const categoryUpdate = defineCommand({
 
 export const settingsGet = defineCommand({
   id: "finance.settings.get",
-  summary: "Show finance settings: base currency, locale, default account",
+  summary:
+    "Show finance settings: base currency, locale, default account, FX source, reminders, budget alerts",
   input: z.object({}),
   mutates: false,
   run: async (_input, ctx: FinanceCtx) => readSettings(ctx),
@@ -317,7 +318,8 @@ export const settingsGet = defineCommand({
 
 export const settingsSet = defineCommand({
   id: "finance.settings.set",
-  summary: "Change one finance setting (baseCurrency, locale, defaultAccountId)",
+  summary:
+    "Change one finance setting (baseCurrency, locale, defaultAccountId, fxSource, remindersEnabled, remindDaysDefault, budgetAlerts)",
   input: z.object({
     key: z.enum(Object.keys(SETTINGS) as [SettingKey, ...SettingKey[]]),
     value: z.unknown().describe("JSON value for the key"),

@@ -8,6 +8,7 @@ import {
   type Category,
   currencySchema,
   type FinanceCtx,
+  NO_REMINDER,
   readSettings,
   repos,
   requireAccount,
@@ -143,11 +144,19 @@ export async function rateFor(
   return row?.fx && isRate(row.fx) ? row.fx : null;
 }
 
-/** Мить нагадування: 09:00 місцевого часу за `remindDaysBefore` днів до списання. */
+/** Чи має підписка нагадування (`remind_days_before` = -1 — «без нагадування»). */
+export const hasReminder = (sub: Pick<Subscription, "remindDaysBefore">) =>
+  sub.remindDaysBefore >= 0;
+
+/**
+ * Мить нагадування: 09:00 місцевого часу за `remindDaysBefore` днів до списання;
+ * null — без нагадування (`NO_REMINDER`).
+ */
 export function reminderAt(
   sub: Pick<Subscription, "nextChargeOn" | "remindDaysBefore">,
   timeZone: string,
-): number {
+): number | null {
+  if (!hasReminder(sub)) return null;
   const day = addDays(sub.nextChargeOn, -sub.remindDaysBefore);
   const [y, mo, d] = day.split("-").map(Number) as [number, number, number];
   return zonedToUtc({ y, mo, d, h: 9 }, timeZone);
@@ -171,7 +180,13 @@ const subFields = {
   period: z.enum(SUB_PERIODS).optional().describe("default month"),
   every: z.number().int().min(1).max(120).optional().describe("every N periods, default 1"),
   nextChargeOn: dateInput.optional().describe("next charge date (local), default today"),
-  remindDaysBefore: z.number().int().min(0).max(30).optional().describe("default 1; 0 = that day"),
+  remindDaysBefore: z
+    .number()
+    .int()
+    .min(NO_REMINDER)
+    .max(30)
+    .optional()
+    .describe("days before the charge; default from settings (1); 0 = that day; -1 = no reminder"),
   active: z.boolean().optional(),
 };
 
@@ -236,7 +251,7 @@ export const subAdd = defineCommand({
       period: input.period ?? "month",
       every: input.every ?? 1,
       nextChargeOn: input.nextChargeOn ?? todayOf(ctx),
-      remindDaysBefore: input.remindDaysBefore ?? 1,
+      remindDaysBefore: input.remindDaysBefore ?? settings.remindDaysDefault,
       active: input.active ?? true,
       note: input.note?.trim() || null,
     });
@@ -718,16 +733,17 @@ export const subDue = defineCommand({
   mutates: false,
   run: async (input, ctx: FinanceCtx): Promise<SubDue> => {
     const today = todayOf(ctx);
-    const { baseCurrency } = await readSettings(ctx);
+    const { baseCurrency, remindersEnabled } = await readSettings(ctx);
     const until = addDays(today, input.days);
     const rates = new Map<string, string | null>();
     const charges: SubDueItem[] = [];
     const reminders: SubDueItem[] = [];
     const subs = (await repos(ctx).subs.list()).filter((s) => s.active).sort(bySchedule);
     for (const sub of subs) {
-      const remindOn = addDays(sub.nextChargeOn, -sub.remindDaysBefore);
+      const remindOn = addDays(sub.nextChargeOn, -Math.max(0, sub.remindDaysBefore));
       const isCharge = sub.nextChargeOn <= until;
-      const isReminder = remindOn <= today && sub.nextChargeOn >= today;
+      const isReminder =
+        remindersEnabled && hasReminder(sub) && remindOn <= today && sub.nextChargeOn >= today;
       if (!isCharge && !isReminder) continue;
       const p = await price(ctx, sub, baseCurrency, today, rates);
       const item: SubDueItem = {
@@ -752,6 +768,9 @@ export const subDue = defineCommand({
 export function reminderSchedule(subs: Subscription[], timeZone = deviceTimeZone()) {
   return subs
     .filter((s) => s.active)
-    .map((s) => ({ sub: s, at: reminderAt(s, timeZone) }))
+    .flatMap((s) => {
+      const at = reminderAt(s, timeZone);
+      return at === null ? [] : [{ sub: s, at }];
+    })
     .sort((a, b) => a.at - b.at);
 }

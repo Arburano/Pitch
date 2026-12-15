@@ -36,5 +36,5 @@
     "Update SCREENS implementation status, PLAN decisions, AGENTS.md commands if you add any.",
     "Finish with node scripts/task.mjs verify finance-settings-sync, pnpm lint, pnpm test, and tasks/finance-settings-sync/report.md (if blocked, put it in your reply)."
   ],
-  "status": "todo"
+  "status": "done"
 }

@@ -28,4 +28,14 @@ describe("route", () => {
     ];
     for (const r of all) expect(parseRoute(href(r))).toEqual(r);
   });
+
+  it("parses settings sections", () => {
+    expect(parseRoute("#/settings")).toEqual({ tab: "settings", section: null });
+    expect(parseRoute("#/settings/sync")).toEqual({ tab: "settings", section: "sync" });
+    expect(parseRoute("#/settings/bogus")).toEqual({ tab: "settings", section: null });
+    for (const section of [null, "currency", "export"] as const) {
+      const r: Route = { tab: "settings", section };
+      expect(parseRoute(href(r))).toEqual(r);
+    }
+  });
 });

@@ -1,4 +1,6 @@
 import { defineCommand } from "@study/commands";
+import { schema } from "@study/db";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { accountsWithBalances } from "./catalog";
 import { currencySchema, type FinanceCtx, readSettings, repos, timeZoneOf } from "./context";
@@ -142,5 +144,62 @@ export const marketRefresh = defineCommand({
       note(`${c}/${base}`, await market.fxRate(c, base, today, o));
     }
     return { refreshed, failed, at, available: true };
+  },
+});
+
+export interface MarketCacheStatus {
+  /** Ринок доступний на цьому пристрої (у Tauri — так, без `ctx.market` — ні). */
+  available: boolean;
+  entries: number;
+  /** Мс UTC останнього успішного запиту в мережу; null — кеш порожній. */
+  lastFetchedAt: number | null;
+  /** Скільки значень від кожного джерела (nbu, yahoo, coingecko…). */
+  sources: Record<string, number>;
+}
+
+export const marketCacheStatus = defineCommand({
+  id: "finance.market.cache.status",
+  summary: "Market cache on this device: entries, last refresh and sources",
+  input: z.object({}),
+  mutates: false,
+  run: async (_input, ctx: FinanceCtx): Promise<MarketCacheStatus> => {
+    const { finMarketCache } = schema;
+    const rows = await ctx.store.db
+      .select({
+        source: finMarketCache.source,
+        n: sql<number>`count(*)`,
+        last: sql<number | null>`max(${finMarketCache.fetchedAt})`,
+      })
+      .from(finMarketCache)
+      .groupBy(finMarketCache.source)
+      .all();
+    const sources: Record<string, number> = {};
+    let entries = 0;
+    let lastFetchedAt: number | null = null;
+    for (const r of rows) {
+      sources[r.source] = Number(r.n);
+      entries += Number(r.n);
+      if (r.last !== null && (lastFetchedAt === null || Number(r.last) > lastFetchedAt)) {
+        lastFetchedAt = Number(r.last);
+      }
+    }
+    return { available: Boolean(ctx.market), entries, lastFetchedAt, sources };
+  },
+});
+
+export const marketCacheClear = defineCommand({
+  id: "finance.market.cache.clear",
+  summary: "Clear the local market cache (quotes, history, FX); next reads go to the network",
+  input: z.object({}),
+  mutates: true,
+  run: async (_input, ctx: FinanceCtx): Promise<{ removed: number }> => {
+    const { finMarketCache } = schema;
+    const before = await ctx.store.db
+      .select({ n: sql<number>`count(*)` })
+      .from(finMarketCache)
+      .get();
+    // Локальна таблиця пристрою (не синхронізується) — фізичне видалення.
+    await ctx.store.db.delete(finMarketCache);
+    return { removed: Number(before?.n ?? 0) };
   },
 });

@@ -6,4 +6,5 @@ export {
   type SyncTransport,
   syncOnce,
 } from "./client";
+export type { TableFilter } from "./filter";
 export * from "./protocol";

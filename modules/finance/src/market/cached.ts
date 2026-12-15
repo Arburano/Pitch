@@ -6,6 +6,7 @@ import { isCrypto } from "../money";
 import { coingeckoProvider, nbuProvider, validPrice, yahooProvider } from "./providers";
 import {
   type FxRate,
+  type FxSource,
   type HistoryRange,
   type HttpGet,
   type MarketAsset,
@@ -28,12 +29,21 @@ export interface MarketChains {
   crypto: MarketProvider[];
 }
 
-/** Типові ланцюжки провайдерів (рішення 5 у docs/finance/PLAN.md). */
-export function defaultChains(http: HttpGet): MarketChains {
+/**
+ * Типові ланцюжки провайдерів (рішення 5 у docs/finance/PLAN.md). `fxSource` читається при
+ * кожному запиті курсу: `yahoo` ставить Yahoo першим, інакше — НБУ → Yahoo.
+ */
+export function defaultChains(http: HttpGet, fxSource: () => FxSource = () => "nbu"): MarketChains {
   const nbu = nbuProvider(http);
   const yahoo = yahooProvider(http);
   const cg = coingeckoProvider(http);
-  return { fx: [nbu, yahoo], security: [yahoo], crypto: [cg, yahoo] };
+  return {
+    get fx() {
+      return fxSource() === "yahoo" ? [yahoo, nbu] : [nbu, yahoo];
+    },
+    security: [yahoo],
+    crypto: [cg, yahoo],
+  };
 }
 
 export interface MarketDataOptions {
@@ -288,8 +298,10 @@ export function createMarketData(opts: MarketDataOptions): MarketData {
  * `FinanceCtx.rates` поверх ринку: курс із кешу/мережі (зокрема застарілий — краще за відсутній),
  * null — курсу немає зовсім. Операції зберігають знімок курсу, тож історія не «пливе».
  */
-export function ratesFromMarket(market: MarketData) {
+export function ratesFromMarket(market: MarketData, fxSource: () => FxSource = () => "nbu") {
   return async (from: string, to: string, date: string): Promise<string | null> => {
+    // Ручний курс: операції/підписки не підставляють ринковий (окрім тотожного).
+    if (fxSource() === "manual") return from.toUpperCase() === to.toUpperCase() ? "1" : null;
     const r = await market.fxRate(from, to, date);
     return r.ok ? r.value.rate : null;
   };

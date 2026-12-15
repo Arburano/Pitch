@@ -3,13 +3,25 @@ import { useEffect, useState } from "react";
 export type Kind = "expense" | "income";
 export type AnalyticsView = "structure" | "dynamics" | "summary";
 export type BudgetView = "month" | "history";
+/** Підекрани Налаштувань (F9). */
+export const SETTINGS_SECTIONS = [
+  "currency",
+  "accounts",
+  "categories",
+  "notifications",
+  "sync",
+  "market",
+  "export",
+] as const;
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 export type Route =
   | { tab: "overview" }
   | { tab: "operations"; kind: Kind }
   | { tab: "analytics"; view: AnalyticsView }
   | { tab: "budget"; view: BudgetView }
   | { tab: "subs" }
-  | { tab: "savings" };
+  | { tab: "savings" }
+  | { tab: "settings"; section: SettingsSection | null };
 
 const ANALYTICS: readonly AnalyticsView[] = ["structure", "dynamics", "summary"];
 
@@ -28,6 +40,9 @@ export function parseRoute(hash: string): Route {
   }
   if (parts[0] === "subs") return { tab: "subs" };
   if (parts[0] === "savings") return { tab: "savings" };
+  if (parts[0] === "settings") {
+    return { tab: "settings", section: SETTINGS_SECTIONS.find((x) => x === parts[1]) ?? null };
+  }
   return { tab: "overview" };
 }
 
@@ -43,6 +58,8 @@ export function href(route: Route): string {
       return "#/subs";
     case "savings":
       return "#/savings";
+    case "settings":
+      return route.section ? `#/settings/${route.section}` : "#/settings";
     default:
       return "#/";
   }

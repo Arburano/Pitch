@@ -10,11 +10,21 @@ import {
   type Quote,
   SOURCE_LABELS,
 } from "@study/finance-module";
-import { Button, Chip, cn, Input, SegmentedControl, Sheet, Skeleton } from "@study/ui";
+import { Button, Chip, cn, Input, Sheet, Skeleton } from "@study/ui";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useI18n } from "../../i18n";
+import { AccountForm, SAVINGS_ACCOUNT_KINDS } from "../../shared/AccountForm";
 import { AreaChart } from "../../shared/charts";
-import { errorMessage, ReadOnlyError, useCommand, useFinance } from "../../shared/data";
+import { useCommand, useFinance } from "../../shared/data";
+import {
+  ACCOUNT_CURRENCIES,
+  ErrorLine,
+  Field,
+  FormSkeleton as Loading,
+  selectClass as select,
+  submitClass as submit,
+  useSubmit,
+} from "../../shared/form";
 import { dayShort, money, todayLocal } from "../../shared/format";
 import {
   type BuyDraft,
@@ -24,7 +34,6 @@ import {
   formatPrice,
   formatQty,
   invalidBuyFields,
-  parseRatePercent,
   signedPercent,
   stampWhen,
 } from "../../shared/savingsForm";
@@ -37,12 +46,6 @@ export type SavingsTarget =
   | { kind: "account"; id?: string };
 
 const SAVINGS_KINDS = new Set(["deposit", "broker", "crypto"]);
-const CURRENCIES = ["UAH", "USD", "EUR", "GBP", "PLN"];
-const label = "t-label-sm text-on-surface-muted";
-const select =
-  "h-10 touch:h-11 w-full min-w-0 rounded-md border border-outline-variant bg-surface-lowest px-3 t-body-md text-on-surface";
-const submit =
-  "bg-action inline-flex h-11 flex-1 items-center justify-center rounded-full t-label-lg transition-state hover:brightness-110 disabled:opacity-40";
 
 /** Шторки екрана «Заощадження»: bottom sheet на телефоні, бічна панель інакше. */
 export function SavingsSheets({
@@ -109,66 +112,15 @@ export function SavingsSheets({
           }
         />
       )}
-      {target?.kind === "account" && <AccountForm key={key} id={target.id} onDone={done} />}
+      {target?.kind === "account" && (
+        <AccountForm key={key} id={target.id} kinds={SAVINGS_ACCOUNT_KINDS} onDone={done} />
+      )}
     </Sheet>
   );
 }
 
 function useAccounts() {
   return useCommand<AccountWithBalance[]>("finance.account.list", {});
-}
-
-function Loading() {
-  return (
-    <div className="flex flex-col gap-4" aria-busy>
-      <Skeleton className="h-11" />
-      <Skeleton className="h-11" />
-      <Skeleton className="h-24" />
-    </div>
-  );
-}
-
-function Field({ id, text, children }: { id: string; text: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <label htmlFor={id} className={label}>
-        {text}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-function useSubmit(onDone: (text: string) => void) {
-  const { t } = useI18n();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const run = async (what: string, fn: () => Promise<string>) => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      onDone(await fn());
-    } catch (err) {
-      console.error(`finance: ${what} failed`, err);
-      setError(
-        err instanceof ReadOnlyError
-          ? t("readonly.error")
-          : t("tx.error", { message: errorMessage(err) }),
-      );
-      setBusy(false);
-    }
-  };
-  return { busy, error, setError, run };
-}
-
-function ErrorLine({ text }: { text: string | null }) {
-  if (!text) return null;
-  return (
-    <p role="alert" className="t-body-md text-danger">
-      {text}
-    </p>
-  );
 }
 
 // ── Поповнити / Вивести: переказ між рахунками (`finance.tx.add`, kind transfer) ──
@@ -514,7 +466,7 @@ function BuyFields({
             onChange={(e) => set({ currency: e.target.value })}
             className={select}
           >
-            {[...new Set([...CURRENCIES, d.currency])].map((c) => (
+            {[...new Set([...ACCOUNT_CURRENCIES, d.currency])].map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
@@ -767,153 +719,5 @@ function PositionDetail({
         </>
       )}
     </div>
-  );
-}
-
-// ── Рахунок заощаджень: новий (брокер/депозит/крипта) або параметри депозиту ──
-
-type SavingsKind = "broker" | "deposit" | "crypto";
-const ICON: Record<SavingsKind, string> = {
-  broker: "monitoring",
-  deposit: "account_balance",
-  crypto: "currency_bitcoin",
-};
-
-function AccountForm({ id, onDone }: { id?: string; onDone(text: string): void }) {
-  const { t } = useI18n();
-  const accounts = useAccounts();
-  if (accounts.status === "error") {
-    return (
-      <ErrorCard title={t("state.error")} message={accounts.message} onRetry={accounts.retry} />
-    );
-  }
-  if (!accounts.data) return <Loading />;
-  const prev = id ? (accounts.data.find((a) => a.id === id) ?? null) : null;
-  return <AccountFields prev={prev} onDone={onDone} />;
-}
-
-function AccountFields({
-  prev,
-  onDone,
-}: {
-  prev: AccountWithBalance | null;
-  onDone(text: string): void;
-}) {
-  const { t } = useI18n();
-  const { mutate } = useFinance();
-  const ids = useId();
-  const [name, setName] = useState(prev?.name ?? "");
-  const [kind, setKind] = useState<SavingsKind>(
-    prev && SAVINGS_KINDS.has(prev.kind) ? (prev.kind as SavingsKind) : "deposit",
-  );
-  const [currency, setCurrency] = useState(prev?.currency ?? "UAH");
-  const [opening, setOpening] = useState("");
-  const [rate, setRate] = useState(
-    prev?.rateBp != null ? String(prev.rateBp / 100).replace(".", ",") : "",
-  );
-  const [matures, setMatures] = useState(prev?.maturesOn ?? "");
-  const { busy, error, setError, run } = useSubmit(onDone);
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    const rateBp = kind === "deposit" ? parseRatePercent(rate) : null;
-    if (!name.trim() || rateBp === undefined) return setError(t("account.invalid"));
-    void run("saving the account", async () => {
-      const deposit = kind === "deposit" ? { rateBp, maturesOn: matures || null } : {};
-      if (prev) {
-        await mutate("finance.account.update", { id: prev.id, name, ...deposit });
-      } else {
-        await mutate("finance.account.add", {
-          name,
-          kind,
-          currency,
-          icon: ICON[kind],
-          ...(opening.trim() ? { openingBalance: opening } : {}),
-          ...deposit,
-        });
-      }
-      return t("account.saved");
-    });
-  };
-  return (
-    <form onSubmit={save} className="flex flex-col gap-5 pb-2">
-      <Field id={`${ids}-name`} text={t("account.name")}>
-        <Input
-          id={`${ids}-name`}
-          value={name}
-          maxLength={80}
-          autoFocus={!prev}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </Field>
-      {!prev && (
-        <div className="flex flex-col gap-2">
-          <span className={label}>{t("account.kind")}</span>
-          <SegmentedControl
-            block
-            label={t("account.kind")}
-            value={kind}
-            onChange={setKind}
-            options={(["broker", "deposit", "crypto"] as const).map((k) => ({
-              value: k,
-              label: t(`account.kind.${k}`),
-            }))}
-          />
-        </div>
-      )}
-      {!prev && (
-        <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
-          <Field id={`${ids}-opening`} text={t("account.opening")}>
-            <Input
-              id={`${ids}-opening`}
-              inputMode="decimal"
-              placeholder="0"
-              value={opening}
-              onChange={(e) => setOpening(e.target.value)}
-              className="tabular-nums"
-            />
-          </Field>
-          <Field id={`${ids}-currency`} text={t("account.currency")}>
-            <select
-              id={`${ids}-currency`}
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              className={select}
-            >
-              {CURRENCIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
-      )}
-      {kind === "deposit" && (
-        <div className="grid grid-cols-2 gap-3">
-          <Field id={`${ids}-rate`} text={t("account.rate")}>
-            <Input
-              id={`${ids}-rate`}
-              inputMode="decimal"
-              placeholder="13,5"
-              value={rate}
-              onChange={(e) => setRate(e.target.value)}
-              className="tabular-nums"
-            />
-          </Field>
-          <Field id={`${ids}-matures`} text={t("account.matures")}>
-            <Input
-              id={`${ids}-matures`}
-              type="date"
-              value={matures}
-              onChange={(e) => setMatures(e.target.value)}
-            />
-          </Field>
-        </div>
-      )}
-      <ErrorLine text={error} />
-      <button type="submit" disabled={busy} className={submit}>
-        {t("tx.save")}
-      </button>
-    </form>
   );
 }

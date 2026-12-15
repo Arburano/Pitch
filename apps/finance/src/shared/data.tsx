@@ -9,6 +9,8 @@ import {
   deviceTimeZone,
   type FinanceCtx,
   FinanceError,
+  type FinanceSettings,
+  type FxSource,
   financeCommands,
   type Holding,
   ratesFromMarket,
@@ -24,10 +26,11 @@ import {
   useMemo,
   useState,
 } from "react";
-import { getPlatform } from "../platform";
+import { type FilesHost, getPlatform } from "../platform";
 import type { FinanceNotify } from "../platform/notify";
 import { DEMO_SAVINGS, DEMO_SUBS, demoBudgets, demoPlan } from "./demo";
 import { todayLocal } from "./format";
+import { createSyncController, SYNC_INTERVAL_MS, type SyncController } from "./sync";
 
 export interface Finance {
   /** Виклик команди `finance.*` як користувач (без пропозицій). */
@@ -45,6 +48,12 @@ export interface Finance {
   notify: FinanceNotify | null;
   /** Що записав `finance.sub.settle` на старті; null — не запускався (лише перегляд/помилка). */
   startup: SettleResult | null;
+  /** Синхронізація через GAS (лише `fin_*`). */
+  sync: SyncController;
+  /** Експорт і відновлення. */
+  files: FilesHost;
+  /** Ринок (котирування, курси) доступний на цьому пристрої. */
+  market: boolean;
 }
 
 /** Зміна в режимі «лише читання» (база відкрита в іншій вкладці). */
@@ -151,16 +160,18 @@ async function boot(): Promise<Omit<Finance, "version" | "mutate" | "reload">> {
   const platform = await getPlatform();
   const sql = await platform.openSql();
   const store = await openStore(sql.executor, { deviceKind: platform.deviceKind });
+  // Джерело курсів (налаштування fxSource) читається при кожному запиті курсу.
+  let fxSource: FxSource = "nbu";
   // Ринок: кеш на день у fin_market_cache; курси для операцій/підписок/аналітики — з нього ж.
   const market = platform.http
     ? createMarketData({
         store,
-        chains: defaultChains(platform.http),
+        chains: defaultChains(platform.http, () => fxSource),
         now: () => new Date(),
         timeZone: deviceTimeZone(),
       })
     : undefined;
-  const rates = market ? ratesFromMarket(market) : platform.rates;
+  const rates = market ? ratesFromMarket(market, () => fxSource) : platform.rates;
   const ctx: FinanceCtx = {
     store,
     now: () => new Date(),
@@ -168,10 +179,19 @@ async function boot(): Promise<Omit<Finance, "version" | "mutate" | "reload">> {
     ...(rates ? { rates } : {}),
   };
   const registry = new Registry(financeCommands);
-  const invoke = async <T,>(id: string, input: unknown = {}): Promise<T> => {
+  const run = async <T,>(id: string, input: unknown = {}): Promise<T> => {
     const r = await registry.invoke(id, input, ctx, { caller: "user" });
     if (r.status !== "done") throw new Error(`${id} was not applied`);
     return r.output as T;
+  };
+  const readFx = async () => {
+    fxSource = (await run<FinanceSettings>("finance.settings.get")).fxSource;
+  };
+  const invoke = async <T,>(id: string, input: unknown = {}): Promise<T> => {
+    const out = await run<T>(id, input);
+    // Налаштування могли змінити джерело курсів (і після відновлення з копії теж).
+    if (id === "finance.settings.set" || id === "finance.backup.import") await readFx();
+    return out;
   };
   if (!sql.readOnly) {
     // Setup і демо — одна транзакція з маркером: reload посеред сіду не лишає півбази.
@@ -203,7 +223,26 @@ async function boot(): Promise<Omit<Finance, "version" | "mutate" | "reload">> {
     console.warn("finance: notifications are unavailable", e);
     return null;
   });
-  return { invoke, mock: platform.mock, readOnly: sql.readOnly, notify, startup };
+  await readFx().catch((e: unknown) => console.warn("finance: could not read settings", e));
+  const sync = createSyncController({
+    store,
+    secrets: platform.secrets,
+    transport: (url) => platform.syncTransport(url),
+    readOnly: sql.readOnly,
+  });
+  // Чужі зміни могли змінити й налаштування (джерело курсів).
+  sync.onPulled(() => void readFx().catch(() => {}));
+  await sync.load().catch((e: unknown) => console.warn("finance: could not read sync settings", e));
+  return {
+    invoke,
+    mock: platform.mock,
+    readOnly: sql.readOnly,
+    notify,
+    startup,
+    sync,
+    files: platform.files,
+    market: Boolean(market),
+  };
 }
 
 let booting: Promise<Omit<Finance, "version" | "mutate" | "reload">> | null = null;
@@ -234,12 +273,25 @@ export function FinanceProvider({
   }, []);
 
   const ready = state.status === "ready" ? state.finance : null;
+  // Синхронізація: одразу після старту й щогодини, поки застосунок відкритий; чужі зміни —
+  // перечитати екрани. Не налаштовано — syncNow нічого не робить.
+  useEffect(() => {
+    if (!ready) return;
+    const off = ready.sync.onPulled(() => setVersion((v) => v + 1));
+    void ready.sync.syncNow();
+    const timer = setInterval(() => void ready.sync.syncNow(), SYNC_INTERVAL_MS);
+    return () => {
+      off();
+      clearInterval(timer);
+    };
+  }, [ready]);
   const mutate = useCallback(
     async <T,>(id: string, input?: unknown) => {
       if (!ready) throw new Error("Database is not open yet");
       if (ready.readOnly) throw new ReadOnlyError();
       const out = await ready.invoke<T>(id, input);
       setVersion((v) => v + 1);
+      void ready.sync.refreshPending().catch(() => {});
       return out;
     },
     [ready],

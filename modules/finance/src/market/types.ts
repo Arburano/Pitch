@@ -129,3 +129,11 @@ export interface MarketData {
     opts?: MarketOptions,
   ): Promise<MarketResult<FxRate>>;
 }
+
+/**
+ * Джерело курсів валют (налаштування `fxSource`, F9): `nbu` — НБУ → Yahoo (типово), `yahoo` —
+ * Yahoo → НБУ, `manual` — операції й підписки не беруть курс автоматично (вводиться вручну);
+ * оцінка позицій «Заощаджень» і далі бере курс з ринку.
+ */
+export const FX_SOURCES = ["nbu", "yahoo", "manual"] as const;
+export type FxSource = (typeof FX_SOURCES)[number];

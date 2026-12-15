@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { deviceTimeZone } from "./dates";
 import { FinanceError } from "./errors";
-import type { MarketData } from "./market/types";
+import { FX_SOURCES, type FxSource, type MarketData } from "./market/types";
 import { isCurrency } from "./money";
 import { setupKeys, uuidv5 } from "./uuid";
 
@@ -47,11 +47,22 @@ export const currencySchema = z
   .transform((s) => s.trim().toUpperCase())
   .refine(isCurrency, "unknown currency code");
 
+/** `remind_days_before` підписки без нагадування (схема не змінюється — рішення 20 у PLAN.md). */
+export const NO_REMINDER = -1;
+
 /** Налаштування Finance: ключ → схема значення (у `fin_setting.value` — JSON). */
 export const SETTINGS = {
   baseCurrency: currencySchema,
   locale: z.string().min(2).max(35),
   defaultAccountId: z.string().nullable(),
+  /** F9: звідки брати курси (`ctx.rates` у додатку). */
+  fxSource: z.enum(FX_SOURCES),
+  /** F9: нагадування про підписки на цьому й інших пристроях (вимкнено — розклад порожній). */
+  remindersEnabled: z.boolean(),
+  /** F9: «Нагадати» для нової підписки; -1 — без нагадування. */
+  remindDaysDefault: z.number().int().min(NO_REMINDER).max(30),
+  /** F9: банер «Перевищено ліміт» при запуску. */
+  budgetAlerts: z.boolean(),
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS;
@@ -59,12 +70,20 @@ export interface FinanceSettings {
   baseCurrency: string;
   locale: string;
   defaultAccountId: string | null;
+  fxSource: FxSource;
+  remindersEnabled: boolean;
+  remindDaysDefault: number;
+  budgetAlerts: boolean;
 }
 
 export const DEFAULT_SETTINGS: FinanceSettings = {
   baseCurrency: "UAH",
   locale: "uk-UA",
   defaultAccountId: null,
+  fxSource: "nbu",
+  remindersEnabled: true,
+  remindDaysDefault: 1,
+  budgetAlerts: true,
 };
 
 /** Найновіший (за rev) живий рядок кожного ключа — унікальність ключа на читанні (LWW). */

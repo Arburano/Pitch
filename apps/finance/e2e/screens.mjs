@@ -1,6 +1,7 @@
 // Скріншоти Finance у трьох в'юпортах (uk, частина — en) + сценарії «Налаштувати бюджет»,
-// «Підписки» (фільтр дня, редактор, збереження) і «Заощадження» (деталі позиції, Поповнити,
-// Оновити) + помилки консолі.
+// «Підписки» (фільтр дня, редактор, збереження), «Заощадження» (деталі позиції, Поповнити,
+// Оновити) і «Налаштування» (помилка синхронізації → Повторити, експорт CSV/JSON, рахунок,
+// категорія) + помилки консолі.
 // Потрібен запущений preview: `pnpm --filter @study/finance build && pnpm --filter @study/finance preview`
 // Запуск (з кореня): BASE_URL=http://localhost:4440 OUT=artifacts/finance node apps/finance/e2e/screens.mjs
 // Playwright — з кореня репозиторію або через NODE_PATH.
@@ -32,6 +33,14 @@ const routes = [
   ["budhist", "/#/budget/history"],
   ["subs", "/#/subs"],
   ["savings", "/#/savings"],
+  ["settings", "/#/settings"],
+  ["settings_currency", "/#/settings/currency"],
+  ["settings_accounts", "/#/settings/accounts"],
+  ["settings_categories", "/#/settings/categories"],
+  ["settings_notifications", "/#/settings/notifications"],
+  ["settings_sync", "/#/settings/sync"],
+  ["settings_market", "/#/settings/market"],
+  ["settings_export", "/#/settings/export"],
 ];
 const english = new Set([
   "structure",
@@ -42,6 +51,9 @@ const english = new Set([
   "subs",
   "home",
   "savings",
+  "settings",
+  "settings_sync",
+  "settings_notifications",
 ]);
 
 mkdirSync(OUT, { recursive: true });
@@ -206,6 +218,84 @@ for (const vp of viewports) {
     await sav.getByText("Котирування оновлено").waitFor({ timeout: 10_000 });
     await shot(sav, `savings-refreshed.${vp.name}`);
     await sav.close();
+  }
+  // Сценарій: Налаштування — синхронізація з хибним ключем (стан помилки на підекрані й у корені),
+  // потім демо-ключ (успіх); експорт CSV і JSON (завантаження); шторки рахунку й категорії.
+  if (want("settings-flow")) {
+    const st = await context.newPage();
+    watch(st, `${vp.name} settings`);
+    await st.goto(`${BASE_URL}/?lang=uk#/settings/sync`, { waitUntil: "networkidle" });
+    await ready(st);
+    await st.getByLabel("Адреса (…/exec)").fill("https://script.google.com/macros/s/demo/exec");
+    await st.getByLabel("Ключ API").fill("wrong-key");
+    // Хибний ключ — очікувана помилка демо-конектора (console.warn, не error).
+    await st.getByRole("button", { name: "Зберегти й синхронізувати" }).click();
+    await st.getByText("Невірний ключ API").first().waitFor({ timeout: 10_000 });
+    await st.waitForTimeout(400);
+    await shot(st, `settings-sync-error.${vp.name}`);
+    if (vp.name !== "expanded") {
+      await st.goto(`${BASE_URL}/?lang=uk#/settings`);
+      await ready(st);
+    }
+    await st.getByText("Остання: помилка").first().waitFor();
+    await shot(st, `settings-error.${vp.name}`);
+    if ((await st.getByRole("button", { name: "Повторити" }).count()) === 0) {
+      errors.push(`[${vp.name} settings] no Retry next to the failed sync`);
+    }
+    await st.goto(`${BASE_URL}/?lang=uk#/settings/sync`);
+    await ready(st);
+    await st.getByLabel("Ключ API").fill("demo-key");
+    await st.getByRole("button", { name: "Зберегти й синхронізувати" }).click();
+    await st
+      .getByText(/Остання: (щойно|о )/)
+      .first()
+      .waitFor({ timeout: 10_000 });
+    await shot(st, `settings-sync-ok.${vp.name}`);
+
+    await st.goto(`${BASE_URL}/?lang=uk#/settings/export`);
+    await ready(st);
+    for (const [row, ext] of [
+      ["Операції (CSV)", ".csv"],
+      ["Резервна копія (JSON)", ".json"],
+    ]) {
+      const [download] = await Promise.all([
+        st.waitForEvent("download", { timeout: 10_000 }),
+        st.getByRole("button", { name: new RegExp(row.replace(/[()]/g, "\\$&")) }).click(),
+      ]);
+      const name = download.suggestedFilename();
+      if (!name.startsWith("finance-") || !name.endsWith(ext)) {
+        errors.push(`[${vp.name} export] unexpected file ${name}`);
+      }
+      if (ext === ".json") {
+        const body = await download
+          .path()
+          .then((p) => (p ? import("node:fs").then((fs) => fs.readFileSync(p, "utf8")) : ""));
+        if (body.includes("fin_market_cache") || body.includes("demo-key")) {
+          errors.push(`[${vp.name} export] backup contains the market cache or a key`);
+        }
+      }
+    }
+    await st.waitForTimeout(300);
+    await shot(st, `settings-export-done.${vp.name}`);
+
+    await st.goto(`${BASE_URL}/?lang=uk#/settings/accounts`);
+    await ready(st);
+    await st
+      .getByRole("button", { name: /^Готівка/ })
+      .first()
+      .click();
+    await st.getByLabel("Назва").waitFor();
+    await st.waitForTimeout(500);
+    await shot(st, `settings-account.${vp.name}`);
+    await st.keyboard.press("Escape");
+    await st.waitForTimeout(400);
+    await st.goto(`${BASE_URL}/?lang=uk#/settings/categories`);
+    await ready(st);
+    await st.getByRole("button", { name: /^Кафе/ }).first().click();
+    await st.getByLabel("Назва").waitFor();
+    await st.waitForTimeout(500);
+    await shot(st, `settings-category.${vp.name}`);
+    await st.close();
   }
   await context.close();
 }

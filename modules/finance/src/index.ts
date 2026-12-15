@@ -1,5 +1,6 @@
 import type { AnyCommand } from "@study/commands";
 import { analyticsDynamics, analyticsStructure, analyticsSummary } from "./analytics";
+import { backupExport, backupImport, exportCsv } from "./backup";
 import { budgetDelete, budgetHistory, budgetList, budgetMonth, budgetSet } from "./budget";
 import {
   accountAdd,
@@ -14,7 +15,14 @@ import {
 } from "./catalog";
 import type { FinanceCtx } from "./context";
 import { holdingAdd, holdingBuy, holdingDelete, holdingList, holdingUpdate } from "./holdings";
-import { marketFx, marketHistory, marketQuote, marketRefresh } from "./marketCommands";
+import {
+  marketCacheClear,
+  marketCacheStatus,
+  marketFx,
+  marketHistory,
+  marketQuote,
+  marketRefresh,
+} from "./marketCommands";
 import { netWorth, savingsOverview } from "./savings";
 import { financeSetup } from "./setup";
 import {
@@ -34,6 +42,7 @@ import { summaryMonth } from "./summary";
 import { txAdd, txDelete, txGet, txList, txUpdate } from "./tx";
 
 export * from "./analytics";
+export * from "./backup";
 export * from "./budget";
 export * from "./catalog";
 export * from "./context";
@@ -101,4 +110,9 @@ export const financeCommands: AnyCommand<FinanceCtx>[] = [
   marketHistory,
   marketFx,
   marketRefresh,
+  marketCacheStatus,
+  marketCacheClear,
+  exportCsv,
+  backupExport,
+  backupImport,
 ];
