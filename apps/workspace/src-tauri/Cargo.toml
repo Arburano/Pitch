@@ -22,6 +22,8 @@ tauri-plugin-fs = "2"
 tauri-plugin-http = "2"
 # Вибір теки нотаток на ПК (налаштування).
 tauri-plugin-dialog = "2"
+# Шторка сповіщень Android (таймер, «Сьогодні», агент, швидкий запис, нагадування); на ПК — unsupported.
+tauri-plugin-lifeos-notify = { path = "../../../plugins/lifeos-notify" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Та сама SQLite, що й у apps/app та Finance (bundled — однаково на ПК і Android, з FTS5).

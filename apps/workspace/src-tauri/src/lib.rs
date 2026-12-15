@@ -1,7 +1,7 @@
 //! Нативне ядро Workspace: локальна SQLite (`workspace.sqlite` в app data dir), тека нотаток
 //! (`notes_dir.rs`, fs-scope лише на неї) і ключ Gemini у системному сховищі (`secrets.rs`).
 //! Фронтенд кличе команди й плагіни лише з `apps/workspace/src/platform/`.
-//! Сповіщення-нагадування — окремий нативний плагін (W7), тут їх немає.
+//! Сповіщення в шторці Android — плагін `plugins/lifeos-notify` (W7, рішення 11 у PLAN.md).
 
 mod db;
 mod notes_dir;
@@ -18,6 +18,9 @@ pub fn run() {
         .plugin(tauri_plugin_http::init())
         // Вибір теки нотаток на ПК.
         .plugin(tauri_plugin_dialog::init())
+        // Шторка сповіщень Android: таймер, «Сьогодні», агент, швидкий запис, нагадування.
+        // На ПК status() каже supported: false — лишаються тости в застосунку.
+        .plugin(tauri_plugin_lifeos_notify::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;

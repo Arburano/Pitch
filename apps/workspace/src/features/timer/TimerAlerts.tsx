@@ -17,7 +17,7 @@ export function TimerAlerts({
   onNotice(text: string, delay?: number): void;
 }) {
   const { t } = useI18n();
-  // У Tauri — лише тост: сповіщення пристрою дасть нативний плагін (W7).
+  // У Tauri — лише тост: на Android кінець помодоро сповіщає шторка (будильник у Kotlin, W7).
   const { browserNotifications } = useWorkspace();
   const seen = useRef(new Set<string>());
   const entry = view?.entry ?? null;

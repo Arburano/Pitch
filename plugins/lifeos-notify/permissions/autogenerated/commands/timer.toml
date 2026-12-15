@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-timer"
+description = "Enables the timer command without any pre-configured scope."
+commands.allow = ["timer"]
+
+[[permission]]
+identifier = "deny-timer"
+description = "Denies the timer command without any pre-configured scope."
+commands.deny = ["timer"]

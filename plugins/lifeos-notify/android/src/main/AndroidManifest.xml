@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into the app manifest (plugins/lifeos-notify, docs/workspace/PLAN.md decision 11). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Android 13+: runtime permission for every notification; asked from Settings and on the first timer start. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Reminders and the pomodoro end on time (setExactAndAllowWhileIdle); without it setWindow is used. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Alarms are dropped on reboot: the receiver schedules them again from the saved schedule. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- No FOREGROUND_SERVICE: the timer is an ongoing notification whose chronometer the system draws. -->
+
+    <application>
+        <!--
+            Not exported: notification actions and alarms use explicit PendingIntents of this app;
+            BOOT_COMPLETED, MY_PACKAGE_REPLACED and the exact-alarm permission change come from
+            the system, which may deliver to non-exported receivers.
+        -->
+        <receiver
+            android:name="app.lifeos.notify.NotifyReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

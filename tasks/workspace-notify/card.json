@@ -31,5 +31,5 @@
     "PLAN decision 11; SCREENS section 'Сповіщення'.",
     "Finish with node scripts/task.mjs verify workspace-notify and tasks/workspace-notify/report.md (if blocked, put its text in the reply)."
   ],
-  "status": "open"
+  "status": "done"
 }

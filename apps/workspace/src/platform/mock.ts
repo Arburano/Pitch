@@ -1,6 +1,7 @@
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import type { OpenedNotes, OpenedSql, WorkspacePlatform } from "./index";
 import { asSnapshot, createPersistedVault, type VaultSnapshotStore } from "./notesPersist";
+import { createFakeNotify } from "./notify";
 import { createPersistedSql, type DbSnapshotStore } from "./sqlPersist";
 
 const IDB_NAME = "lifeos-workspace";
@@ -145,4 +146,6 @@ export const mockPlatform: WorkspacePlatform = {
   notesFolder: null,
   fetch: null,
   browserNotifications: true,
+  // Сповіщень пристрою немає: фейк записує виклики (видно налаштування «Сповіщення» в демо).
+  notify: createFakeNotify(),
 };

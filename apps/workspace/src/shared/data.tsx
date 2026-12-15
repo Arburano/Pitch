@@ -21,7 +21,12 @@ import {
   useState,
 } from "react";
 import { useI18n } from "../i18n";
-import { getPlatform, type NotesFolderHost, type WorkspacePlatform } from "../platform";
+import {
+  getPlatform,
+  type NotesFolderHost,
+  type NotifyHost,
+  type WorkspacePlatform,
+} from "../platform";
 import {
   APPLY_EDITED,
   createAgentHost,
@@ -44,6 +49,11 @@ export interface Workspace {
   version: number;
   /** Виконати мутацію й перечитати екрани. */
   mutate: Invoke;
+  /**
+   * Мутація `ws.*` з «зараз» = `at` (epoch мс, не пізніше за справжнє зараз): дії зі шторки
+   * (пауза, стоп, «Виконано») записуються часом натиску, а не часом застосування.
+   */
+  mutateAt: <T>(at: number, id: string, input?: unknown) => Promise<T>;
   /** Перечитати екрани без мутації (агент записав відповідь-помилку й кинув виняток). */
   refresh(): void;
   mock: boolean;
@@ -53,8 +63,12 @@ export interface Workspace {
   agentLlm: HostLlm;
   /** Тека нотаток на диску (Tauri); `null` — браузерне демо. */
   notesFolder: NotesFolder | null;
-  /** Браузерні сповіщення (`Notification`); у Tauri вимкнено до нативного плагіна (W7). */
+  /** Браузерні сповіщення (`Notification`); у Tauri вимкнено — там шторка (`notify`). */
   browserNotifications: boolean;
+  /** Шторка сповіщень (W7): Android — плагін, браузер — фейк, ПК — `null`. */
+  notify: NotifyHost | null;
+  /** Виклик як `invoke`, але з «зараз» = `at` (див. `mutateAt`). */
+  invokeAt: <T>(at: number, id: string, input?: unknown) => Promise<T>;
 }
 
 /** Тека нотаток і перевідкриття сховища після її зміни. */
@@ -77,7 +91,7 @@ export const DEMO_SEEDED = "workspace_demo_seeded";
 /** Маркер записів часу (T2): демо-бази, засіяні до таймера, отримують їх один раз. */
 export const DEMO_TIME_SEEDED = "workspace_demo_time_seeded";
 
-type Ready = Omit<Workspace, "version" | "mutate" | "refresh">;
+type Ready = Omit<Workspace, "version" | "mutate" | "mutateAt" | "refresh">;
 type Boot =
   | { status: "loading" }
   | { status: "error"; message: string }
@@ -285,6 +299,15 @@ async function boot(): Promise<Ready> {
     if (r.status !== "done") throw new Error(`${id} was not applied`);
     return r.output as T;
   };
+  const invokeAt = async <T,>(at: number, id: string, input: unknown = {}): Promise<T> => {
+    // Як у сіді: «зараз» підміняється лише на час виклику (команди читають ctx.now()).
+    fixedNow = Math.min(at, Date.now());
+    try {
+      return await invoke<T>(id, input);
+    } finally {
+      fixedNow = null;
+    }
+  };
   if (!sql.readOnly && platform.mock) {
     // Демо — одна транзакція з маркером: reload посеред сіду не лишає півбази.
     await sql.transaction(async () => {
@@ -324,6 +347,8 @@ async function boot(): Promise<Ready> {
     agentLlm: agent.llm,
     notesFolder,
     browserNotifications: platform.browserNotifications,
+    notify: platform.notify,
+    invokeAt,
   };
 }
 
@@ -367,10 +392,20 @@ export function WorkspaceProvider({
     },
     [ready],
   );
+  const mutateAt = useCallback(
+    async <T,>(at: number, id: string, input?: unknown) => {
+      if (!ready) throw new Error("Database is not open yet");
+      if (ready.readOnly) throw new ReadOnlyError();
+      const out = await ready.invokeAt<T>(at, id, input);
+      setVersion((v) => v + 1);
+      return out;
+    },
+    [ready],
+  );
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
   const value = useMemo(
-    () => (ready ? { ...ready, version, mutate, refresh } : null),
-    [ready, version, mutate, refresh],
+    () => (ready ? { ...ready, version, mutate, mutateAt, refresh } : null),
+    [ready, version, mutate, mutateAt, refresh],
   );
   if (state.status !== "ready" || !value) return <>{fallback(state as never)}</>;
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

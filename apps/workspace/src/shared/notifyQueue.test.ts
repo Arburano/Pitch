@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+import {
+  APPLIED_KEY,
+  type ApplyDeps,
+  appliedStore,
+  applyAction,
+  lineId,
+  type NotifyAction,
+  parseQueueLine,
+  planQueue,
+  remember,
+} from "./notifyQueue";
+
+const line = (id: string, kind: string, payload: unknown, at = 1_000) =>
+  JSON.stringify({ id, kind, payload, at });
+
+describe("parseQueueLine", () => {
+  it("reads every kind Kotlin writes", () => {
+    expect(parseQueueLine(line("a", "timer.pause", { entryId: "e1" }))).toEqual({
+      id: "a",
+      at: 1000,
+      kind: "timer.pause",
+      entryId: "e1",
+    });
+    expect(parseQueueLine(line("b", "task.complete", { taskId: "t1" }))).toMatchObject({
+      kind: "task.complete",
+      taskId: "t1",
+    });
+    expect(
+      parseQueueLine(line("c", "agent.reply", { threadId: "th", text: "  so?  " })),
+    ).toMatchObject({ kind: "agent.reply", threadId: "th", text: "so?" });
+    expect(parseQueueLine(line("d", "quick.task", { text: "buy milk tomorrow" }))).toMatchObject({
+      kind: "quick.task",
+      text: "buy milk tomorrow",
+    });
+    expect(parseQueueLine(line("e", "open", { target: "task", id: "t1" }))).toMatchObject({
+      kind: "open",
+      open: { target: "task", id: "t1" },
+    });
+    expect(parseQueueLine(line("f", "open", { target: "today" }))).toMatchObject({
+      open: { target: "today" },
+    });
+  });
+
+  it("rejects broken, unknown and incomplete lines", () => {
+    expect(parseQueueLine("not json")).toBeNull();
+    expect(parseQueueLine("[]")).toBeNull();
+    expect(parseQueueLine(line("a", "rm -rf", {}))).toBeNull();
+    expect(parseQueueLine(line("a", "timer.stop", {}))).toBeNull();
+    expect(parseQueueLine(line("a", "quick.note", { text: "   " }))).toBeNull();
+    expect(parseQueueLine(line("a", "open", { target: "task" }))).toBeNull();
+    expect(
+      parseQueueLine(JSON.stringify({ id: "a", kind: "timer.stop", payload: { entryId: "e" } })),
+    ).toBeNull();
+    expect(parseQueueLine(line("", "timer.stop", { entryId: "e" }))).toBeNull();
+  });
+
+  it("finds the id of an unparseable line so it can be acknowledged", () => {
+    expect(lineId(line("x", "weird", {}))).toBe("x");
+    expect(lineId("{")).toBeNull();
+  });
+});
+
+describe("planQueue", () => {
+  it("skips applied ids and drops broken lines, keeping order", () => {
+    const lines = [
+      line("1", "task.complete", { taskId: "t" }),
+      line("2", "bogus", {}),
+      line("3", "quick.note", { text: "hi" }),
+      "garbage",
+    ];
+    const plan = planQueue(lines, new Set(["1"]));
+    expect(plan.todo.map((a) => a.id)).toEqual(["3"]);
+    expect(plan.drop).toEqual(["1", "2"]);
+  });
+});
+
+describe("applied ids", () => {
+  it("keeps the newest ids up to the cap", () => {
+    let ids: string[] = [];
+    for (let i = 0; i < 5; i++) ids = remember(ids, `id${i}`, 3);
+    expect(ids).toEqual(["id2", "id3", "id4"]);
+    expect(remember(ids, "id3", 3)).toEqual(["id2", "id4", "id3"]);
+  });
+
+  it("persists in storage and survives a broken value", () => {
+    const map = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => void map.set(k, v),
+    };
+    const a = appliedStore(storage);
+    a.add("x");
+    expect(appliedStore(storage).has("x")).toBe(true);
+    map.set(APPLIED_KEY, "{oops");
+    expect(appliedStore(storage).all().size).toBe(0);
+  });
+});
+
+function fakeDeps(timerId: string | null = "e1") {
+  const calls: unknown[][] = [];
+  const deps: ApplyDeps = {
+    mutateAt: async (at, id, input) => void calls.push(["mutateAt", at, id, input]),
+    mutate: async (id, input) => void calls.push(["mutate", id, input]),
+    currentTimerId: async () => timerId,
+    sendAgent: async (threadId, text) => void calls.push(["send", threadId, text]),
+    noteInput: (text) => ({ folder: "Вхідні", title: "T", body: text }),
+    open: (target) => void calls.push(["open", target]),
+  };
+  return { deps, calls };
+}
+
+const act = (a: Record<string, unknown>) => ({ id: "q", at: 5_000, ...a }) as NotifyAction;
+
+describe("applyAction", () => {
+  it("applies timer actions with the time of the tap, only to the same entry", async () => {
+    const { deps, calls } = fakeDeps("e1");
+    expect(await applyAction(act({ kind: "timer.pause", entryId: "e1" }), deps)).toBe("applied");
+    expect(calls).toEqual([["mutateAt", 5000, "ws.timer.pause", {}]]);
+    expect(await applyAction(act({ kind: "timer.stop", entryId: "other" }), deps)).toBe("skipped");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("maps the rest onto user commands", async () => {
+    const { deps, calls } = fakeDeps();
+    await applyAction(act({ kind: "task.complete", taskId: "t1" }), deps);
+    await applyAction(act({ kind: "quick.note", text: "idea" }), deps);
+    await applyAction(act({ kind: "quick.task", text: "call mom tomorrow" }), deps);
+    await applyAction(act({ kind: "quick.agent", text: "plan my day" }), deps);
+    await applyAction(act({ kind: "agent.reply", threadId: "th", text: "yes" }), deps);
+    await applyAction(act({ kind: "open", open: { target: "agent", id: "th" } }), deps);
+    expect(calls).toEqual([
+      ["mutateAt", 5000, "ws.task.complete", { id: "t1" }],
+      ["mutate", "notes.create", { folder: "Вхідні", title: "T", body: "idea" }],
+      ["mutate", "ws.task.quick", { text: "call mom tomorrow" }],
+      ["send", null, "plan my day"],
+      ["send", "th", "yes"],
+      ["open", { target: "agent", id: "th" }],
+    ]);
+  });
+});

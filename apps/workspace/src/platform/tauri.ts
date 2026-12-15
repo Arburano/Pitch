@@ -1,5 +1,5 @@
 import type { SqlExecutor, SqlQuery, SqlResult } from "@study/db";
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
   NotesFolderHost,
   OpenedNotes,
@@ -132,11 +132,17 @@ export function createNotesFolder(deps: FolderDeps): NotesFolderHost {
 const isAndroid = () => /android/i.test(globalThis.navigator?.userAgent ?? "");
 
 export async function tauriPlatform(): Promise<WorkspacePlatform> {
-  const [{ tauriNotesFs }, http, dialog] = await Promise.all([
+  const [{ tauriNotesFs }, http, dialog, { createTauriNotify }] = await Promise.all([
     import("./tauriFs"),
     import("@tauri-apps/plugin-http"),
     import("@tauri-apps/plugin-dialog"),
+    import("./notify"),
   ]);
+  // Android — шторка; ПК — status() каже supported: false → null.
+  const notify = await createTauriNotify({
+    invoke: (cmd, args) => invoke(cmd, args),
+    newChannel: () => new Channel<unknown>(),
+  });
   const notesFolder = createNotesFolder({
     invoke: (cmd, args) => invoke(cmd, args),
     storage: globalThis.localStorage ?? null,
@@ -165,5 +171,6 @@ export async function tauriPlatform(): Promise<WorkspacePlatform> {
     // CORS і CSP оминаються: запит іде з Rust; scope — лише generativelanguage.googleapis.com.
     fetch: (input, init) => http.fetch(input, init),
     browserNotifications: false,
+    notify,
   };
 }

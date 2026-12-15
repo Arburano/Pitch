@@ -7,6 +7,7 @@ import { AgentProvider } from "../features/agent/AgentProvider";
 import { AgentScreen, ProposalsScreen } from "../features/agent/AgentScreen";
 import { NotesScreen } from "../features/notes/NotesScreen";
 import { INBOX_FOLDER, NotesProvider } from "../features/notes/NotesSheets";
+import { NotifyBridge } from "../features/notify/NotifyBridge";
 import { ProjectScreen } from "../features/projects/ProjectScreen";
 import { ProjectsScreen } from "../features/projects/ProjectsScreen";
 import { QuickAddSheet } from "../features/quick/QuickAddSheet";
@@ -280,6 +281,7 @@ function Shell() {
               onClose={closeTimer}
             />
             <TimerAlerts view={view} onNotice={showNotice} />
+            <NotifyBridge inboxFolder={INBOX_FOLDER} onNotice={showNotice} />
             <NoticeBar
               text={taskId || quick || timerTarget || timerOpen ? null : (notice?.text ?? null)}
               action={notice?.action ?? null}

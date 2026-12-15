@@ -345,7 +345,7 @@ function NoTimer({ onClose }: { onClose(): void }) {
 }
 
 type NotifyState = "unsupported" | NotificationPermission;
-/** У Tauri браузерні сповіщення вимкнено (`browserNotifications`) — їх дасть нативний плагін (W7). */
+/** У Tauri браузерні сповіщення вимкнено (`browserNotifications`) — на Android кінець помодоро показує шторка (W7). */
 const notifyState = (enabled: boolean): NotifyState =>
   !enabled || typeof Notification === "undefined" ? "unsupported" : Notification.permission;
 

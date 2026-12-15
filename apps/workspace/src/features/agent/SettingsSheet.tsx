@@ -5,9 +5,11 @@ import { geminiKeyStore } from "../../shared/agentHost";
 import { errorMessage, type NotesFolder, useWorkspace } from "../../shared/data";
 import { LanguageToggle } from "../../shared/LanguageToggle";
 import { ActionButton } from "../../shared/ui";
+import { NotifySection } from "./NotifySection";
 
 /**
- * Налаштування (шестерня в шапці «Сьогодні»): ключ Gemini, тека нотаток (пристрій) і мова.
+ * Налаштування (шестерня в шапці «Сьогодні»): ключ Gemini, тека нотаток (пристрій), сповіщення
+ * (Android, W7) і мова.
  * Ключ (`geminiKeyStore`): у браузері — лише в пам'яті вкладки, на пристрої — ще й у системному
  * сховищі ключів. Поле не має `name`/автозаповнення, значення не пишеться в URL, базу чи логи.
  */
@@ -27,7 +29,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose(): voi
 
 function SettingsBody() {
   const { t } = useI18n();
-  const { notesFolder } = useWorkspace();
+  const { notesFolder, notify } = useWorkspace();
   const ids = useId();
   const hasKey = useSyncExternalStore(geminiKeyStore.subscribe, geminiKeyStore.has);
   const device = geminiKeyStore.persistent();
@@ -106,6 +108,7 @@ function SettingsBody() {
         </form>
       </section>
       {notesFolder && <NotesFolderSection folder={notesFolder} />}
+      {notify && <NotifySection host={notify} />}
       <section className="flex flex-col gap-3">
         <h3 className="t-section text-on-surface-muted">{t("settings.language")}</h3>
         <LanguageToggle />

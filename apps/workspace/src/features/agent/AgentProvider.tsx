@@ -14,6 +14,7 @@ import { type AgentUi, AgentUiContext, type SendOutcome } from "../../shared/age
 import { threadTitleFrom } from "../../shared/agentFormat";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
 import { titleOfPath } from "../../shared/notesFormat";
+import { emitAgentReply } from "../../shared/notifyEvents";
 import { ProposalEditSheet } from "./ProposalEditSheet";
 import { SettingsSheet } from "./SettingsSheet";
 
@@ -118,6 +119,8 @@ export function AgentProvider({
       setPending((p) => ({ ...p, [tid]: text }));
       try {
         const result = await mutate<SendResult>("agent.send", { threadId: tid, text, context });
+        // Застосунок у фоні — відповідь покаже шторка (W7).
+        emitAgentReply(tid);
         return { ok: true, threadId: tid, result };
       } catch (e) {
         return fail(e, tid);
@@ -133,6 +136,7 @@ export function AgentProvider({
       setPending((p) => ({ ...p, [id]: "" }));
       try {
         const result = await mutate<SendResult>("agent.send", { threadId: id, retry: true });
+        emitAgentReply(id);
         return { ok: true, threadId: id, result };
       } catch (e) {
         return fail(e, id);

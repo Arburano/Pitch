@@ -1,6 +1,9 @@
 import type { VaultFs } from "@study/vault";
 import { isTauri } from "@tauri-apps/api/core";
+import type { NotifyHost } from "./notify";
 import type { PersistedSql } from "./sqlPersist";
+
+export type { NotifyHost } from "./notify";
 
 export interface OpenedSql extends PersistedSql {
   /** База відкрита лише для читання (уже відкрита в іншій вкладці). */
@@ -67,9 +70,14 @@ export interface WorkspacePlatform {
   readonly fetch: FetchFn | null;
   /**
    * Чи можна показувати сповіщення через браузерний `Notification`. У Tauri — ні: сповіщення
-   * пристрою дасть нативний плагін (W7).
+   * пристрою — плагін `lifeos-notify` (`notify`).
    */
   readonly browserNotifications: boolean;
+  /**
+   * Шторка сповіщень (W7): Android — плагін `lifeos-notify`; браузерне демо — фейк, що лише
+   * записує виклики; `null` — ПК (лишаються тости).
+   */
+  readonly notify: NotifyHost | null;
 }
 
 /** Синхронно: чи працюємо в Tauri (для UI, що не чекає на `getPlatform()`). */
