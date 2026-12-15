@@ -1,9 +1,9 @@
 import { exponentOf } from "@study/finance-module";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
-import { niceMax, type Pt, smoothPath } from "./chart";
+import { type Pt, smoothPath, yBounds } from "./chart";
 import { MONEY_LOCALE } from "./format";
 
-function useWidth<T extends HTMLElement>() {
+export function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -32,7 +32,7 @@ export function xTicks(count: number, max = 5): number[] {
   return Array.from({ length: max }, (_, i) => Math.round(i * step));
 }
 
-function SrTable({
+export function SrTable({
   caption,
   head,
   rows,
@@ -76,6 +76,11 @@ export interface AreaChartProps {
   label: (index: number) => string;
   format: (minor: number) => string;
   head: [string, string];
+  /**
+   * false — вісь Y від мінімуму даних, а не від нуля (капітал: зміни помітні на великій сумі).
+   * Типово true.
+   */
+  fromZero?: boolean;
 }
 
 /**
@@ -90,15 +95,17 @@ export function AreaChart(props: AreaChartProps) {
   const padR = 8;
   const padT = 10;
   const padB = 22;
-  const max = niceMax(Math.max(1, ...props.values, ...(props.compare ?? [])));
+  const [min, max] = yBounds([...props.values, ...(props.compare ?? [])], props.fromZero);
+  const floor = Math.max(min, 0);
   const n = Math.max(2, props.length);
   const x = (i: number) => padL + ((width - padL - padR) * i) / (n - 1);
-  const y = (v: number) => padT + (height - padT - padB) * (1 - v / max);
+  const y = (v: number) => padT + (height - padT - padB) * (1 - (v - min) / (max - min));
   const pts = (vs: readonly number[]): Pt[] => vs.map((v, i) => ({ x: x(i), y: y(v) }));
   const line = smoothPath(pts(props.values));
   const last = props.values.length - 1;
-  const area = props.values.length > 1 ? `${line} L${x(last)},${y(0)} L${x(0)},${y(0)} Z` : "";
-  const ticks = [0, max / 2, max];
+  const area =
+    props.values.length > 1 ? `${line} L${x(last)},${y(floor)} L${x(0)},${y(floor)} Z` : "";
+  const ticks = min < 0 && props.fromZero !== false ? [min, 0, max] : [min, (min + max) / 2, max];
   return (
     <figure className="m-0 flex flex-col gap-1">
       {props.compareLabel && (
@@ -148,7 +155,7 @@ export function AreaChart(props: AreaChartProps) {
                   y1={y(t)}
                   y2={y(t)}
                   stroke="var(--c-outline-variant)"
-                  strokeDasharray={t === 0 ? undefined : "2 4"}
+                  strokeDasharray={t === floor ? undefined : "2 4"}
                 />
                 <text
                   x={padL - 8}

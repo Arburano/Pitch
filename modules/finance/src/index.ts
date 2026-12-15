@@ -1,4 +1,6 @@
 import type { AnyCommand } from "@study/commands";
+import { analyticsDynamics, analyticsStructure, analyticsSummary } from "./analytics";
+import { budgetDelete, budgetHistory, budgetList, budgetMonth, budgetSet } from "./budget";
 import {
   accountAdd,
   accountArchive,
@@ -15,6 +17,8 @@ import { financeSetup } from "./setup";
 import { summaryMonth } from "./summary";
 import { txAdd, txDelete, txGet, txList, txUpdate } from "./tx";
 
+export * from "./analytics";
+export * from "./budget";
 export * from "./catalog";
 export * from "./context";
 export * from "./dates";
@@ -42,4 +46,12 @@ export const financeCommands: AnyCommand<FinanceCtx>[] = [
   settingsGet,
   settingsSet,
   summaryMonth,
+  analyticsStructure,
+  analyticsDynamics,
+  analyticsSummary,
+  budgetSet,
+  budgetList,
+  budgetDelete,
+  budgetMonth,
+  budgetHistory,
 ];

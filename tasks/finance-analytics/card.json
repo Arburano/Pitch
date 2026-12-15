@@ -28,5 +28,5 @@
     "Update SCREENS (implementation status) and PLAN decisions.",
     "Finish with node scripts/task.mjs verify finance-analytics, pnpm lint, pnpm test, and tasks/finance-analytics/report.md (if blocked, put it in your reply)."
   ],
-  "status": "open"
+  "status": "done"
 }

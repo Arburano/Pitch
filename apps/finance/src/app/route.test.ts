@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { href, parseRoute } from "./route";
+import { href, parseRoute, type Route } from "./route";
 
 describe("route", () => {
   it("round-trips hashes", () => {
@@ -8,5 +8,20 @@ describe("route", () => {
     expect(parseRoute("#/operations/income")).toEqual({ tab: "operations", kind: "income" });
     expect(href({ tab: "operations", kind: "income" })).toBe("#/operations/income");
     expect(href({ tab: "overview" })).toBe("#/");
+  });
+
+  it("parses analytics and budget sub-screens", () => {
+    expect(parseRoute("#/analytics")).toEqual({ tab: "analytics", view: "structure" });
+    expect(parseRoute("#/analytics/bogus")).toEqual({ tab: "analytics", view: "structure" });
+    expect(parseRoute("#/budget/history")).toEqual({ tab: "budget", view: "history" });
+    expect(parseRoute("#/budget")).toEqual({ tab: "budget", view: "month" });
+    const all: Route[] = [
+      { tab: "analytics", view: "structure" },
+      { tab: "analytics", view: "dynamics" },
+      { tab: "analytics", view: "summary" },
+      { tab: "budget", view: "month" },
+      { tab: "budget", view: "history" },
+    ];
+    for (const r of all) expect(parseRoute(href(r))).toEqual(r);
   });
 });

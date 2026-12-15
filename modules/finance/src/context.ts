@@ -20,12 +20,14 @@ export interface FinanceCtx {
 export type Account = Row<typeof schema.finAccount>;
 export type Category = Row<typeof schema.finCategory>;
 export type Tx = Row<typeof schema.finTx>;
+export type Budget = Row<typeof schema.finBudget>;
 
 export const repos = (ctx: FinanceCtx) => ({
   accounts: createRepository(ctx.store, schema.finAccount),
   categories: createRepository(ctx.store, schema.finCategory),
   txs: createRepository(ctx.store, schema.finTx),
   settings: createRepository(ctx.store, schema.finSetting),
+  budgets: createRepository(ctx.store, schema.finBudget),
 });
 
 export const timeZoneOf = (ctx: FinanceCtx) => ctx.timeZone ?? deviceTimeZone();

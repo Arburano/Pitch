@@ -8,6 +8,8 @@ import {
   useLayoutClass,
 } from "@study/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnalyticsScreen } from "../features/analytics/AnalyticsScreen";
+import { BudgetScreen } from "../features/budget/BudgetScreen";
 import { OperationsScreen } from "../features/operations/OperationsScreen";
 import { OverviewScreen } from "../features/overview/OverviewScreen";
 import { TxSheet, type TxSheetTarget } from "../features/tx/TxSheet";
@@ -86,6 +88,23 @@ function Shell() {
             icon: "receipt_long",
             active: route.tab === "operations",
           },
+          {
+            id: "analytics",
+            to: href({
+              tab: "analytics",
+              view: route.tab === "analytics" ? route.view : "structure",
+            }),
+            label: t("nav.analytics"),
+            icon: "donut_large",
+            active: route.tab === "analytics",
+          },
+          {
+            id: "budget",
+            to: href({ tab: "budget", view: route.tab === "budget" ? route.view : "month" }),
+            label: t("nav.budget"),
+            icon: "savings",
+            active: route.tab === "budget",
+          },
         ]}
       >
         {mock && (
@@ -103,6 +122,10 @@ function Shell() {
         )}
         {route.tab === "operations" ? (
           <OperationsScreen kind={route.kind} />
+        ) : route.tab === "analytics" ? (
+          <AnalyticsScreen view={route.view} />
+        ) : route.tab === "budget" ? (
+          <BudgetScreen view={route.view} />
         ) : (
           <OverviewScreen languageAction={<LanguageToggle />} />
         )}

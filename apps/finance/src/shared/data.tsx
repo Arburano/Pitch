@@ -18,7 +18,7 @@ import {
   useState,
 } from "react";
 import { getPlatform } from "../platform";
-import { demoPlan } from "./demo";
+import { demoBudgets, demoPlan } from "./demo";
 import { todayLocal } from "./format";
 
 export interface Finance {
@@ -71,7 +71,7 @@ async function seedDemo(invoke: <T>(id: string, input?: unknown) => Promise<T>) 
     })
   ).id;
   if (card) {
-    await invoke("finance.account.update", { id: card, openingBalanceMinor: 2_400_000 });
+    await invoke("finance.account.update", { id: card, openingBalanceMinor: 24_000_000 });
   }
   for (const tx of demoPlan(todayLocal())) {
     const category = cats.find((c) => c.kind === tx.kind && c.name === tx.category);
@@ -83,6 +83,15 @@ async function seedDemo(invoke: <T>(id: string, input?: unknown) => Promise<T>) 
       ...(tx.title ? { title: tx.title } : {}),
       ...(tx.account === "cash" ? { accountId: cash } : card ? { accountId: card } : {}),
     });
+  }
+  for (const b of demoBudgets(todayLocal())) {
+    await invoke("finance.budget.set", { month: b.month, limitMinor: b.totalMinor });
+    for (const [name, limitMinor] of Object.entries(b.categories)) {
+      const category = cats.find((c) => c.kind === "expense" && c.name === name);
+      if (category) {
+        await invoke("finance.budget.set", { month: b.month, categoryId: category.id, limitMinor });
+      }
+    }
   }
 }
 

@@ -87,3 +87,31 @@ export function dailyTotals(
   }
   return out;
 }
+
+/** Дуги кільця: початок і довжина кожного значення як частки кола від `total`. */
+export function arcSegments(
+  values: readonly number[],
+  total: number,
+): { start: number; length: number }[] {
+  const denom = total > 0 ? total : 1;
+  let start = 0;
+  return values.map((v) => {
+    const length = Math.max(0, Math.min(v / denom, 1 - start));
+    const seg = { start, length };
+    start += length;
+    return seg;
+  });
+}
+
+/** Межі осі Y: від нуля (з від'ємною частиною, якщо треба) або за даними з полями. */
+export function yBounds(values: readonly number[], fromZero = true): [number, number] {
+  if (!fromZero && values.length > 0) {
+    const lo = Math.min(...values);
+    const hi = Math.max(...values);
+    const pad = Math.max(Math.abs(hi) / 100, (hi - lo) * 0.15, 1);
+    return [lo - pad, hi + pad];
+  }
+  const max = niceMax(Math.max(1, ...values));
+  const lowest = Math.min(0, ...values);
+  return [lowest < 0 ? -niceMax(-lowest) : 0, max];
+}

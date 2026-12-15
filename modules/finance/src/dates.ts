@@ -43,6 +43,26 @@ export function prevMonth(month: string): string {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 }
 
+/** Зсув місяця YYYY-MM на `delta` (може бути від'ємним). */
+export function addMonths(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const total = y * 12 + (m - 1) + delta;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
+}
+
+/** Місяці від `from` до `to` включно (YYYY-MM), за зростанням. */
+export function monthRange(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let m = from; m <= to; m = addMonths(m, 1)) out.push(m);
+  return out;
+}
+
+/** День тижня дати YYYY-MM-DD: 0 — понеділок … 6 — неділя. */
+export function weekdayOf(date: string): number {
+  const d = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return (d + 6) % 7;
+}
+
 export const dayOf = (month: string, day: number) => `${month}-${String(day).padStart(2, "0")}`;
 
 const wallFormatters = new Map<string, Intl.DateTimeFormat>();

@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 
 export type Kind = "expense" | "income";
-export type Route = { tab: "overview" } | { tab: "operations"; kind: Kind };
+export type AnalyticsView = "structure" | "dynamics" | "summary";
+export type BudgetView = "month" | "history";
+export type Route =
+  | { tab: "overview" }
+  | { tab: "operations"; kind: Kind }
+  | { tab: "analytics"; view: AnalyticsView }
+  | { tab: "budget"; view: BudgetView };
+
+const ANALYTICS: readonly AnalyticsView[] = ["structure", "dynamics", "summary"];
 
 /** `#/operations/income` → `{ tab: "operations", kind: "income" }`. */
 export function parseRoute(hash: string): Route {
@@ -9,14 +17,27 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "operations") {
     return { tab: "operations", kind: parts[1] === "income" ? "income" : "expense" };
   }
+  if (parts[0] === "analytics") {
+    const view = ANALYTICS.find((v) => v === parts[1]) ?? "structure";
+    return { tab: "analytics", view };
+  }
+  if (parts[0] === "budget") {
+    return { tab: "budget", view: parts[1] === "history" ? "history" : "month" };
+  }
   return { tab: "overview" };
 }
 
 export function href(route: Route): string {
-  if (route.tab === "operations") {
-    return route.kind === "income" ? "#/operations/income" : "#/operations";
+  switch (route.tab) {
+    case "operations":
+      return route.kind === "income" ? "#/operations/income" : "#/operations";
+    case "analytics":
+      return route.view === "structure" ? "#/analytics" : `#/analytics/${route.view}`;
+    case "budget":
+      return route.view === "history" ? "#/budget/history" : "#/budget";
+    default:
+      return "#/";
   }
-  return "#/";
 }
 
 export function useRoute(): Route {

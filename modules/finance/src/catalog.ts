@@ -69,19 +69,26 @@ async function balances(ctx: FinanceCtx): Promise<Map<string, number>> {
   return map;
 }
 
+/** Рахунки з поточними балансами (у валюті рахунку), за `sort`, потім за назвою. */
+export async function accountsWithBalances(
+  ctx: FinanceCtx,
+  includeArchived: boolean,
+): Promise<AccountWithBalance[]> {
+  const all = await repos(ctx).accounts.list();
+  const bal = await balances(ctx);
+  return all
+    .filter((a) => includeArchived || !a.archived)
+    .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))
+    .map((a) => ({ ...a, balanceMinor: a.openingBalanceMinor + (bal.get(a.id) ?? 0) }));
+}
+
 export const accountList = defineCommand({
   id: "finance.account.list",
   summary: "List accounts with current balances in their own currency",
   input: z.object({ includeArchived: z.boolean().default(false) }),
   mutates: false,
-  run: async (input, ctx: FinanceCtx): Promise<AccountWithBalance[]> => {
-    const all = await repos(ctx).accounts.list();
-    const bal = await balances(ctx);
-    return all
-      .filter((a) => input.includeArchived || !a.archived)
-      .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))
-      .map((a) => ({ ...a, balanceMinor: a.openingBalanceMinor + (bal.get(a.id) ?? 0) }));
-  },
+  run: async (input, ctx: FinanceCtx): Promise<AccountWithBalance[]> =>
+    accountsWithBalances(ctx, input.includeArchived),
 });
 
 const accountFields = {

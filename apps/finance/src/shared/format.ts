@@ -1,4 +1,4 @@
-import { type Change, daysInMonth, formatMoney } from "@study/finance-module";
+import { type Change, daysInMonth, exponentOf, formatMoney } from "@study/finance-module";
 
 /** Гроші й відсотки показуємо в локалі Finance (uk-UA) незалежно від мови інтерфейсу. */
 export const MONEY_LOCALE = "uk-UA";
@@ -114,4 +114,33 @@ export function todayLocal(now = new Date()): string {
   const m = String(now.getMonth() + 1).padStart(2, "0");
   const d = String(now.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
+}
+
+/** Короткий місяць для осей: «груд» / «Dec». */
+export function monthShort(month: string, locale: UiLocale): string {
+  return new Intl.DateTimeFormat(dateLocale(locale), { month: "short", timeZone: "UTC" })
+    .format(monthDate(month))
+    .replace(/\.$/, "");
+}
+
+/** Базисні пункти → ціле число відсотків для підпису: 3412 → «34%». */
+export function bpPercent(bp: number): string {
+  return `${Math.round(bp / 100).toLocaleString(MONEY_LOCALE)}%`;
+}
+
+/** Дата «12 груд» / «12 Dec» з YYYY-MM-DD. */
+export function dayShort(date: string, locale: UiLocale): string {
+  return new Intl.DateTimeFormat(dateLocale(locale), {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  })
+    .format(new Date(`${date}T12:00:00Z`))
+    .replace(/\.$/, "");
+}
+
+/** Сума, урізана вниз до цілих одиниць: денний ліміт «≈ 1 200 ₴», а не «1 200,17 ₴». */
+export function wholeMoney(minor: number, currency: string): string {
+  const unit = 10 ** exponentOf(currency);
+  return money(minor - (((minor % unit) + unit) % unit), currency);
 }

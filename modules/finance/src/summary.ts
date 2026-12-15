@@ -56,7 +56,7 @@ async function totals(ctx: FinanceCtx, from: string, to: string): Promise<Period
 }
 
 /** Відсоток у десятих рахується на BigInt (банківське округлення), без float. */
-function change(cur: number, prev: number): Change {
+export function changeBetween(cur: number, prev: number): Change {
   const delta = cur - prev;
   if (prev === 0) return { deltaMinor: delta, pct: null, pctBp: null };
   const abs = BigInt(Math.abs(prev));
@@ -93,9 +93,9 @@ export const summaryMonth = defineCommand({
       uptoDay,
       previous: { month: prev, uptoDay: prevUpto, ...before },
       change: {
-        expense: change(cur.expenseMinor, before.expenseMinor),
-        income: change(cur.incomeMinor, before.incomeMinor),
-        net: change(cur.netMinor, before.netMinor),
+        expense: changeBetween(cur.expenseMinor, before.expenseMinor),
+        income: changeBetween(cur.incomeMinor, before.incomeMinor),
+        net: changeBetween(cur.netMinor, before.netMinor),
       },
     };
   },

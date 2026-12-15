@@ -112,6 +112,7 @@ pnpm --filter @study/archive tauri dev    # Archive як десктоп-вікн
 pnpm --filter @study/finance dev          # Finance у браузері з mock-базою sql.js і демо-даними (http://localhost:1440)
 pnpm --filter @study/finance tauri dev    # Finance як десктоп-вікно (SQLite: <app data>/finance.sqlite)
 pnpm --filter @study/finance tauri android build --apk --debug --target aarch64   # APK Finance (gen/android закомічений; потрібні Android SDK + NDK)
+node apps/finance/e2e/screens.mjs        # скріншоти Finance у 3 в'юпортах + сценарій бюджету (потрібен `pnpm --filter @study/finance preview`, порт 4440)
 pnpm --filter @study/workspace dev        # Workspace у браузері з mock-базою sql.js і демо-проєктами (http://localhost:1450)
 pnpm --filter @study/workspace tauri dev  # Workspace як десктоп-вікно (SQLite: <app data>/workspace.sqlite, нотатки: ~/Documents/LifeOS/Notes, ключ Gemini — системне сховище ключів)
 pnpm --filter @study/workspace tauri android build --apk --debug --target aarch64   # APK Workspace (gen/android закомічений; потрібні Android SDK + NDK)

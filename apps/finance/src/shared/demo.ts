@@ -24,24 +24,35 @@ function rng(seed: number) {
   };
 }
 
-const EXPENSES: { category: string; min: number; max: number; p: number; title?: string }[] = [
-  { category: "Продукти", min: 180, max: 1400, p: 0.75, title: "Сільпо" },
-  { category: "Кафе", min: 90, max: 520, p: 0.5, title: "Кава" },
+/** `trend` — зміна суми за місяць у відсотках (Динаміка й «Зросли» мають що показати). */
+const EXPENSES: {
+  category: string;
+  min: number;
+  max: number;
+  p: number;
+  title?: string;
+  trend?: number;
+}[] = [
+  { category: "Продукти", min: 180, max: 1400, p: 0.75, title: "Сільпо", trend: 2 },
+  { category: "Кафе", min: 90, max: 520, p: 0.5, title: "Кава", trend: 9 },
   { category: "Транспорт", min: 30, max: 380, p: 0.45, title: "Uklon" },
   { category: "Розваги", min: 150, max: 900, p: 0.12 },
   { category: "Здоров'я", min: 200, max: 1600, p: 0.06, title: "Аптека" },
   { category: "Покупки", min: 300, max: 3200, p: 0.1 },
 ];
 
+/** Скільки місяців історії в демо (разом із поточним). */
+export const DEMO_MONTHS = 6;
+
 /**
- * Демо-журнал для браузерного mock: увесь попередній місяць і поточний до `today` включно.
- * Гроші — цілі гривні × 100, жодних дробів.
+ * Демо-журнал для браузерного mock: `months − 1` повних попередніх місяців і поточний до `today`
+ * включно. Гроші — цілі гривні × 100, жодних дробів.
  */
-export function demoPlan(today: string): DemoTx[] {
+export function demoPlan(today: string, months = DEMO_MONTHS): DemoTx[] {
   const month = today.slice(0, 7);
-  const prev = shiftMonth(month, -1);
   const out: DemoTx[] = [];
-  for (const m of [prev, month]) {
+  for (let k = months - 1; k >= 0; k--) {
+    const m = shiftMonth(month, -k);
     const last = m === month ? Number(today.slice(8)) : daysInMonth(m);
     const rand = rng(Number(m.replace("-", "")));
     const day = (d: number) => `${m}-${String(d).padStart(2, "0")}`;
@@ -68,14 +79,16 @@ export function demoPlan(today: string): DemoTx[] {
     for (let d = 1; d <= last; d++) {
       for (const e of EXPENSES) {
         if (rand() > e.p) continue;
-        const uah = Math.round(e.min + rand() * (e.max - e.min));
+        const base = Math.round(e.min + rand() * (e.max - e.min));
+        const uah = Math.round((base * (100 - (e.trend ?? 0) * k)) / 100);
         out.push({
           kind: "expense",
           category: e.category,
           amountMinor: uah * 100,
           date: day(d),
           ...(e.title ? { title: e.title } : {}),
-          ...(e.category === "Транспорт" || e.category === "Кафе"
+          // Готівкою — лише останні два місяці, щоб баланс готівки не пішов у мінус.
+          ...(k <= 1 && (e.category === "Транспорт" || e.category === "Кафе")
             ? { account: "cash" as const }
             : {}),
         });
@@ -83,4 +96,33 @@ export function demoPlan(today: string): DemoTx[] {
     }
   }
   return out;
+}
+
+/** Демо-ліміт: місяць, загальний ліміт і ліміти категорій (копійки). */
+export interface DemoBudget {
+  month: string;
+  totalMinor: number;
+  categories: Record<string, number>;
+}
+
+/**
+ * Бюджети демо: з найстарішого місяця, змінені два місяці тому й у поточному
+ * (між ними місяці успадковують попередній набір).
+ */
+export function demoBudgets(today: string, months = DEMO_MONTHS): DemoBudget[] {
+  const month = today.slice(0, 7);
+  const base = { Житло: 1_300_000, Продукти: 1_600_000, Кафе: 400_000, Транспорт: 300_000 };
+  return [
+    { month: shiftMonth(month, -(months - 1)), totalMinor: 4_800_000, categories: base },
+    {
+      month: shiftMonth(month, -2),
+      totalMinor: 5_100_000,
+      categories: { ...base, Кафе: 450_000, Розваги: 200_000 },
+    },
+    {
+      month,
+      totalMinor: 5_100_000,
+      categories: { ...base, Кафе: 500_000, Розваги: 200_000, Покупки: 500_000 },
+    },
+  ];
 }

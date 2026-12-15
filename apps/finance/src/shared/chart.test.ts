@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cumulative, dailyTotals, niceMax, smoothPath } from "./chart";
+import { arcSegments, cumulative, dailyTotals, niceMax, smoothPath, yBounds } from "./chart";
 
 describe("chart helpers", () => {
   it("draws a smooth path through every point", () => {
@@ -42,5 +42,24 @@ describe("chart helpers", () => {
     expect(daily).toEqual([100, 0, 500, 0]);
     expect(cumulative(daily)).toEqual([100, 100, 600, 600]);
     expect(dailyTotals(days, 4, "income")).toEqual([900, 0, 0, 0]);
+  });
+
+  it("splits a ring into arcs and caps them at the full circle", () => {
+    expect(arcSegments([1, 3], 4)).toEqual([
+      { start: 0, length: 0.25 },
+      { start: 0.25, length: 0.75 },
+    ]);
+    // Budget ring: spent over the limit fills the circle and no more.
+    expect(arcSegments([3, 3], 4).at(-1)).toEqual({ start: 0.75, length: 0.25 });
+    expect(arcSegments([1], 0)).toEqual([{ start: 0, length: 1 }]);
+  });
+
+  it("bounds the Y axis from zero or around the data", () => {
+    expect(yBounds([0, 900])).toEqual([0, 1000]);
+    expect(yBounds([-2000, 4000])).toEqual([-2000, 4000]);
+    const [lo, hi] = yBounds([100000, 120000], false);
+    expect(lo).toBeLessThan(100000);
+    expect(lo).toBeGreaterThan(90000);
+    expect(hi).toBeGreaterThan(120000);
   });
 });
