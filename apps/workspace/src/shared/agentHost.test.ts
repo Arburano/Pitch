@@ -1,4 +1,10 @@
-import { AgentError, type Message, type ProposalView, type SendResult } from "@study/agent-module";
+import {
+  AgentError,
+  exposedCommands,
+  type Message,
+  type ProposalView,
+  type SendResult,
+} from "@study/agent-module";
 import { Registry } from "@study/commands";
 import { openStore } from "@study/db";
 import { type NotesCtx, notesCommands } from "@study/notes-module";
@@ -12,7 +18,7 @@ import {
 import initSqlJs from "sql.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createPersistedSql } from "../platform/sqlPersist";
-import { createAgentHost, geminiKeyStore, setAgentLanguage } from "./agentHost";
+import { AGENT_POLICY, createAgentHost, geminiKeyStore, setAgentLanguage } from "./agentHost";
 import { createDemoLlm } from "./demoAgent";
 
 const NOW = Date.parse("2026-12-14T10:00:00Z");
@@ -237,5 +243,16 @@ describe("Gemini key in the system keychain", () => {
     expect(geminiKeyStore.persistent()).toBe(false);
     await geminiKeyStore.save("AIza-tab");
     expect(geminiKeyStore.has()).toBe(true);
+  });
+});
+
+describe("agent tool policy", () => {
+  it("never exposes project delete / restore, keeps the rest of ws.*", () => {
+    const ids = exposedCommands(new Registry(workspaceCommands), AGENT_POLICY).map((c) => c.id);
+    expect(ids).not.toContain("ws.project.delete");
+    expect(ids).not.toContain("ws.project.restore");
+    expect(ids).not.toContain("ws.task.quick");
+    expect(ids).toContain("ws.project.add");
+    expect(ids).toContain("ws.task.reorder");
   });
 });

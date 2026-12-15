@@ -1,7 +1,15 @@
 import { Icon, Sheet } from "@study/ui";
-import type { ProjectWithStats, QuickResult, QuickToken, TaskView } from "@study/workspace-module";
+import {
+  type Project,
+  type ProjectWithStats,
+  type QuickResult,
+  type QuickToken,
+  type TaskView,
+  WorkspaceError,
+} from "@study/workspace-module";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useI18n } from "../../i18n";
+import { nameFromTag } from "../../shared/board";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
 import { dueLabel, reminderLabel, repeatLabel, todayLocal } from "../../shared/format";
 import { quickSegments, withQuickDate } from "../../shared/quickText";
@@ -80,6 +88,37 @@ function QuickForm({ target, onDone }: { target: QuickTarget; onDone(text: strin
   const projectName = projectId
     ? (projects.data?.find((p) => p.id === projectId)?.name ?? "…")
     : t("inbox");
+
+  const newName = result?.unknownProject ? nameFromTag(result.unknownProject) : "";
+  /** Невідомий #тег → створити проєкт (з текою нотаток); розбір перечитається й знайде його. */
+  const createProject = async () => {
+    if (!newName || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const p = await mutate<Project>("ws.project.add", { name: newName });
+      try {
+        const r = await mutate<{ path: string }>("notes.folder.ensure", { path: p.name });
+        await mutate("ws.project.update", { id: p.id, notesFolder: r.path });
+      } catch (err) {
+        // Тека — не головне: проєкт уже є, задача піде в нього.
+        console.error("workspace: creating the project folder failed", err);
+      }
+    } catch (err) {
+      if (err instanceof WorkspaceError && err.code === "duplicate") {
+        console.warn(`workspace: ${err.message}`);
+      } else console.error("workspace: creating the project failed", err);
+      setError(
+        err instanceof WorkspaceError && err.code === "duplicate"
+          ? t("pform.duplicate", { name: newName })
+          : err instanceof ReadOnlyError
+            ? t("readonly.error")
+            : t("pform.error", { message: errorMessage(err) }),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -172,9 +211,22 @@ function QuickForm({ target, onDone }: { target: QuickTarget; onDone(text: strin
           </Chip>
         </div>
         {result?.unknownProject && (
-          <p className="t-meta text-on-surface-muted">
-            {t("quick.unknownProject", { tag: result.unknownProject })}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="t-meta text-on-surface-muted">
+              {t("quick.unknownProject", { tag: result.unknownProject })}
+            </p>
+            {newName && (
+              <button
+                type="button"
+                onClick={() => void createProject()}
+                disabled={busy}
+                className="t-label inline-flex min-h-9 items-center gap-1.5 font-medium text-accent disabled:opacity-50 touch:min-h-11"
+              >
+                <Icon name="create_new_folder" size={18} />
+                {t("quick.createProject", { name: newName })}
+              </button>
+            )}
+          </div>
         )}
       </section>
 

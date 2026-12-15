@@ -1,12 +1,27 @@
 import type { NoteSummary } from "@study/notes-module";
-import { cn, Icon, IconButton, ScreenShell, Skeleton, useLayoutClass } from "@study/ui";
-import type { Project, ProjectWithStats, TaskView } from "@study/workspace-module";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import {
+  cn,
+  Icon,
+  IconButton,
+  ScreenShell,
+  SegmentedControl,
+  Skeleton,
+  useLayoutClass,
+} from "@study/ui";
+import {
+  type Project,
+  type ProjectWithStats,
+  startOfWeek,
+  type TaskView,
+} from "@study/workspace-module";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { go } from "../../app/route";
 import { useI18n } from "../../i18n";
+import { projectIcon, reorderTarget, subtaskCounts, topLevel } from "../../shared/board";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
-import { todayLocal } from "../../shared/format";
-import { useNotesActions } from "../../shared/notes";
+import { dateFieldLabel, dueLabel, todayLocal } from "../../shared/format";
+import { MenuButton, useNotesActions } from "../../shared/notes";
+import { useProjectActions } from "../../shared/projectActions";
 import {
   FILTERS,
   filterCounts,
@@ -17,6 +32,7 @@ import {
   type TaskFilter,
   type TaskSortUi,
 } from "../../shared/taskList";
+import { formatDuration } from "../../shared/timer";
 import { useTimerActions } from "../../shared/timerActions";
 import {
   ActionButton,
@@ -29,9 +45,17 @@ import {
 } from "../../shared/ui";
 import { FolderContents } from "../notes/FolderContents";
 import { TaskEditor } from "../task/TaskEditor";
+import { dropIndex, startPointerDrag } from "./drag";
+import { ProjectBoard } from "./ProjectBoard";
 import { TimeLog } from "./TimeLog";
 
 type Tab = "tasks" | "notes" | "log";
+type View = "list" | "board";
+
+/** Вигляд задач (список / дошка) запам'ятовується на пристрої. */
+const VIEW_KEY = "workspace.project.view";
+const savedView = (): View =>
+  globalThis.localStorage?.getItem(VIEW_KEY) === "board" ? "board" : "list";
 
 export function ProjectScreen({
   projectId,
@@ -44,11 +68,26 @@ export function ProjectScreen({
   const layout = useLayoutClass();
   const actions = useTaskActions();
   const timer = useTimerActions();
+  const projectActions = useProjectActions();
+  const { mutate } = useWorkspace();
   const today = todayLocal();
   const expanded = layout === "expanded";
   const project = useCommand<ProjectWithStats>("ws.project.get", { id: projectId });
   const tasks = useCommand<TaskView[]>("ws.task.list", { projectId, sort: "due" });
+  const week = useCommand<{ totalMs: number }>("ws.timer.list", {
+    projectId,
+    from: startOfWeek(today),
+    to: today,
+    limit: 1,
+  });
+  const total = useCommand<{ totalMs: number }>("ws.timer.list", { projectId, limit: 1 });
   const [tab, setTab] = useState<Tab>("tasks");
+  const [view, setViewState] = useState<View>(savedView);
+  const setView = (v: View) => {
+    globalThis.localStorage?.setItem(VIEW_KEY, v);
+    setViewState(v);
+  };
+  const board = view === "board";
   const [filter, setFilter] = useState<TaskFilter>("all");
   const [sort, setSort] = useState<TaskSortUi>("priority");
   const [selected, setSelected] = useState<string | null>(null);
@@ -60,19 +99,23 @@ export function ProjectScreen({
     { skip: folder === null },
   );
 
-  const shown = tasks.data
-    ? sortTasks(
-        tasks.data.filter((x) => matchesFilter(x, filter, today)),
-        sort,
-        locale,
-      )
-    : [];
-  // На ПК одразу показуємо першу задачу в панелі (D2).
+  const roots = tasks.data ? topLevel(tasks.data) : [];
+  const subs = tasks.data ? subtaskCounts(tasks.data) : new Map();
+  const shown = sortTasks(
+    roots.filter((x) => matchesFilter(x, filter, today)),
+    sort,
+    locale,
+  );
+  // Новий проєкт відкривається згори (картка могла бути внизу прокрученого списку).
   useEffect(() => {
-    if (!expanded || !tasks.data) return;
+    globalThis.scrollTo?.(0, 0);
+  }, []);
+  // На ПК одразу показуємо першу задачу в панелі (D2); дошка займає всю ширину — без панелі.
+  useEffect(() => {
+    if (!expanded || !tasks.data || board) return;
     if (selected && tasks.data.some((x) => x.id === selected && !x.isDeleted)) return;
     setSelected(shown[0]?.id ?? null);
-  }, [expanded, tasks.data, selected, shown[0]?.id]);
+  }, [expanded, tasks.data, selected, shown[0]?.id, board]);
 
   if (project.status === "error") {
     return (
@@ -92,14 +135,67 @@ export function ProjectScreen({
     );
   }
   const p = project.data;
-  const counts = tasks.data ? filterCounts(tasks.data, today) : null;
+  const counts = tasks.data ? filterCounts(roots, today) : null;
   const pct = p?.counts.total ? Math.round((p.counts.done / p.counts.total) * 100) : 0;
-  const openTask = (id: string) => (expanded ? setSelected(id) : actions.open(id));
+  const openTask = (id: string) => (expanded && !board ? setSelected(id) : actions.open(id));
+  const late = p?.dueDate != null && p.dueDate < today && p.status !== "done";
+  const next = p?.nextTask ?? null;
+  const reorder = async (id: string, index: number) => {
+    const target = reorderTarget(
+      shown.map((x) => x.id),
+      id,
+      index,
+    );
+    if (!target) return;
+    try {
+      await mutate("ws.task.reorder", { id, ...target });
+    } catch (e) {
+      console.error("workspace: reordering the task failed", e);
+      onNotice(
+        e instanceof ReadOnlyError
+          ? t("readonly.error")
+          : t("order.error", { message: errorMessage(e) }),
+        0,
+      );
+    }
+  };
 
+  const stat = (label: string, value: ReactNode, danger?: boolean) => (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <dt className="t-caption tracking-wide text-on-surface-muted uppercase">{label}</dt>
+      <dd className={cn("t-label truncate tabular-nums", danger && "text-danger")}>{value}</dd>
+    </div>
+  );
   const head = (
     <div className="flex flex-col gap-3.5">
       {p ? (
-        p.goal && <p className="t-task font-normal text-on-surface-variant">{p.goal}</p>
+        (p.goal || p.status !== "active" || p.dueDate) && (
+          <div className="flex flex-col gap-2">
+            {p.goal && <p className="t-task font-normal text-on-surface-variant">{p.goal}</p>}
+            {(p.status !== "active" || p.dueDate) && (
+              <p className="t-meta flex flex-wrap items-center gap-2">
+                {p.status !== "active" && (
+                  <span className="inline-flex h-6 items-center rounded-full bg-surface-high px-2.5 text-on-surface-variant">
+                    {t(`pstatus.${p.status}`)}
+                  </span>
+                )}
+                {p.dueDate && (
+                  <span
+                    className={cn(
+                      "inline-flex h-6 items-center gap-1 rounded-full px-2.5",
+                      late ? "bg-surface-high text-danger" : "bg-surface-high text-on-surface",
+                    )}
+                  >
+                    <Icon name="flag" size={16} />
+                    {t(late ? "projects.deadlineOverdue" : "projects.deadline", {
+                      date: dateFieldLabel(p.dueDate, today, locale, t),
+                    })}
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
+        )
       ) : (
         <Skeleton className="h-6 w-2/3" />
       )}
@@ -123,6 +219,34 @@ export function ProjectScreen({
           </b>
         )}
       </div>
+      {p && (
+        <dl
+          className={cn(
+            "grid gap-x-4 gap-y-2.5 rounded-xl bg-surface px-4 py-3",
+            expanded ? "grid-cols-5" : "grid-cols-2",
+          )}
+        >
+          {stat(t("project.statOpen"), p.counts.open)}
+          {stat(t("project.statOverdue"), p.counts.overdue, p.counts.overdue > 0)}
+          {stat(
+            t("project.statWeek"),
+            week.data ? formatDuration(week.data.totalMs, t) : t("project.statNone"),
+          )}
+          {stat(
+            t("project.statTotal"),
+            total.data ? formatDuration(total.data.totalMs, t) : t("project.statNone"),
+          )}
+          <div className={cn("min-w-0", !expanded && "col-span-2")}>
+            {stat(
+              t("project.statNext"),
+              next?.dueLocalDate
+                ? `${dueLabel(next.dueLocalDate, next.dueLocalTime, today, locale, t)} · ${next.title}`
+                : t("project.statNone"),
+              next !== null && next.dueLocalDate !== null && next.dueLocalDate < today,
+            )}
+          </div>
+        </dl>
+      )}
       <div
         role="tablist"
         aria-label={t("project.tabs")}
@@ -166,20 +290,53 @@ export function ProjectScreen({
         ))}
       </div>
     );
+  } else if (board) {
+    content = (
+      <div className="flex flex-col gap-3">
+        <ViewToggle view={view} onChange={setView} />
+        {roots.length === 0 ? (
+          <Empty icon="task_alt" title={t("project.empty")} />
+        ) : (
+          <ProjectBoard
+            tasks={roots}
+            all={tasks.data}
+            today={today}
+            onOpen={openTask}
+            onNotice={onNotice}
+          />
+        )}
+      </div>
+    );
   } else {
-    const row = (task: TaskView) => (
+    const manual = sort === "manual";
+    const row = (task: TaskView, i = -1, dimmed = false) => (
       <TaskRow
         key={task.id}
+        dimmed={dimmed}
         task={task}
         today={today}
         variant="project"
         selected={expanded && task.id === selected}
         onOpen={openTask}
+        subtasks={subs.get(task.id)}
+        rowProps={{ "data-id": task.id }}
+        order={
+          manual && i >= 0 ? (
+            <OrderControls
+              task={task}
+              first={i === 0}
+              last={i === shown.length - 1}
+              onMove={(to) => reorder(task.id, to)}
+              index={i}
+            />
+          ) : undefined
+        }
       />
     );
     content = (
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
+          <ViewToggle view={view} onChange={setView} />
           <fieldset
             aria-label={t("project.filters")}
             className="fade-x-end -mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 pr-8 [scrollbar-width:none] expanded:mx-0 expanded:px-0 expanded:pr-0 expanded:[mask-image:none]"
@@ -221,7 +378,7 @@ export function ProjectScreen({
             </select>
           </label>
         </div>
-        {tasks.data.length === 0 ? (
+        {roots.length === 0 ? (
           <Empty icon="task_alt" title={t("project.empty")} />
         ) : shown.length === 0 ? (
           <p className="t-body py-6 text-center text-on-surface-muted">
@@ -237,11 +394,15 @@ export function ProjectScreen({
                   {g.tasks.length}
                 </span>
               </h2>
-              <TaskList>{g.tasks.map(row)}</TaskList>
+              <TaskList>{g.tasks.map((x) => row(x))}</TaskList>
             </section>
           ))
+        ) : manual ? (
+          <ManualList onDrop={reorder}>
+            {(dragging) => shown.map((x, i) => row(x, i, dragging === x.id))}
+          </ManualList>
         ) : (
-          <TaskList>{shown.map(row)}</TaskList>
+          <TaskList>{shown.map((x) => row(x))}</TaskList>
         )}
       </div>
     );
@@ -260,10 +421,35 @@ export function ProjectScreen({
       </div>
     );
 
+  const menu = (
+    <MenuButton
+      label={t("project.menu")}
+      items={[
+        { icon: "edit", label: t("project.edit"), onSelect: () => projectActions.edit(projectId) },
+        {
+          icon: "delete",
+          label: t("project.delete"),
+          danger: true,
+          onSelect: () => projectActions.edit(projectId, { remove: true }),
+        },
+      ]}
+    />
+  );
   return (
     <ScreenShell
       header={{
-        title: p?.name ?? "…",
+        title: p ? (
+          <span className="flex min-w-0 items-center gap-2.5">
+            {p.icon && (
+              <span className="inline-flex shrink-0 text-on-surface-variant">
+                <Icon name={projectIcon(p.icon)} size={expanded ? 24 : 20} />
+              </span>
+            )}
+            <span className="truncate">{p.name}</span>
+          </span>
+        ) : (
+          "…"
+        ),
         back: expanded ? undefined : <BackButton />,
         actions: expanded ? (
           <>
@@ -273,18 +459,22 @@ export function ProjectScreen({
             <ActionButton tone="accent" icon="add" onClick={() => actions.quick(projectId)}>
               {t("project.addTask")}
             </ActionButton>
+            {menu}
           </>
         ) : (
-          <IconButton
-            icon="timer"
-            label={t("timer.startTitle")}
-            onClick={() => timer.start({ projectId })}
-          />
+          <>
+            <IconButton
+              icon="timer"
+              label={t("timer.startTitle")}
+              onClick={() => timer.start({ projectId })}
+            />
+            {menu}
+          </>
         ),
       }}
       primary={primary}
       tertiary={
-        expanded && tab === "tasks" ? (
+        expanded && tab === "tasks" && !board ? (
           selected ? (
             <div className="max-h-[calc(100dvh-var(--shell-topbar-h)-var(--s-12))] overflow-y-auto rounded-2xl border border-outline-variant bg-surface-low">
               <TaskEditor
@@ -293,6 +483,7 @@ export function ProjectScreen({
                 variant="panel"
                 onDone={(text) => onNotice(text, 0)}
                 onClose={() => setSelected(null)}
+                onOpenTask={setSelected}
               />
             </div>
           ) : (
@@ -301,6 +492,131 @@ export function ProjectScreen({
         ) : undefined
       }
     />
+  );
+}
+
+function ViewToggle({ view, onChange }: { view: View; onChange(v: View): void }) {
+  const { t } = useI18n();
+  return (
+    <SegmentedControl
+      className="self-start"
+      label={t("project.view")}
+      value={view}
+      onChange={onChange}
+      options={[
+        { value: "list", label: t("project.viewList") },
+        { value: "board", label: t("project.viewBoard") },
+      ]}
+    />
+  );
+}
+
+/**
+ * Список у ручному порядку: миша — тягнути за ручку (лінія показує, куди ляже рядок);
+ * дотик і клавіатура — кнопки ↑↓ у рядку. Порядок пишеться через `ws.task.reorder`.
+ */
+function ManualList({
+  onDrop,
+  children,
+}: {
+  onDrop(id: string, index: number): void;
+  children: (dragging: string | null) => ReactNode;
+}) {
+  const box = useRef<HTMLUListElement>(null);
+  const [drag, setDrag] = useState<{ id: string; top: number } | null>(null);
+  /** Де лінія вставки: верх рядка, перед яким ляже задача, або низ останнього. */
+  const lineAt = (id: string, y: number) => {
+    const el = box.current;
+    if (!el) return 0;
+    const rows = [...el.querySelectorAll<HTMLElement>("[data-id]")].filter(
+      (r) => r.dataset.id !== id,
+    );
+    const i = dropIndex(el, id, y);
+    const top = el.getBoundingClientRect().top;
+    const row = rows[i];
+    if (row) return row.getBoundingClientRect().top - top;
+    const lastRow = rows.at(-1);
+    return lastRow ? lastRow.getBoundingClientRect().bottom - top : 0;
+  };
+  return (
+    <ul
+      ref={box}
+      className="relative -mx-3 flex flex-col"
+      onPointerDown={(e) => {
+        const handle = (e.target as HTMLElement).closest<HTMLElement>("[data-drag]");
+        const id = handle?.dataset.drag;
+        if (!id) return;
+        startPointerDrag(e, {
+          onStart: () => setDrag({ id, top: lineAt(id, e.clientY) }),
+          onMove: (_x, y) => setDrag({ id, top: lineAt(id, y) }),
+          onDrop: (_x, y) => {
+            setDrag(null);
+            onDrop(id, dropIndex(box.current, id, y));
+          },
+          onCancel: () => setDrag(null),
+        });
+      }}
+    >
+      {children(drag?.id ?? null)}
+      {drag && (
+        <li
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-3 -mt-px h-0.5 rounded-full bg-accent"
+          style={{ top: drag.top }}
+        />
+      )}
+    </ul>
+  );
+}
+
+function OrderControls({
+  task,
+  index,
+  first,
+  last,
+  onMove,
+}: {
+  task: TaskView;
+  index: number;
+  first: boolean;
+  last: boolean;
+  onMove(index: number): void;
+}) {
+  const { t } = useI18n();
+  const btn =
+    "flex size-8 items-center justify-center rounded-full text-on-surface-muted transition-state hover:bg-surface-high hover:text-on-surface disabled:opacity-30 touch:size-11";
+  return (
+    <span className="-my-1 flex shrink-0 items-center">
+      <button
+        type="button"
+        disabled={first}
+        onClick={() => onMove(index - 1)}
+        aria-label={t("order.up", { title: task.title })}
+        title={t("order.up", { title: task.title })}
+        className={btn}
+      >
+        <Icon name="arrow_upward" size={18} />
+      </button>
+      <button
+        type="button"
+        disabled={last}
+        onClick={() => onMove(index + 1)}
+        aria-label={t("order.down", { title: task.title })}
+        title={t("order.down", { title: task.title })}
+        className={btn}
+      >
+        <Icon name="arrow_downward" size={18} />
+      </button>
+      <span
+        data-drag={task.id}
+        role="img"
+        aria-label={t("order.drag", { title: task.title })}
+        title={t("order.drag", { title: task.title })}
+        className="flex size-8 cursor-grab items-center justify-center text-on-surface-muted touch:hidden"
+      >
+        <Icon name="drag_indicator" size={18} />
+      </span>
+    </span>
   );
 }
 

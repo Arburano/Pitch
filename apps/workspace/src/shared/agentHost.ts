@@ -5,7 +5,9 @@ import {
   agentCommands,
   agentToolRegistry,
   DbProposalStore,
+  DEFAULT_POLICY,
   type ProposalView,
+  type ToolPolicy,
 } from "@study/agent-module";
 import { type AnyCommand, Registry } from "@study/commands";
 import { RateLimiter } from "@study/core";
@@ -106,6 +108,15 @@ export class HostLlm implements ChatLlm {
 
 export type ToolCtx = WorkspaceCtx & NotesCtx;
 
+/**
+ * Інструменти агента: типова політика без видалення проєкту (і його скасування) — це лише
+ * рішення користувача в UI, навіть як пропозиція.
+ */
+export const AGENT_POLICY: ToolPolicy = {
+  allow: DEFAULT_POLICY.allow,
+  deny: [...DEFAULT_POLICY.deny, "ws.project.delete", "ws.project.restore"],
+};
+
 /** Застосувати змінену користувачем пропозицію (кнопка «Змінити» → редактор → «Зберегти»). */
 export const APPLY_EDITED = "agent.proposal.applyEdited";
 
@@ -153,6 +164,7 @@ export function createAgentHost(opts: {
       language,
       llm,
       tools,
+      policy: AGENT_POLICY,
       toolCtx: { store, now: opts.now, fs: notes.fs, root: notes.root },
       // Текст уже без ключів (cleanText модуля); лише для налагодження.
       debug: (m) => console.warn(m),

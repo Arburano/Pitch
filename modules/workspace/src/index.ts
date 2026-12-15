@@ -1,6 +1,14 @@
 import type { AnyCommand } from "@study/commands";
 import type { WorkspaceCtx } from "./context";
-import { projectAdd, projectArchive, projectGet, projectList, projectUpdate } from "./project";
+import {
+  projectAdd,
+  projectArchive,
+  projectDelete,
+  projectGet,
+  projectList,
+  projectRestore,
+  projectUpdate,
+} from "./project";
 import { reviewSummary } from "./review";
 import {
   taskAdd,
@@ -13,6 +21,7 @@ import {
   taskQuick,
   taskRelink,
   taskReopen,
+  taskReorder,
   taskUpdate,
 } from "./task";
 import {
@@ -35,6 +44,7 @@ export * from "./quick";
 export * from "./reminders";
 export * from "./repeat";
 export * from "./review";
+export * from "./sortKey";
 export * from "./task";
 export * from "./timer";
 export * from "./today";
@@ -46,6 +56,8 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   projectGet,
   projectUpdate,
   projectArchive,
+  projectDelete,
+  projectRestore,
   taskAdd,
   taskList,
   taskGet,
@@ -55,6 +67,7 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   taskDelete,
   taskMove,
   taskRelink,
+  taskReorder,
   taskParse,
   taskQuick,
   today,

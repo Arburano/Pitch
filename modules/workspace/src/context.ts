@@ -1,6 +1,6 @@
 import { proposalObjectId, type RunMeta } from "@study/commands";
 import { uuidv7 } from "@study/core";
-import { createRepository, type LocalStore, type Row, schema } from "@study/db";
+import { createRepository, type LocalStore, META, type Row, schema } from "@study/db";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { assertTimeZone, deviceTimeZone, isValidDate, zonedToUtc } from "./dates";
@@ -95,6 +95,40 @@ export async function insertOrExisting<T extends WsTable>(
     if (row) return { row, created: false };
     throw e;
   }
+}
+
+/**
+ * Повернути м'яко видалений рядок (скасування видалення проєкту): `is_deleted = 0` з новим rev,
+ * рядком у sync_outbox і станом годинника в одній транзакції — як запис репозиторію (LWW:
+ * інший пристрій отримає відновлення, бо rev новіший за видалення). Репозиторій `packages/db`
+ * сервісні колонки не патчить, тому запис тут. Повертає false, якщо рядка немає.
+ */
+export async function undelete(
+  ctx: WorkspaceCtx,
+  table: typeof schema.wsProject | typeof schema.wsTask,
+  name: "ws_project" | "ws_task",
+  id: string,
+): Promise<boolean> {
+  const t = table as typeof schema.wsTask;
+  const { db } = ctx.store;
+  const row = await db.select({ id: t.id }).from(t).where(eq(t.id, id)).get();
+  if (!row) return false;
+  const rev = ctx.store.clock.tick();
+  await db.batch([
+    db
+      .update(t)
+      .set({ isDeleted: false, updatedAt: ctx.store.now(), rev, deviceId: ctx.store.deviceId })
+      .where(eq(t.id, id)),
+    db.insert(schema.syncOutbox).values({ tableName: name, rowId: id, rev }),
+    db
+      .insert(schema.localMeta)
+      .values({ key: META.hlc, value: rev })
+      .onConflictDoUpdate({
+        target: schema.localMeta.key,
+        set: { value: rev, updatedAt: ctx.store.now() },
+      }),
+  ]);
+  return true;
 }
 
 export const timeZoneOf = (ctx: WorkspaceCtx) => assertTimeZone(ctx.timeZone ?? deviceTimeZone());

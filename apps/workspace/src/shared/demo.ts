@@ -12,6 +12,10 @@ export interface DemoProject {
   status: "active" | "paused" | "done";
   /** Папка нотаток у демо-сховищі; без неї вкладка «Нотатки» пропонує створити папку. */
   notesFolder?: string;
+  /** Іконка з `PROJECT_ICONS`. */
+  icon?: string;
+  /** Дедлайн: зсув від сьогодні в днях. */
+  due?: number;
 }
 
 export interface DemoTask {
@@ -40,6 +44,8 @@ export const DEMO_PROJECTS: DemoProject[] = [
     goal: "Воксельна пісочниця на Rust: світ, мережа, рендер.",
     status: "active",
     notesFolder: "Minecraft Rust",
+    icon: "sports_esports",
+    due: 49,
   },
   {
     key: "room",
@@ -47,6 +53,8 @@ export const DEMO_PROJECTS: DemoProject[] = [
     goal: "Закінчити до Нового року і переїхати в кімнату",
     status: "active",
     notesFolder: "Ремонт",
+    icon: "construction",
+    due: 16,
   },
   {
     key: "en",
@@ -54,12 +62,15 @@ export const DEMO_PROJECTS: DemoProject[] = [
     goal: "Скласти тест B2 до березня",
     status: "active",
     notesFolder: "Навчання",
+    icon: "translate",
   },
   {
     key: "site",
     name: "Особистий сайт",
     goal: "Портфоліо з проєктами й коротким блогом",
     status: "active",
+    icon: "code",
+    due: -2,
   },
   { key: "guitar", name: "Гітара", goal: "Розібрати 5 пісень на слух", status: "paused" },
   { key: "drive", name: "Права категорії B", goal: "Теорія й практика водіння", status: "paused" },

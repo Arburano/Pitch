@@ -1,11 +1,13 @@
 import type { NoteSummary } from "@study/notes-module";
 import { cn, Icon, IconButton, Skeleton } from "@study/ui";
 import {
+  type Project,
   type ProjectWithStats,
   REMINDER_PRESETS,
   type TaskView,
   WEEKDAYS,
   type Weekday,
+  WorkspaceError,
 } from "@study/workspace-module";
 import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { goNotes } from "../../app/route";
@@ -25,7 +27,8 @@ import { NotePicker } from "../../shared/notes";
 import { customReminder, REMINDER_UNITS, type ReminderUnit } from "../../shared/reminderInput";
 import { draftFromTask, savePlan, type TaskDraft } from "../../shared/taskForm";
 import { useTimerActions } from "../../shared/timerActions";
-import { ActionButton, AgentMark, ErrorCard, TaskCheck } from "../../shared/ui";
+import { ActionButton, AgentMark, ErrorCard, TaskCheck, useTaskActions } from "../../shared/ui";
+import { SubtasksChoice } from "./SubtasksConfirm";
 
 /**
  * Повна картка задачі (макет 5/5б, D2): назва з чекбоксом, проєкт і статус, пріоритет P1–P4,
@@ -37,11 +40,14 @@ export function TaskEditor({
   variant,
   onDone,
   onClose,
+  onOpenTask,
 }: {
   taskId: string;
   variant: "sheet" | "panel";
   onDone(text: string): void;
   onClose(): void;
+  /** Відкрити іншу задачу (підзадачу); типово — шторка задачі. */
+  onOpenTask?: (id: string) => void;
 }) {
   const { t } = useI18n();
   const task = useCommand<TaskView>("ws.task.get", { id: taskId }, { once: true });
@@ -71,6 +77,7 @@ export function TaskEditor({
       variant={variant}
       onDone={onDone}
       onClose={onClose}
+      {...(onOpenTask ? { onOpenTask } : {})}
     />
   );
 }
@@ -217,6 +224,7 @@ function TaskForm({
   onDone,
   onClose,
   onSubmitDraft,
+  onOpenTask,
 }: {
   task: TaskView;
   projects: ProjectWithStats[];
@@ -225,8 +233,11 @@ function TaskForm({
   onClose(): void;
   /** Чернетка пропозиції: «Зберегти» віддає форму сюди замість ws.task.update. */
   onSubmitDraft?: (draft: TaskDraft) => Promise<void>;
+  onOpenTask?: (id: string) => void;
 }) {
   const isDraft = onSubmitDraft !== undefined;
+  const taskActions = useTaskActions();
+  const openTask = onOpenTask ?? taskActions.open;
   const { t, locale } = useI18n();
   const { mutate } = useWorkspace();
   const timer = useTimerActions();
@@ -240,6 +251,17 @@ function TaskForm({
   const [customRem, setCustomRem] = useState<{ amount: string; unit: ReminderUnit } | null>(null);
   const [customRepeat, setCustomRepeat] = useState(repeatPreset(task.repeatRule) === "custom");
   const [newItem, setNewItem] = useState("");
+  /** Відкриті підзадачі при «Виконано» — спитати, чи завершити й їх. */
+  const [askSubs, setAskSubs] = useState(false);
+  const [newProject, setNewProject] = useState<string | null>(null);
+  const subtasks = useCommand<TaskView[]>(
+    "ws.task.list",
+    { parentId: task.id, sort: "created" },
+    { skip: isDraft },
+  );
+  const openSubs = (subtasks.data ?? []).filter(
+    (x) => x.status === "todo" || x.status === "doing",
+  ).length;
   const dateRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
   const set = (patch: Partial<TaskDraft>) => setDraft((d) => ({ ...d, ...patch }));
@@ -254,9 +276,20 @@ function TaskForm({
     setBusy(false);
   };
 
-  const save = async (e?: FormEvent) => {
+  const save = async (e?: FormEvent, withSubtasks?: boolean) => {
     e?.preventDefault();
     if (busy || !draft.title.trim()) return;
+    if (
+      !isDraft &&
+      withSubtasks === undefined &&
+      openSubs > 0 &&
+      draft.status === "done" &&
+      task.status !== "done"
+    ) {
+      setAskSubs(true);
+      return;
+    }
+    setAskSubs(false);
     setBusy(true);
     setError(null);
     try {
@@ -270,7 +303,9 @@ function TaskForm({
       if (plan.status === "reopen") await mutate("ws.task.reopen", { id: task.id });
       if (plan.update) await mutate("ws.task.update", plan.update);
       if (plan.move) await mutate("ws.task.move", plan.move);
-      if (plan.status === "complete") await mutate("ws.task.complete", { id: task.id });
+      if (plan.status === "complete") {
+        await mutate("ws.task.complete", { id: task.id, withSubtasks: withSubtasks ?? false });
+      }
       setBusy(false);
       onDone(plan.status === "complete" ? t("task.completed") : t("task.saved"));
     } catch (err) {
@@ -289,6 +324,31 @@ function TaskForm({
       onDone(t("task.deleted"));
     } catch (err) {
       fail(err);
+    }
+  };
+
+  const createProject = async () => {
+    const name = newProject?.trim();
+    if (!name || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const p = await mutate<Project>("ws.project.add", { name });
+      set({ projectId: p.id });
+      setNewProject(null);
+    } catch (err) {
+      if (err instanceof WorkspaceError && err.code === "duplicate") {
+        console.warn(`workspace: ${err.message}`);
+      } else console.error("workspace: creating the project failed", err);
+      setError(
+        err instanceof WorkspaceError && err.code === "duplicate"
+          ? t("pform.duplicate", { name })
+          : err instanceof ReadOnlyError
+            ? t("readonly.error")
+            : t("pform.error", { message: errorMessage(err) }),
+      );
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -356,8 +416,15 @@ function TaskForm({
           <Icon name="folder" size={16} />
           <span className="sr-only">{t("task.project")}</span>
           <select
-            value={draft.projectId ?? ""}
-            onChange={(e) => set({ projectId: e.target.value || null })}
+            value={newProject !== null ? NEW_PROJECT : (draft.projectId ?? "")}
+            onChange={(e) => {
+              if (e.target.value === NEW_PROJECT) {
+                setNewProject("");
+                return;
+              }
+              setNewProject(null);
+              set({ projectId: e.target.value || null });
+            }}
             className="max-w-44 cursor-pointer appearance-none truncate bg-transparent pr-4 text-on-surface outline-none"
           >
             <option value="" className="bg-surface">
@@ -368,6 +435,11 @@ function TaskForm({
                 {p.name}
               </option>
             ))}
+            {!isDraft && (
+              <option value={NEW_PROJECT} className="bg-surface">
+                {t("task.newProject")}
+              </option>
+            )}
           </select>
           <span className="pointer-events-none absolute right-2 inline-flex">
             <Icon name="expand_more" size={16} />
@@ -404,6 +476,37 @@ function TaskForm({
           </button>
         )}
       </div>
+
+      {newProject !== null && (
+        <div className="mt-2 flex items-center gap-2">
+          <input
+            value={newProject}
+            onChange={(e) => setNewProject(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void createProject();
+              } else if (e.key === "Escape") {
+                e.stopPropagation();
+                setNewProject(null);
+              }
+            }}
+            aria-label={t("task.newProjectName")}
+            placeholder={t("task.newProjectName")}
+            // biome-ignore lint/a11y/noAutofocus: щойно вибрали «Новий проєкт…» — одразу назва
+            autoFocus
+            className="t-label h-10 min-w-0 flex-1 rounded-lg bg-bg px-3 outline-none focus:ring-accent touch:h-11"
+          />
+          <ActionButton
+            tone="accent"
+            disabled={busy || !newProject.trim()}
+            onClick={() => void createProject()}
+          >
+            {t("task.newProjectCreate")}
+          </ActionButton>
+          <IconButton icon="close" label={t("common.cancel")} onClick={() => setNewProject(null)} />
+        </div>
+      )}
 
       <Label>{t("task.priority")}</Label>
       <div
@@ -698,6 +801,10 @@ function TaskForm({
         </li>
       </ul>
 
+      {!isDraft && (
+        <Subtasks parent={task} rows={subtasks.data} onOpen={(id) => openTask(id)} onError={fail} />
+      )}
+
       <Label htmlFor={`${ids}-note`}>{t("task.note")}</Label>
       <textarea
         id={`${ids}-note`}
@@ -776,6 +883,15 @@ function TaskForm({
             {error}
           </p>
         )}
+        {askSubs && (
+          <div role="alert" className="mt-4 flex flex-col gap-3 rounded-2xl bg-bg p-4">
+            <p className="t-title">{t("confirm.subtasksTitle")}</p>
+            <p className="t-body text-on-surface-variant">
+              {t("confirm.subtasksText", { title: draft.title.trim(), n: openSubs })}
+            </p>
+            <SubtasksChoice onAnswer={(all) => void save(undefined, all)} />
+          </div>
+        )}
       </div>
       <div
         className={cn(
@@ -799,6 +915,107 @@ function TaskForm({
         </ActionButton>
       </div>
     </form>
+  );
+}
+
+const NEW_PROJECT = "__new_project__";
+
+/**
+ * Підзадачі (`parent_id`): відмітити, відкрити, видалити, додати — одразу в базі (не чекають
+ * «Зберегти»). Додана підзадача — у тому ж проєкті, що й батько.
+ */
+function Subtasks({
+  parent,
+  rows,
+  onOpen,
+  onError,
+}: {
+  parent: TaskView;
+  rows: TaskView[] | undefined;
+  onOpen(id: string): void;
+  onError(e: unknown): void;
+}) {
+  const { t } = useI18n();
+  const { mutate } = useWorkspace();
+  const actions = useTaskActions();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const list = (rows ?? []).filter((x) => x.status !== "cancelled");
+  const done = list.filter((x) => x.status === "done").length;
+  const add = async () => {
+    const title = text.trim();
+    if (!title || busy) return;
+    setBusy(true);
+    try {
+      await mutate("ws.task.add", { title, parentId: parent.id });
+      setText("");
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Label>
+        {list.length ? t("task.subtasks", { done, total: list.length }) : t("task.subtasksEmpty")}
+      </Label>
+      <ul className="flex flex-col">
+        {list.map((s) => (
+          <li key={s.id} className="group flex min-h-10 items-center gap-3 touch:min-h-11">
+            <TaskCheck
+              done={s.status === "done"}
+              label={t(s.status === "done" ? "row.reopen" : "row.complete", { title: s.title })}
+              onClick={() => actions.toggle(s)}
+            />
+            <button
+              type="button"
+              onClick={() => onOpen(s.id)}
+              aria-label={t("task.subtaskOpen", { title: s.title })}
+              className={cn(
+                "t-body min-h-10 min-w-0 flex-1 truncate text-left hover:underline touch:min-h-11",
+                s.status === "done" &&
+                  "text-on-surface-muted line-through decoration-surface-bright",
+              )}
+            >
+              {s.title}
+            </button>
+            <IconButton
+              icon="close"
+              label={t("task.subtaskDelete", { title: s.title })}
+              onClick={() => mutate("ws.task.delete", { id: s.id }).catch(onError)}
+              className="size-8 text-on-surface-muted touch:size-11"
+            />
+          </li>
+        ))}
+        <li className="flex min-h-10 items-center gap-3 touch:min-h-11">
+          <span className="flex size-6 items-center justify-center text-accent">
+            <Icon name="subdirectory_arrow_right" size={20} />
+          </span>
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void add();
+              }
+            }}
+            placeholder={t("task.subtaskAdd")}
+            aria-label={t("task.subtaskNew")}
+            className="t-body min-w-0 flex-1 bg-transparent outline-none placeholder:text-on-surface-variant"
+          />
+          {text.trim() && (
+            <IconButton
+              icon="add"
+              label={t("task.subtaskAdd")}
+              onClick={() => void add()}
+              className="size-8 text-accent touch:size-11"
+            />
+          )}
+        </li>
+      </ul>
+    </>
   );
 }
 

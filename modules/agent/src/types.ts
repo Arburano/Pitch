@@ -74,8 +74,9 @@ export interface ToolPolicy {
 
 export const DEFAULT_POLICY: ToolPolicy = {
   allow: ["ws.", "notes."],
-  // Швидке додавання — лише з UI (агент: ws.task.parse → ws.task.add); rebuild — службове.
-  deny: ["ws.task.quick", "notes.rebuild"],
+  // Швидке додавання — лише з UI (агент: ws.task.parse → ws.task.add); rebuild — службове;
+  // видалення/відновлення проєкту — лише дія користувача, навіть як пропозиція.
+  deny: ["ws.task.quick", "notes.rebuild", "ws.project.delete", "ws.project.restore"],
 };
 
 /** Контекст команд `agent.*`. `C` — контекст модулів, які агент викликає як інструменти. */

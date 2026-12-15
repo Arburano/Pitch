@@ -4,9 +4,11 @@ import { cn, Icon, useLayoutClass } from "@study/ui";
 import type { ProjectWithStats } from "@study/workspace-module";
 import type { ReactNode } from "react";
 import { useI18n } from "../i18n";
+import { projectIcon } from "../shared/board";
 import { useCommand } from "../shared/data";
 import { FolderTree, useNotesActions } from "../shared/notes";
 import { folderOf } from "../shared/notesFormat";
+import { useProjectActions } from "../shared/projectActions";
 import { href, type Route, type Tab } from "./route";
 
 interface NavEntry {
@@ -164,6 +166,7 @@ function RailFolders({ route }: { route: Route }) {
 
 function ActiveProjects({ activeId }: { activeId: string | undefined }) {
   const { t } = useI18n();
+  const projectActions = useProjectActions();
   const projects = useCommand<ProjectWithStats[]>("ws.project.list", { status: "active" });
   return (
     <>
@@ -183,18 +186,42 @@ function ActiveProjects({ activeId }: { activeId: string | undefined }) {
                   : "text-on-surface-variant hover:text-on-surface",
               )}
             >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "size-2 shrink-0 rounded-sm",
-                  p.id === activeId ? "bg-accent" : "bg-surface-bright",
-                )}
-              />
+              {p.icon ? (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "inline-flex shrink-0",
+                    p.id === activeId ? "text-accent" : "text-on-surface-muted",
+                  )}
+                >
+                  <Icon name={projectIcon(p.icon)} size={16} />
+                </span>
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "mx-1 size-2 shrink-0 rounded-sm",
+                    p.id === activeId ? "bg-accent" : "bg-surface-bright",
+                  )}
+                />
+              )}
               <span className="t-label flex-1 truncate font-normal">{p.name}</span>
               <span className="t-caption tabular-nums text-on-surface-muted">{p.counts.open}</span>
             </a>
           </li>
         ))}
+        <li>
+          <button
+            type="button"
+            onClick={() => projectActions.create()}
+            aria-label={t("projects.add")}
+            title={t("projects.add")}
+            className="t-label flex h-9 w-full items-center gap-3 rounded-lg px-3 font-normal text-on-surface-muted transition-state hover:bg-surface-high hover:text-on-surface touch:h-11"
+          >
+            <Icon name="add" size={16} />
+            {t("projects.addShort")}
+          </button>
+        </li>
       </ul>
     </>
   );

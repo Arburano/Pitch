@@ -54,6 +54,8 @@ describe("commands", () => {
       [
         "ws.project.add",
         "ws.project.archive",
+        "ws.project.delete",
+        "ws.project.restore",
         "ws.project.update",
         "ws.task.add",
         "ws.task.complete",
@@ -62,6 +64,7 @@ describe("commands", () => {
         "ws.task.quick",
         "ws.task.relink",
         "ws.task.reopen",
+        "ws.task.reorder",
         "ws.task.update",
         "ws.timer.add",
         "ws.timer.delete",
@@ -122,9 +125,14 @@ describe("ws.project.*", () => {
 
     const list = await h.run<ProjectWithStats[]>("ws.project.list");
     expect(list.map((x) => x.name)).toEqual(["Minecraft Rust", "Ремонт"]);
-    expect(list[0]?.counts).toEqual({ total: 4, done: 1, open: 3 });
+    // «Сьогодні» — 13 груд: «d» (1 груд) виконана, тож не прострочена.
+    expect(list[0]?.counts).toEqual({ total: 4, done: 1, open: 3, overdue: 0 });
+    expect(list[0]?.lastActivityAt).toBeGreaterThanOrEqual(p.updatedAt);
     expect(list[0]?.nextTask?.id).toBe(soon.id);
-    expect(list[1]).toMatchObject({ counts: { total: 0, done: 0, open: 0 }, nextTask: null });
+    expect(list[1]).toMatchObject({
+      counts: { total: 0, done: 0, open: 0, overdue: 0 },
+      nextTask: null,
+    });
 
     const got = await h.run<ProjectWithStats>("ws.project.get", { id: p.id });
     expect(got.counts.open).toBe(3);
@@ -147,6 +155,187 @@ describe("ws.project.*", () => {
     await expect(h.run("ws.project.get", { id: "nope" })).rejects.toMatchObject({
       code: "not_found",
     });
+  });
+});
+
+describe("ws.project names, delete and restore", () => {
+  it("keeps names unique without case among live projects", async () => {
+    const h = await harness();
+    const p = await h.run<Project>("ws.project.add", { name: "Minecraft Rust" });
+    await expect(h.run("ws.project.add", { name: "  minecraft rust " })).rejects.toMatchObject({
+      code: "duplicate",
+    });
+    const other = await h.run<Project>("ws.project.add", { name: "Ремонт" });
+    await expect(
+      h.run("ws.project.update", { id: other.id, name: "MINECRAFT RUST" }),
+    ).rejects.toMatchObject({ code: "duplicate" });
+    // Сам із собою не конфліктує (зміна регістру).
+    expect(
+      (await h.run<Project>("ws.project.update", { id: p.id, name: "Minecraft rust" })).name,
+    ).toBe("Minecraft rust");
+    await h.run("ws.project.delete", { id: other.id, tasks: "move" });
+    // Видалений проєкт назву не тримає.
+    expect((await h.run<Project>("ws.project.add", { name: "ремонт" })).name).toBe("ремонт");
+  });
+
+  it("delete with move sends tasks to the inbox; restore brings them back", async () => {
+    const h = await harness();
+    const p = await h.run<Project>("ws.project.add", { name: "P" });
+    const a = await addTask(h, { title: "a", projectId: p.id });
+    const sub = await addTask(h, { title: "a.1", parentId: a.id });
+    const out = await h.run<{ taskIds: string[] }>("ws.project.delete", {
+      id: p.id,
+      tasks: "move",
+    });
+    expect(out.taskIds.sort()).toEqual([a.id, sub.id].sort());
+    await expect(h.run("ws.project.get", { id: p.id })).rejects.toMatchObject({
+      code: "not_found",
+    });
+    const inbox = await h.run<TaskView[]>("ws.task.list", { projectId: "inbox" });
+    expect(inbox.map((t) => t.title).sort()).toEqual(["a", "a.1"]);
+    expect(inbox.find((t) => t.id === sub.id)?.parentId).toBe(a.id);
+    // Одну задачу користувач уже переніс деінде — відновлення її не чіпає.
+    const q = await h.run<Project>("ws.project.add", { name: "Q" });
+    await h.run("ws.task.move", { id: sub.id, projectId: q.id });
+
+    const back = await h.run<ProjectWithStats>("ws.project.restore", {
+      id: p.id,
+      tasks: "move",
+      taskIds: out.taskIds,
+    });
+    expect(back.counts.total).toBe(1);
+    expect((await h.run<TaskView>("ws.task.get", { id: a.id })).projectId).toBe(p.id);
+    expect((await h.run<TaskView>("ws.task.get", { id: sub.id })).projectId).toBe(q.id);
+    expect(await pendingCount(h.store)).toBeGreaterThan(0);
+  });
+
+  it("delete with delete removes tasks softly; restore undeletes them", async () => {
+    const h = await harness();
+    const p = await h.run<Project>("ws.project.add", { name: "P" });
+    const a = await addTask(h, { title: "a", projectId: p.id });
+    const keep = await addTask(h, { title: "inbox task" });
+    const out = await h.run<{ taskIds: string[] }>("ws.project.delete", {
+      id: p.id,
+      tasks: "delete",
+    });
+    expect((await h.run<TaskView[]>("ws.task.list")).map((t) => t.id)).toEqual([keep.id]);
+    const rows = await h.store.db.select().from(schema.wsTask).all();
+    expect(rows.find((r) => r.id === a.id)?.isDeleted).toBe(true);
+
+    await h.run("ws.project.restore", { id: p.id, tasks: "delete", taskIds: out.taskIds });
+    expect((await h.run<ProjectWithStats>("ws.project.get", { id: p.id })).counts.open).toBe(1);
+    expect((await h.run<TaskView>("ws.task.get", { id: a.id })).projectId).toBe(p.id);
+  });
+
+  it("restore refuses when the name was taken meanwhile", async () => {
+    const h = await harness();
+    const p = await h.run<Project>("ws.project.add", { name: "P" });
+    await h.run("ws.project.delete", { id: p.id, tasks: "move" });
+    await h.run("ws.project.add", { name: "p" });
+    await expect(
+      h.run("ws.project.restore", { id: p.id, tasks: "move", taskIds: [] }),
+    ).rejects.toMatchObject({ code: "duplicate" });
+  });
+
+  it("an agent call to delete becomes a proposal", async () => {
+    const h = await harness();
+    const p = await h.run<Project>("ws.project.add", { name: "P" });
+    const r = await h.registry.invoke("ws.project.delete", { id: p.id, tasks: "delete" }, h.ctx, {
+      caller: "agent",
+    });
+    expect(r.status).toBe("proposed");
+    expect((await h.run<ProjectWithStats>("ws.project.get", { id: p.id })).id).toBe(p.id);
+  });
+});
+
+describe("ws.task.reorder", () => {
+  const manual = (rows: TaskView[]) =>
+    [...rows]
+      .sort(
+        (a, b) =>
+          a.sortKey.localeCompare(b.sortKey) ||
+          a.createdAt - b.createdAt ||
+          a.id.localeCompare(b.id),
+      )
+      .map((t) => t.title);
+
+  it("rebalances unsorted siblings, then uses fractional keys between neighbours", async () => {
+    const h = await harness();
+    const p = await h.run<Project>("ws.project.add", { name: "P" });
+    // Різний час створення: без ключів порядок «Вручну» — за created_at.
+    const at = (s: number) => h.setNow(`2026-12-13T10:00:0${s}Z`);
+    at(1);
+    const a = await addTask(h, { title: "a", projectId: p.id });
+    at(2);
+    const b = await addTask(h, { title: "b", projectId: p.id });
+    at(3);
+    const c = await addTask(h, { title: "c", projectId: p.id });
+    await addTask(h, { title: "other project" });
+    const first = await h.run<{ rebalanced: number }>("ws.task.reorder", {
+      id: c.id,
+      after: a.id,
+    });
+    expect(first.rebalanced).toBe(3); // усі ключі були порожні
+    const list = () => h.run<TaskView[]>("ws.task.list", { projectId: p.id });
+    expect(manual(await list())).toEqual(["a", "c", "b"]);
+    const second = await h.run<{ rebalanced: number }>("ws.task.reorder", {
+      id: a.id,
+      before: b.id,
+    });
+    expect(second.rebalanced).toBe(0); // лише один рядок отримав ключ між c і b
+    expect(manual(await list())).toEqual(["c", "a", "b"]);
+    await h.run("ws.task.reorder", { id: c.id, after: b.id });
+    expect(manual(await list())).toEqual(["a", "b", "c"]);
+  });
+
+  it("many inserts between the same neighbours stay ordered and short (rebalance)", async () => {
+    const h = await harness();
+    const top = await addTask(h, { title: "top" });
+    const bottom = await addTask(h, { title: "bottom" });
+    await h.run("ws.task.reorder", { id: bottom.id, after: top.id });
+    const expected = ["top", "bottom"];
+    let rebalances = 0;
+    for (let i = 0; i < 150; i++) {
+      const t = await addTask(h, { title: `n${i}` });
+      // Щоразу — одразу під «top», тобто між тими самими сусідами, що звужуються.
+      const r = await h.run<{ rebalanced: number; task: TaskView }>("ws.task.reorder", {
+        id: t.id,
+        after: top.id,
+      });
+      if (r.rebalanced > 0) rebalances++;
+      expected.splice(1, 0, `n${i}`);
+    }
+    const rows = await h.run<TaskView[]>("ws.task.list", { projectId: "inbox" });
+    expect(manual(rows)).toEqual(expected);
+    expect(Math.max(...rows.map((r) => r.sortKey.length))).toBeLessThanOrEqual(24);
+    expect(rebalances).toBeGreaterThan(0);
+  });
+
+  it("rejects a non-sibling neighbour and a missing anchor", async () => {
+    const h = await harness();
+    const p = await h.run<Project>("ws.project.add", { name: "P" });
+    const a = await addTask(h, { title: "a", projectId: p.id });
+    const x = await addTask(h, { title: "x" });
+    await expect(h.run("ws.task.reorder", { id: a.id, after: x.id })).rejects.toMatchObject({
+      code: "invalid",
+    });
+    await expect(h.run("ws.task.reorder", { id: a.id })).rejects.toThrow();
+  });
+});
+
+describe("ws.task.complete withSubtasks", () => {
+  it("completes open subtasks too when asked", async () => {
+    const h = await harness();
+    const parent = await addTask(h, { title: "parent" });
+    const s1 = await addTask(h, { title: "s1", parentId: parent.id });
+    const s2 = await addTask(h, { title: "s2", parentId: parent.id });
+    await h.run("ws.task.complete", { id: parent.id });
+    expect((await h.run<TaskView>("ws.task.get", { id: s1.id })).status).toBe("todo");
+    await h.run("ws.task.reopen", { id: parent.id });
+    await h.run("ws.task.complete", { id: parent.id, withSubtasks: true });
+    for (const s of [s1, s2]) {
+      expect((await h.run<TaskView>("ws.task.get", { id: s.id })).status).toBe("done");
+    }
   });
 });
 

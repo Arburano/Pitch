@@ -966,15 +966,341 @@ const agentFlow = [];
   await context.close();
 }
 
+// Проєкти (compact + expanded): створити «Minecraft Rust 2» з текою нотаток → у списку й рейці;
+// задача з підзадачами (n/m у рядку); дошка: «Згодом» → «Зараз» (меню на дотик, перетягування
+// мишею); ручний порядок (↑↓ і ручка); перейменування з текою (посилання задачі на нотатку
+// живе); видалення з «Перенести у Вхідні» → «Скасувати». Знімки в 3 в'юпортах.
+const projectsFlow = [];
+{
+  const ok = (cond, what) => projectsFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  const name = "Minecraft Rust 2";
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  watch(page, "projects.flow");
+  const dialog = page.locator('[role="dialog"]');
+  const closeSheet = async () => {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(600);
+  };
+  const quickAdd = async (text) => {
+    await page.getByRole("button", { name: "Нова задача" }).click();
+    await page.getByLabel("Задача природною мовою").fill(text);
+    await page.waitForTimeout(400);
+    await page.getByRole("button", { name: "Додати задачу" }).click();
+    await page.waitForTimeout(700);
+  };
+
+  // 1. Новий проєкт із FAB.
+  await page.goto(`${BASE_URL}/#/projects`);
+  await ready(page);
+  await page.getByRole("button", { name: "Новий проєкт" }).click();
+  await page.waitForSelector('[role="dialog"] input');
+  await page.waitForTimeout(500);
+  await shot(page, "project-new.compact");
+  ok(
+    await dialog.getByRole("checkbox", { name: /Створити теку нотаток/ }).isChecked(),
+    "new project: «Створити теку нотаток» is on by default",
+  );
+  await dialog.getByLabel("Назва").fill("minecraft rust");
+  await dialog.getByRole("button", { name: "Створити" }).click();
+  await page.waitForTimeout(500);
+  ok(
+    (await dialog.getByText("Проєкт «minecraft rust» уже існує").count()) === 1,
+    "duplicate name (case-insensitive) is refused",
+  );
+  await dialog.getByLabel("Назва").fill(name);
+  await dialog.getByLabel("Мета").fill("Друга спроба: мережа й рендер");
+  await dialog.getByRole("radio", { name: "Ракета" }).click();
+  await dialog.getByRole("button", { name: "Створити" }).click();
+  await page.waitForSelector(`h1:has-text("${name}")`);
+  await page.waitForTimeout(500);
+  ok(true, "creating opens the new project");
+  await page.getByRole("tab", { name: /Нотатки/ }).click();
+  await page.waitForTimeout(500);
+  ok(
+    (await page.getByText(`Папка «${name}»`).count()) === 1,
+    "the notes folder was created and linked",
+  );
+  await page.getByRole("tab", { name: "Задачі" }).click();
+  await page.goto(`${BASE_URL}/#/projects`);
+  await ready(page);
+  ok((await page.locator("main a", { hasText: name }).count()) === 1, "new project is in the list");
+  await page.getByLabel("Пошук проєктів").fill("друга спроба");
+  await page.waitForTimeout(300);
+  ok((await page.locator("main li a").count()) === 1, "search by goal finds only the new project");
+  await page.getByLabel("Пошук проєктів").fill("");
+
+  // 2. Задача з підзадачами.
+  await page.locator("main a", { hasText: name }).click();
+  await page.waitForSelector(`h1:has-text("${name}")`);
+  await quickAdd("Чанки другої версії !3");
+  await quickAdd("Друга задача !3");
+  await page
+    .getByRole("button", { name: /Чанки другої версії/ })
+    .first()
+    .click();
+  await page.waitForSelector('[role="dialog"] textarea');
+  await page.waitForTimeout(400);
+  for (const sub of ["Шум", "Біоми"]) {
+    await dialog.getByLabel("Нова підзадача").fill(sub);
+    await dialog.getByLabel("Нова підзадача").press("Enter");
+    await page.waitForTimeout(500);
+  }
+  ok(
+    (await dialog.getByRole("button", { name: /Відкрити підзадачу/ }).count()) === 2,
+    "task sheet lists two subtasks",
+  );
+  await dialog.getByRole("checkbox", { name: /Шум/ }).click();
+  await page.waitForTimeout(500);
+  ok(
+    (await dialog.getByText("Підзадачі · 1/2").count()) === 1,
+    "toggling a subtask updates «Підзадачі · 1/2»",
+  );
+  await shot(page, "task-subtasks.compact");
+  await closeSheet();
+  const parentRow = page.locator("main li", {
+    has: page.getByRole("button", { name: /Чанки другої версії/ }),
+  });
+  ok((await parentRow.textContent()).includes("1/2"), "list row shows subtasks 1/2");
+  ok(
+    (await page.getByRole("button", { name: /^Біоми/ }).count()) === 0,
+    "subtasks are not separate rows in the project list",
+  );
+
+  // 3. Дошка: «Згодом» → «Зараз» через меню (дотик).
+  await page.getByRole("radio", { name: "Дошка" }).click();
+  await page.waitForTimeout(400);
+  const later = page.locator('[data-col="later"]');
+  ok(
+    (await later.getByText("Чанки другої версії").count()) === 1,
+    "board: the task starts in «Згодом»",
+  );
+  await page.getByRole("button", { name: "Перемістити «Чанки другої версії» в…" }).click();
+  await page.getByRole("menuitem", { name: "Зараз" }).click();
+  await page.waitForTimeout(700);
+  ok(
+    (await page.locator('[data-col="now"]').getByText("Чанки другої версії").count()) === 1,
+    "board: moved to «Зараз» (status doing)",
+  );
+  await shot(page, "project-board.compact");
+
+  // 4. Ручний порядок кнопками ↑↓.
+  await page.getByRole("radio", { name: "Список" }).click();
+  await page.locator("select:has(option[value=manual])").selectOption("manual");
+  await page.waitForTimeout(300);
+  const titles = () =>
+    page
+      .locator("main li[data-id]")
+      .evaluateAll((els) => els.map((e) => e.querySelector(".t-task")?.textContent ?? ""));
+  const before = await titles();
+  ok(before[0] === "Чанки другої версії", `manual: initial order (${before.join(", ")})`);
+  await page.getByRole("button", { name: "Вище: Друга задача" }).click();
+  await page.waitForTimeout(600);
+  await page.reload();
+  await ready(page);
+  await page.locator("select:has(option[value=manual])").selectOption("manual");
+  await page.waitForTimeout(300);
+  const after = await titles();
+  ok(
+    after[0] === "Друга задача" && after[1] === "Чанки другої версії",
+    `manual: «Вище» persists after reload (${after.join(", ")})`,
+  );
+  await shot(page, "project-manual.compact");
+
+  // 5. Нотатка в теці проєкту, прив'язана до задачі.
+  await page.getByRole("tab", { name: /Нотатки/ }).click();
+  await page.getByRole("button", { name: "Нова нотатка" }).first().click();
+  await page.waitForSelector("#new-note-title");
+  await page.locator("#new-note-title").fill("План");
+  await page.getByRole("button", { name: "Створити й писати" }).click();
+  await page.waitForSelector(".cm-content");
+  await page.waitForTimeout(400);
+  await page.goBack();
+  await page.waitForSelector(`h1:has-text("${name}")`);
+  await page.getByRole("tab", { name: "Задачі" }).click();
+  await page
+    .getByRole("button", { name: /Друга задача/ })
+    .first()
+    .click();
+  await page.waitForSelector('[role="dialog"] textarea');
+  await dialog.getByRole("button", { name: /Привʼязати нотатку/ }).click();
+  await dialog.getByLabel("Знайти нотатку").fill("План");
+  await page.waitForTimeout(600);
+  await dialog.getByRole("button", { name: /План/ }).first().click();
+  await dialog.getByRole("button", { name: "Зберегти" }).click();
+  await page.waitForTimeout(700);
+
+  // 6. Перейменувати проєкт разом із текою.
+  const renamed = "Minecraft Rust Next";
+  await page.getByRole("button", { name: "Дії з проєктом" }).click();
+  await page.getByRole("menuitem", { name: "Редагувати" }).click();
+  await page.waitForSelector('[role="dialog"] input');
+  await dialog.getByLabel("Назва").fill(renamed);
+  await page.waitForTimeout(200);
+  ok(
+    await dialog.getByRole("checkbox", { name: /Перейменувати й теку нотаток/ }).isChecked(),
+    "rename offers to rename the notes folder (on)",
+  );
+  await shot(page, "project-edit.compact");
+  await dialog.getByRole("button", { name: "Зберегти" }).click();
+  await page.waitForSelector(`h1:has-text("${renamed}")`);
+  await page.waitForTimeout(500);
+  await page.getByRole("tab", { name: /Нотатки/ }).click();
+  await page.waitForTimeout(400);
+  ok((await page.getByText(`Папка «${renamed}»`).count()) === 1, "the notes folder was renamed");
+  await page.getByRole("tab", { name: "Задачі" }).click();
+  await page
+    .getByRole("button", { name: /Друга задача/ })
+    .first()
+    .click();
+  await page.waitForSelector('[role="dialog"] textarea');
+  await page.waitForTimeout(400);
+  ok(
+    (await dialog.getByText("Нотатка недоступна").count()) === 0 &&
+      (await dialog.getByText(`${renamed}/План.md`).count()) === 1,
+    "task link follows the renamed folder",
+  );
+  await closeSheet();
+
+  // 7. Видалити з перенесенням у Вхідні → «Скасувати».
+  await page.getByRole("button", { name: "Дії з проєктом" }).click();
+  await page.getByRole("menuitem", { name: "Видалити" }).click();
+  await page.waitForSelector('[role="dialog"] input[type="radio"]');
+  await page.waitForTimeout(400);
+  ok(
+    (await dialog.getByText(`Тека нотаток «${renamed}» лишиться`).count()) === 1,
+    "delete says the notes folder is kept",
+  );
+  await shot(page, "project-delete.compact");
+  await dialog.getByRole("radio", { name: "Перенести у Вхідні" }).check();
+  await dialog.getByRole("button", { name: "Видалити проєкт" }).click();
+  await page.waitForTimeout(900);
+  ok(page.url().endsWith("#/projects"), "after delete the list opens");
+  ok((await page.locator("main a", { hasText: renamed }).count()) === 0, "deleted: not listed");
+  const inbox = await page.evaluate(() => location.hash);
+  ok(inbox === "#/projects", "route is the projects list");
+  await page.getByRole("button", { name: "Скасувати" }).click();
+  await page.waitForTimeout(900);
+  ok(
+    (await page.locator("main a", { hasText: renamed }).count()) === 1,
+    "undo restores the project",
+  );
+  await page.locator("main a", { hasText: renamed }).click();
+  await page.waitForSelector(`h1:has-text("${renamed}")`);
+  await page.waitForTimeout(400);
+  ok(
+    (await page.getByRole("button", { name: /^Друга задача/ }).count()) === 1 &&
+      (await page.getByRole("button", { name: /^Чанки другої версії/ }).count()) === 1,
+    "undo brings the tasks back into the project",
+  );
+  await context.close();
+}
+
+// Проєкти на ПК: «+ Проєкт» у рейці, перетягування на дошці й ручне перетягування рядка.
+{
+  const ok = (cond, what) => projectsFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  watch(page, "projects.desk");
+  await openProject(page, "Minecraft Rust");
+  await page.getByRole("radio", { name: "Дошка" }).click();
+  await page.waitForTimeout(500);
+  const card = page.locator('[data-col="later"] li', { hasText: "Greedy meshing" }).first();
+  const target = await page.locator('[data-col="now"]').boundingBox();
+  const box = await card.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 20, box.y + 40, { steps: 4 });
+  await page.mouse.move(target.x + target.width / 2, target.y + 60, { steps: 8 });
+  await page.waitForTimeout(150);
+  await shot(page, "project-board-drag.expanded");
+  await page.mouse.up();
+  await page.waitForTimeout(800);
+  ok(
+    (await page.locator('[data-col="now"]').getByText("Greedy meshing").count()) === 1,
+    "desktop: drag a card «Згодом» → «Зараз»",
+  );
+  ok((await page.locator('[role="dialog"]').count()) === 0, "desktop: drop does not open the task");
+  await shot(page, "project-board.expanded");
+  await page.getByRole("radio", { name: "Список" }).click();
+  await page.locator("select:has(option[value=manual])").selectOption("manual");
+  await page.waitForTimeout(400);
+  const rows = page.locator("main li[data-id]");
+  const first = await rows.nth(0).locator(".t-task").textContent();
+  const handle = rows.nth(0).locator("[data-drag]");
+  const h = await handle.boundingBox();
+  const third = await rows.nth(2).boundingBox();
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(h.x + h.width / 2, h.y + 30, { steps: 4 });
+  await page.mouse.move(h.x + h.width / 2, third.y + third.height - 4, { steps: 8 });
+  await shot(page, "project-manual-drag.expanded");
+  await page.mouse.up();
+  await page.waitForTimeout(800);
+  const order = await rows.evaluateAll((els) =>
+    els.map((e) => e.querySelector(".t-task")?.textContent ?? ""),
+  );
+  ok(order[2] === first, `desktop: drag a row by its handle to 3rd place (${order.slice(0, 3)})`);
+  await page.goto(`${BASE_URL}/#/projects`);
+  await ready(page);
+  await page.locator("aside").getByRole("button", { name: "Новий проєкт" }).click();
+  await page.waitForSelector('[role="dialog"] input');
+  await page.locator('[role="dialog"]').getByLabel("Назва").fill("Minecraft Rust 2");
+  await page.locator('[role="dialog"]').getByRole("button", { name: "Створити" }).click();
+  await page.waitForSelector('h1:has-text("Minecraft Rust 2")');
+  await page.waitForTimeout(500);
+  ok(
+    (await page.locator("aside a", { hasText: "Minecraft Rust 2" }).count()) === 1,
+    "desktop: the new project appears in the rail",
+  );
+  for (const vp of viewports) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.goto(`${BASE_URL}/#/projects`);
+    await ready(page);
+    await shot(page, `projects-list.${vp.name}`);
+  }
+  await context.close();
+}
+
+// Ті самі екрани в landscape (дотик): дошка, шторка нового проєкту.
+{
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  watch(page, "projects.landscape");
+  await openProject(page, "Minecraft Rust");
+  await page.getByRole("radio", { name: "Дошка" }).click();
+  await page.waitForTimeout(500);
+  await shot(page, "project-board.landscape");
+  await page.goto(`${BASE_URL}/#/projects`);
+  await ready(page);
+  await page.getByRole("button", { name: "Проєкт", exact: true }).click();
+  await page.waitForSelector('[role="dialog"] input');
+  await page.waitForTimeout(500);
+  await shot(page, "project-new.landscape");
+  await context.close();
+}
+
 await browser.close();
 for (const f of files) console.log(f);
-for (const f of [...a11y, ...flow, ...timerFlow, ...notesFlow, ...agentFlow]) console.log(f);
+for (const f of [...a11y, ...flow, ...timerFlow, ...notesFlow, ...agentFlow, ...projectsFlow]) {
+  console.log(f);
+}
 if (errors.length) {
   console.error(`${errors.length} console error(s):\n${errors.join("\n")}`);
 }
 if (
   errors.length ||
-  [...a11y, ...flow, ...timerFlow, ...notesFlow, ...agentFlow].some((f) => f.startsWith("FAIL"))
+  [...a11y, ...flow, ...timerFlow, ...notesFlow, ...agentFlow, ...projectsFlow].some((f) =>
+    f.startsWith("FAIL"),
+  )
 ) {
   process.exit(1);
 }

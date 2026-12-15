@@ -25,6 +25,7 @@ import { WorkspaceError } from "./errors";
 import { parseQuick, type QuickResult } from "./quick";
 import { normalizeReminders } from "./reminders";
 import { anchoredRule, nextOccurrence, normalizeRepeat } from "./repeat";
+import { keyBetween, MAX_SORT_KEY, spreadKeys } from "./sortKey";
 import { nextOccurrenceKey, uuidv5 } from "./uuid";
 
 const { wsTask } = schema;
@@ -328,10 +329,24 @@ async function insertOnce(
 export const taskComplete = defineCommand({
   id: "ws.task.complete",
   summary: "Mark a task done; a repeating task gets its next occurrence",
-  input: z.object({ id: z.string() }),
+  input: z.object({
+    id: z.string(),
+    withSubtasks: z
+      .boolean()
+      .default(false)
+      .describe("also mark its open subtasks (all levels) done"),
+  }),
   mutates: true,
   run: async (input, ctx: WorkspaceCtx): Promise<CompleteResult> => {
     const t = await requireTask(ctx, input.id);
+    if (input.withSubtasks) {
+      const nowMs = ctx.now().getTime();
+      for (const s of await descendants(ctx, t.id)) {
+        if (s.status === "todo" || s.status === "doing") {
+          await repos(ctx).tasks.update(s.id, { status: "done", completedAt: nowMs });
+        }
+      }
+    }
     if (t.status === "done") return { task: toView(t), next: null };
     if (t.status === "cancelled") {
       throw new WorkspaceError("conflict", "Task is cancelled: reopen it first");
@@ -446,6 +461,56 @@ export const taskMove = defineCommand({
     }
     if (!Object.keys(patch).length) return toView(t);
     return toView((await tasks.update(t.id, patch)) as Task);
+  },
+});
+
+/** Ручний порядок: як «Вручну» в UI — ключ, потім час створення, потім id. */
+const byManual = (a: Task, b: Task) =>
+  a.sortKey.localeCompare(b.sortKey) || a.createdAt - b.createdAt || a.id.localeCompare(b.id);
+
+export const taskReorder = defineCommand({
+  id: "ws.task.reorder",
+  summary:
+    "Put a task right after `after` or right before `before` (siblings: same project/inbox and parent) in the manual order",
+  input: z
+    .object({
+      id: z.string(),
+      after: z.string().optional().describe("sibling that ends up directly above"),
+      before: z.string().optional().describe("sibling that ends up directly below"),
+    })
+    .refine((i) => i.after !== undefined || i.before !== undefined, "after or before is required"),
+  mutates: true,
+  run: async (input, ctx: WorkspaceCtx): Promise<{ task: TaskView; rebalanced: number }> => {
+    const t = await requireTask(ctx, input.id);
+    const where: SQL[] = [
+      t.projectId ? eq(wsTask.projectId, t.projectId) : isNull(wsTask.projectId),
+      t.parentId ? eq(wsTask.parentId, t.parentId) : isNull(wsTask.parentId),
+    ];
+    const { tasks } = repos(ctx);
+    const siblings = (await tasks.list(and(...where))).filter((x) => x.id !== t.id).sort(byManual);
+    const anchor = input.after ?? (input.before as string);
+    const at = siblings.findIndex((x) => x.id === anchor);
+    if (at < 0 || anchor === t.id) {
+      throw new WorkspaceError("invalid", `Task ${anchor} is not a sibling of ${t.id}`);
+    }
+    const index = input.after !== undefined ? at + 1 : at;
+    const lower = siblings[index - 1];
+    const upper = siblings[index];
+    const key = keyBetween(lower?.sortKey ?? "", upper?.sortKey ?? null);
+    if (key !== null && key.length <= MAX_SORT_KEY) {
+      return { task: toView((await tasks.update(t.id, { sortKey: key })) as Task), rebalanced: 0 };
+    }
+    // Немає місця між сусідами (рівні / порожні ключі або задовгий ключ) — нові ключі всім.
+    const order = [...siblings.slice(0, index), t, ...siblings.slice(index)];
+    const keys = spreadKeys(order.length);
+    let rebalanced = 0;
+    for (const [i, row] of order.entries()) {
+      const k = keys[i] as string;
+      if (row.sortKey === k) continue;
+      await tasks.update(row.id, { sortKey: k });
+      rebalanced++;
+    }
+    return { task: toView(await requireTask(ctx, t.id)), rebalanced };
   },
 });
 

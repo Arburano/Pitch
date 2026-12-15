@@ -127,6 +127,8 @@ async function seedDemo(invoke: Invoke, setNow: (ms: number | null) => void) {
       goal: p.goal,
       status: p.status,
       ...(p.notesFolder ? { notesFolder: p.notesFolder } : {}),
+      ...(p.icon ? { icon: p.icon } : {}),
+      ...(p.due !== undefined ? { dueDate: demoDate(today, p.due) } : {}),
       sortKey: String(i).padStart(3, "0"),
     });
     ids.set(p.key, row.id);

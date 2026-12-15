@@ -33,6 +33,7 @@ const ACTION_TONES = {
   secondary: "bg-surface-high text-on-surface hover:bg-surface-highest",
   dark: "bg-bg text-on-surface hover:bg-surface-high",
   outline: "border border-outline-variant text-on-surface hover:bg-surface-high",
+  danger: "bg-danger text-on-accent font-semibold hover:brightness-110",
 } as const;
 
 /** Кнопка-«пігулка» макета: акцентна (головна дія), сіра, темна або контурна. */
@@ -94,6 +95,8 @@ export function Empty({
 export interface NoticeAction {
   label: string;
   run(): void;
+  /** Скільки живе тост із дією, мс (типово 6 с). */
+  ttl?: number;
 }
 
 /** Короткий статус знизу (з необов'язковою дією). `lifted` — над міні-панеллю таймера (compact). */
@@ -302,6 +305,10 @@ export function TaskRow({
   variant,
   selected,
   onOpen,
+  subtasks,
+  order,
+  rowProps,
+  dimmed,
 }: {
   task: TaskView;
   today: string;
@@ -309,6 +316,14 @@ export function TaskRow({
   variant: "today" | "project";
   selected?: boolean;
   onOpen?: (id: string) => void;
+  /** Лічильник підзадач `n/m` (рядок проєкту). */
+  subtasks?: { done: number; total: number } | undefined;
+  /** Керування ручним порядком (ручка, ↑↓) — справа в рядку. */
+  order?: ReactNode;
+  /** Атрибути `<li>` (data-id для перетягування). */
+  rowProps?: Record<`data-${string}`, string>;
+  /** Рядок перетягують — напівпрозорий. */
+  dimmed?: boolean;
 }) {
   const { t, locale } = useI18n();
   const actions = useTaskActions();
@@ -339,10 +354,12 @@ export function TaskRow({
   );
   return (
     <li
+      {...rowProps}
       className={cn(
         "group flex min-h-14 items-start gap-3.5 rounded-xl py-2.5 pl-3 transition-state hover:bg-surface",
-        timing || !done ? "pr-1" : "pr-3",
+        timing || !done || order ? "pr-1" : "pr-3",
         selected && "ring-accent bg-surface",
+        dimmed && "opacity-50",
       )}
     >
       <span className="pt-0.5">
@@ -393,6 +410,13 @@ export function TaskRow({
                   {checked}/{task.checklist.length}
                 </span>
               )}
+              {subtasks && subtasks.total > 0 && (
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <Icon name="account_tree" size={16} />
+                  <span className="sr-only">{t("row.subtasks")}</span>
+                  {subtasks.done}/{subtasks.total}
+                </span>
+              )}
             </span>
           )}
         </span>
@@ -412,7 +436,7 @@ export function TaskRow({
           )}
         </span>
       </button>
-      {(timing || !done) && (
+      {(timing || !done) && !order && (
         <button
           type="button"
           onClick={() => (timing ? timer.open() : timer.start({ taskId: task.id }))}
@@ -428,6 +452,7 @@ export function TaskRow({
           <Icon name="timer" size={18} filled={timing} />
         </button>
       )}
+      {order}
     </li>
   );
 }

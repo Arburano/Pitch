@@ -26,5 +26,5 @@
     "Update SCREENS (Проєкти, Проєкт, new sheets) and PLAN decision 12.",
     "Finish with node scripts/task.mjs verify workspace-projects, pnpm lint, pnpm test, and tasks/workspace-projects/report.md (if blocked, put it in your reply)."
   ],
-  "status": "open"
+  "status": "done"
 }
