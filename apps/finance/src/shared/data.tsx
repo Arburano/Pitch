@@ -2,10 +2,12 @@ import { CommandError, Registry } from "@study/commands";
 import { getMeta, openStore, setMeta } from "@study/db";
 import {
   type AccountWithBalance,
+  addDays,
   type Category,
   type FinanceCtx,
   FinanceError,
   financeCommands,
+  type SettleResult,
   type TxListResult,
 } from "@study/finance-module";
 import {
@@ -18,7 +20,8 @@ import {
   useState,
 } from "react";
 import { getPlatform } from "../platform";
-import { demoBudgets, demoPlan } from "./demo";
+import type { FinanceNotify } from "../platform/notify";
+import { DEMO_SUBS, demoBudgets, demoPlan } from "./demo";
 import { todayLocal } from "./format";
 
 export interface Finance {
@@ -31,6 +34,10 @@ export interface Finance {
   mock: boolean;
   /** Відкрито в іншій вкладці — лише перегляд. */
   readOnly: boolean;
+  /** Шторка сповіщень пристрою (нагадування про підписки); null — немає. */
+  notify: FinanceNotify | null;
+  /** Що записав `finance.sub.settle` на старті; null — не запускався (лише перегляд/помилка). */
+  startup: SettleResult | null;
 }
 
 /** Зміна в режимі «лише читання» (база відкрита в іншій вкладці). */
@@ -93,13 +100,31 @@ async function seedDemo(invoke: <T>(id: string, input?: unknown) => Promise<T>) 
       }
     }
   }
+  const subsCat = cats.find((c) => c.kind === "expense" && c.name === "Підписки")?.id;
+  const today = todayLocal();
+  for (const s of DEMO_SUBS) {
+    await invoke("finance.sub.add", {
+      title: s.title,
+      amountMinor: s.amountMinor,
+      currency: s.currency,
+      period: s.period,
+      nextChargeOn: addDays(today, s.inDays),
+      ...(s.active === false ? { active: false } : {}),
+      ...(subsCat ? { categoryId: subsCat } : {}),
+      ...(card ? { accountId: card } : {}),
+    });
+  }
 }
 
 async function boot(): Promise<Omit<Finance, "version" | "mutate">> {
   const platform = await getPlatform();
   const sql = await platform.openSql();
   const store = await openStore(sql.executor, { deviceKind: platform.deviceKind });
-  const ctx: FinanceCtx = { store, now: () => new Date() };
+  const ctx: FinanceCtx = {
+    store,
+    now: () => new Date(),
+    ...(platform.rates ? { rates: platform.rates } : {}),
+  };
   const registry = new Registry(financeCommands);
   const invoke = async <T,>(id: string, input: unknown = {}): Promise<T> => {
     const r = await registry.invoke(id, input, ctx, { caller: "user" });
@@ -117,7 +142,20 @@ async function boot(): Promise<Omit<Finance, "version" | "mutate">> {
       await setMeta(store.db, DEMO_SEEDED, new Date().toISOString());
     });
   }
-  return { invoke, mock: platform.mock, readOnly: sql.readOnly };
+  // Пропущені списання підписок (дата вже минула) — окремо від setup: збій не блокує старт.
+  let startup: SettleResult | null = null;
+  if (!sql.readOnly) {
+    try {
+      startup = await invoke<SettleResult>("finance.sub.settle", {});
+    } catch (e) {
+      console.error("finance: settling subscriptions failed", e);
+    }
+  }
+  const notify = await platform.notify().catch((e: unknown) => {
+    console.warn("finance: notifications are unavailable", e);
+    return null;
+  });
+  return { invoke, mock: platform.mock, readOnly: sql.readOnly, notify, startup };
 }
 
 let booting: Promise<Omit<Finance, "version" | "mutate">> | null = null;

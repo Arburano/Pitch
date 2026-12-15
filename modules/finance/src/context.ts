@@ -21,6 +21,7 @@ export type Account = Row<typeof schema.finAccount>;
 export type Category = Row<typeof schema.finCategory>;
 export type Tx = Row<typeof schema.finTx>;
 export type Budget = Row<typeof schema.finBudget>;
+export type Subscription = Row<typeof schema.finSubscription>;
 
 export const repos = (ctx: FinanceCtx) => ({
   accounts: createRepository(ctx.store, schema.finAccount),
@@ -28,6 +29,7 @@ export const repos = (ctx: FinanceCtx) => ({
   txs: createRepository(ctx.store, schema.finTx),
   settings: createRepository(ctx.store, schema.finSetting),
   budgets: createRepository(ctx.store, schema.finBudget),
+  subs: createRepository(ctx.store, schema.finSubscription),
 });
 
 export const timeZoneOf = (ctx: FinanceCtx) => ctx.timeZone ?? deviceTimeZone();
@@ -120,6 +122,8 @@ const TABLES = {
   account: schema.finAccount,
   category: schema.finCategory,
   setting: schema.finSetting,
+  tx: schema.finTx,
+  subscription: schema.finSubscription,
 } as const;
 
 /** Чи є рядок із цим id, разом із м'яко видаленими (репозиторій їх приховує). */

@@ -14,6 +14,19 @@ import {
 } from "./catalog";
 import type { FinanceCtx } from "./context";
 import { financeSetup } from "./setup";
+import {
+  subAdd,
+  subCharge,
+  subDelete,
+  subDue,
+  subGet,
+  subList,
+  subMonth,
+  subPause,
+  subResume,
+  subSettle,
+  subUpdate,
+} from "./subs";
 import { summaryMonth } from "./summary";
 import { txAdd, txDelete, txGet, txList, txUpdate } from "./tx";
 
@@ -25,6 +38,7 @@ export * from "./dates";
 export * from "./errors";
 export * from "./money";
 export * from "./setup";
+export * from "./subs";
 export * from "./summary";
 export * from "./tx";
 export * from "./uuid";
@@ -54,4 +68,15 @@ export const financeCommands: AnyCommand<FinanceCtx>[] = [
   budgetDelete,
   budgetMonth,
   budgetHistory,
+  subAdd,
+  subUpdate,
+  subList,
+  subGet,
+  subPause,
+  subResume,
+  subDelete,
+  subMonth,
+  subDue,
+  subCharge,
+  subSettle,
 ];

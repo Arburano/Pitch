@@ -126,3 +126,34 @@ export function demoBudgets(today: string, months = DEMO_MONTHS): DemoBudget[] {
     },
   ];
 }
+
+/** Демо-підписка: дата — зсув від сьогодні в днях; сума — у мінімальних одиницях валюти. */
+export interface DemoSub {
+  title: string;
+  amountMinor: number;
+  currency: string;
+  period: "week" | "month" | "quarter" | "year";
+  /** next_charge_on = сьогодні + inDays (від'ємне — пропущене, наздожене settle). */
+  inDays: number;
+  active?: boolean;
+  remindDaysBefore?: number;
+}
+
+/** 8 підписок без реальних брендів: дві в USD, одна щотижнева, одна річна, одна на паузі. */
+export const DEMO_SUBS: readonly DemoSub[] = [
+  { title: "Музика Family", amountMinor: 18_900, currency: "UAH", period: "month", inDays: 0 },
+  { title: "Хмара 50 ГБ", amountMinor: 4_900, currency: "UAH", period: "month", inDays: 1 },
+  { title: "Мобільний зв'язок", amountMinor: 25_000, currency: "UAH", period: "month", inDays: 3 },
+  { title: "Басейн", amountMinor: 20_000, currency: "UAH", period: "week", inDays: -9 },
+  { title: "Кіносервіс", amountMinor: 999, currency: "USD", period: "month", inDays: 7 },
+  { title: "Відео Premium", amountMinor: 14_900, currency: "UAH", period: "month", inDays: 10 },
+  { title: "Хостинг сайту", amountMinor: 5_900, currency: "USD", period: "year", inDays: 64 },
+  {
+    title: "Онлайн-курс",
+    amountMinor: 40_000,
+    currency: "UAH",
+    period: "month",
+    inDays: 12,
+    active: false,
+  },
+];

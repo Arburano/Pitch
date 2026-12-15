@@ -1,5 +1,6 @@
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import type { FinancePlatform, OpenedSql } from "./index";
+import { createFakeNotify } from "./notify";
 import { createPersistedSql, type DbSnapshotStore } from "./sqlPersist";
 
 const IDB_NAME = "lifeos-finance";
@@ -92,8 +93,19 @@ async function openMockSql(): Promise<OpenedSql> {
   return { ...sql, readOnly: !writer };
 }
 
+/** Фіксовані курси демо (не ринкові): щоб підписки в USD/EUR мали суму в гривнях. */
+const DEMO_RATES: Record<string, string> = { "USD:UAH": "41.50", "EUR:UAH": "45.20" };
+
+const fakeNotify = createFakeNotify();
+
 export const mockPlatform: FinancePlatform = {
   mock: true,
   deviceKind: "web",
   openSql: openMockSql,
+  // Демо записує виклики (видно в DevTools: __financeNotify.calls) і нічого не показує.
+  notify: async () => {
+    (globalThis as { __financeNotify?: unknown }).__financeNotify = fakeNotify;
+    return fakeNotify;
+  },
+  rates: async (from, to) => DEMO_RATES[`${from}:${to}`] ?? null,
 };

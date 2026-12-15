@@ -222,6 +222,44 @@ export const txAdd = defineCommand({
   },
 });
 
+/**
+ * Витрата з наперед відомим id (списання підписки, `finance.sub.charge`): ті самі перевірки й
+ * знімок курсу, що й у `tx.add`, плюс `subscription_id`. Момент — 12:00 дня `localDate`.
+ */
+export async function insertSubscriptionExpense(
+  ctx: FinanceCtx,
+  input: {
+    id: string;
+    subscriptionId: string;
+    accountId: string;
+    amountMinor: number;
+    categoryId: string | null;
+    title: string;
+    note: string | null;
+    localDate: string;
+    fxRate?: string;
+  },
+): Promise<Tx> {
+  const values = await resolveDraft(ctx, {
+    kind: "expense",
+    accountId: input.accountId,
+    amount: undefined,
+    amountMinor: input.amountMinor,
+    currency: undefined,
+    categoryId: input.categoryId,
+    toAccountId: null,
+    toAmount: undefined,
+    toAmountMinor: undefined,
+    fxRate: input.fxRate,
+    title: input.title,
+    note: input.note,
+    counterparty: null,
+    tag: null,
+    ...when(ctx, input.localDate),
+  });
+  return repos(ctx).txs.insert({ ...values, id: input.id, subscriptionId: input.subscriptionId });
+}
+
 function when(ctx: FinanceCtx, v: string | number) {
   const { ms, localDate } = parseWhen(v, timeZoneOf(ctx));
   return { occurredAt: ms, localDate };

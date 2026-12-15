@@ -1,4 +1,5 @@
-// Скріншоти Finance у трьох в'юпортах (uk, частина — en) + сценарій «Налаштувати бюджет» + помилки консолі.
+// Скріншоти Finance у трьох в'юпортах (uk, частина — en) + сценарії «Налаштувати бюджет» і
+// «Підписки» (фільтр дня, редактор, збереження) + помилки консолі.
 // Потрібен запущений preview: `pnpm --filter @study/finance build && pnpm --filter @study/finance preview`
 // Запуск (з кореня): BASE_URL=http://localhost:4440 OUT=artifacts/finance node apps/finance/e2e/screens.mjs
 // Playwright — з кореня репозиторію або через NODE_PATH.
@@ -25,8 +26,9 @@ const routes = [
   ["summary", "/#/analytics/summary"],
   ["budget", "/#/budget"],
   ["budhist", "/#/budget/history"],
+  ["subs", "/#/subs"],
 ];
-const english = new Set(["structure", "dynamics", "summary", "budget", "budhist"]);
+const english = new Set(["structure", "dynamics", "summary", "budget", "budhist", "subs", "home"]);
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -108,6 +110,40 @@ for (const vp of viewports) {
     errors.push(`[${vp.name} budget-sheet] new Кафе limit ${next} is not shown`);
   }
   await page.close();
+
+  // Сценарій: Підписки — тап по дню фільтрує список, «+» відкриває редактор, тап по рядку —
+  // редагування; зміна суми зберігається й видна в списку.
+  const subs = await context.newPage();
+  watch(subs, `${vp.name} subs-sheet`);
+  await subs.goto(`${BASE_URL}/?lang=uk#/subs`, { waitUntil: "networkidle" });
+  await ready(subs);
+  const marked = subs.locator("button[aria-label*='списань']").first();
+  await marked.click();
+  await subs.waitForTimeout(300);
+  await shot(subs, `subs-day.${vp.name}`);
+  if ((await subs.getByText("Усі дні").count()) === 0) {
+    errors.push(`[${vp.name} subs] day filter did not apply`);
+  }
+  await subs.getByText("Усі дні").click();
+  await subs.getByRole("button", { name: "Додати підписку" }).first().click();
+  await subs.getByLabel("Назва").waitFor();
+  await subs.waitForTimeout(500);
+  await shot(subs, `subs-new.${vp.name}`);
+  await subs.keyboard.press("Escape");
+  await subs.waitForTimeout(500);
+  await subs.getByRole("button", { name: /Хмара 50 ГБ/ }).click();
+  const amount = subs.getByLabel("Сума", { exact: true });
+  await amount.waitFor();
+  await subs.waitForTimeout(500);
+  await shot(subs, `subs-edit.${vp.name}`);
+  await amount.fill("59");
+  await subs.getByRole("button", { name: "Зберегти" }).click();
+  await subs.waitForTimeout(900);
+  const row = (await subs.getByRole("button", { name: /Хмара 50 ГБ/ }).textContent()) ?? "";
+  if (!row.replace(/\s/g, "").includes("59₴")) {
+    errors.push(`[${vp.name} subs-sheet] new amount 59 ₴ is not shown: ${row}`);
+  }
+  await subs.close();
   await context.close();
 }
 await browser.close();

@@ -12,10 +12,13 @@ import { AnalyticsScreen } from "../features/analytics/AnalyticsScreen";
 import { BudgetScreen } from "../features/budget/BudgetScreen";
 import { OperationsScreen } from "../features/operations/OperationsScreen";
 import { OverviewScreen } from "../features/overview/OverviewScreen";
+import { SubsBanner } from "../features/subs/SubsBanner";
+import { SubsScreen } from "../features/subs/SubsScreen";
 import { TxSheet, type TxSheetTarget } from "../features/tx/TxSheet";
 import { I18nProvider, useI18n } from "../i18n";
 import { FinanceProvider, useFinance } from "../shared/data";
 import { Fab, NoticeBar, type TxActions, TxActionsContext } from "../shared/ui";
+import { useReminderSync } from "../shared/useReminderSync";
 import { href, useRoute } from "./route";
 
 function NavLink({ to, children, ...rest }: NavLinkProps) {
@@ -65,6 +68,14 @@ function Shell() {
     setTimeout(() => setNotice(text), 350);
   }, []);
   const kind = route.tab === "operations" ? route.kind : "expense";
+  useReminderSync();
+  const subsItem = {
+    id: "subs",
+    to: href({ tab: "subs" }),
+    label: t("nav.subs"),
+    icon: "autorenew",
+    active: route.tab === "subs",
+  };
 
   return (
     <TxActionsContext.Provider value={actions}>
@@ -105,6 +116,8 @@ function Shell() {
             icon: "savings",
             active: route.tab === "budget",
           },
+          // Нижня панель телефону лишається з 4 пунктів: туди Підписки ведуть з Огляду.
+          ...(layout === "compact" ? [] : [subsItem]),
         ]}
       >
         {mock && (
@@ -120,12 +133,15 @@ function Shell() {
             {t("readonly.banner")}
           </p>
         )}
+        {!readOnly && <SubsBanner />}
         {route.tab === "operations" ? (
           <OperationsScreen kind={route.kind} />
         ) : route.tab === "analytics" ? (
           <AnalyticsScreen view={route.view} />
         ) : route.tab === "budget" ? (
           <BudgetScreen view={route.view} />
+        ) : route.tab === "subs" ? (
+          <SubsScreen />
         ) : (
           <OverviewScreen languageAction={<LanguageToggle />} />
         )}

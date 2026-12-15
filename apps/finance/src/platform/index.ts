@@ -1,4 +1,6 @@
+import type { RatesLookup } from "@study/finance-module";
 import { isTauri } from "@tauri-apps/api/core";
+import type { FinanceNotify } from "./notify";
 import type { PersistedSql } from "./sqlPersist";
 
 export interface OpenedSql extends PersistedSql {
@@ -17,6 +19,10 @@ export interface FinancePlatform {
   readonly deviceKind: string;
   /** Відкрити SQLite. Помилка читання збереженої бази — виняток (не нова порожня база). */
   openSql(): Promise<OpenedSql>;
+  /** Шторка сповіщень (нагадування про підписки); null — немає (ПК). */
+  notify(): Promise<FinanceNotify | null>;
+  /** Курси валют для `FinanceCtx.rates` (демо — фіксовані; у Tauri — поки немає, F8). */
+  readonly rates?: RatesLookup;
 }
 
 let current: Promise<FinancePlatform> | null = null;

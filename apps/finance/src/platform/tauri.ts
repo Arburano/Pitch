@@ -1,6 +1,7 @@
 import type { SqlExecutor, SqlQuery, SqlResult } from "@study/db";
 import { invoke } from "@tauri-apps/api/core";
 import type { FinancePlatform, OpenedSql } from "./index";
+import { createTauriNotify, type FinanceNotify } from "./notify";
 
 /** SQLite у Rust (src-tauri/src/db.rs): одне з'єднання, `db_batch` — SAVEPOINT. */
 const executor: SqlExecutor = {
@@ -47,8 +48,15 @@ async function openTauriSql(): Promise<OpenedSql> {
   };
 }
 
+let notify: Promise<FinanceNotify | null> | null = null;
+
 export const tauriPlatform: FinancePlatform = {
   mock: false,
   deviceKind: /android/i.test(navigator.userAgent) ? "android" : "pc",
   openSql: openTauriSql,
+  // Android — плагін lifeos-notify; ПК — status() каже supported: false → null.
+  notify: () => {
+    notify ??= createTauriNotify({ invoke: (cmd, args) => invoke(cmd, args) });
+    return notify;
+  },
 };

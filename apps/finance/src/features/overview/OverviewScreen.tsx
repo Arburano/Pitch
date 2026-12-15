@@ -3,10 +3,12 @@ import {
   type Category,
   daysInMonth,
   type MonthSummary,
+  type SubDue,
   type TxListResult,
 } from "@study/finance-module";
 import { cn, EmptyState, Icon, IconButton, ScreenShell, Skeleton, useLayoutClass } from "@study/ui";
 import type { ReactNode } from "react";
+import { href } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { byCategory, sharePct } from "../../shared/aggregate";
 import { CategoryMark } from "../../shared/CategoryMark";
@@ -14,7 +16,14 @@ import { catBg, materialIcon } from "../../shared/category";
 import { cumulative, dailyTotals } from "../../shared/chart";
 import { HeroLine } from "../../shared/charts";
 import { useCommand } from "../../shared/data";
-import { changeLine, expenseMoney, money, monthTitle, todayLocal } from "../../shared/format";
+import {
+  changeLine,
+  dayShort,
+  expenseMoney,
+  money,
+  monthTitle,
+  todayLocal,
+} from "../../shared/format";
 import { ErrorCard, Section, useTxActions } from "../../shared/ui";
 
 export function OverviewScreen({ languageAction }: { languageAction: ReactNode }) {
@@ -28,6 +37,7 @@ export function OverviewScreen({ languageAction }: { languageAction: ReactNode }
   const tiles = <Tiles summary={summary} />;
   const top = <TopCategories expenses={expenses} />;
   const accounts = <Accounts />;
+  const upcoming = <Upcoming />;
 
   let body: ReactNode;
   if (layout === "expanded") {
@@ -36,6 +46,7 @@ export function OverviewScreen({ languageAction }: { languageAction: ReactNode }
         <div className="overflow-hidden rounded-xl">{hero}</div>
         <div className="flex flex-col gap-6">
           {tiles}
+          {upcoming}
           {accounts}
         </div>
         <div className="col-span-2">{top}</div>
@@ -46,6 +57,7 @@ export function OverviewScreen({ languageAction }: { languageAction: ReactNode }
       <div className="flex flex-col gap-6">
         <div className="-mx-4 -mt-4">{hero}</div>
         {tiles}
+        {upcoming}
         {top}
         {accounts}
       </div>
@@ -56,6 +68,7 @@ export function OverviewScreen({ languageAction }: { languageAction: ReactNode }
         <div className="overflow-hidden rounded-xl">{hero}</div>
         <div className="flex flex-col gap-6">
           {tiles}
+          {upcoming}
           {top}
           {accounts}
         </div>
@@ -274,6 +287,66 @@ function Accounts() {
               />
               <span className="t-label-lg flex-1 truncate">{a.name}</span>
               <span className="t-label-lg tabular-nums">{money(a.balanceMinor, a.currency)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+/** Три найближчі списання підписок; «Усі» — екран Підписки. */
+function Upcoming() {
+  const { t, locale } = useI18n();
+  const due = useCommand<SubDue>("finance.sub.due", { days: 31 });
+  const all = (
+    <a href={href({ tab: "subs" })} className="t-label-lg text-accent hover:underline">
+      {t("overview.upcoming.all")}
+    </a>
+  );
+  if (due.status === "error") {
+    return <ErrorCard title={t("subs.error")} message={due.message} onRetry={due.retry} />;
+  }
+  const items = due.data?.charges.slice(0, 3);
+  return (
+    <Section title={t("overview.upcoming")} action={all}>
+      {!items ? (
+        <Skeleton className="h-16" />
+      ) : items.length === 0 ? (
+        <a
+          href={href({ tab: "subs" })}
+          className="t-body-md rounded-lg bg-surface px-4 py-3 text-on-surface-muted"
+        >
+          {t("overview.upcoming.empty")}
+        </a>
+      ) : (
+        <ul className="flex flex-col divide-y divide-outline-variant rounded-lg bg-surface">
+          {items.map((i) => (
+            <li key={i.subscriptionId}>
+              <a
+                href={href({ tab: "subs" })}
+                className="flex items-center gap-3 px-4 py-3 transition-state hover:bg-surface-high"
+              >
+                <Icon name="autorenew" className="text-on-surface-variant" />
+                <span className="t-label-lg min-w-0 flex-1 truncate">{i.title}</span>
+                <span
+                  className={cn(
+                    "t-label-sm rounded-full px-2 py-0.5 normal-case",
+                    i.daysLeft === 0
+                      ? "bg-accent-container text-accent"
+                      : i.daysLeft < 0
+                        ? "bg-surface-high text-danger"
+                        : "bg-surface-high text-on-surface-variant",
+                  )}
+                >
+                  {i.daysLeft === 0
+                    ? t("subs.badge.today")
+                    : i.daysLeft === 1
+                      ? t("subs.badge.tomorrow")
+                      : dayShort(i.date, locale)}
+                </span>
+                <span className="t-label-lg tabular-nums">{money(i.amountMinor, i.currency)}</span>
+              </a>
             </li>
           ))}
         </ul>

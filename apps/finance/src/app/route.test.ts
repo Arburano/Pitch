@@ -15,12 +15,14 @@ describe("route", () => {
     expect(parseRoute("#/analytics/bogus")).toEqual({ tab: "analytics", view: "structure" });
     expect(parseRoute("#/budget/history")).toEqual({ tab: "budget", view: "history" });
     expect(parseRoute("#/budget")).toEqual({ tab: "budget", view: "month" });
+    expect(parseRoute("#/subs")).toEqual({ tab: "subs" });
     const all: Route[] = [
       { tab: "analytics", view: "structure" },
       { tab: "analytics", view: "dynamics" },
       { tab: "analytics", view: "summary" },
       { tab: "budget", view: "month" },
       { tab: "budget", view: "history" },
+      { tab: "subs" },
     ];
     for (const r of all) expect(parseRoute(href(r))).toEqual(r);
   });

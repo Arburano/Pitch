@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Мінімальні дозволи головного вікна Finance. core:default — базові події, вікно, шлях і app API Tauri (isTauri, invoke). Власні команди db_execute і db_batch (SQLite у src/db.rs) зареєстровані в lib.rs і доступні без окремого дозволу, бо це команди застосунку, а не плагіна. Плагінів fs/http/dialog/opener немає: фронтенд їх поки не використовує (ринок і синхронізація — F8/F9).",
+  "description": "Мінімальні дозволи головного вікна Finance. core:default — базові події, вікно, шлях і app API Tauri (isTauri, invoke). Власні команди db_execute і db_batch (SQLite у src/db.rs) зареєстровані в lib.rs і доступні без окремого дозволу, бо це команди застосунку, а не плагіна. lifeos-notify:default — нагадування про підписки в шторці Android (plugins/lifeos-notify, F7): status — дозвіл POST_NOTIFICATIONS; request_permission — системний запит дозволу (після збереження активної підписки); configure — мова підписів; reminders — розклад нагадувань (AlarmManager, 09:00 за N днів до списання). Інші команди набору default (timer, today, agent_reply, quick, open_settings, drain, ack, register_listener, remove_listener) Finance не викликає — набір той самий, що й у Workspace. На ПК status каже supported: false, решта команд відмовляє. Плагінів fs/http/dialog/opener немає: фронтенд їх поки не використовує (ринок і синхронізація — F8/F9).",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "lifeos-notify:default"]
 }

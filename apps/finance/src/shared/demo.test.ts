@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoBudgets, demoPlan } from "./demo";
+import { DEMO_SUBS, demoBudgets, demoPlan } from "./demo";
 
 describe("demoPlan", () => {
   it("covers five full months and this month up to today, deterministically", () => {
@@ -35,5 +35,17 @@ describe("demoPlan", () => {
     const b = demoBudgets("2026-12-12");
     expect(b.map((x) => x.month)).toEqual(["2026-07", "2026-10", "2026-12"]);
     expect(b.every((x) => Number.isInteger(x.totalMinor))).toBe(true);
+  });
+});
+
+describe("DEMO_SUBS", () => {
+  it("covers the cases the screen shows", () => {
+    expect(DEMO_SUBS.length).toBeGreaterThanOrEqual(6);
+    expect(DEMO_SUBS.length).toBeLessThanOrEqual(8);
+    expect(DEMO_SUBS.some((s) => s.currency === "USD")).toBe(true);
+    expect(DEMO_SUBS.some((s) => s.period === "week")).toBe(true);
+    expect(DEMO_SUBS.some((s) => s.period === "year")).toBe(true);
+    expect(DEMO_SUBS.some((s) => s.active === false)).toBe(true);
+    expect(DEMO_SUBS.every((s) => Number.isInteger(s.amountMinor) && s.amountMinor > 0)).toBe(true);
   });
 });
