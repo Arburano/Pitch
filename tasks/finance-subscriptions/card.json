@@ -1,0 +1,35 @@
+{
+  "id": "finance-subscriptions",
+  "title": "F7: Finance subscriptions — Підписки (календар, список, редагування, нагадування, автосписання)",
+  "agent": "worker-hard",
+  "goal": "modules/finance gets subscription commands and apps/finance gets the Підписки screen from the approved design (design/finance/screens/subs.html; docs/finance/SCREENS.md §8), cyan accent, same chart/list style as F6. Commands: finance.sub.add|update|list|get|pause|resume|delete (fin_subscription; period week|month|quarter|year with every N; next_charge_on local date; remind_days_before; account, category, currency with base conversion like tx); finance.sub.month {month} → monthly and yearly totals in base currency (BigInt, normalised per period), count, calendar days with charges (projected occurrences within the month, including several per month for weekly), list rows with badge today/tomorrow/date; finance.sub.due {days} → upcoming charges and reminders due; finance.sub.charge {id} (or a catch-up pass finance.sub.settle) → creates the expense tx with subscription_id, deterministic id per (sub, date) so it is idempotent across devices, and advances next_charge_on; month-end clamping (31st → last day). App: Підписки reachable from Огляд (card/row) and from the nav/menu per design (don't break the 4-tab bottom nav; on expanded add a sidebar item); calendar month with markers and today ring, tap day filters list, month switcher; '+' and tap-row open a Sheet editor (title, amount, currency, account, category, period+every, next date, reminder, active, delete with confirm); on app start run settle for past-due active subs and show an in-app banner for charges due today/tomorrow. Android system reminders: if apps/finance can use plugins/lifeos-notify (already used by apps/workspace) schedule a reminder per active sub at next_charge_on − remind_days_before (09:00 local), reschedule on change, cancel on pause/delete; wire it like apps/workspace (Cargo dep, capability with a comment, platform adapter + mock). Desktop: calendar and list in two columns, details in right sheet. uk+en, three layouts, loading/empty/error.",
+  "scope": {
+    "write": [
+      "modules/finance/**",
+      "apps/finance/**",
+      "docs/finance/PLAN.md",
+      "docs/finance/SCREENS.md",
+      "pnpm-lock.yaml"
+    ],
+    "read": [
+      "design/finance/** (subs.html, finance.css)",
+      "docs/finance/SCREENS.md, PLAN.md (decision 4 on reminders)",
+      "modules/finance/** (money, tx, budget, analytics, dates, tests)",
+      "packages/db (fin_subscription, fin_tx.subscription_id)",
+      "plugins/lifeos-notify/** and apps/workspace/src/platform/notify.ts + apps/workspace/src-tauri (how the plugin is wired)",
+      "apps/finance/** (shell, Sheet editors, demo seed, e2e/screens.mjs)"
+    ]
+  },
+  "check": "pnpm exec biome check modules/finance apps/finance && pnpm --filter @study/finance-module typecheck && (cd modules/finance && pnpm vitest run) && pnpm --filter @study/finance typecheck && pnpm --filter @study/finance build && (cd apps/finance && pnpm vitest run)",
+  "notes": [
+    "Money only in integer minor units / BigInt; monthly-equivalent of week/quarter/year computed with BigInt and rounded once (document the rule).",
+    "Write through repositories only; soft delete; charge tx id deterministic (uuidv5 of 'fin:sub:<subId>:<date>') so two devices settling offline don't double-charge.",
+    "Dates: local dates via the existing dates helpers and LIFE_TZ/device tz; month-end clamping and leap years tested.",
+    "Demo seed: 6-8 subscriptions (Netflix-like generic names are fine, no real brand logos), some in USD, one weekly, one yearly, one paused.",
+    "If wiring lifeos-notify into apps/finance needs Rust/Kotlin changes outside scope, do the JS adapter + mock and list the remaining steps in report.md instead.",
+    "Screenshots of new screens and the editor sheet in 3 viewports (+en) via apps/finance/e2e/screens.mjs into artifacts/finance/, no console errors; look at them and fix defects.",
+    "Update SCREENS implementation status and PLAN decisions.",
+    "Finish with node scripts/task.mjs verify finance-subscriptions, pnpm lint, pnpm test, and tasks/finance-subscriptions/report.md (if blocked, put it in your reply)."
+  ],
+  "status": "todo"
+}
