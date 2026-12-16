@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bumpRev, handleSync, keysEqual, markEdited, type ServerState } from "./core";
+import { APPEND_ONLY, bumpRev, handleSync, keysEqual, markEdited, type ServerState } from "./core";
 
 const KEY = "k".repeat(32);
 const rev = (ms: number, dev = "pc-1", c = 0) =>
@@ -91,6 +91,33 @@ describe("handleSync", () => {
       KEY,
     );
     expect(again).toMatchObject({ accepted: 0 });
+  });
+
+  it("sport: sp_body_metric is append-only, sp_set stays last-write-wins", () => {
+    expect(APPEND_ONLY.has("sp_body_metric")).toBe(true);
+    expect(APPEND_ONLY.has("sp_set")).toBe(false);
+    const s = empty();
+    const metric = {
+      table: "sp_body_metric",
+      row: { id: "m1", rev: rev(1), kind: "weight", value_int: "82400" },
+    };
+    handleSync(s, req("pc-1", 0, [metric]), KEY);
+    const again = handleSync(
+      s,
+      req("pc-1", 0, [{ ...metric, row: { ...metric.row, rev: rev(9), value_int: "1" } }]),
+      KEY,
+    );
+    expect(again).toMatchObject({ accepted: 0 });
+
+    const set = { table: "sp_set", row: { id: "s1", rev: rev(1), load_g: "102058" } };
+    handleSync(s, req("pc-1", 0, [set]), KEY);
+    const fixed = handleSync(
+      s,
+      req("pc-1", 0, [{ ...set, row: { ...set.row, rev: rev(2), load_g: "100000" } }]),
+      KEY,
+    );
+    expect(fixed).toMatchObject({ accepted: 1 });
+    expect(s.tables.get("sp_set")?.rows).toHaveLength(1);
   });
 
   it("adds columns from a newer client without losing old data", () => {

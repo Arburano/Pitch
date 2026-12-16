@@ -30,6 +30,15 @@ export const SYNCED_TABLES = {
   agent_message: { table: s.agentMessage, mode: "lww" },
   agent_proposal: { table: s.agentProposal, mode: "lww" },
   agent_proposal_decision: { table: s.agentProposalDecision, mode: "append" },
+  sp_exercise: { table: s.spExercise, mode: "lww" },
+  sp_plan: { table: s.spPlan, mode: "lww" },
+  sp_plan_day: { table: s.spPlanDay, mode: "lww" },
+  sp_plan_item: { table: s.spPlanItem, mode: "lww" },
+  sp_workout: { table: s.spWorkout, mode: "lww" },
+  sp_set: { table: s.spSet, mode: "lww" },
+  sp_body_metric: { table: s.spBodyMetric, mode: "append" },
+  sp_photo: { table: s.spPhoto, mode: "lww" },
+  sp_setting: { table: s.spSetting, mode: "lww" },
 } as const satisfies Record<string, { table: SQLiteTable; mode: "lww" | "append" }>;
 
 export type SyncedTableName = keyof typeof SYNCED_TABLES;

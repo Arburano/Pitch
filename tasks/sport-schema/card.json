@@ -22,5 +22,5 @@
     "Existing apps (Study, Finance, Workspace) keep working: their migrations runners apply the whole folder — check apps/finance and apps/workspace tests still pass (pnpm test).",
     "Finish with node scripts/task.mjs verify sport-schema, pnpm lint, pnpm test and tasks/sport-schema/report.md."
   ],
-  "status": "todo"
+  "status": "done"
 }

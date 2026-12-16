@@ -408,6 +408,210 @@ export const agentProposalDecision = sqliteTable(
   (t) => [index("agent_proposal_decision_proposal_idx").on(t.proposalId)],
 );
 
+// ── Sport ────────────────────────────────────────────────────────────────
+// docs/sport/PLAN.md «Модель даних». Вага — ціле `*_g` (грами), довжини — цілі (`value_int` у мм),
+// час — мс UTC + `local_date` (YYYY-MM-DD); JSON-колонки — рядки. Рекорди й e1RM не зберігаються.
+
+/** Рядок для бібліотечної вправи (`fedb:<id>`) — лише надбудова; власна — `custom:<uuid>`. */
+export const spExercise = sqliteTable(
+  "sp_exercise",
+  {
+    ...syncColumns(),
+    key: text("key").notNull(),
+    source: text("source", { enum: ["library", "custom"] }).notNull(),
+    name: text("name").notNull(),
+    nameUk: text("name_uk"),
+    /** JSON: string[] — основні мʼязи (17 мʼязів free-exercise-db). */
+    primaryJson: text("primary_json").notNull().default("[]"),
+    /** JSON: string[] — допоміжні мʼязи. */
+    secondaryJson: text("secondary_json").notNull().default("[]"),
+    equipment: text("equipment"),
+    mechanic: text("mechanic"),
+    mode: text("mode", { enum: ["reps", "time", "distance"] })
+      .notNull()
+      .default("reps"),
+    /** JSON: string[] — синоніми для пошуку й зіставлення імпорту. */
+    aliasesJson: text("aliases_json").notNull().default("[]"),
+    /** Крок прогресії, г; null — з налаштувань. */
+    incrementG: integer("increment_g"),
+    notes: text("notes"),
+    archived: integer("archived", { mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [index("sp_exercise_key_idx").on(t.key)],
+);
+
+/** Активний план — найновіший `rev` зі статусом `active`; `source_text` — незмінний оригінал ШІ. */
+export const spPlan = sqliteTable(
+  "sp_plan",
+  {
+    ...syncColumns(),
+    name: text("name").notNull(),
+    nameUk: text("name_uk"),
+    goal: text("goal"),
+    source: text("source", { enum: ["starter", "llm", "manual", "agent"] }).notNull(),
+    status: text("status", { enum: ["draft", "active", "archived"] })
+      .notNull()
+      .default("draft"),
+    units: text("units", { enum: ["kg", "lb"] })
+      .notNull()
+      .default("kg"),
+    lengthWeeks: integer("length_weeks").notNull().default(1),
+    daysPerWeek: integer("days_per_week"),
+    /** JSON: тижні блоку (deload, setsFactor, loadFactor, rirDelta) — формат lifeos.sport-plan. */
+    weeksJson: text("weeks_json").notNull().default("[]"),
+    /** JSON: типова прогресія плану (double / linear / rir / none). */
+    progressionJson: text("progression_json").notNull().default("{}"),
+    startDate: text("start_date"), // YYYY-MM-DD
+    notes: text("notes"),
+    /** Версія формату lifeos.sport-plan, з якого імпортовано. */
+    schemaVersion: integer("schema_version").notNull().default(1),
+    sourceText: text("source_text"),
+  },
+  (t) => [index("sp_plan_status_idx").on(t.status)],
+);
+
+export const spPlanDay = sqliteTable(
+  "sp_plan_day",
+  {
+    ...syncColumns(),
+    planId: text("plan_id").notNull(),
+    /** Ключ дня з плану (`A`, `push`…). */
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    nameUk: text("name_uk"),
+    ord: integer("ord").notNull().default(0),
+    /** 1 (пн) … 7 (нд); null — без привʼязки до дня тижня. */
+    weekday: integer("weekday"),
+    notes: text("notes"),
+  },
+  (t) => [index("sp_plan_day_plan_idx").on(t.planId)],
+);
+
+/** RPE з імпорту зберігається як RIR (`10 − RPE`). */
+export const spPlanItem = sqliteTable(
+  "sp_plan_item",
+  {
+    ...syncColumns(),
+    dayId: text("day_id").notNull(),
+    ord: integer("ord").notNull().default(0),
+    exerciseKey: text("exercise_key").notNull(),
+    /** Суперсет / коло: однакова мітка — одна група. */
+    groupLabel: text("group_label"),
+    sets: integer("sets").notNull(),
+    repsMin: integer("reps_min"),
+    repsMax: integer("reps_max"),
+    durationMinS: integer("duration_min_s"),
+    durationMaxS: integer("duration_max_s"),
+    rirMin: integer("rir_min"),
+    rirMax: integer("rir_max"),
+    restS: integer("rest_s"),
+    warmupSets: integer("warmup_sets").notNull().default(0),
+    technique: text("technique"),
+    /** JSON: стартова вага (`{kind:'kg'|'lb'|'percent1rm'|'bodyweight'|'rir',…}`); null — підібрати. */
+    loadJson: text("load_json"),
+    /** JSON: прогресія вправи; null — прогресія плану. */
+    progressionJson: text("progression_json"),
+    notes: text("notes"),
+  },
+  (t) => [index("sp_plan_item_day_idx").on(t.dayId)],
+);
+
+export const spWorkout = sqliteTable(
+  "sp_workout",
+  {
+    ...syncColumns(),
+    /** null — вільне тренування поза планом. */
+    planId: text("plan_id"),
+    dayId: text("day_id"),
+    weekIndex: integer("week_index"),
+    title: text("title").notNull(),
+    localDate: text("local_date").notNull(),
+    timeZone: text("time_zone"), // IANA
+    startedAt: integer("started_at"), // мс UTC
+    endedAt: integer("ended_at"),
+    status: text("status", { enum: ["active", "done", "abandoned", "skipped"] })
+      .notNull()
+      .default("active"),
+    /** RPE сесії 1–10. */
+    sessionRpe: integer("session_rpe"),
+    note: text("note"),
+    source: text("source", { enum: ["session", "manual", "import"] })
+      .notNull()
+      .default("session"),
+  },
+  (t) => [
+    index("sp_workout_local_date_idx").on(t.localDate),
+    index("sp_workout_plan_idx").on(t.planId),
+  ],
+);
+
+/** Append-mostly: правка — новий `rev` того ж рядка, видалення — мʼяке (LWW, рішення 10). */
+export const spSet = sqliteTable(
+  "sp_set",
+  {
+    ...syncColumns(),
+    workoutId: text("workout_id").notNull(),
+    exerciseKey: text("exercise_key").notNull(),
+    planItemId: text("plan_item_id"),
+    ord: integer("ord").notNull().default(0),
+    kind: text("kind", { enum: ["warmup", "work", "drop", "amrap"] })
+      .notNull()
+      .default("work"),
+    groupLabel: text("group_label"),
+    loadG: integer("load_g"),
+    reps: integer("reps"),
+    durationS: integer("duration_s"),
+    distanceM: integer("distance_m"),
+    rir: integer("rir"),
+    /** Вага тіла на момент підходу, г — для вправ `load: bodyweight`. */
+    bodyweightG: integer("bodyweight_g"),
+    completedAt: integer("completed_at"), // мс UTC
+  },
+  (t) => [
+    index("sp_set_workout_idx").on(t.workoutId),
+    index("sp_set_exercise_idx").on(t.exerciseKey),
+  ],
+);
+
+/** Append-only (як `activity_log`): `value_int` — г (weight), мм (обміри) або ‰ (bodyfat). */
+export const spBodyMetric = sqliteTable(
+  "sp_body_metric",
+  {
+    ...syncColumns(),
+    kind: text("kind", {
+      enum: ["weight", "waist", "chest", "arm_l", "arm_r", "thigh", "hips", "neck", "bodyfat"],
+    }).notNull(),
+    valueInt: integer("value_int").notNull(),
+    localDate: text("local_date").notNull(),
+    measuredAt: integer("measured_at").notNull(), // мс UTC
+    note: text("note"),
+  },
+  (t) => [index("sp_body_metric_kind_date_idx").on(t.kind, t.localDate)],
+);
+
+/** Синхронізуються лише метадані; байти фото лишаються на пристрої `device_id_origin` (рішення 9). */
+export const spPhoto = sqliteTable(
+  "sp_photo",
+  {
+    ...syncColumns(),
+    localDate: text("local_date").notNull(),
+    pose: text("pose", { enum: ["front", "side", "back"] }).notNull(),
+    /** Шлях у приватній теці додатка на пристрої-власнику. */
+    fileRef: text("file_ref").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    deviceIdOrigin: text("device_id_origin").notNull(),
+  },
+  (t) => [index("sp_photo_local_date_idx").on(t.localDate)],
+);
+
+/** id — UUIDv5 від `sp:set:<key>`; унікальність key — на читанні за найновішим rev. */
+export const spSetting = sqliteTable("sp_setting", {
+  ...syncColumns(),
+  key: text("key").notNull(),
+  valueJson: text("value_json").notNull(),
+});
+
 // ── Локальні (не синхронізуються) ────────────────────────────────────────
 
 /** Черга змін для відправки. Один запис на кожну локальну зміну. */
