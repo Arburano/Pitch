@@ -490,6 +490,8 @@ importers:
         specifier: ^26.6.11
         version: 26.6.11
 
+  modules/sport: {}
+
   modules/workspace:
     dependencies:
       '@study/commands':

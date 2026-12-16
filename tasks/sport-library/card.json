@@ -24,5 +24,5 @@
     "Keep modules/sport/src to logic/library.ts + index.ts exporting it; S3 owns the rest.",
     "Finish with node scripts/task.mjs verify sport-library, pnpm lint, pnpm test and tasks/sport-library/report.md."
   ],
-  "status": "todo"
+  "status": "done"
 }
