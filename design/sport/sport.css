@@ -23,6 +23,11 @@
   --c-outline-variant: #2b2b2b;
   --ff-ui: "Onest", system-ui, sans-serif;
   --ff-mono: "PT Mono", ui-monospace, monospace;
+  /* Карта мʼязів (body/bodymap.mjs): темна фігура, тонкий світлий контур, сірі неактивні мʼязи.
+     Зазори між мʼязами — обведення кольором фігури. */
+  --sp-body-fill: #1c1c1c;
+  --sp-body-line: #5e5e5e;
+  --sp-muscle-0: var(--c-surface-bright);
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -352,6 +357,14 @@ code, .mono { font-family: var(--ff-mono); }
 .mb b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .mb.low b { color: var(--c-on-surface-muted); }
 .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 8px 0; }
+/* На карті тепло змішується з сірим неактивного мʼяза, а не з поверхнею, — інакше «<25 %» темніше за «не було». */
+.bodymap, .bm-leg {
+  --c-heat-1: color-mix(in srgb, var(--c-accent) 30%, var(--sp-muscle-0));
+  --c-heat-2: color-mix(in srgb, var(--c-accent) 52%, var(--sp-muscle-0));
+  --c-heat-3: color-mix(in srgb, var(--c-accent) 76%, var(--sp-muscle-0));
+}
+.bodymap.mini { --sp-muscle-0: color-mix(in srgb, var(--c-surface-bright) 60%, var(--sp-body-fill)); }
+.maps svg { margin: 0 auto; }
 .maps .cap { text-align: center; font-size: 12px; color: var(--c-on-surface-muted); letter-spacing: 0.5px; text-transform: uppercase; margin-top: 4px; }
 .prow { display: flex; align-items: center; gap: 12px; padding: 12px 20px; }
 .prow .tx { flex: 1; min-width: 0; }

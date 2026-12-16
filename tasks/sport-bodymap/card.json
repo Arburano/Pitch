@@ -22,5 +22,5 @@
     "Keep the figure legible at small sizes (mini map ~40-60px): no hairline details that turn to noise.",
     "Finish with node scripts/task.mjs verify sport-bodymap and tasks/sport-bodymap/report.md (if blocked, put it in your reply)."
   ],
-  "status": "todo"
+  "status": "done"
 }

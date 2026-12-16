@@ -1,8 +1,9 @@
 // Generates design/sport/index.html (static mockups). Run: node design/sport/build.mjs
 // No dependencies; raw colours live only in sport.css / tokens.css.
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { renderBody, standaloneSvg } from "./body/bodymap.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -142,55 +143,17 @@ const heat = (weeks, cell = 12, gap = 3, seed = 7) => {
 };
 const heatLegend = `<div class="hm-leg">менше <i style="background:var(--c-heat-0)"></i><i style="background:var(--c-heat-1)"></i><i style="background:var(--c-heat-2)"></i><i style="background:var(--c-heat-3)"></i><i style="background:var(--c-heat-4)"></i> більше</div>`;
 
-// ── muscle map (drawn from scratch, front/back; mirrored halves) ──
-const SIL = `<ellipse cx="70" cy="24" rx="14" ry="17"/><rect x="63" y="38" width="14" height="12" rx="4"/>`;
-const SIL_HALF = `<path d="M70 47C56 47 44 49 37 55C33 60 33 70 35 80L41 120C43 134 47 142 50 150L70 153Z"/><path d="M37 55C29 57 25 66 24 76L21 104C21 110 29 112 31 106L38 80Z"/><path d="M21 105C17 118 15 130 15 142C15 148 21 150 23 144L31 109Z"/><ellipse cx="17" cy="154" rx="5" ry="8"/><path d="M50 147C44 170 44 196 47 214C47 232 45 256 47 276L60 276C62 256 64 232 64 214C66 196 68 172 70 153Z"/><ellipse cx="53" cy="282" rx="8" ry="5"/>`;
-const FRONT = {
-  traps: ["M63 46C58 50 50 52 43 54C51 56 59 55 64 52Z", 1],
-  delts: ["M37 55C30 57 27 64 27 73C31 70 36 68 41 66C42 61 41 57 37 55Z", 1],
-  chest: ["M68 57C58 55 47 57 43 63C41 71 44 81 52 83C60 84 66 81 68 77Z", 1],
-  biceps: ["M30 74C27 80 26 90 27 98C30 100 33 98 34 94C35 86 35 79 33 74Z", 1],
-  forearms: ["M22 106C19 116 17 128 17 138C19 141 22 140 23 136C26 126 28 116 29 108Z", 1],
-  abs: [
-    "M61 88h8v11h-8zM71 88h8v11h-8zM61 101h8v11h-8zM71 101h8v11h-8zM61 114h8v11h-8zM71 114h8v11h-8zM62 127h7v14h-7zM71 127h7v14h-7z",
-    0,
-  ],
-  obliques: ["M58 90C52 92 48 100 48 112C50 124 54 134 58 138Z", 1],
-  quads: ["M52 156C46 172 46 192 50 208C54 212 60 212 62 206C64 190 66 172 66 158Z", 1],
-  adductors: ["M66 160C64 172 63 184 64 194C66 190 69 178 69 162Z", 1],
-  calves: ["M49 224C46 234 47 248 50 258C53 258 55 252 55 244C56 236 55 228 53 222Z", 1],
+// ── muscle map: design/sport/body/bodymap.mjs (own SVG, front/back, reusable by apps/sport) ──
+const LEG_MUSCLES = ["quads", "hamstrings", "glutes", "adductors", "calves"];
+const muscleMap = (view, lv, w = 150, crop = null) => renderBody(view, lv, { width: w, crop: crop ?? "full", mini: w < 70 });
+// mini map (exercise list, ~40 px): crop to the region of the main muscle
+const miniCrop = (lv) => {
+  const top = Object.entries(lv).sort((x, y) => (y[1] === "r" ? 1 : y[1]) - (x[1] === "r" ? 1 : x[1]))[0]?.[0];
+  if (LEG_MUSCLES.includes(top)) return "lower";
+  if (top === "abs" || top === "obliques") return "torso";
+  return "upper";
 };
-const BACK = {
-  traps: ["M70 44L58 50C52 52 46 54 42 56C52 60 62 68 70 94C78 68 88 60 98 56C94 54 88 52 82 50Z", 0],
-  delts: ["M37 55C30 57 27 64 27 73C31 70 36 68 41 66C42 61 41 57 37 55Z", 1],
-  triceps: ["M29 74C26 82 25 92 27 100C30 101 33 99 34 94C35 86 35 79 33 74Z", 1],
-  forearms: ["M22 106C19 116 17 128 17 138C19 141 22 140 23 136C26 126 28 116 29 108Z", 1],
-  lats: ["M43 68C41 86 45 104 55 118C59 112 61 102 63 94C58 82 51 74 43 68Z", 1],
-  lowback: ["M61 100h7v34h-7zM72 100h7v34h-7z", 0],
-  glutes: ["M47 146C46 160 52 170 62 170C68 170 69 162 69 152C66 146 56 142 47 146Z", 1],
-  hamstrings: ["M50 176C46 190 48 204 52 214C56 216 60 214 62 210C64 198 66 186 66 176Z", 1],
-  calves: ["M48 222C44 232 45 248 50 258C54 258 56 250 56 242C57 234 55 226 53 220Z", 1],
-};
-let mid = 0;
-const muscleMap = (view, lv, w = 150, crop = null) => {
-  const id = `rec${mid++}`;
-  const set = view === "front" ? FRONT : BACK;
-  const fill = (k) => {
-    const v = lv[k] ?? 0;
-    return v === "r" ? `url(#${id})` : `var(--c-heat-${v})`;
-  };
-  let half = "";
-  let center = "";
-  for (const [k, [d, mirror]] of Object.entries(set)) {
-    const p = `<path d="${d}" fill="${fill(k)}"/>`;
-    if (mirror) half += p;
-    else center += p;
-  }
-  const vb = crop ?? [0, 0, 140, 300];
-  const h = (w * vb[3]) / vb[2];
-  return `<svg width="${w}" height="${h.toFixed(0)}" viewBox="${vb.join(" ")}"><defs><pattern id="${id}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--c-heat-1)"/><line x1="0" y1="0" x2="0" y2="5" stroke="var(--c-accent)" stroke-width="2"/></pattern></defs><g fill="var(--c-surface-high)">${SIL}${SIL_HALF}<g transform="translate(140 0) scale(-1 1)">${SIL_HALF}</g></g>${half}<g transform="translate(140 0) scale(-1 1)">${half}</g>${center}</svg>`;
-};
-const HEAT_NOW = { chest: 4, delts: 3, triceps: 3, biceps: 2, forearms: 1, abs: 1, obliques: 0, quads: "r", adductors: 1, hamstrings: "r", glutes: "r", calves: 0, lats: 3, traps: 2, lowback: 1 };
+const HEAT_NOW = { chest: 4, delts: 3, triceps: 3, biceps: 2, forearms: 1, abs: 1, obliques: 0, quads: "r", adductors: 1, hamstrings: "r", glutes: "r", calves: 0, lats: 3, traps: 2, lowerback: 1 };
 
 // ── set rows ──
 const setRow = (no, prev, kg, reps, rir, st = "", noCls = "") =>
@@ -507,8 +470,8 @@ phone(
   "18",
   "Аналітика · Мʼязи: карта навантаження і підходи на тиждень",
   `${hd("Аналітика", { acts: ["spark", "cal"] })}${anSeg(2)}<div class="chips" style="margin-top:10px"><span class="chip sm on">Цей тиждень</span><span class="chip sm">Відновлення</span><span class="chip sm">4 тижні</span></div>%BD%
-<div class="card" style="margin-top:10px;padding:6px 0 10px"><div class="maps"><div>${muscleMap("front", HEAT_NOW, 160)}<div class="cap">Спереду</div></div><div>${muscleMap("back", HEAT_NOW, 160)}<div class="cap">Ззаду</div></div></div>
-<div class="hm-leg" style="justify-content:center;flex-wrap:wrap;padding:0 12px"><i style="background:var(--c-heat-0)"></i>не було <i style="background:var(--c-heat-2);margin-left:8px"></i>частково <i style="background:var(--c-heat-4);margin-left:8px"></i>ціль <svg width="11" height="11" style="margin-left:8px"><defs><pattern id="lg1" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="var(--c-heat-1)"/><line x1="0" y1="0" x2="0" y2="4" stroke="var(--c-accent)" stroke-width="1.6"/></pattern></defs><rect width="11" height="11" rx="3" fill="url(#lg1)"/></svg>відновлюється</div></div>
+<div class="card" style="margin-top:10px;padding:6px 0 10px"><div class="maps"><div>${muscleMap("front", HEAT_NOW, 140)}<div class="cap">Спереду</div></div><div>${muscleMap("back", HEAT_NOW, 140)}<div class="cap">Ззаду</div></div></div>
+<div class="hm-leg bm-leg" style="justify-content:center;flex-wrap:wrap;padding:0 12px"><i style="background:var(--sp-muscle-0)"></i>не було <i style="background:var(--c-heat-2);margin-left:8px"></i>частково <i style="background:var(--c-heat-4);margin-left:8px"></i>ціль <svg width="11" height="11" style="margin-left:8px"><defs><pattern id="lg1" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="var(--c-heat-1)"/><line x1="0" y1="0" x2="0" y2="4" stroke="var(--c-accent)" stroke-width="1.6"/></pattern></defs><rect width="11" height="11" rx="3" fill="url(#lg1)"/></svg>відновлюється</div></div>
 <div class="sec">Підходи на тиждень<em>ціль 10–20</em></div>
 <div style="padding:0 20px">${mb("Груди", "16", 80)}${mb("Спина", "18", 90)}${mb("Плечі", "12", 60)}${mb("Квадрицепс", "11", 55)}${mb("Біцепс стегна", "7", 35)}${mb("Литки", "0", 0, true)}</div>`,
   { tab: 2 },
@@ -560,7 +523,7 @@ phone(
 );
 
 // 21 Вправи
-const mini = (lv) => `<span class="mini-map">${muscleMap(lv.quads || lv.glutes ? "front" : "front", lv, 40, lv.quads ? [30, 140, 80, 80] : [20, 40, 100, 100])}</span>`;
+const mini = (lv) => `<span class="mini-map">${muscleMap("front", lv, 40, miniCrop(lv))}</span>`;
 phone(
   "21",
   "Вправи · бібліотека (пошук, фільтри)",
@@ -581,8 +544,8 @@ phone(
   "22",
   "Вправа · картка (мʼязи, техніка, історія)",
   `${hd("Жим штанги лежачи", { sub: "Barbell Bench Press - Medium Grip", back: true, acts: ["more"], sm: true })}%BD%
-<div class="card" style="margin-top:8px;padding:8px 0 4px"><div class="maps"><div>${muscleMap("front", { chest: 4, delts: 2, triceps: 2 }, 120)}</div><div>${muscleMap("back", { triceps: 2, delts: 2 }, 120)}</div></div>
-<div class="hm-leg" style="justify-content:center;padding-bottom:6px"><i style="background:var(--c-heat-4)"></i>основні <i style="background:var(--c-heat-2);margin-left:8px"></i>допоміжні</div></div>
+<div class="card" style="margin-top:8px;padding:8px 0 4px"><div class="maps"><div>${muscleMap("front", { chest: 4, delts: 2, triceps: 2 }, 104)}</div><div>${muscleMap("back", { triceps: 2, delts: 2 }, 104)}</div></div>
+<div class="hm-leg bm-leg" style="justify-content:center;padding-bottom:6px"><i style="background:var(--c-heat-4)"></i>основні <i style="background:var(--c-heat-2);margin-left:8px"></i>допоміжні</div></div>
 <div class="kv" style="margin-top:14px"><div><span>Обладнання</span><b>Штанга, лава</b></div><div><span>Тип</span><b>Базова · жим</b></div><div><span>Крок ваги</span><b>2,5 кг</b></div><div><span>Рекорд e1RM</span><b class="acc-t">104 кг</b></div></div>
 <div class="sec">Техніка</div>
 <div class="steps-t"><ol><li>Лопатки зведені, стопи впираються в підлогу.</li><li>Опускайте гриф до низу грудей, лікті ~45°.</li><li>Вижимайте вгору й трохи назад до прямих рук.</li></ol></div>
@@ -678,7 +641,7 @@ desk(
 <div class="dg" style="grid-template-columns:1.6fr 1fr">
 <div class="pnl"><h3>Жим штанги лежачи · розрахунковий 1ПМ<span>Еплі + RIR · ● рекорди</span></h3><div style="display:flex;gap:40px;margin-top:10px"><div><div class="bigv num" style="font-size:34px;font-weight:600;letter-spacing:-.8px">104 <small class="var" style="font-size:16px">кг</small></div><div class="acc-t" style="font-size:13px">▲ 13 кг за 6 міс</div></div><div><div class="muted" style="font-size:12px">НАЙКРАЩИЙ ПІДХІД</div><div style="font-size:20px;font-weight:600;margin-top:4px" class="num">80 × 8 @ 1</div></div><div><div class="muted" style="font-size:12px">ОБСЯГ · ТИЖДЕНЬ</div><div style="font-size:20px;font-weight:600;margin-top:4px" class="num">2,6 т</div></div></div>
 <div style="margin-top:8px">${lineChart({ w: 630, h: 250, data: [91, 92, 92, 94, 93, 95, 96, 96, 97, 98, 97, 99, 100, 101, 100, 101, 102, 104], min: 88, max: 106, labels: [[0, "червень"], [4, "липень"], [8, "серпень"], [11, "вересень"], [14, "жовтень"], [17, "грудень"]], prs: [3, 5, 9, 13, 17], yTicks: [90, 95, 100, 105] })}</div></div>
-<div class="pnl"><h3>Мʼязи · цей тиждень<span>ціль 10–20 підходів</span></h3><div class="maps" style="padding:8px 0 0">${muscleMap("front", HEAT_NOW, 170)}${muscleMap("back", HEAT_NOW, 170)}</div></div>
+<div class="pnl"><h3>Мʼязи · цей тиждень<span>ціль 10–20 підходів</span></h3><div class="maps" style="padding:8px 0 0">${muscleMap("front", HEAT_NOW, 146)}${muscleMap("back", HEAT_NOW, 146)}</div></div>
 <div class="pnl"><h3>Повтори за вагою<span>жим лежачи</span></h3>${bars({ w: 630, h: 150, data: [6, 7, 7, 8, 7, 8, 8, 9, 8, 8, 9, 10], max: 12, hi: [3, 7, 11], labels: [[0, "вер"], [4, "жов"], [8, "лис"], [11, "гру"]] })}</div>
 <div class="pnl"><h3>Підходи на тиждень</h3><div style="margin-top:6px">${mb("Груди", "16", 80)}${mb("Спина", "18", 90)}${mb("Плечі", "12", 60)}${mb("Квадрицепс", "11", 55)}${mb("Біцепс стегна", "7", 35)}${mb("Литки", "0", 0, true)}</div></div></div></div>`,
 );
@@ -737,4 +700,6 @@ ${desks.join("\n")}
 </div></body></html>
 `;
 writeFileSync(join(here, "index.html"), html);
+mkdirSync(join(here, "body"), { recursive: true });
+for (const v of ["front", "back"]) writeFileSync(join(here, "body", `${v}.svg`), standaloneSvg(v));
 console.log(`index.html: ${phones.length} phone, ${desks.length} desktop`);
