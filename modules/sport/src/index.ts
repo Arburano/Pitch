@@ -9,6 +9,13 @@ import {
   exerciseUpdate,
 } from "./exercises";
 import {
+  planImport,
+  planImportValidate,
+  planStarterCreate,
+  planStarterList,
+  planTemplate,
+} from "./planImport";
+import {
   planActivate,
   planActive,
   planArchive,
@@ -46,12 +53,21 @@ export * from "./logic/dates";
 export * from "./logic/e1rm";
 export * from "./logic/library";
 export * from "./logic/muscles";
+export * from "./logic/nameMatch";
+export * from "./logic/planCheck";
+export * from "./logic/planConvert";
+export * from "./logic/planFixes";
+export * from "./logic/planFormat";
+export * from "./logic/planJson";
+export * from "./logic/planTemplate";
+export * from "./logic/planTemplateText";
 export * from "./logic/plates";
 export * from "./logic/progression";
 export * from "./logic/prs";
 export * from "./logic/schedule";
 export * from "./logic/sets";
 export * from "./logic/units";
+export * from "./planImport";
 export * from "./plans";
 export * from "./schemas";
 export * from "./settings";
@@ -79,6 +95,11 @@ export const sportCommands: AnyCommand<SportCtx>[] = [
   planItemUpdate,
   planItemMove,
   planItemDelete,
+  planStarterList,
+  planStarterCreate,
+  planTemplate,
+  planImportValidate,
+  planImport,
   workoutToday,
   workoutStart,
   workoutGet,

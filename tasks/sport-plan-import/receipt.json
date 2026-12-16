@@ -1,0 +1,52 @@
+{
+  "id": "sport-plan-import",
+  "status": "PASS",
+  "base": "3e51af1bb537819a84d0861b92dad55e4a770211",
+  "changed": [
+    "docs/sport/PLAN.md",
+    "docs/sport/plan-template.md",
+    "modules/sport/data/starters/5x5.json",
+    "modules/sport/data/starters/full-body.json",
+    "modules/sport/data/starters/push-pull-legs.json",
+    "modules/sport/data/starters/upper-lower.json",
+    "modules/sport/src/index.ts",
+    "modules/sport/src/logic/nameMatch.ts",
+    "modules/sport/src/logic/planCheck.ts",
+    "modules/sport/src/logic/planConvert.ts",
+    "modules/sport/src/logic/planFixes.ts",
+    "modules/sport/src/logic/planFormat.ts",
+    "modules/sport/src/logic/planImport.test.ts",
+    "modules/sport/src/logic/planJson.ts",
+    "modules/sport/src/logic/planTemplate.ts",
+    "modules/sport/src/logic/planTemplateText.ts",
+    "modules/sport/src/planImport.test.ts",
+    "modules/sport/src/planImport.ts"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "pnpm exec biome check modules/sport docs/sport && pnpm --filter @study/sport-module typecheck && (cd modules/sport && pnpm vitest run)",
+    "exit": 0,
+    "seconds": 3.9,
+    "tail": [
+      "",
+      "> @study/sport-module@0.0.0 typecheck /home/user/Pitch/modules/sport",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/modules/sport",
+      "",
+      "",
+      " Test Files  7 passed (7)",
+      "      Tests  153 passed (153)",
+      "   Start at  09:58:54",
+      "   Duration  1.46s (tests 55%, import 31%, transform 13%, worker 1%)",
+      "",
+      "Checked 52 files in 55ms. No fixes applied.",
+      "(node:17092) ExperimentalWarning: SQLite is an experimental feature and might change at any time",
+      "(Use `node --trace-warnings ...` to show where the warning was created)",
+      "(node:17094) ExperimentalWarning: SQLite is an experimental feature and might change at any time",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "at": "2026-12-16T09:58:55.896Z"
+}

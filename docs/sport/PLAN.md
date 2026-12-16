@@ -119,6 +119,20 @@
 - `workout.start` при наявному активному тренуванні повертає його (`resumed: true`); `workout.reschedule { id, date }` переносить тренування на іншу дату (тиждень блоку перераховується).
 - Зміна `units` переводить гриф, диски й крок на типові для нових одиниць, лише якщо вони лишались типовими.
 
+### Реалізовано в S4 (`modules/sport`)
+
+Команди: `sport.plan.template { goal, daysPerWeek, sessionMinutes, equipment[], limitations, includeBests, includeLagging, weekdays?, language }` → `{ markdown, fileName }`; `sport.plan.import.validate { text, language }` → `{ ok, found, source, fixes[], errors[], warnings[], messageForAi, plan, preview, mapping[] }`; `sport.plan.import { text, mapping, activate?, startDate?, language }` → `{ plan, activated, created[], aliased[], fixes, warnings }`; `sport.plan.starter.list`, `sport.plan.starter.create { id, activate?, startDate? }`. Мутації (`import`, `starter.create`) від агента — пропозиції (`mutates: true`); застосована пропозиція імпорту дає `source: agent`. Подробиці читання відповіді, автовиправлень, зіставлення назв і стартових планів — `plan-template.md`.
+
+Чиста логіка: `logic/planFormat` (zod-дзеркало JSON Schema), `planJson` (пошук блоку, строгий парсер із JSON-шляхом), `planFixes` (безпечні автовиправлення), `planCheck` (помилки/попередження uk/en, «Помилки для ШІ»), `planConvert` (план → чернетка `createPlan` у грамах, перегляд), `nameMatch` (зіставлення назв), `planTemplate` + `planTemplateText` (шаблон; тест звіряє текст з `plan-template.md`). Стартові плани — `data/starters/*.json`.
+
+Уточнення під час реалізації:
+
+- **Кінцеві коми — помилка з JSON-шляхом**, а не автовиправлення (кома перед `]` часто означає викинутий елемент); автовиправлення застосовуються одразу й повертаються списком, а не чекають кнопки — UI показує їх як «Виправлено автоматично», `source_text` лишається оригіналом.
+- **RPE → RIR** — автовиправлення (у БД зберігається лише RIR), дробовий RIR округлюється.
+- **Найкращі результати в шаблоні** — e1RM лише з ваги снаряда (без `bodyweight_g`), щоб вага тіла не потрапила в шаблон навіть опосередковано.
+- **Свої вправи з імпорту** створюються з порожніми мʼязами (якщо `mapping` не задав `primary`) — їх можна дописати в картці вправи; аналітика мʼязів їх не рахує, доки мʼязи порожні.
+- **Пропозиція агента** обмежена 20 000 символами входу (`MAX_PROPOSAL_INPUT_CHARS` у `packages/commands`): типовий план на 4 дні — ≈ 6–8 тис., тож агенту варто передавати лише JSON без супровідного тексту.
+
 Агент Workspace (тренер): читає `sport.workout.today`, `sport.analytics.*`; пише план через `sport.plan.template` → JSON → `sport.plan.import` як **пропозицію**; змінює день/вправу (`sport.plan.item.update`) теж пропозицією. Сигнал у «Сьогодні» Workspace: «Тренування ніг 19:00».
 
 ## Рішення

@@ -1,0 +1,118 @@
+{
+  "format": "lifeos.sport-plan",
+  "version": 1,
+  "name": "5×5",
+  "nameUk": "5×5",
+  "goal": "strength",
+  "units": "kg",
+  "lengthWeeks": 1,
+  "daysPerWeek": 3,
+  "notes": "Три тренування на тиждень, A і B по черзі (тиждень 1: A-B-A, тиждень 2: B-A-B). Лінійна прогресія: виконав усі 5×5 — наступного разу +2,5 кг (станова +5 кг); три невдачі поспіль з тією самою вагою — мінус 10 %. Починай з легкої ваги.",
+  "progression": {
+    "type": "linear",
+    "increment": 2.5,
+    "every": "session",
+    "failAfter": 3,
+    "deloadPercent": 10
+  },
+  "weeks": [
+    {
+      "week": 1
+    }
+  ],
+  "days": [
+    {
+      "key": "a",
+      "name": "Workout A",
+      "nameUk": "Тренування A",
+      "exercises": [
+        {
+          "exercise": "Barbell Squat",
+          "exerciseUk": "Присідання зі штангою",
+          "sets": 5,
+          "reps": 5,
+          "rir": {
+            "min": 0,
+            "max": 2
+          },
+          "restSec": 180,
+          "warmupSets": 3
+        },
+        {
+          "exercise": "Barbell Bench Press - Medium Grip",
+          "exerciseUk": "Жим штанги лежачи",
+          "sets": 5,
+          "reps": 5,
+          "rir": {
+            "min": 0,
+            "max": 2
+          },
+          "restSec": 180,
+          "warmupSets": 2
+        },
+        {
+          "exercise": "Bent Over Barbell Row",
+          "exerciseUk": "Тяга штанги в нахилі",
+          "sets": 5,
+          "reps": 5,
+          "rir": {
+            "min": 0,
+            "max": 2
+          },
+          "restSec": 150,
+          "warmupSets": 1
+        }
+      ]
+    },
+    {
+      "key": "b",
+      "name": "Workout B",
+      "nameUk": "Тренування B",
+      "exercises": [
+        {
+          "exercise": "Barbell Squat",
+          "exerciseUk": "Присідання зі штангою",
+          "sets": 5,
+          "reps": 5,
+          "rir": {
+            "min": 0,
+            "max": 2
+          },
+          "restSec": 180,
+          "warmupSets": 3
+        },
+        {
+          "exercise": "Standing Military Press",
+          "exerciseUk": "Жим штанги стоячи",
+          "sets": 5,
+          "reps": 5,
+          "rir": {
+            "min": 0,
+            "max": 2
+          },
+          "restSec": 180,
+          "warmupSets": 2
+        },
+        {
+          "exercise": "Barbell Deadlift",
+          "exerciseUk": "Станова тяга",
+          "sets": 1,
+          "reps": 5,
+          "rir": {
+            "min": 0,
+            "max": 2
+          },
+          "restSec": 180,
+          "warmupSets": 3,
+          "progression": {
+            "type": "linear",
+            "increment": 5,
+            "every": "session",
+            "failAfter": 3,
+            "deloadPercent": 10
+          }
+        }
+      ]
+    }
+  ]
+}
