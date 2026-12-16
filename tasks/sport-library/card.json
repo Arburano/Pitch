@@ -1,0 +1,28 @@
+{
+  "id": "sport-library",
+  "title": "S2: Sport exercise library — build script from a pinned free-exercise-db release, muscle groups, ~150 Ukrainian names, search",
+  "agent": "worker-hard",
+  "goal": "Per docs/sport/PLAN.md 'Бібліотека вправ' and decision 3: write scripts/build-exercises.mjs that downloads a PINNED release/commit of free-exercise-db dist/exercises.json (record the tag/commit and sha256 in the script; Unlicense; never download or reference images), normalises each exercise to our shape { key: 'fedb:<id>', name, force, level, mechanic, equipment, category, primary: MuscleGroup[], secondary: MuscleGroup[], mode: reps|time|distance } mapping the 17 source muscles to our UI groups/data-muscle ids from PLAN (lats+middle back→lats, traps+neck→traps, glutes+abductors→glutes, etc.), and writes modules/sport/data/exercises.json (compact, no instructions) and modules/sport/data/instructions.json (English instructions, loaded lazily). Add modules/sport/data/uk.json with our own Ukrainian name_uk and a short cue_uk for ~150 most common gym exercises (barbell/dumbbell/cable/machine/bodyweight basics: bench, squat, deadlift, rows, presses, pull-ups, curls, extensions, lunges, leg press, calf raises, planks...) — written by you, not copied from elsewhere. Add modules/sport/data/LICENSE-free-exercise-db.md (source, licence, pinned version, 'images not included'). Add a small pure search helper modules/sport/src/logic/library.ts (search by en/uk name and aliases, diacritics/case-insensitive, filter by muscle group and equipment, ranking: prefix > word > substring) with vitest tests. Create modules/sport/package.json (@study/sport-module, like modules/finance: type module, typecheck/test scripts) and tsconfig if needed, minimally, since S3 will build the rest of the module.",
+  "scope": {
+    "write": [
+      "scripts/build-exercises.mjs",
+      "modules/sport/**",
+      "pnpm-lock.yaml",
+      "vitest.config.ts",
+      "AGENTS.md"
+    ],
+    "read": [
+      "docs/sport/PLAN.md",
+      "modules/finance (package.json, tsconfig, vitest setup)",
+      "design/sport/body/bodymap.mjs (muscle ids)"
+    ]
+  },
+  "check": "pnpm exec biome check modules/sport scripts/build-exercises.mjs && node -e \"const e=require('./modules/sport/data/exercises.json');const u=require('./modules/sport/data/uk.json');if(e.length<800)throw 'few '+e.length;if(Object.keys(u).length<140)throw 'uk '+Object.keys(u).length;console.log(e.length,Object.keys(u).length)\" && pnpm --filter @study/sport-module typecheck && (cd modules/sport && pnpm vitest run)",
+  "notes": [
+    "If the network to GitHub/jsDelivr is blocked, say so in the report instead of inventing data.",
+    "Add the command to AGENTS.md «Команди»: node scripts/build-exercises.mjs.",
+    "Keep modules/sport/src to logic/library.ts + index.ts exporting it; S3 owns the rest.",
+    "Finish with node scripts/task.mjs verify sport-library, pnpm lint, pnpm test and tasks/sport-library/report.md."
+  ],
+  "status": "todo"
+}
