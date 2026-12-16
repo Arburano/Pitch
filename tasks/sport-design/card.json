@@ -28,5 +28,5 @@
     "Render shots with Playwright (NODE_PATH=/opt/node-tools/node_modules) into design/sport/shots/, look at them and fix defects.",
     "Finish with node scripts/task.mjs verify sport-design and tasks/sport-design/report.md (if blocked, put it in your reply)."
   ],
-  "status": "todo"
+  "status": "done"
 }
