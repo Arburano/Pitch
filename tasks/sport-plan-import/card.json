@@ -8,8 +8,7 @@
       "modules/sport/**",
       "docs/sport/PLAN.md",
       "docs/sport/plan-template.md",
-      "docs/sport/sport-plan.schema.json",
-      "pnpm-lock.yaml"
+      "docs/sport/sport-plan.schema.json"
     ],
     "read": [
       "docs/sport/**",
@@ -19,6 +18,7 @@
   },
   "check": "pnpm exec biome check modules/sport docs/sport && pnpm --filter @study/sport-module typecheck && (cd modules/sport && pnpm vitest run)",
   "notes": [
+    "No new dependencies (zod is already available); pnpm-lock.yaml belongs to the parallel app task.",
     "Do not touch apps/ — another agent builds apps/sport in parallel.",
     "Test with realistic messy LLM replies (prose before/after, trailing commas → error with path, RPE instead of RIR, Ukrainian exercise names, unknown names).",
     "If the schema file needs a fix, bump nothing unless the format changes; keep version 1.",
