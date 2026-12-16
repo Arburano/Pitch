@@ -1,0 +1,29 @@
+{
+  "id": "sport-module-core",
+  "title": "S3: modules/sport core — exercises, plans, workouts, sets, e1RM, PRs, progression, plates, settings, setup",
+  "agent": "worker-hard",
+  "goal": "Build modules/sport (@study/sport-module) like modules/finance: defineCommand commands sport.* with a context (store, registry, clock, device tz), writes only through packages/db createRepository on the sp_* tables (S1), reads with Drizzle. Implement the groups from docs/sport/PLAN.md 'Команди': setup; exercise (search over the bundled library from S2 merged with sp_exercise custom rows and overlays, get, add, update, alias.add, archive); plan (list, get, active, activate, update, day.update, item.add/update/move/delete, archive — import/template/starter are S4, leave them out); workout (today — resolves the active plan's next day by weekday or rotation and the current week incl. deload, start, get, list, finish, abandon, skip, reschedule); set (log, update, delete, suggest — prefilled load/reps from progression rules and last session); settings get/set (units kg/lb, e1RM formula epley|brzycki, bar and plates sets, weekly target sets per muscle 10–20, recovery threshold, rest defaults, week start). Pure logic in modules/sport/src/logic/* without DB, 100% unit-tested: e1RM (Epley+RIR, Brzycki, ≤12 cap), PR detection (e1RM, max load, reps at load, session volume; warmups/drops excluded), progression rules double/linear/rir/none with deload weeks and failAfter, plate calculator (greedy per side, nearest lower with reason, kg/lb), weekly sets per muscle (primary 1, secondary 0.5) and recovery state (≥6 sets in 48 h), consistency weeks (≥75% of planned days), units conversion on integer grams. Analytics commands are S7 — but export the logic functions they will need.",
+  "scope": {
+    "write": [
+      "modules/sport/**",
+      "pnpm-lock.yaml",
+      "docs/sport/PLAN.md"
+    ],
+    "read": [
+      "docs/sport/PLAN.md, docs/sport/SCREENS.md",
+      "modules/finance/** (context, commands, setup, tests pattern)",
+      "packages/db (sp_* schema, createRepository)",
+      "packages/commands",
+      "modules/sport/src/logic/library.ts and data/* (S2)"
+    ]
+  },
+  "check": "pnpm exec biome check modules/sport && pnpm --filter @study/sport-module typecheck && (cd modules/sport && pnpm vitest run)",
+  "notes": [
+    "Money-like precision: loads are integer grams; never floats in stored values; rounding rules documented.",
+    "Deterministic ids where needed (setup settings via uuidv5 'sp:set:<key>').",
+    "Time: UTC ms + local_date via device/LIFE_TZ helpers like Finance.",
+    "Write tests with an in-memory sql.js store like modules/finance tests.",
+    "Finish with node scripts/task.mjs verify sport-module-core, pnpm lint, pnpm test and tasks/sport-module-core/report.md."
+  ],
+  "status": "todo"
+}
