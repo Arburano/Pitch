@@ -97,6 +97,28 @@
 | settings  | `get`, `set`                                                                                                                                                                                                |
 | data      | `export { format: json/csv }`, `import { file }` (повна копія, нічого не перезаписує)                                                                                                                       |
 
+### Реалізовано в S3 (`modules/sport`)
+
+Команди: `sport.setup`, `settings.get/set`, `exercise.search/get/add/update/alias.add/archive`, `plan.list/get/active/activate/update/archive`, `plan.day.update`, `plan.item.add/update/move/delete`, `workout.today/start/get/list/finish/abandon/skip/reschedule`, `set.log/update/delete/suggest`. Створення плану з днями й вправами — функція `createPlan(ctx, draft)` (не команда): її викличуть `plan.import` і `plan.starter.create` у S4. Чиста логіка — `src/logic/*`: `units`, `e1rm`, `sets` (обсяг), `prs`, `progression`, `plates`, `muscles`, `consistency`, `schedule`, `dates`; аналітика S7 бере звідти `prEvents`, `exerciseBests`, `muscleHeat`, `consistency`/`bucketWeeks`, `e1rm`.
+
+Збережені формати JSON-колонок (ваги — цілі грами, на відміну від формату імпорту, де числа в одиницях плану):
+
+- `progression_json`: `{type:"double", incrementG?}` · `{type:"linear", incrementG?, every?, failAfter?, deloadPercent?}` · `{type:"rir"}` · `{type:"none"}`; у `sp_plan` порожньо — `"{}"` (= немає прогресії плану).
+- `load_json`: `{kind:"weight", loadG}` · `{kind:"percent1rm", value}` · `{kind:"bodyweight"}`.
+- `weeks_json`: як `weeks` формату lifeos.sport-plan (`week`, `label`, `deload`, `setsFactor`, `loadFactor`, `rirDelta`).
+- `primary_json`/`secondary_json` своїх вправ — групи UI (`chest`, `lats`…), як у `exercises.json`.
+- Надбудова бібліотечної вправи — рядок `sp_exercise` з `source: "library"`, id = UUIDv5 від `sp:ex:<key>`; змінюються лише `nameUk`, синоніми, крок, нотатка, архів.
+
+Правила, уточнені під час реалізації:
+
+- **Округлення:** кг/lb → грами — до найближчого грама; калькулятор дисків рахує в сотих частках одиниці налаштувань (225 lb складається дисками 45 lb точно). Підказка для штанги — найближча нижча вага з дисків; інше обладнання — до 0,5 кг / 1 lb.
+- **Рекорди:** перший підхід вправи — точка відліку, не рекорд. Сети покинутих (`abandoned`) тренувань в історію не йдуть.
+- **Прогресія:** ціль RIR — нижня межа діапазону; `rir`-правило цілиться у верхню межу повторів; `percent1rm` дає вагу щоразу, коли відомий e1RM (найкращий з 3 останніх сесій); сесії розвантажувальних тижнів прогресію не зсувають; `deload: true` без множників — підходи × 0,5, вага × 0,9; `failAfter` рахує невдачі поспіль з тією самою вагою.
+- **Розклад:** якщо в усіх днів є `weekday` — за днями тижня (з «пропущеними» днями цього тижня), інакше ротація за `ord`; тиждень блоку — календарні тижні від `start_date` по колу `length_weeks`.
+- **Тепло мʼяза:** 0 — немає; 1 — < ½ мінімуму цілі; 2 — < мінімуму; 3 — у цілі; 4 — понад максимум; `obliques` дзеркалить `abs`.
+- `workout.start` при наявному активному тренуванні повертає його (`resumed: true`); `workout.reschedule { id, date }` переносить тренування на іншу дату (тиждень блоку перераховується).
+- Зміна `units` переводить гриф, диски й крок на типові для нових одиниць, лише якщо вони лишались типовими.
+
 Агент Workspace (тренер): читає `sport.workout.today`, `sport.analytics.*`; пише план через `sport.plan.template` → JSON → `sport.plan.import` як **пропозицію**; змінює день/вправу (`sport.plan.item.update`) теж пропозицією. Сигнал у «Сьогодні» Workspace: «Тренування ніг 19:00».
 
 ## Рішення

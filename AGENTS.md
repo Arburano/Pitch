@@ -138,7 +138,7 @@ pnpm --filter @study/tg-inbox build       # services/tg-inbox/dist/Code.js — �
 pnpm --filter @study/cli build            # apps/cli/dist/life.mjs — один файл для PATH на ПК
 node scripts/task.mjs new|open|verify|close <id>   # картки задач для субагентів (скіли delegate, port)
 node scripts/build-exercises.mjs [--input <file>]  # бібліотека вправ Sport: закріплений free-exercise-db (sha256) → modules/sport/data/exercises.json + instructions.json; фото не беремо; uk.json пишемо руками
-pnpm --filter @study/sport-module test    # тести логіки Sport (пошук вправ)
+pnpm --filter @study/sport-module test    # тести модуля Sport (логіка й команди sport.*)
 pnpm --filter @study/db generate          # нова міграція після зміни packages/db/src/schema.ts
 pnpm --filter @study/gas-connector build  # services/gas-connector/dist/Code.js для Apps Script
 node scripts/release-config.mjs           # CI: версія 0.1.<run> і ключ оновлень у tauri.conf.json

@@ -25,5 +25,5 @@
     "Write tests with an in-memory sql.js store like modules/finance tests.",
     "Finish with node scripts/task.mjs verify sport-module-core, pnpm lint, pnpm test and tasks/sport-module-core/report.md."
   ],
-  "status": "todo"
+  "status": "done"
 }

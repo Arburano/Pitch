@@ -490,7 +490,27 @@ importers:
         specifier: ^26.6.11
         version: 26.6.11
 
-  modules/sport: {}
+  modules/sport:
+    dependencies:
+      '@study/commands':
+        specifier: workspace:*
+        version: link:../../packages/commands
+      '@study/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@study/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/sql.js@1.16.1)(sql.js@1.17.0)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
 
   modules/workspace:
     dependencies:
