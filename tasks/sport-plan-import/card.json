@@ -1,0 +1,28 @@
+{
+  "id": "sport-plan-import",
+  "title": "S4: Sport plan import — template, validation, auto-fix, name mapping, 4 starter plans",
+  "agent": "worker-hard",
+  "goal": "In modules/sport add the plan-import commands from docs/sport/PLAN.md and docs/sport/plan-template.md: sport.plan.template { goal, daysPerWeek, sessionMinutes, equipment[], limitations, includeBests, language } → the exact markdown prompt from plan-template.md filled with the user's context (recent bests from sets via e1RM; never name, body weight, measurements or photos) plus the JSON format; sport.plan.import.validate { text } → finds the JSON block in any LLM reply (code fence or bare), parses it with a zod schema that mirrors docs/sport/sport-plan.schema.json (lifeos.sport-plan v1; add a test that the schema's own example passes both), applies documented safe auto-fixes (RPE→RIR, string numbers, reps '8-10', missing ord), returns errors with JSON paths and the 'Помилки для ШІ' message text to paste back, a preview (weeks/days/items) and name mapping candidates for each exercise name (library search en/uk/aliases with confidence; unknown → create custom); sport.plan.import { text, mapping, activate? } → stores sp_plan (source_text = original reply, unchanged), days, items via createPlan from S3, creates custom exercises, optionally activates; sport.plan.starter.list / starter.create for 4 starter plans (Full Body, Верх/Низ, Push/Pull/Legs, 5×5) written as lifeos.sport-plan JSON files in modules/sport/data/starters/ with our own content. The Workspace agent uses the same commands: mutations must work as proposals (meta like finance).",
+  "scope": {
+    "write": [
+      "modules/sport/**",
+      "docs/sport/PLAN.md",
+      "docs/sport/plan-template.md",
+      "docs/sport/sport-plan.schema.json",
+      "pnpm-lock.yaml"
+    ],
+    "read": [
+      "docs/sport/**",
+      "modules/sport/** (S3 createPlan, library search, logic)",
+      "modules/finance (proposal patterns)"
+    ]
+  },
+  "check": "pnpm exec biome check modules/sport docs/sport && pnpm --filter @study/sport-module typecheck && (cd modules/sport && pnpm vitest run)",
+  "notes": [
+    "Do not touch apps/ — another agent builds apps/sport in parallel.",
+    "Test with realistic messy LLM replies (prose before/after, trailing commas → error with path, RPE instead of RIR, Ukrainian exercise names, unknown names).",
+    "If the schema file needs a fix, bump nothing unless the format changes; keep version 1.",
+    "Finish with node scripts/task.mjs verify sport-plan-import, pnpm lint, pnpm test and tasks/sport-plan-import/report.md."
+  ],
+  "status": "todo"
+}
