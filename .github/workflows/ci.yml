@@ -70,12 +70,14 @@ jobs:
           if-no-files-found: error
 
   android:
-    name: Android APK (debug-signed)
+    name: Android APK (release-signed)
     needs: check
     runs-on: ubuntu-latest
     env:
-      # Постійний debug-keystore (base64): інакше кожна збірка підписана новим ключем
-      # і Android не ставить оновлення поверх установленої версії.
+      ANDROID_RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}
+      ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+      ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+      ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
       ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
     steps:
       - uses: actions/checkout@v4
@@ -95,14 +97,11 @@ jobs:
       # Android-проєкт поки генерується в CI; закомітимо gen/android, коли знадобляться нативні зміни.
       - run: pnpm tauri android init --ci
       - run: node scripts/release-config.mjs
-      - name: Stable signing key
-        if: env.ANDROID_KEYSTORE_B64 != ''
-        run: |
-          mkdir -p ~/.android
-          echo "$ANDROID_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-          echo "VITE_UPDATES=github" >> "$GITHUB_ENV"
-      # Debug-збірка підписана debug-ключем, тож ставиться на телефон без власного keystore.
-      - run: pnpm tauri android build --apk --debug --target aarch64
+      - run: node scripts/android-signing.mjs apps/app
+      - if: env.ANDROID_RELEASE_KEYSTORE_B64 != ''
+        run: pnpm tauri android build --apk --target aarch64
+      - if: env.ANDROID_RELEASE_KEYSTORE_B64 == ''
+        run: pnpm tauri android build --apk --debug --target aarch64
       - uses: actions/upload-artifact@v4
         with:
           name: study-app-android-apk
@@ -110,11 +109,14 @@ jobs:
           if-no-files-found: error
 
   archive-android:
-    name: Archive APK (debug-signed)
+    name: Archive APK (release-signed)
     needs: check
     runs-on: ubuntu-latest
     env:
-      # Той самий постійний debug-keystore, що й у Study: оновлення ставиться поверх.
+      ANDROID_RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}
+      ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+      ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+      ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
       ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
     steps:
       - uses: actions/checkout@v4
@@ -130,13 +132,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: apps/archive/src-tauri }
       - run: pnpm install --frozen-lockfile
-      - name: Stable signing key
-        if: env.ANDROID_KEYSTORE_B64 != ''
-        run: |
-          mkdir -p ~/.android
-          echo "$ANDROID_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+      - run: node scripts/android-signing.mjs apps/archive
       # Android-проєкт Archive закомічений (gen/android): тут компілюється і Kotlin плагіна share-target.
-      - working-directory: apps/archive
+      - if: env.ANDROID_RELEASE_KEYSTORE_B64 != ''
+        working-directory: apps/archive
+        run: pnpm tauri android build --apk --target aarch64
+      - if: env.ANDROID_RELEASE_KEYSTORE_B64 == ''
+        working-directory: apps/archive
         run: pnpm tauri android build --apk --debug --target aarch64
       - uses: actions/upload-artifact@v4
         with:
@@ -145,11 +147,14 @@ jobs:
           if-no-files-found: error
 
   finance-android:
-    name: Finance APK (debug-signed)
+    name: Finance APK (release-signed)
     needs: check
     runs-on: ubuntu-latest
     env:
-      # Той самий постійний debug-keystore, що й у Study та Archive: оновлення ставиться поверх.
+      ANDROID_RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}
+      ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+      ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+      ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
       ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
     steps:
       - uses: actions/checkout@v4
@@ -165,13 +170,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: apps/finance/src-tauri }
       - run: pnpm install --frozen-lockfile
-      - name: Stable signing key
-        if: env.ANDROID_KEYSTORE_B64 != ''
-        run: |
-          mkdir -p ~/.android
-          echo "$ANDROID_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+      - run: node scripts/android-signing.mjs apps/finance
       # Android-проєкт Finance закомічений (gen/android, за зразком Archive).
-      - working-directory: apps/finance
+      - if: env.ANDROID_RELEASE_KEYSTORE_B64 != ''
+        working-directory: apps/finance
+        run: pnpm tauri android build --apk --target aarch64
+      - if: env.ANDROID_RELEASE_KEYSTORE_B64 == ''
+        working-directory: apps/finance
         run: pnpm tauri android build --apk --debug --target aarch64
       - uses: actions/upload-artifact@v4
         with:
@@ -180,11 +185,14 @@ jobs:
           if-no-files-found: error
 
   workspace-android:
-    name: Workspace APK (debug-signed)
+    name: Workspace APK (release-signed)
     needs: check
     runs-on: ubuntu-latest
     env:
-      # Той самий постійний debug-keystore, що й у Study, Archive і Finance: оновлення ставиться поверх.
+      ANDROID_RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}
+      ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+      ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+      ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
       ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
     steps:
       - uses: actions/checkout@v4
@@ -200,13 +208,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: apps/workspace/src-tauri }
       - run: pnpm install --frozen-lockfile
-      - name: Stable signing key
-        if: env.ANDROID_KEYSTORE_B64 != ''
-        run: |
-          mkdir -p ~/.android
-          echo "$ANDROID_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+      - run: node scripts/android-signing.mjs apps/workspace
       # Android-проєкт Workspace закомічений (gen/android, за зразком Finance).
-      - working-directory: apps/workspace
+      - if: env.ANDROID_RELEASE_KEYSTORE_B64 != ''
+        working-directory: apps/workspace
+        run: pnpm tauri android build --apk --target aarch64
+      - if: env.ANDROID_RELEASE_KEYSTORE_B64 == ''
+        working-directory: apps/workspace
         run: pnpm tauri android build --apk --debug --target aarch64
       - uses: actions/upload-artifact@v4
         with:

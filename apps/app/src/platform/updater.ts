@@ -3,7 +3,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import type { AppUpdate, Updater } from "./types";
 
 /** Репозиторій, з Releases якого береться оновлення (публічний; CI публікує туди збірки). */
-const REPO = "arburano/study-app";
+const REPO = "Arburano/Pitch";
 const LATEST_RELEASE = `https://api.github.com/repos/${REPO}/releases/latest`;
 
 /** Збірка з CI з ключем підпису (`VITE_UPDATES=github`); локальні збірки оновлень не мають. */
