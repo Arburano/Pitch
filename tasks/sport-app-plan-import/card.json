@@ -1,0 +1,26 @@
+{
+  "id": "sport-app-plan-import",
+  "title": "S6: Sport screens — Новий план, Шаблон для ШІ, Імпорт, Зіставлення, plan editing",
+  "agent": "worker-hard",
+  "goal": "Build the plan-creation screens in apps/sport per docs/sport/SCREENS.md and design/sport shots 8–15 and D4, on top of the S4 commands (sport.plan.template, import.validate, import, starter.list/create, activate, update, day.update, item.add/update/move/delete): Новий план (4 starter cards, 'Шаблон для ШІ', 'Порожній план'); Шаблон для ШІ step 1 context form (goal, days per week, session minutes, equipment chips, limitations, include recent bests, weekdays) → step 2 preview of the generated markdown with Копіювати (clipboard) and Завантажити .md (download / Tauri later) and 'Попросити Агента Workspace' (deep link placeholder); Імпорт: paste area (and open file), live validation with errors (JSON paths, line/column), auto-fixes list, 'Скопіювати помилки для ШІ' message, preview by weeks/days/items, then Зіставлення sheet for names with status choose/create (candidates with confidence, search the library, create custom with muscles), then 'Зробити активним' or save as draft; plan editing: day rename/weekday, item sheet (sets, reps range, RIR, rest, technique, load, progression, notes), add exercise from library, move, delete, archive plan, switch active plan. Plan tab gets the plan list with active/draft/archived. Three layouts, uk+en, states.",
+  "scope": {
+    "write": [
+      "apps/sport/**",
+      "docs/sport/SCREENS.md"
+    ],
+    "read": [
+      "docs/sport/**",
+      "design/sport/** (shots 8–15, D4)",
+      "modules/sport/** (planImport, plans)",
+      "apps/sport/**"
+    ]
+  },
+  "check": "pnpm exec biome check apps/sport && pnpm --filter @study/sport typecheck && pnpm --filter @study/sport build && (cd apps/sport && pnpm vitest run)",
+  "notes": [
+    "Do not modify modules/sport; if a command is missing, note it in the report.",
+    "Do not touch apps/workspace, packages/*, modules/agent (parallel task).",
+    "Extend apps/sport/e2e/screens.mjs: full flow template → paste a realistic messy LLM reply fixture → fix mapping → activate, in 3 viewports; look at shots, fix defects; stop servers you start.",
+    "Finish with node scripts/task.mjs verify sport-app-plan-import, pnpm lint, pnpm test and tasks/sport-app-plan-import/report.md."
+  ],
+  "status": "todo"
+}
