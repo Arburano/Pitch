@@ -1,0 +1,36 @@
+{
+  "id": "workspace-model-select",
+  "title": "W8a: agent model selector (Gemini free models from API + fallback, optional Groq)",
+  "agent": "worker-hard",
+  "goal": "Implement stage W8a exactly as docs/workspace/PROACTIVE.md describes (model selector decisions, SCREENS §26 or wherever 'Модель агента' is, mockup phone-30): agent.models.list (Gemini GET v1beta/models filtered to the free-tier allowlist, cached; built-in fallback list offline), global chat model + background model, per-thread override agent_thread.model (migration in packages/db; ARCHITECTURE §4), selection stored in settings (not secret), screen «Модель» in apps/workspace settings and a model chip in the agent chat header to override per thread, rate-limit/usage hints, 'switch model' suggestion when quota is exhausted (plain UI now; agent.ask comes in W8b). Optional GroqChatLlm in packages/providers through the same ChatLlm interface with key groq.key in the system keychain (secrets.rs whitelist + Tauri http scope for api.groq.com with a comment), only free models, in a separate commit-sized part of the change. No paid models, keys never logged or stored outside the keychain/tab memory.",
+  "scope": {
+    "write": [
+      "packages/providers/**",
+      "modules/agent/**",
+      "packages/db/**",
+      "apps/workspace/**",
+      "docs/workspace/PLAN.md",
+      "docs/workspace/PROACTIVE.md",
+      "docs/workspace/SCREENS.md",
+      "docs/ARCHITECTURE.md",
+      "pnpm-lock.yaml",
+      "БОРГИ.md"
+    ],
+    "read": [
+      "docs/workspace/**",
+      "design/workspace/** (phone-30)",
+      "packages/providers/src/chat.ts",
+      "modules/agent/**",
+      "apps/workspace/** (agent UI, settings, secrets, tauri)"
+    ]
+  },
+  "check": "pnpm exec biome check packages/providers modules/agent packages/db apps/workspace && pnpm --filter @study/providers typecheck && (cd packages/providers && pnpm vitest run) && (cd modules/agent && pnpm vitest run) && (cd packages/db && pnpm vitest run) && pnpm --filter @study/workspace typecheck && pnpm --filter @study/workspace build && (cd apps/workspace && pnpm vitest run)",
+  "notes": [
+    "Do not touch modules/workspace (parallel task workspace-tasks-md) or apps/sport/modules/sport (parallel Sport task).",
+    "Providers tested with recorded fixtures, no real network.",
+    "cargo clippy -D warnings for apps/workspace/src-tauri if Rust changes.",
+    "Screenshots of the model screen and chat chip in 3 viewports via apps/workspace/e2e/screens.mjs; look at them, fix defects; stop servers you start.",
+    "Finish with node scripts/task.mjs verify workspace-model-select, pnpm lint, pnpm test and tasks/workspace-model-select/report.md."
+  ],
+  "status": "todo"
+}
