@@ -1,0 +1,79 @@
+@import "tailwindcss";
+@import "@study/ui/styles.css";
+/* Tailwind має бачити класи з пакета ui */
+@source "../../../packages/ui/src";
+
+/* Onest (OFL, public/fonts/OFL.txt) — шрифт родини Archive/Finance/Workspace, у якій намальовано Sport. */
+@font-face {
+  font-family: "Onest";
+  src: url("/fonts/Onest-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+body {
+  background: var(--c-bg);
+  color: var(--c-on-surface);
+  font-family: var(--ff-ui);
+}
+
+/* Назва дня в hero і число таймера (токени — tokens.css, [data-app="sport"]). */
+@utility t-sp-hero {
+  font: var(--t-sp-hero);
+  letter-spacing: var(--tracking-sp-hero);
+}
+@utility t-sp-timer {
+  font: var(--t-sp-timer);
+  letter-spacing: var(--tracking-sp-hero);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hero Тренування: темний помаранчевий градієнт, білий текст. */
+@utility bg-hero {
+  background: var(--g-hero);
+  color: var(--c-on-hero);
+}
+/* Мʼякий hero карток (план, підсумок). */
+@utility bg-hero-sp {
+  background: var(--g-hero-sp);
+  color: var(--c-on-hero);
+}
+@utility text-on-hero {
+  color: var(--c-on-hero);
+}
+@utility bg-hero-skeleton {
+  background-color: color-mix(in srgb, var(--c-on-hero) 20%, transparent);
+}
+/* Біла кнопка на hero (Почати тренування). */
+@utility bg-on-hero {
+  background-color: var(--c-on-hero);
+  color: var(--c-bg);
+}
+@utility bg-hero-chip {
+  background-color: color-mix(in srgb, var(--c-on-hero) 14%, transparent);
+}
+
+/* Банер рекорду: акцент на поверхні. */
+@utility bg-accent-soft {
+  background-color: color-mix(in srgb, var(--c-accent) 22%, var(--c-surface));
+}
+
+/* Карта мʼязів: тепло змішується з сірим мʼяза, а не з поверхнею (design/sport/sport.css). */
+.bodymap {
+  --c-heat-1: color-mix(in srgb, var(--c-accent) 30%, var(--sp-muscle-0));
+  --c-heat-2: color-mix(in srgb, var(--c-accent) 52%, var(--sp-muscle-0));
+  --c-heat-3: color-mix(in srgb, var(--c-accent) 76%, var(--sp-muscle-0));
+}
+.bodymap.mini {
+  --sp-muscle-0: color-mix(in srgb, var(--c-surface-bright) 60%, var(--sp-body-fill));
+}
+
+/* Кільце таймера відпочинку: плавне скорочення дуги. */
+.rest-ring-arc {
+  transition: stroke-dashoffset 1s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rest-ring-arc {
+    transition: none;
+  }
+}

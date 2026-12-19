@@ -410,6 +410,16 @@
   --t-sp-hero: 600 40px / 44px var(--ff-ui); /* назва сесії в hero, число таймера — 64px */
   --t-sp-timer: 600 64px / 70px var(--ff-ui);
   --tracking-sp-hero: -1.2px;
+  /* Карта мʼязів (design/sport/body): фігура, контур, неактивний мʼяз. */
+  --sp-body-fill: #1c1c1c;
+  --sp-body-line: #5e5e5e;
+  --sp-muscle-0: var(--c-surface-bright);
+  /* Розміри Sport (макет): степер, рядок підходу, кільце таймера, права колонка сесії. */
+  --sp-stepper-h: 64px;
+  --sp-set-row-h: 48px;
+  --sp-ring: 260px;
+  --sp-ring-sm: 150px;
+  --sp-panel: 400px;
 }
 /*
  * Темна тема Sport: помаранчевий яскравий, тож hero починається з акценту, змішаного з фоном на 80%,

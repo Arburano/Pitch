@@ -11,6 +11,7 @@ export default defineConfig({
       "apps/archive",
       "apps/finance",
       "apps/workspace",
+      "apps/sport",
     ],
   },
 });

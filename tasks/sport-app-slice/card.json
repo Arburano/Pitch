@@ -29,5 +29,5 @@
     "Look at the screenshots and fix defects; no console errors.",
     "Finish with node scripts/task.mjs verify sport-app-slice, pnpm lint, pnpm test and tasks/sport-app-slice/report.md."
   ],
-  "status": "todo"
+  "status": "done"
 }
