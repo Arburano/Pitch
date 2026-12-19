@@ -1,0 +1,32 @@
+{
+  "id": "workspace-proactive-plan",
+  "title": "W8 plan: proactive agent (day template, morning plan, nudges), decision API, model selector, tasks as markdown files",
+  "agent": "worker-hard",
+  "goal": "Owner asks for Workspace (19 Dec 2026): (a) project tasks also stored locally as markdown files in a folder; (b) a decision API for the agent — the agent asks the user to choose between options; (c) a model selector; (d) proactive agent messages: every morning the agent sends the day's tasks; during the day the user can change the plan (move to tomorrow, cancel, do earlier, add); the agent tells the user what to do and when — e.g. if it knows the user is doing nothing now it sends 'now do X, start with Y'; work out how the agent reliably knows when and what the user is doing — e.g. a day template it plans from, etc. Produce a design + plan only (no app code): docs/workspace/PROACTIVE.md with numbered decisions and a stage table W8a…, new/updated sections in docs/workspace/SCREENS.md, and static mockups added to design/workspace (index.html + shots: phone and desktop; Android notification shade frames for the morning plan, nudges with action buttons, decision prompts) in the existing design/workspace style. Must cover: 1) Day template (Шаблон дня): weekday/weekend templates of time blocks (sleep, work/study, gym — read from Sport's plan when available, meals, commute, focus blocks, free time, quiet hours), editable; how tasks are placed into focus blocks (priority, due, estimate) — a deterministic local planner, the LLM only explains/adjusts via proposals. 2) Knowing what the user does now: signals ranked by trust — running timer (T1), current template block, an in-progress Sport workout, explicit check-in replies from notifications ('Працюю над…', 'Відпочиваю', 'Не турбувати 1 год'), task completions; no invasive tracking (no app-usage/location by default; mention as optional future with explicit consent). Define states busy / idle / unknown and nudge rules (only in a free/focus block, no timer, not quiet hours, cool-down, max N per day, snooze). 3) Morning plan: at template wake time, a notification with today's plan and buttons (Гаразд / Змінити / Відкласти); the in-app 'План дня' thread. 4) Changes during the day: move to tomorrow, cancel, earlier, add — from the app, from notification actions and by chatting; re-plan and re-schedule notifications. 5) How it runs with NO server (AGENTS rule): compare (i) JS computes the whole day's schedule when the app opens/changes and Kotlin AlarmManager fires notifications from state.json (existing lifeos-notify pattern) with templated text, (ii) a WorkManager worker that re-evaluates state every 15 min from files written by JS, (iii) a Kotlin call to Gemini for wording with the key from Android Keystore, (iv) owner's GAS time trigger + Telegram bot (services/tg-inbox) as an optional channel; pick a default and justify; desktop behaviour (tray later). 6) Decision API: an agent tool (e.g. agent.ask {question, options[2–6], multi?, allowOther?, expiresAt?}) that pauses the loop, renders buttons in chat and up to 3 notification actions, records the answer as a message, resumes the loop; relation to proposals (proposals = confirm a mutation; ask = choose among alternatives). 7) Model selector: which free models (Gemini free tier models list fetched from the models API with a cached fallback list; optionally Groq free Llama models through the same ChatLlm interface), global default + per-thread override, show rate-limit/free-tier hints, store choice in settings (not secret), keys stay in the system keychain; no paid models. 8) Tasks as markdown: evaluate (A) DB stays the source of truth and each project gets a mirrored file in the notes vault (e.g. `Проєкти/<Проєкт>/Задачі.md`) in Obsidian Tasks plugin syntax (`- [ ] Title 📅 2026-12-20 ⏫ 🔁 every week ^ws-<id>`), with two-way import of edits made in Obsidian (matching by block id, conflict rule by updated time/rev), vs (B) one file per task with YAML front matter as the source and SQLite as an index; pick one, define file format exactly, sync interplay with GAS and with the notes vault, and what happens for Inbox tasks. Update docs/ECOSYSTEM.md if Sport/Workspace boundaries change. Ukrainian.",
+  "scope": {
+    "write": [
+      "docs/workspace/**",
+      "design/workspace/**",
+      "docs/ECOSYSTEM.md"
+    ],
+    "read": [
+      "docs/workspace/**",
+      "design/workspace/**",
+      "modules/agent/**, modules/workspace/**, modules/notes/**",
+      "packages/providers/src/chat.ts",
+      "plugins/lifeos-notify/**",
+      "apps/workspace/src/features/notify/**, apps/workspace/src/shared/notifyPayload.ts",
+      "docs/sport/PLAN.md",
+      "services/tg-inbox"
+    ]
+  },
+  "check": "node -e \"const fs=require('fs');const p=fs.readFileSync('docs/workspace/PROACTIVE.md','utf8');for(const w of ['Шаблон дня','agent.ask','Задачі.md','модел'])if(!p.includes(w))throw w;console.log('ok')\" && pnpm exec biome check docs/workspace docs/ECOSYSTEM.md",
+  "notes": [
+    "Design only: do not modify code.",
+    "Be concrete: data shapes (tables or files), commands, notification channels and actions, failure cases (app killed, phone rebooted, no network, Doze), battery.",
+    "List owner questions at the end of PROACTIVE.md.",
+    "Render shots with Playwright (NODE_PATH=/opt/node-tools/node_modules), look at them and fix defects.",
+    "Finish with node scripts/task.mjs verify workspace-proactive-plan and tasks/workspace-proactive-plan/report.md."
+  ],
+  "status": "todo"
+}
