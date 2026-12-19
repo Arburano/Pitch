@@ -1,9 +1,9 @@
-import type { SportSettings, WeightUnit } from "@study/sport-module";
+import { fromGrams, type SportSettings, type WeightUnit } from "@study/sport-module";
 import { Button, cn, Icon, MetaLabel } from "@study/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useI18n } from "../i18n";
 import { useCommand } from "./data";
-import { tonnage, weight } from "./format";
+import { num, tonnage, weight } from "./format";
 
 /** Налаштування Sport (одиниці, гриф, диски, таймер). */
 export function useSettings() {
@@ -20,6 +20,12 @@ export function useWeight() {
     unitLabel: unit === "kg" ? t("unit.kg") : t("unit.lb"),
     tonLabel: unit === "kg" ? t("unit.t") : t("unit.klb"),
     w: (g: number | null | undefined) => weight(g, unit, locale),
+    /** Оцінка (e1RM, сума e1RM): від 100 одиниць — ціле, менше — до десятих. */
+    e1: (g: number | null | undefined) => {
+      if (g === null || g === undefined) return "–";
+      const v = fromGrams(g, unit);
+      return num(v, locale, Math.abs(v) >= 100 ? 0 : 1);
+    },
     ton: (v: number) => tonnage(v, unit, locale),
   };
 }
@@ -237,4 +243,88 @@ export function NoticeBar({ text }: { text: string | null }) {
       {text}
     </div>
   );
+}
+
+/** Пігулка-перемикач: «4 тижні», «e1RM», «Груди». Вибрана — світла (як у макеті). */
+export function ChoiceChip({
+  label,
+  selected,
+  disabled,
+  icon,
+  onClick,
+}: {
+  label: string;
+  selected?: boolean;
+  disabled?: boolean;
+  icon?: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-9 touch:h-11 shrink-0 items-center gap-1.5 rounded-full px-4 t-label-lg whitespace-nowrap transition-state disabled:opacity-40",
+        selected
+          ? "bg-on-surface text-bg"
+          : "bg-surface-high text-on-surface-variant hover:text-on-surface",
+      )}
+    >
+      {icon && <Icon name={icon} size={18} />}
+      {label}
+    </button>
+  );
+}
+
+/** Рядок пігулок з горизонтальною прокруткою (телефон) — один вибір. */
+export function ChoiceChips<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  className,
+}: {
+  label: string;
+  options: readonly { value: T; label: string; disabled?: boolean }[];
+  value: T;
+  onChange: (v: T) => void;
+  className?: string;
+}) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: група перемикачів-пігулок, не fieldset форми
+    <div
+      role="group"
+      aria-label={label}
+      className={cn("-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]", className)}
+    >
+      {options.map((o) => (
+        <ChoiceChip
+          key={o.value}
+          label={o.label}
+          selected={o.value === value}
+          disabled={o.disabled}
+          onClick={() => onChange(o.value)}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Стан, що переживає перехід між екранами (localStorage), з переліком дозволених значень. */
+export function useStoredChoice<T extends string>(
+  key: string,
+  allowed: readonly T[],
+  fallback: T,
+): [T, (v: T) => void] {
+  const [value, setValue] = useState<T>(() => {
+    const saved = globalThis.localStorage?.getItem(key);
+    return allowed.find((a) => a === saved) ?? fallback;
+  });
+  const set = (v: T) => {
+    globalThis.localStorage?.setItem(key, v);
+    setValue(v);
+  };
+  return [value, set];
 }

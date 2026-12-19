@@ -9,11 +9,12 @@ import {
   Skeleton,
   useLayoutClass,
 } from "@study/ui";
+import { AnalyticsScreen } from "../features/analytics/AnalyticsScreen";
+import { ExercisesScreen } from "../features/exercises/ExercisesScreen";
 import { PlanScreen } from "../features/plan/PlanScreen";
 import { FinishScreen } from "../features/session/FinishScreen";
 import { SessionScreen } from "../features/session/SessionScreen";
 import { SettingsScreen } from "../features/soon/SettingsScreen";
-import { SoonScreen } from "../features/soon/SoonScreen";
 import { TrainScreen } from "../features/train/TrainScreen";
 import { WorkoutScreen } from "../features/train/WorkoutScreen";
 import { I18nProvider, useI18n } from "../i18n";
@@ -128,9 +129,9 @@ function Shell() {
       ) : route.tab === "plan" ? (
         <PlanScreen dayId={route.dayId} />
       ) : route.tab === "analytics" ? (
-        <SoonScreen title="nav.analytics" icon="bar_chart" text="soon.analytics" />
+        <AnalyticsScreen view={route.view ?? "overview"} exerciseKey={route.key ?? null} />
       ) : route.tab === "exercises" ? (
-        <SoonScreen title="nav.exercises" icon="menu_book" text="soon.exercises" />
+        <ExercisesScreen exerciseKey={route.key ?? null} muscle={route.muscle ?? null} />
       ) : route.tab === "settings" ? (
         <SettingsScreen />
       ) : (

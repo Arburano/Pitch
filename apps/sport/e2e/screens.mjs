@@ -20,14 +20,37 @@ const viewports = [
   { name: "landscape", width: 844, height: 390, touch: true },
   { name: "expanded", width: 1440, height: 900, touch: false },
 ];
+const BENCH = encodeURIComponent("fedb:Barbell_Bench_Press_-_Medium_Grip");
 const routes = [
   ["train", "/"],
   ["plan", "/#/plan"],
   ["analytics", "/#/analytics"],
+  ["analytics-exercise", "/#/analytics/exercises"],
+  ["analytics-muscles", "/#/analytics/muscles"],
+  ["analytics-body", "/#/analytics/body"],
+  ["records", "/#/analytics/records"],
   ["exercises", "/#/exercises"],
+  ["exercise-card", `/#/exercises/${BENCH}`],
   ["settings", "/#/settings"],
 ];
-const english = new Set(["train", "plan"]);
+const english = new Set([
+  "train",
+  "plan",
+  "analytics",
+  "analytics-exercise",
+  "analytics-muscles",
+  "records",
+  "exercises",
+  "exercise-card",
+]);
+// Прокручені стани телефона (довгі екрани).
+const scrolled = new Set([
+  "train",
+  "analytics",
+  "analytics-exercise",
+  "analytics-muscles",
+  "exercise-card",
+]);
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -78,10 +101,10 @@ for (const vp of viewports) {
       await page.goto(url.toString(), { waitUntil: "networkidle" });
       await ready(page);
       await shot(page, `${name}.${vp.name}${lang === "en" ? ".en" : ""}`);
-      if (name === "train" && lang === "uk" && vp.name === "compact") {
+      if (scrolled.has(name) && lang === "uk" && vp.name === "compact") {
         await page.mouse.wheel(0, 700);
         await page.waitForTimeout(300);
-        await shot(page, `train-scrolled.${vp.name}`);
+        await shot(page, `${name}-scrolled.${vp.name}`);
       }
       await page.close();
     }
@@ -107,6 +130,69 @@ for (const vp of viewports) {
       .click();
     await ready(page);
     await shot(page, `workout.${vp.name}`);
+    await page.close();
+  }
+
+  // Аналітика: вибір вправи → метрика → мʼяз на карті; бібліотека: пошук → своя вправа.
+  if (want("analytics-flow")) {
+    const page = await context.newPage();
+    watch(page, `${vp.name} analytics-flow`);
+    await page.goto(`${BASE_URL}/?lang=uk#/analytics/exercises`, { waitUntil: "networkidle" });
+    await ready(page);
+    await page.getByRole("button", { name: /Обрати вправу/ }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await shot(page, `analytics-pick.${vp.name}`);
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /Присідання/ })
+      .first()
+      .click();
+    await page.waitForURL(/analytics\/exercises\/fedb/);
+    await ready(page);
+    await page.getByRole("button", { name: "Обсяг", exact: true }).click();
+    await page.waitForTimeout(500);
+    const title = (await page.locator("main").first().textContent()) ?? "";
+    check(/Обсяг за тренування/.test(title), `[${vp.name} analytics-flow] volume metric not shown`);
+    await shot(page, `analytics-volume.${vp.name}`);
+    await page.getByRole("button", { name: "e1RM", exact: true }).click();
+
+    await page.goto(`${BASE_URL}/?lang=uk#/analytics/muscles`, { waitUntil: "networkidle" });
+    await ready(page);
+    await page
+      .getByRole("button", { name: /^Груди/ })
+      .first()
+      .click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await shot(page, `analytics-muscle-sheet.${vp.name}`);
+    await page.getByRole("button", { name: "Закрити" }).click();
+
+    await page.goto(`${BASE_URL}/?lang=uk#/exercises`, { waitUntil: "networkidle" });
+    await ready(page);
+    await page.getByRole("textbox", { name: /Пошук/ }).fill("жим ногами");
+    await page.waitForTimeout(500);
+    await shot(page, `exercises-search.${vp.name}`);
+    await page.getByRole("textbox", { name: /Пошук/ }).fill("Кабельний кросовер зверху");
+    await page.waitForTimeout(500);
+    await page.getByRole("button", { name: /Створити/ }).click();
+    await page.getByRole("dialog").waitFor();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Груди", exact: true })
+      .first()
+      .click();
+    await page.waitForTimeout(300);
+    await shot(page, `exercise-form.${vp.name}`);
+    await page.getByRole("dialog").getByRole("button", { name: "Зберегти" }).click();
+    await page.waitForURL(/#\/exercises\/custom/);
+    await ready(page);
+    const card = (await page.locator("body").textContent()) ?? "";
+    check(
+      /Кабельний кросовер зверху/.test(card),
+      `[${vp.name} analytics-flow] custom exercise card missing`,
+    );
+    await shot(page, `exercise-custom.${vp.name}`);
     await page.close();
   }
 

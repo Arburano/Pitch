@@ -10,8 +10,15 @@ describe("route", () => {
       { tab: "finish" },
       { tab: "plan", dayId: null },
       { tab: "plan", dayId: "d1" },
-      { tab: "analytics" },
-      { tab: "exercises" },
+      { tab: "analytics", view: "overview", key: null },
+      { tab: "analytics", view: "exercises", key: null },
+      { tab: "analytics", view: "exercises", key: "fedb:Barbell_Bench_Press_-_Medium_Grip" },
+      { tab: "analytics", view: "muscles", key: null },
+      { tab: "analytics", view: "body", key: null },
+      { tab: "analytics", view: "records", key: null },
+      { tab: "exercises", key: null, muscle: null },
+      { tab: "exercises", key: "custom:0193ab12-aaaa", muscle: null },
+      { tab: "exercises", key: null, muscle: "chest" },
       { tab: "settings" },
     ];
     for (const r of routes) expect(parseRoute(href(r))).toEqual(r);
@@ -23,6 +30,23 @@ describe("route", () => {
     expect(parseRoute("#/workout/")).toEqual({ tab: "train" });
     expect(parseRoute("#/workout/<script>")).toEqual({ tab: "train" });
     expect(parseRoute("#/plan/day/")).toEqual({ tab: "plan", dayId: null });
+    expect(parseRoute("#/analytics/nope")).toEqual({
+      tab: "analytics",
+      view: "overview",
+      key: null,
+    });
+    expect(parseRoute("#/exercises/%E0%A4%A")).toEqual({
+      tab: "exercises",
+      key: null,
+      muscle: null,
+    });
+    expect(parseRoute("#/exercises/muscle/<b>")).toEqual({
+      tab: "exercises",
+      key: null,
+      muscle: null,
+    });
+    expect(href({ tab: "analytics" })).toBe("#/analytics");
+    expect(href({ tab: "exercises" })).toBe("#/exercises");
   });
 
   it("keeps the session and past workouts under the Тренування tab", () => {

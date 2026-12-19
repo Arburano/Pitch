@@ -23,6 +23,13 @@ export interface BodyMapProps {
   /** Підпис для скрінрідера; без нього карта декоративна. */
   label?: string;
   className?: string;
+  /**
+   * Тап по мʼязу (уся група). Кнопковий еквівалент — рядки списку поруч: самі форми не
+   * фокусуються з клавіатури.
+   */
+  onSelect?: (muscle: Muscle) => void;
+  /** Виділена група — світлий контур. */
+  selected?: Muscle | null;
 }
 
 /**
@@ -37,6 +44,8 @@ export function BodyMap({
   mini,
   label,
   className,
+  onSelect,
+  selected,
 }: BodyMapProps) {
   const uid = useId().replace(/:/g, "");
   const box = CROPS[crop];
@@ -51,7 +60,7 @@ export function BodyMap({
   };
   return (
     <svg
-      className={cn("bodymap shrink-0", mini && "mini", className)}
+      className={cn("bodymap shrink-0", mini && "mini", onSelect && "cursor-pointer", className)}
       width={width}
       height={height}
       viewBox={box.join(" ")}
@@ -59,6 +68,14 @@ export function BodyMap({
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
+      onClick={
+        onSelect
+          ? (e) => {
+              const m = (e.target as Element).getAttribute("data-muscle");
+              if (m) onSelect(m as Muscle);
+            }
+          : undefined
+      }
     >
       <defs>
         <pattern
@@ -99,6 +116,15 @@ export function BodyMap({
           />
         ))}
       </g>
+      {selected && (
+        <g fill="none" stroke="var(--c-on-surface)" strokeWidth={1.2} pointerEvents="none">
+          {muscles
+            .filter((p) => p.muscle === selected)
+            .map((p) => (
+              <path key={p.id} d={p.d} />
+            ))}
+        </g>
+      )}
     </svg>
   );
 }
@@ -113,3 +139,28 @@ export function levelsOf(
   for (const m of primary) out[m] = 4;
   return out;
 }
+
+/** Групи, які краще видно ззаду (вид малої карти). */
+export const BACK_MUSCLES = new Set<Muscle>([
+  "lats",
+  "traps",
+  "lowerback",
+  "hamstrings",
+  "glutes",
+  "triceps",
+  "calves",
+]);
+const LOWER = new Set<Muscle>(["quads", "hamstrings", "glutes", "adductors", "calves"]);
+const TORSO = new Set<Muscle>(["abs", "obliques", "lowerback"]);
+
+/** Кадр малої карти за основним мʼязом. */
+export function cropFor(primary: readonly Muscle[]): "upper" | "torso" | "lower" {
+  const m = primary[0];
+  if (m && LOWER.has(m)) return "lower";
+  if (m && TORSO.has(m)) return "torso";
+  return "upper";
+}
+
+/** Вид малої карти: ззаду, якщо хоч один основний мʼяз краще видно ззаду. */
+export const viewFor = (primary: readonly Muscle[]): BodyView =>
+  primary.some((m) => BACK_MUSCLES.has(m)) ? "back" : "front";

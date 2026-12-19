@@ -116,3 +116,23 @@ export function dayMonth(iso: string, locale: Locale): string {
     .format(dateOf(iso))
     .replace(".", "");
 }
+
+/** «вер» — короткий місяць для осей графіків. */
+export function monthShort(iso: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(tag(locale), { month: "short", timeZone: "UTC" })
+    .format(dateOf(iso))
+    .replace(".", "");
+}
+
+/** «Грудень» (або «Грудень 2025», якщо рік не поточний) — заголовок групи за місяцем. */
+export function monthTitle(iso: string, locale: Locale, currentYear: string): string {
+  const s = new Intl.DateTimeFormat(tag(locale), {
+    month: "long",
+    ...(iso.slice(0, 4) !== currentYear ? { year: "numeric" } : {}),
+    timeZone: "UTC",
+  }).format(dateOf(iso));
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Велика літера на початку (назви мʼязів у словнику — з малої). */
+export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

@@ -8,7 +8,7 @@ import {
 import { Button, cn, Icon, Input, Sheet, Skeleton } from "@study/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { type MessageKey, useI18n } from "../../i18n";
-import { BodyMap, levelsOf } from "../../shared/BodyMap";
+import { BACK_MUSCLES, BodyMap, cropFor, levelsOf } from "../../shared/BodyMap";
 import { errorMessage, useCommand, useSport } from "../../shared/data";
 import { clock } from "../../shared/format";
 import { useNames } from "../../shared/hooks";
@@ -362,7 +362,7 @@ export function SwapSheet({
                   className="flex min-h-14 w-full items-center gap-3 rounded-md px-2 text-left transition-state hover:bg-surface-high"
                 >
                   <BodyMap
-                    view={e.primary.some((m) => BACK.has(m)) ? "back" : "front"}
+                    view={e.primary.some((m) => BACK_MUSCLES.has(m)) ? "back" : "front"}
                     levels={levelsOf(e.primary, e.secondary)}
                     width={40}
                     crop={cropFor(e.primary)}
@@ -383,29 +383,6 @@ export function SwapSheet({
     </Sheet>
   );
 }
-
-const BACK = new Set<MuscleGroup>([
-  "lats",
-  "traps",
-  "lowerback",
-  "hamstrings",
-  "glutes",
-  "triceps",
-]);
-const LOWER = new Set<MuscleGroup>(["quads", "hamstrings", "glutes", "adductors", "calves"]);
-const TORSO = new Set<MuscleGroup>(["abs", "obliques", "lowerback"]);
-
-/** Кадр малої карти за основним мʼязом. */
-export function cropFor(primary: readonly MuscleGroup[]): "upper" | "torso" | "lower" {
-  const m = primary[0];
-  if (m && LOWER.has(m)) return "lower";
-  if (m && TORSO.has(m)) return "torso";
-  return "upper";
-}
-
-/** Вид карти: спереду, якщо основний мʼяз видно спереду. */
-export const viewFor = (primary: readonly MuscleGroup[]) =>
-  primary[0] && BACK.has(primary[0]) ? "back" : "front";
 
 // ── Нотатка до вправи ──
 

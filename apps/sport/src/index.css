@@ -77,3 +77,8 @@ body {
     transition: none;
   }
 }
+
+/* «Відновлюється»: штрихування акцентом на першому кроці тепла (смуги, легенда, клітинки). */
+@utility bg-recovering {
+  background: repeating-linear-gradient(45deg, var(--c-accent) 0 2px, var(--c-heat-1) 2px 5px);
+}

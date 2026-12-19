@@ -1,4 +1,5 @@
 import type { AnyCommand } from "@study/commands";
+import { analyticsCommands } from "./analytics";
 import type { SportCtx } from "./context";
 import {
   exerciseAdd,
@@ -44,10 +45,12 @@ import {
   workoutToday,
 } from "./workouts";
 
+export * from "./analytics";
 export * from "./context";
 export * from "./errors";
 export * from "./exercises";
 export * from "./history";
+export * from "./logic/analytics";
 export * from "./logic/consistency";
 export * from "./logic/dates";
 export * from "./logic/e1rm";
@@ -112,4 +115,5 @@ export const sportCommands: AnyCommand<SportCtx>[] = [
   setUpdate,
   setDelete,
   setSuggest,
+  ...analyticsCommands,
 ];

@@ -92,7 +92,7 @@
 | plan      | `list`, `get`, `active`, `starter.list`, `starter.create`, `template`, `import.validate { text }`, `import { text, mapping }`, `activate`, `update`, `day.update`, `item.add/update/move/delete`, `archive` |
 | workout   | `today`, `start { dayId? }`, `get`, `list { from, to }`, `finish { rpe, note }`, `abandon`, `skip`, `reschedule`                                                                                            |
 | set       | `log`, `update`, `delete`, `suggest { exerciseKey, planItemId }`                                                                                                                                            |
-| analytics | `overview { range }`, `exercise { key, metric, range }`, `muscles { range }`, `prs { range, kind }`, `consistency { weeks }`                                                                                |
+| analytics | `overview { range }`, `exercise { key, metric, range }`, `exercises { range }`, `muscles { range }`, `prs { range, kind }`, `consistency { weeks }`                                                       |
 | body      | `metric.add`, `metric.list`, `photo.add`, `photo.list` (лише локально)                                                                                                                                      |
 | settings  | `get`, `set`                                                                                                                                                                                                |
 | data      | `export { format: json/csv }`, `import { file }` (повна копія, нічого не перезаписує)                                                                                                                       |
@@ -132,6 +132,26 @@
 - **Найкращі результати в шаблоні** — e1RM лише з ваги снаряда (без `bodyweight_g`), щоб вага тіла не потрапила в шаблон навіть опосередковано.
 - **Свої вправи з імпорту** створюються з порожніми мʼязами (якщо `mapping` не задав `primary`) — їх можна дописати в картці вправи; аналітика мʼязів їх не рахує, доки мʼязи порожні.
 - **Пропозиція агента** обмежена 20 000 символами входу (`MAX_PROPOSAL_INPUT_CHARS` у `packages/commands`): типовий план на 4 дні — ≈ 6–8 тис., тож агенту варто передавати лише JSON без супровідного тексту.
+
+### Реалізовано в S7 (`modules/sport`)
+
+Команди (лише читання, усе похідне — нових таблиць немає; формула e1RM, ціль підходів, поріг відновлення й перший день тижня — з налаштувань):
+
+- `sport.analytics.overview { range: 4w|12w|year|all }` → `{ workouts, totalWorkouts, streak, bestStreak, doneRatio, prCount, strength { lifts[], points[{weekStart, valueG}], currentG, changeG }, volume[{weekStart, volume, workouts, deload}] }`. Період — календарні тижні разом із поточним (`4w` — з понеділка 3 тижні тому), `all` — від першого тренування.
+- `sport.analytics.exercise { key?, metric?: e1rm|best|reps|volume, range }` → ряд по тренуваннях `points[{workoutId, date, value, set, pr}]`, `current`, `change`, `bestSet`, `maxLoad`, `bestE1rmG`, `repRecords` (1/3/5/8/10), `weeklySets`, `recent` (5 останніх тренувань з підходами). Без `key` — найчастіша вправа періоду; без `metric` — e1RM, а якщо жоден підхід не дає e1RM (> 12 повторів з RIR) — «Найкращий підхід».
+- `sport.analytics.exercises { range }` — виконані вправи з кількістю тренувань, датою останнього й найкращим e1RM (вибір вправи в Аналітиці, «Нещодавні» в бібліотеці). Нова команда понад список вище — щоб UI не тягнув усю історію.
+- `sport.analytics.muscles { range: week|recovery|4w }` → `muscles[{muscle, sets, heat, weekSets, recentSets, recovering, lagging, exercises[]}]`, `lagging[]`, `target`, `recoveryThreshold`. `week` — підходи за 7 днів; `4w` — середнє на тиждень за 28 днів (крок 0,5); `recovery` — підходи за 48 год, тепло — частка порогу.
+- `sport.analytics.prs { range, kind: all|e1rm|load|reps|volume }` — найновіші першими, один рядок на вправу, тренування й вид (найбільше значення); `all` — «великі» рекорди (новий e1RM або вага, один рядок на вправу й тренування), як у плитках Тренування; повтори й обсяг — окремими фільтрами.
+- `sport.analytics.consistency { weeks }` → статуси тижнів, серії й дні з тренуваннями з кроком тепла 0–4 за обсягом дня (теплова карта).
+
+Чиста логіка — `logic/analytics.ts` (`rangeStart`, `sessionMetric`, `metricSeries`, `repRecords`, `bestSet`, `strengthSeries`, `pickStrengthLifts`, `volumeLevel`), поверх `prEvents`, `muscleHeat`, `consistency`/`bucketWeeks`, `e1rm`.
+
+Уточнення під час реалізації:
+
+- **Заплановані дні для регулярності** — `daysPerWeek` активного плану для всіх тижнів від першого тренування (історичні плани не відновлюються); без плану — 1 (тиждень виконано, якщо було хоч одне тренування). «Виконано %» — Σ min(зроблено, заплановано) / Σ заплановано по завершених тижнях періоду; поточний тиждень не рахується.
+- **Сила · сума e1RM** — по одній вправі з груп жим (штанга лежачи → похилий → гантелі → армійський), присід (штанга → фронтальний → жим ногами), тяга (станова → сумо → румунська → тяга в нахилі): у кожній групі — вправа з найбільшою кількістю робочих підходів. Значення вправи на тиждень — найкращий e1RM за 4 тижні до нього включно (розвантаження не дає провалу); сума зʼявляється, коли значення є в усіх обраних вправ.
+- **Метрики вправи:** `best` — найбільша ефективна вага тренування (при рівній — більше повторів), `reps` — найбільше повторів, `volume` — Σ вага × повтори; крапка рекорду — рекорд відповідного виду (`best` → вага) у тому тренуванні.
+- **«Відстають»** — лише основні групи (`TRACKED_MUSCLES`: груди, спина, плечі, біцепс, трицепс, прес, квадрицепс, біцепс стегна, сідниці, литки) нижче мінімуму цілі; трапеції, поперек, передпліччя й привідні не оцінюються.
 
 Агент Workspace (тренер): читає `sport.workout.today`, `sport.analytics.*`; пише план через `sport.plan.template` → JSON → `sport.plan.import` як **пропозицію**; змінює день/вправу (`sport.plan.item.update`) теж пропозицією. Сигнал у «Сьогодні» Workspace: «Тренування ніг 19:00».
 

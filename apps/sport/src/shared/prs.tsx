@@ -24,11 +24,12 @@ export function topPr<T extends PrHit>(prs: readonly T[]): T | null {
 /** Текст рекорду: «e1RM 104 кг (+2,7)», «Повтори з 60 кг: 13 (+1)». */
 export function usePrText() {
   const { t, locale } = useI18n();
-  const { w, unitLabel, ton, tonLabel } = useWeight();
+  const { w, e1, unitLabel, ton, tonLabel } = useWeight();
   const diff = (pr: PrHit) => {
     const d = pr.value - pr.previous;
     if (pr.kind === "reps") return `+${d}`;
     if (pr.kind === "volume") return `+${w(d)} ${unitLabel}`;
+    if (pr.kind === "e1rm") return `+${e1(d)}`;
     return `+${w(d)}`;
   };
   return {
@@ -36,6 +37,7 @@ export function usePrText() {
     value(pr: PrHit): string {
       if (pr.kind === "reps") return String(pr.value);
       if (pr.kind === "volume") return `${ton(pr.value)} ${tonLabel}`;
+      if (pr.kind === "e1rm") return `${e1(pr.value)} ${unitLabel}`;
       return `${w(pr.value)} ${unitLabel}`;
     },
     diff,
@@ -66,7 +68,7 @@ export function usePrText() {
         : "";
       const what =
         pr.kind === "e1rm"
-          ? `e1RM ${w(pr.value)} ${unitLabel}`
+          ? `e1RM ${e1(pr.value)} ${unitLabel}`
           : pr.kind === "load"
             ? `${w(pr.value)} ${unitLabel}`
             : pr.kind === "reps"
