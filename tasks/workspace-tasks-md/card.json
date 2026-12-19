@@ -21,5 +21,5 @@
     "Do not touch apps/workspace, modules/agent, packages/providers (parallel task workspace-model-select). If a DB table is required, stop and write in the report what migration is needed instead of editing packages/db (the parallel task owns it); keep mirror state in a JSON sidecar file in the vault's hidden folder (e.g. `.lifeos/mirror.json`) if PROACTIVE allows, and document the choice.",
     "Finish with node scripts/task.mjs verify workspace-tasks-md, pnpm lint, pnpm test and tasks/workspace-tasks-md/report.md."
   ],
-  "status": "todo"
+  "status": "done"
 }
