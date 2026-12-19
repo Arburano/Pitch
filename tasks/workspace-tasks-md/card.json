@@ -6,8 +6,7 @@
   "scope": {
     "write": [
       "modules/workspace/**",
-      "docs/workspace/PROACTIVE.md",
-      "docs/workspace/PLAN.md"
+      "docs/workspace/PROACTIVE.md"
     ],
     "read": [
       "docs/workspace/**",

@@ -10,7 +10,6 @@
       "packages/db/**",
       "apps/workspace/**",
       "docs/workspace/PLAN.md",
-      "docs/workspace/PROACTIVE.md",
       "docs/workspace/SCREENS.md",
       "docs/ARCHITECTURE.md",
       "БОРГИ.md"
@@ -30,7 +29,8 @@
     "Providers tested with recorded fixtures, no real network.",
     "cargo clippy -D warnings for apps/workspace/src-tauri if Rust changes.",
     "Screenshots of the model screen and chat chip in 3 viewports via apps/workspace/e2e/screens.mjs; look at them, fix defects; stop servers you start.",
-    "Finish with node scripts/task.mjs verify workspace-model-select, pnpm lint, pnpm test and tasks/workspace-model-select/report.md."
+    "Finish with node scripts/task.mjs verify workspace-model-select, pnpm lint, pnpm test and tasks/workspace-model-select/report.md.",
+    "Document decisions in docs/workspace/PLAN.md (PROACTIVE.md belongs to the parallel task)."
   ],
   "status": "todo"
 }
