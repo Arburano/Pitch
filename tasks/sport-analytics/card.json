@@ -1,0 +1,28 @@
+{
+  "id": "sport-analytics",
+  "title": "S7: Sport analytics (Огляд, Вправи, Мʼязи, Рекорди) and exercise library tab",
+  "agent": "worker-hard",
+  "goal": "Add the analytics commands to modules/sport per docs/sport/PLAN.md (sport.analytics.overview {range}, exercise {key, metric e1rm|best|reps|volume, range}, muscles {range} with weekly sets per group, heat steps and recovering flags, prs {range, kind}, consistency {weeks}) built on the S3 logic functions, with tests on seeded histories; and replace the 'Скоро' placeholders in apps/sport: Аналітика tab with segments Огляд · Вправи · Мʼязи · Тіло (Тіло stays a placeholder for S8) exactly per docs/sport/SCREENS.md and design/sport shots 16–20 and D3 (streak/done/PR tiles, consistency heatmap, strength sum e1RM line, weekly volume bars, exercise picker with e1RM/best/reps/volume charts and PR markers, muscle map with the BodyMap component: this week / recovery / 4 weeks, sets-per-week bars vs target 10–20, lagging muscles, Рекорди screen from Огляд); Вправи tab: library search (uk/en, muscle and equipment filters), exercise card (muscle map primary/secondary, equipment, step, record e1RM, technique cue_uk or English instructions lazily, recent sets, link to its analytics), custom exercise add/edit. Charts as SVG components like Finance (accent orange, smooth lines, sr-only table twins). Three layouts, uk+en, loading/empty/error.",
+  "scope": {
+    "write": [
+      "modules/sport/**",
+      "apps/sport/**",
+      "docs/sport/PLAN.md",
+      "docs/sport/SCREENS.md",
+      "pnpm-lock.yaml"
+    ],
+    "read": [
+      "docs/sport/**",
+      "design/sport/** (shots 16–22, D3)",
+      "apps/finance/src (chart components)",
+      "modules/sport/** and apps/sport/**"
+    ]
+  },
+  "check": "pnpm exec biome check modules/sport apps/sport && pnpm --filter @study/sport-module typecheck && (cd modules/sport && pnpm vitest run) && pnpm --filter @study/sport typecheck && pnpm --filter @study/sport build && (cd apps/sport && pnpm vitest run)",
+  "notes": [
+    "Derived data only (no new tables); cache per session in memory if needed.",
+    "Extend apps/sport/e2e/screens.mjs with analytics and library screens in 3 viewports (+en); look at them and fix defects; no console errors.",
+    "Finish with node scripts/task.mjs verify sport-analytics, pnpm lint, pnpm test and tasks/sport-analytics/report.md."
+  ],
+  "status": "todo"
+}
