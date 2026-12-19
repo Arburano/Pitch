@@ -1,0 +1,40 @@
+{
+  "id": "workspace-proactive-plan",
+  "status": "PASS",
+  "base": "307833f65b11c659f2531c5ccdf6c36a8c526229",
+  "changed": [
+    "design/workspace/README.md",
+    "design/workspace/index.html",
+    "design/workspace/shots.mjs",
+    "design/workspace/shots/desk-D5.png",
+    "design/workspace/shots/phone-25.png",
+    "design/workspace/shots/phone-26.png",
+    "design/workspace/shots/phone-27.png",
+    "design/workspace/shots/phone-28.png",
+    "design/workspace/shots/phone-29.png",
+    "design/workspace/shots/phone-30.png",
+    "design/workspace/shots/phone-31.png",
+    "design/workspace/shots/phone-31b.png",
+    "design/workspace/shots/phone-32.png",
+    "design/workspace/shots/shade-N1.png",
+    "design/workspace/shots/shade-N2.png",
+    "design/workspace/shots/shade-N3.png",
+    "design/workspace/shots/shade-N4.png",
+    "design/workspace/w8.mjs",
+    "design/workspace/workspace.css",
+    "docs/ECOSYSTEM.md",
+    "docs/workspace/PROACTIVE.md",
+    "docs/workspace/SCREENS.md"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "node -e \"const fs=require('fs');const p=fs.readFileSync('docs/workspace/PROACTIVE.md','utf8');for(const w of ['Шаблон дня','agent.ask','Задачі.md','модел'])if(!p.includes(w))throw w;console.log('ok')\" && pnpm exec biome check docs/workspace docs/ECOSYSTEM.md",
+    "exit": 0,
+    "seconds": 0.3,
+    "tail": [
+      "ok",
+      "Checked 4 files in 10ms. No fixes applied."
+    ]
+  },
+  "at": "2026-12-19T19:39:26.336Z"
+}

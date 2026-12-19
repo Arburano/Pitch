@@ -28,5 +28,5 @@
     "Render shots with Playwright (NODE_PATH=/opt/node-tools/node_modules), look at them and fix defects.",
     "Finish with node scripts/task.mjs verify workspace-proactive-plan and tasks/workspace-proactive-plan/report.md."
   ],
-  "status": "todo"
+  "status": "done"
 }
