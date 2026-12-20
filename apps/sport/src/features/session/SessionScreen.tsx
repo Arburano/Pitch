@@ -20,7 +20,7 @@ import {
 } from "@study/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { go } from "../../app/route";
-import { useI18n } from "../../i18n";
+import { type TFunction, useI18n } from "../../i18n";
 import { BodyMap, levelsOf } from "../../shared/BodyMap";
 import { errorMessage, useCommand, useSport } from "../../shared/data";
 import { clock, elapsed, repsRange } from "../../shared/format";
@@ -119,6 +119,25 @@ interface LastPr {
   set: SetView;
 }
 
+/** Підписи шторки (ключі `Labels` плагіна lifeos-notify); `{time}`, `{title}` підставляє Kotlin. */
+export function notifyLabels(t: TFunction): Record<string, string> {
+  return {
+    channelTimer: t("notify.channelTimer"),
+    channelTimerEnd: t("notify.channelTimerEnd"),
+    timerNone: t("notify.timerNone"),
+    timerPomodoro: t("notify.timerRest"),
+    timerStopwatch: t("notify.timerWorkout"),
+    timerPaused: t("notify.timerPaused"),
+    timerOverrun: t("notify.timerOverrun"),
+    timerEndTitle: t("notify.timerEndTitle"),
+    timerEndText: t("notify.timerEndText"),
+    pause: t("notify.pause"),
+    resume: t("notify.resume"),
+    stop: t("notify.stop"),
+    privateTimer: t("notify.private"),
+  };
+}
+
 export function SessionScreen() {
   const { t } = useI18n();
   const today = useCommand<TodayResult>("sport.workout.today", {});
@@ -178,7 +197,7 @@ export function SessionScreen() {
 }
 
 function Session({ today, detail }: { today: TodayResult; detail: WorkoutDetail }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const layout = useLayoutClass();
   const { invoke, mutate, restAlarm } = useSport();
   const settingsQ = useSettings();
@@ -312,14 +331,33 @@ function Session({ today, detail }: { today: TodayResult; detail: WorkoutDetail 
         restAlarm.schedule(r.endAt, {
           sound: settings?.timerSound ?? true,
           vibrate: settings?.timerVibrate ?? true,
+          title: detail.workout.title,
         });
       } else {
         globalThis.localStorage?.removeItem(REST_KEY);
         restAlarm.cancel();
       }
     },
-    [restAlarm, settings],
+    [restAlarm, settings, detail.workout.title],
   );
+  // Шторка Android: «тренування триває», підписи мовою UI, відновлений відпочинок, «Стоп» зі шторки.
+  const startedAtMs = detail.workout.startedAt ?? null;
+  const workoutTitle = detail.workout.title;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `t` змінюється разом з `locale`
+  useEffect(() => {
+    restAlarm.labels(notifyLabels(t));
+  }, [restAlarm, locale]);
+  useEffect(() => {
+    if (startedAtMs !== null)
+      restAlarm.workout({ id: workoutId, title: workoutTitle, startedAt: startedAtMs });
+  }, [restAlarm, workoutId, workoutTitle, startedAtMs]);
+  useEffect(() => restAlarm.onSkip(() => setRest(null)), [restAlarm, setRest]);
+  const restoredRest = useRef(false);
+  useEffect(() => {
+    if (restoredRest.current || !settings) return;
+    restoredRest.current = true;
+    if (rest && rest.endAt > Date.now()) setRest(rest);
+  }, [rest, settings, setRest]);
   const resting = rest !== null && restLeftS(rest, now) > 0;
   useEffect(() => {
     if (rest && restLeftS(rest, now) <= 0) {
@@ -475,6 +513,7 @@ function Session({ today, detail }: { today: TodayResult; detail: WorkoutDetail 
         void mutate("sport.workout.abandon", {})
           .then(() => {
             setRest(null);
+            restAlarm.workout(null);
             globalThis.localStorage?.removeItem(localKey(workoutId));
             go({ tab: "train" });
           })

@@ -5,7 +5,7 @@
 // Шаблон для ШІ → «брудна» відповідь (fixtures/) → помилки → виправлена → зіставлення → активний.
 // Потрібен запущений preview: `pnpm --filter @study/sport build && pnpm --filter @study/sport preview`
 // Запуск (з кореня): BASE_URL=http://localhost:4460 OUT=artifacts/sport node apps/sport/e2e/screens.mjs
-// Playwright — з кореня репозиторію або через NODE_PATH. ONLY=train,session — частина.
+// Playwright — з кореня репозиторію або через NODE_PATH. ONLY=train,session,plan-empty — частина.
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -21,6 +21,9 @@ const viewports = [
   { name: "landscape", width: 844, height: 390, touch: true },
   { name: "expanded", width: 1440, height: 900, touch: false },
 ];
+// Годинник сторінки закріплений (понеділок, Київ): демо-історія й сценарій сесії не залежать від
+// дня запуску. Час далі йде сам (таймер відпочинку). SPORT_NOW — інша мить.
+const NOW = new Date(process.env.SPORT_NOW ?? "2026-12-14T10:00:00+02:00");
 const BENCH = encodeURIComponent("fedb:Barbell_Bench_Press_-_Medium_Grip");
 const routes = [
   ["train", "/"],
@@ -101,7 +104,9 @@ for (const vp of viewports) {
     hasTouch: vp.touch,
     isMobile: vp.touch,
     permissions: ["clipboard-read", "clipboard-write"],
+    timezoneId: "Europe/Kyiv",
   });
+  await context.clock.install({ time: NOW });
   // Перша сторінка засіює демо-базу (план + 20 тижнів) — один раз на контекст.
   for (const [name, path] of routes) {
     if (!want(name)) continue;
@@ -321,6 +326,47 @@ for (const vp of viewports) {
     await shot(page, `plan-day-edited.${vp.name}`);
     const text = (await page.locator("body").textContent()) ?? "";
     check(/дроп-сет/.test(text), `[${vp.name} plan-edit] technique not saved`);
+    await page.close();
+  }
+
+  // Порожній план: створити → день → додати й видалити день.
+  if (want("plan-empty")) {
+    const page = await context.newPage();
+    watch(page, `${vp.name} plan-empty`);
+    await page.goto(`${BASE_URL}/?lang=uk#/plan/new`, { waitUntil: "networkidle" });
+    await ready(page);
+    await page.getByRole("button", { name: "Створити порожній" }).click();
+    await page.waitForURL(/#\/plan\/p\/[\w-]+\/day\//);
+    await ready(page);
+    await shot(page, `plan-empty-day.${vp.name}`);
+    await page.goto(page.url().replace(/\/day\/.*$/, ""), { waitUntil: "networkidle" });
+    await ready(page);
+    await page.getByRole("button", { name: "Додати день" }).click();
+    await page.waitForURL(/\/day\//);
+    await ready(page);
+    const planUrl = page.url().replace(/\/day\/.*$/, "");
+    await page.goto(planUrl, { waitUntil: "networkidle" });
+    await ready(page);
+    let body = (await page.locator("main").first().textContent()) ?? "";
+    check(/День 2/.test(body), `[${vp.name} plan-empty] new day missing`);
+    await shot(page, `plan-empty.${vp.name}`);
+    await page
+      .getByRole("link", { name: /День 2/ })
+      .first()
+      .click();
+    await ready(page);
+    if (vp.name === "expanded") {
+      await page.getByRole("button", { name: "Змінити день" }).first().click();
+    } else {
+      await page.getByRole("button", { name: "Змінити день" }).click();
+    }
+    await page.getByRole("dialog").waitFor();
+    await page.getByRole("button", { name: "Видалити день" }).click();
+    await page.getByRole("button", { name: /Так, видалити день/ }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await ready(page);
+    body = (await page.locator("main").first().textContent()) ?? "";
+    check(!/День 2/.test(body), `[${vp.name} plan-empty] day was not deleted`);
     await page.close();
   }
 

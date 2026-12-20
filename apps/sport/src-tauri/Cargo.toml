@@ -1,0 +1,37 @@
+[package]
+name = "lifeos-sport"
+version = "0.1.0"
+description = "Sport — LifeOS training log (plans, sessions, analytics)"
+edition = "2021"
+rust-version = "1.80"
+publish = false
+
+[lib]
+# _lib-суфікс уникає конфлікту імен бінарника й бібліотеки на Windows.
+name = "lifeos_sport_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Та сама SQLite, що й у Finance і Workspace (bundled — однаково на ПК і Android).
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+# Таймер відпочинку й «тренування триває» в шторці Android (той самий плагін, що й у Workspace
+# і Finance): точний будильник на кінець відпочинку, працює з вимкненим екраном.
+tauri-plugin-lifeos-notify = { path = "../../../plugins/lifeos-notify" }
+# Збереження шаблону для ШІ (.md) і плану (.json): діалог «Зберегти як» і запис обраного файлу —
+# лише з Rust (src/files.rs); дозволів для фронтенду в capabilities немає. На Android обраний
+# файл — content:// URI, його відкриває plugin-fs. Відкриття файлу — звичайний <input type=file>.
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

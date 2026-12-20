@@ -27,7 +27,7 @@ interface ListResult {
 export function FinishScreen() {
   const { t, locale } = useI18n();
   const layout = useLayoutClass();
-  const { mutate } = useSport();
+  const { mutate, restAlarm } = useSport();
   const today = useCommand<TodayResult>("sport.workout.today", {});
   // Після «Зберегти» тренування вже не активне — тримаємо id, щоб не читати «активне» знову.
   const [id, setId] = useState<string | null>(null);
@@ -123,6 +123,8 @@ export function FinishScreen() {
     try {
       await mutate("sport.workout.finish", { rpe, note: note.trim() || null });
       globalThis.localStorage?.removeItem(REST_KEY);
+      restAlarm.cancel();
+      restAlarm.workout(null);
       globalThis.localStorage?.removeItem(`sport.session.${w.id}`);
       go({ tab: "train" });
     } catch (e) {

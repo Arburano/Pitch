@@ -24,7 +24,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { go } from "../../app/route";
 import { type MessageKey, useI18n } from "../../i18n";
 import { errorMessage, useCommand, useSport } from "../../shared/data";
-import { copyText, downloadText, openTextFile, pasteText } from "../../shared/files";
+import { copyText, openTextFile, pasteText, saveText } from "../../shared/files";
 import { num } from "../../shared/format";
 import { useExercises, useNames } from "../../shared/hooks";
 import { ChoiceChip, ErrorCard, NoticeBar, Section, useNotice } from "../../shared/ui";
@@ -283,10 +283,14 @@ function TemplateActions({ notify }: { notify: (s: string) => void }) {
         disabled={!data}
         onClick={() =>
           data &&
-          notify(
-            downloadText(data.fileName, data.markdown)
-              ? t("tpl.downloaded", { name: data.fileName })
-              : t("tpl.downloadFailed"),
+          void saveText(data.fileName, data.markdown).then(
+            (r) =>
+              r !== "cancelled" &&
+              notify(
+                r === "saved"
+                  ? t("tpl.downloaded", { name: data.fileName })
+                  : t("tpl.downloadFailed"),
+              ),
           )
         }
       >

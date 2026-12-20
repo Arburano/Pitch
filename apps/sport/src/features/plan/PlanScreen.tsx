@@ -340,7 +340,27 @@ function Days({
 }) {
   const { t, locale } = useI18n();
   const { name, ex } = useNames();
+  const { mutate, readOnly } = useSport();
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
   const todayId = today?.status === "train" ? today.day?.id : null;
+  const canAdd = plan.days.length < 7 && plan.status !== "archived";
+  const addDay = () => {
+    const n = plan.days.length + 1;
+    const v = t("day.newName", { n });
+    setAdding(true);
+    setAddError(null);
+    mutate<PlanDayView>("sport.plan.day.add", {
+      planId: plan.id,
+      name: v,
+      nameUk: locale === "uk" ? v : null,
+    })
+      .then((d) =>
+        go({ tab: "plan", dayId: d.id, ...(plan.status === "active" ? {} : { planId: plan.id }) }),
+      )
+      .catch((e: unknown) => setAddError(errorMessage(e)))
+      .finally(() => setAdding(false));
+  };
   return (
     <Section
       title={t("plan.days")}
@@ -394,13 +414,31 @@ function Days({
                 ))}
                 <span className="t-body-md flex justify-between gap-3 text-on-surface-variant">
                   <span>{d.items.length > 2 ? t("plan.more", { n: d.items.length - 2 }) : ""}</span>
-                  <span>{t("train.minutes", { n: estimateMinutes(d.items) })}</span>
+                  <span>
+                    {d.items.length ? t("train.minutes", { n: estimateMinutes(d.items) }) : ""}
+                  </span>
                 </span>
               </a>
             </li>
           );
         })}
       </ul>
+      {canAdd && (
+        <Button
+          variant="secondary"
+          icon="add"
+          className="h-12! self-start rounded-full!"
+          disabled={adding || readOnly}
+          onClick={addDay}
+        >
+          {t("day.add")}
+        </Button>
+      )}
+      {addError && (
+        <p role="alert" className="t-body-md text-danger">
+          {addError}
+        </p>
+      )}
     </Section>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { go } from "../../app/route";
 import { type MessageKey, useI18n } from "../../i18n";
 import { useCommand } from "../../shared/data";
-import { copyText, downloadText } from "../../shared/files";
+import { copyText, saveText } from "../../shared/files";
 import { weekdayName } from "../../shared/format";
 import {
   ChoiceChip,
@@ -268,11 +268,12 @@ function TemplatePreview({
   const { markdown, fileName } = q.data;
   const copy = () =>
     void copyText(markdown).then((ok) => notify(ok ? t("tpl.copied") : t("tpl.copyFailed")));
-  const download = () => {
-    const ok = downloadText(fileName, markdown);
-    setFailed(!ok);
-    notify(ok ? t("tpl.downloaded", { name: fileName }) : t("tpl.downloadFailed"));
-  };
+  const download = () =>
+    void saveText(fileName, markdown).then((r) => {
+      if (r === "cancelled") return;
+      setFailed(r === "failed");
+      notify(r === "saved" ? t("tpl.downloaded", { name: fileName }) : t("tpl.downloadFailed"));
+    });
   return (
     <div className="flex flex-col gap-3">
       <pre

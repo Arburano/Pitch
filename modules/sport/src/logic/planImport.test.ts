@@ -669,6 +669,30 @@ describe("exercise name matching", () => {
     expect(match("Hip Thrust Barbell")).toMatchObject({ best: { key: "fedb:Barbell_Hip_Thrust" } });
   });
 
+  it("ranks plural and abbreviated forms to the right movement", () => {
+    for (const name of ["DB Lateral Raises", "Dumbbell Lateral Raise"]) {
+      expect(match(name)).toMatchObject({
+        status: "auto",
+        best: { key: "fedb:Side_Lateral_Raise", nameUk: "Махи гантелями в сторони" },
+      });
+    }
+    // Те саме обладнання, інший рух: «Smith Machine» не тягне до присідань.
+    for (const name of ["Smith Machine Shrug", "Smith Machine Shrugs"]) {
+      const m = match(name);
+      expect(m.best?.key).toMatch(/Shrug/);
+      expect(m.candidates.map((c) => c.key)).not.toContain("fedb:Smith_Machine_Squat");
+    }
+    // Інше обладнання — лише вибір, кандидат з тим самим обладнанням першим.
+    const cable = match("Cable Lateral Raise");
+    expect(cable.status).toBe("choose");
+    expect(cable.best?.key).toBe("fedb:Cable_Seated_Lateral_Raise");
+    expect(match("Rear Delt Flyes").best?.key).toBe("fedb:Cable_Rear_Delt_Fly");
+    expect(match("Skull Crushers").candidates.map((c) => c.key)).toContain(
+      "fedb:EZ-Bar_Skullcrusher",
+    );
+    expect(nameTokens("Rear Delt Flyes")).toEqual(["rear", "delt", "fly"]);
+  });
+
   it("offers candidates for similar names and create for unknown ones", () => {
     const db = match("DB Bench Press");
     expect(["auto", "choose"]).toContain(db.status);

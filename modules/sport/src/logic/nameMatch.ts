@@ -38,6 +38,8 @@ const ABBREV: Record<string, string> = {
   "pull-up": "pullup",
   "chin-up": "chinup",
   "push-up": "pushup",
+  // Множина «flyes» дає «flye»; у бібліотеці — «fly».
+  flye: "fly",
 };
 
 const STOP = new Set(["the", "a", "an", "with", "on", "of", "and", "to", "for", "z"]);
@@ -63,7 +65,10 @@ export function nameTokens(name: string): string[] {
   for (const raw of text.split(" ")) {
     if (!raw || STOP.has(raw)) continue;
     const exp = ABBREV[raw] ?? raw;
-    for (const w of exp.split(" ")) out.push(singular(w));
+    for (const w of exp.split(" ")) {
+      const one = singular(w);
+      out.push(ABBREV[one] ?? one);
+    }
   }
   return out;
 }
@@ -92,7 +97,7 @@ const EQUIPMENT_WORDS: [RegExp, string][] = [
   [/\bbarbell\b|штанг/, "barbell"],
   [/\bdumbbell\b|гантел/, "dumbbell"],
   [/\bcable\b|блок|кросовер/, "cable"],
-  [/\bmachine\b|тренажер/, "machine"],
+  [/\bmachine\b|\bsmith\b|тренажер|сміт/, "machine"],
   [/\bkettlebell\b|гир/, "kettlebells"],
   [/\bband\b|резин|еспандер/, "bands"],
   [/\bez\b/, "e-z curl bar"],
@@ -105,11 +110,50 @@ export function equipmentInName(name: string): string | null {
   return null;
 }
 
+/** Слова обладнання — не рух: «DB Lateral Raise» і «Lateral Raise» мають одне ядро. */
+const EQUIPMENT_TOKENS = new Set([
+  "barbell",
+  "dumbbell",
+  "cable",
+  "machine",
+  "smith",
+  "kettlebell",
+  "band",
+  "ez",
+]);
+
+/** Токени руху (без обладнання). */
+function coreTokens(tokens: readonly string[]): string[] {
+  return tokens.filter((t) => !EQUIPMENT_TOKENS.has(t));
+}
+
+const sameWord = (a: string, b: string) =>
+  a === b || (a.length >= 5 && b.length >= 5 && (a.startsWith(b) || b.startsWith(a)));
+
+/**
+ * Частка слів руху з запиту, які є в назві кандидата. «Smith Machine Shrug» проти
+ * «Smith Machine Squat» — 0 (нема «shrug»), тож схожість триграм на «Smith Machine» не виграє.
+ */
+function coverage(query: readonly string[], candidate: readonly string[]): number {
+  if (query.length === 0) return 1;
+  const joined = candidate.join("");
+  let hit = 0;
+  for (const q of query) {
+    // «skull crusher» ↔ «skullcrusher»: злите слово теж рахується.
+    if (candidate.some((c) => sameWord(q, c)) || (q.length >= 4 && joined.includes(q))) hit++;
+  }
+  return hit / query.length;
+}
+
 interface Indexed<T> {
   ex: T;
   exact: Set<string>;
   canon: Set<string>;
   fuzzyEn: string[];
+  /** Токени англійських назв (для `coverage`), паралельно `fuzzyEn`. */
+  tokensEn: string[][];
+  /** Ядра (без обладнання) усіх назв і синонімів, відсортовані. */
+  cores: Set<string>;
   fuzzyUk: string[];
 }
 
@@ -121,11 +165,16 @@ export function buildMatcher<T extends SearchableExercise>(exercises: readonly T
       Boolean,
     );
     const all = [ex.name, ex.nameUk ?? "", ...(ex.aliases ?? [])].filter(Boolean);
+    const enTokens = en.map(nameTokens);
     return {
       ex,
       exact: new Set(all.map(normalizeText)),
       canon: new Set(all.map(canonical)),
-      fuzzyEn: en.map((n) => nameTokens(n).join(" ")),
+      fuzzyEn: enTokens.map((t) => t.join(" ")),
+      tokensEn: enTokens,
+      cores: new Set(
+        all.map((n) => coreTokens(nameTokens(n)).sort().join(" ")).filter((c) => c.length > 0),
+      ),
       fuzzyUk: uk.map((n) => nameTokens(n).join(" ")),
     };
   });
@@ -156,13 +205,25 @@ export function buildMatcher<T extends SearchableExercise>(exercises: readonly T
     if (canonHits.length === 1 && canonHits[0])
       return result("auto", [candidate(canonHits[0].ex, 0.95)]);
 
-    const q = nameTokens(name).join(" ");
+    const qTokens = nameTokens(name);
+    const q = qTokens.join(" ");
+    const qCoreTokens = coreTokens(qTokens);
+    const qCore = [...qCoreTokens].sort().join(" ");
+    const latin = !/[а-яіїєґ]/i.test(name);
     const qUk = nUk ? nameTokens(nameUk ?? "").join(" ") : "";
     const qEq = equipmentInName(name) ?? (nameUk ? equipmentInName(nameUk) : null);
     const scored: { x: Indexed<T>; s: number }[] = [];
     for (const x of index) {
       let s = 0;
-      for (const f of x.fuzzyEn) s = Math.max(s, trigramSimilarity(q, f));
+      // Триграми × покриття слів руху: інша вправа з тим самим обладнанням не виграє.
+      x.fuzzyEn.forEach((f, i) => {
+        const cov = latin ? coverage(qCoreTokens, x.tokensEn[i] ?? []) : 1;
+        s = Math.max(s, trigramSimilarity(q, f) * (0.6 + 0.4 * cov));
+      });
+      // Той самий рух і те саме обладнання, яке в бібліотеці не в назві
+      // («DB Lateral Raises» → «Side Lateral Raise», синонім «lateral raise», гантелі).
+      if (latin && qEq && qCore && x.ex.equipment === qEq && x.cores.has(qCore))
+        s = Math.max(s, 0.92);
       // Українська назва моделі (exerciseUk) чи українська назва в полі exercise.
       const ukQueries = [qUk, /[а-яіїєґ]/i.test(name) ? q : ""].filter(Boolean);
       for (const uq of ukQueries)

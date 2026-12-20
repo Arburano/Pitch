@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" shape-rendering="crispEdges">
+  <title>Sport</title>
+  <!-- Джерело іконок Sport (pnpm tauri icon src-tauri/icons/app-icon.svg у apps/sport):
+       піксельна гантель з public/favicon.svg в акценті orange (#ff9a3c) на чорному. -->
+  <rect width="1024" height="1024" rx="224" fill="#000000"/>
+  <path fill="#ff9a3c" d="M128 256h128v512H128zM256 384h128v256H256zM384 448h256v128H384zM640 384h128v256H640zM768 256h128v512H768z"/>
+</svg>

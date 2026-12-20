@@ -24,11 +24,13 @@
 
 ## Архітектура (як Finance / Workspace)
 
-- **`apps/sport`** (`@study/sport`) — окремий Tauri v2-додаток за зразком `apps/finance`: `data-app="sport"`, порт dev **1460**, preview **4460**; `src/platform/{index,mock,tauri}.ts` → `SportPlatform { mock, deviceKind, openSql(), notify? }`; mock — sql.js з копією в IndexedDB (`lifeos-sport`) і демо-даними (план «Верх/Низ», 20 тижнів історії).
+- **`apps/sport`** (`@study/sport`) — окремий Tauri v2-додаток за зразком `apps/finance`: `data-app="sport"`, порт dev **1460**, preview **4460**; `src/platform/{index,mock,browser,tauri,notify}.ts` → `SportPlatform { mock, deviceKind, openSql(), restAlarm, files }`; mock — sql.js з копією в IndexedDB (`lifeos-sport`) і демо-даними (план «Верх/Низ», 20 тижнів історії).
 - **`modules/sport`** (`@study/sport-module`) — команди `defineCommand` (`sport.*`), один шлях виклику для UI (`Registry.invoke`), CLI `life sport …` і агента (`toolDefinitions("sport")`, мутації — пропозиції). Чиста логіка (e1RM, прогресія, диски, обсяг по мʼязах, валідація плану, зіставлення назв) — у `modules/sport/src/logic/*` без БД, 100 % юніт-тести.
 - **Запис — лише через `createRepository`** з `packages/db` (rev, `sync_outbox`, мʼяке видалення); агрегати — Drizzle-запити на читання.
 - **Бібліотека вправ** — статичний JSON у `modules/sport/data/exercises.json`, згенерований скриптом `scripts/build-exercises.mjs` із закріпленого релізу free-exercise-db (рішення 3); у БД — лише свої вправи й «надбудови» (синоніми, нотатки, крок ваги).
 - **Таймер відпочинку** — у Rust/Kotlin не потрібен: час кінця зберігається в стані сесії, UI рахує від `Date.now()`, а сповіщення на кінець ставиться плагіном `plugins/lifeos-notify` (як нагадування Finance) — працює з вимкненим екраном.
+- **На пристрої (S10)** — `apps/sport/src-tauri` (crate `lifeos-sport`, `app.lifeos.sport`, productName Sport): SQLite `<app data>/sport.sqlite` через `db_execute`/`db_batch` (копія `db.rs` Finance, пакет — SAVEPOINT), `platform/tauri.ts` з `transaction()` (BEGIN IMMEDIATE, відкат завислої транзакції після reload). Демо-даних на пристрої немає — лише `sport.setup`. Міграції — ті самі з `packages/db` (`openStore`). Збереження шаблону/плану — `export_save` у Rust (діалог + plugin-fs, дозволів dialog/fs у фронтенду немає); відкриття файлу — `<input type=file>`. Мережі немає (plugin-http не підключений). `gen/android` закомічений за зразком Finance (`enableEdgeToEdge`, безпечні зони — `--safe-*` у `ScreenShell`), APK — CI-джоб `sport-android` (артефакт `sport-android-apk`).
+- **Шторка Android (S10)** — команда `timer` плагіна, одне постійне сповіщення: під час тренування — секундомір від початку («Тренування триває»), під час відпочинку — відлік до кінця з точним будильником (`setExactAndAllowWhileIdle`) і сигналом «Відпочинок завершено» з вимкненим екраном; пропуск, «Далі» чи наступний підхід повертають секундомір і знімають будильник; завершення/скасування — прибирає сповіщення. «Стоп» у шторці на відпочинку = пропустити відпочинок, на секундомірі = сховати до наступного тренування, дотик = відкрити сесію (черга `drain`/`ack` читається при поверненні застосунку). Логіка — `platform/notify.ts` (тести без пристрою). Вимкнені і звук, і вібрація в Налаштуваннях → будильника немає, лише секундомір. На ПК (Tauri) — сигнал у вікні, як у браузері.
 
 ## Модель даних (`packages/db/src/schema.ts`, розділ «Sport», `...syncColumns()`)
 
@@ -85,17 +87,17 @@
 
 ## Команди `sport.*` (UI = CLI `life sport …` = агент)
 
-| Група     | Команди                                                                                                                                                                                                     |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| setup     | `sport.setup` (типові налаштування, детерміновані id)                                                                                                                                                       |
-| exercise  | `search { q, muscle?, equipment? }`, `get`, `add`, `update`, `alias.add`, `archive`                                                                                                                         |
-| plan      | `list`, `get`, `active`, `starter.list`, `starter.create`, `template`, `import.validate { text }`, `import { text, mapping }`, `activate`, `update`, `day.update`, `item.add/update/move/delete`, `archive` |
-| workout   | `today`, `start { dayId? }`, `get`, `list { from, to }`, `finish { rpe, note }`, `abandon`, `skip`, `reschedule`                                                                                            |
-| set       | `log`, `update`, `delete`, `suggest { exerciseKey, planItemId }`                                                                                                                                            |
-| analytics | `overview { range }`, `exercise { key, metric, range }`, `exercises { range }`, `muscles { range }`, `prs { range, kind }`, `consistency { weeks }`                                                       |
-| body      | `metric.add`, `metric.list`, `photo.add`, `photo.list` (лише локально)                                                                                                                                      |
-| settings  | `get`, `set`                                                                                                                                                                                                |
-| data      | `export { format: json/csv }`, `import { file }` (повна копія, нічого не перезаписує)                                                                                                                       |
+| Група     | Команди                                                                                                                                                                                                                          |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| setup     | `sport.setup` (типові налаштування, детерміновані id)                                                                                                                                                                            |
+| exercise  | `search { q, muscle?, equipment? }`, `get`, `add`, `update`, `alias.add`, `archive`                                                                                                                                              |
+| plan      | `list`, `get`, `active`, `create`, `starter.list`, `starter.create`, `template`, `import.validate { text }`, `import { text, mapping }`, `activate`, `update`, `day.add/update/delete`, `item.add/update/move/delete`, `archive` |
+| workout   | `today`, `start { dayId? }`, `get`, `list { from, to }`, `finish { rpe, note }`, `abandon`, `skip`, `reschedule`                                                                                                                 |
+| set       | `log`, `update`, `delete`, `suggest { exerciseKey, planItemId }`                                                                                                                                                                 |
+| analytics | `overview { range }`, `exercise { key, metric, range }`, `exercises { range }`, `muscles { range }`, `prs { range, kind }`, `consistency { weeks }`                                                                              |
+| body      | `metric.add`, `metric.list`, `photo.add`, `photo.list` (лише локально)                                                                                                                                                           |
+| settings  | `get`, `set`                                                                                                                                                                                                                     |
+| data      | `export { format: json/csv }`, `import { file }` (повна копія, нічого не перезаписує)                                                                                                                                            |
 
 ### Реалізовано в S3 (`modules/sport`)
 
@@ -133,6 +135,12 @@
 - **Свої вправи з імпорту** створюються з порожніми мʼязами (якщо `mapping` не задав `primary`) — їх можна дописати в картці вправи; аналітика мʼязів їх не рахує, доки мʼязи порожні.
 - **Пропозиція агента** обмежена 20 000 символами входу (`MAX_PROPOSAL_INPUT_CHARS` у `packages/commands`): типовий план на 4 дні — ≈ 6–8 тис., тож агенту варто передавати лише JSON без супровідного тексту.
 
+### Реалізовано в S10 (`modules/sport`)
+
+- `sport.plan.create { name, nameUk?, goal?, units?, lengthWeeks?, days?: [{ name, nameUk?, weekday? }] }` → `PlanDetail` — порожня чернетка (`source: manual`), типово один день «Day 1 / День 1»; ключі днів `day-N`. Кнопка «Порожній план» на екрані «Новий план» створює її й відкриває перший день.
+- `sport.plan.day.add { planId, name, nameUk?, weekday?, notes?, position? }` → день (до 7, ключ — найменший вільний `day-N`); `sport.plan.day.delete { id }` — мʼяко видаляє день з вправами (минулі тренування лишаються), останній день і день активного тренування не видаляються. `daysPerWeek` плану стежить за кількістю днів, якщо дорівнював їй. У застосунку — «+ Додати день» під списком днів і «Видалити день» (з підтвердженням) у шторці дня.
+- **Зіставлення назв** (`logic/nameMatch`): триграмна схожість множиться на покриття «слів руху» запиту (без обладнання), тож «Smith Machine Shrug» більше не тягне до «Smith Machine Squat»; той самий рух і те саме обладнання, якого немає в назві бібліотеки («DB Lateral Raises» → «Side Lateral Raise», синонім «lateral raise», гантелі) — 0,92, автоматично; `flyes` → `fly`, `smith` — обладнання «machine», злите слово («skullcrusher») рахується.
+
 ### Реалізовано в S7 (`modules/sport`)
 
 Команди (лише читання, усе похідне — нових таблиць немає; формула e1RM, ціль підходів, поріг відновлення й перший день тижня — з налаштувань):
@@ -167,7 +175,7 @@
 8. **Оригінал відповіді ШІ незмінний** (`sp_plan.source_text`), план у таблицях — похідний і редагований; «Перевірити ще раз» працює з оригіналом.
 9. **Фото прогресу — лише на пристрої** (приватна тека додатка), синхронізуються тільки метадані; у шаблон для ШІ не потрапляють ні фото, ні вага, ні обміри.
 10. **`sp_set` — LWW з правками, не append-only**: опечатку у вазі треба виправити, а сумісність LWW уже є; `sp_body_metric` — append-only.
-11. **Таймер відпочинку** — час кінця в стані сесії + локальне сповіщення `lifeos-notify`; foreground-сервіс не потрібен.
+11. **Таймер відпочинку** — час кінця в стані сесії + локальне сповіщення `lifeos-notify`; foreground-сервіс не потрібен. На Android — `USE_EXACT_ALARM` у маніфесті Sport (S10): `SCHEDULE_EXACT_ALARM` плагіна на Android 14+ за замовчуванням вимкнений, і без точного будильника сигнал міг би запізнитися на 10 хв; APK ставиться вручну, тож політика Play щодо цього дозволу не діє.
 12. **Окрема база CLI** `~/.config/lifeos/sport.sqlite` (`LIFE_SPORT_DB`), як у Finance (рішення 6 Finance).
 
 ## Етапи

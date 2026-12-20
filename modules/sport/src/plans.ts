@@ -347,6 +347,52 @@ export async function createPlan(ctx: SportCtx, draft: PlanDraft): Promise<PlanD
 
 const idSchema = z.string().min(1).max(64);
 
+/** Ключ нового дня: `day-N` з найменшим вільним N (ключі унікальні в межах плану). */
+function freeDayKey(taken: readonly string[]): string {
+  const used = new Set(taken);
+  for (let n = taken.length + 1; ; n++) {
+    const key = `day-${n}`;
+    if (!used.has(key)) return key;
+  }
+}
+
+const dayNameSchema = z.string().trim().min(1).max(40);
+
+export const planCreate = defineCommand({
+  id: "sport.plan.create",
+  summary:
+    "Create an empty draft plan: a name and day names (default one day) to fill with plan.item.add",
+  input: z.object({
+    name: z.string().trim().min(1).max(80),
+    nameUk: z.string().trim().max(80).nullable().default(null),
+    goal: z.string().max(40).nullable().default(null),
+    units: z.enum(["kg", "lb"]).default("kg"),
+    lengthWeeks: z.number().int().min(1).max(16).default(1),
+    days: z
+      .array(
+        z.object({
+          name: dayNameSchema,
+          nameUk: z.string().trim().max(40).nullable().default(null),
+          weekday: z.number().int().min(1).max(7).nullable().default(null),
+        }),
+      )
+      .min(1)
+      .max(7)
+      .default([{ name: "Day 1", nameUk: "День 1", weekday: null }]),
+  }),
+  mutates: true,
+  run: async (input, ctx: SportCtx): Promise<PlanDetail> =>
+    createPlan(ctx, {
+      name: input.name,
+      nameUk: input.nameUk,
+      goal: input.goal,
+      source: "manual",
+      units: input.units,
+      lengthWeeks: input.lengthWeeks,
+      days: input.days.map((d, i) => ({ ...d, key: `day-${i + 1}`, items: [] })),
+    }),
+});
+
 export const planList = defineCommand({
   id: "sport.plan.list",
   summary: "List training plans (newest first), optionally by status",
@@ -485,6 +531,74 @@ export const planDayUpdate = defineCommand({
     return (await planDetail(ctx, await requirePlan(ctx, day.planId))).days.find(
       (d) => d.id === day.id,
     );
+  },
+});
+
+/** `daysPerWeek` стежить за кількістю днів, якщо дорівнював їй (не задавався окремо). */
+async function syncDaysPerWeek(ctx: SportCtx, plan: PlanRow, before: number, after: number) {
+  if (plan.daysPerWeek === before && before !== after) {
+    await repos(ctx).plans.update(plan.id, { daysPerWeek: after });
+  }
+}
+
+export const planDayAdd = defineCommand({
+  id: "sport.plan.day.add",
+  summary: "Add an empty day to a plan (at position, default last; at most 7 days)",
+  input: z.object({
+    planId: idSchema,
+    name: dayNameSchema,
+    nameUk: z.string().trim().max(40).nullable().default(null),
+    weekday: z.number().int().min(1).max(7).nullable().default(null),
+    notes: z.string().max(500).nullable().default(null),
+    position: z.number().int().min(0).max(20).optional(),
+  }),
+  mutates: true,
+  run: async (input, ctx: SportCtx): Promise<PlanDayView> => {
+    const plan = await requirePlan(ctx, input.planId);
+    if (plan.status === "archived") throw new SportError("conflict", "The plan is archived");
+    const list = await planDays(ctx, plan.id);
+    if (list.length >= 7) throw new SportError("conflict", "A plan holds at most 7 days");
+    const { days } = repos(ctx);
+    const at = Math.min(input.position ?? list.length, list.length);
+    const row = await days.insert({
+      planId: plan.id,
+      key: freeDayKey(list.map((d) => d.key)),
+      name: input.name,
+      nameUk: input.nameUk,
+      ord: at,
+      weekday: input.weekday,
+      notes: input.notes,
+    });
+    list.splice(at, 0, row);
+    await renumber(list, (id, ord) => days.update(id, { ord }));
+    await syncDaysPerWeek(ctx, plan, list.length - 1, list.length);
+    const detail = await planDetail(ctx, await requirePlan(ctx, plan.id));
+    return detail.days.find((d) => d.id === row.id) as PlanDayView;
+  },
+});
+
+export const planDayDelete = defineCommand({
+  id: "sport.plan.day.delete",
+  summary:
+    "Remove a plan day with its exercises (soft delete; past workouts keep their sets). The last day stays",
+  input: z.object({ id: idSchema }),
+  mutates: true,
+  run: async (input, ctx: SportCtx) => {
+    const day = await requireDay(ctx, input.id);
+    const plan = await requirePlan(ctx, day.planId);
+    const list = await planDays(ctx, plan.id);
+    if (list.length <= 1) throw new SportError("conflict", "A plan needs at least one day");
+    const active = await repos(ctx).workouts.list(eq(schema.spWorkout.status, "active"));
+    if (active.some((w) => w.dayId === day.id)) {
+      throw new SportError("conflict", "Finish the workout of this day first");
+    }
+    const { days, items } = repos(ctx);
+    for (const i of await dayItems(ctx, day.id)) await items.remove(i.id);
+    await days.remove(day.id);
+    const left = list.filter((d) => d.id !== day.id);
+    await renumber(left, (id, ord) => days.update(id, { ord }));
+    await syncDaysPerWeek(ctx, plan, list.length, left.length);
+    return { deleted: day.id };
   },
 });
 

@@ -305,13 +305,25 @@ export function DaySheet({
   const [name, setName] = useState(localName(day, locale));
   const [weekday, setWeekday] = useState<number | null>(day.weekday);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: скидаємо при відкритті
   useEffect(() => {
     if (!open) return;
     setName(localName(day, locale));
     setWeekday(day.weekday);
     setError(null);
+    setConfirmDelete(false);
   }, [open]);
+  const canDelete = plan.days.length > 1 && plan.status !== "archived";
+  const remove = () => {
+    if (!confirmDelete) return setConfirmDelete(true);
+    mutate("sport.plan.day.delete", { id: day.id })
+      .then(() => {
+        onClose();
+        go({ tab: "plan", dayId: null, ...(plan.status === "active" ? {} : { planId: plan.id }) });
+      })
+      .catch((e: unknown) => setError(errorMessage(e)));
+  };
   const taken = new Set(plan.days.filter((d) => d.id !== day.id).map((d) => d.weekday));
   const save = () => {
     const v = name.trim();
@@ -367,6 +379,24 @@ export function DaySheet({
         <Button variant="accent" className="h-12! rounded-full!" disabled={readOnly} onClick={save}>
           {t("common.save")}
         </Button>
+        {canDelete && (
+          <div className="flex flex-col gap-1">
+            <Button
+              variant="ghost"
+              icon="delete"
+              className="h-12! rounded-full! text-danger!"
+              disabled={readOnly}
+              onClick={remove}
+            >
+              {confirmDelete ? t("day.deleteConfirm") : t("day.delete")}
+            </Button>
+            {confirmDelete && (
+              <span className="t-body-md text-center text-on-surface-variant">
+                {t("day.deleteHint")}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </Sheet>
   );

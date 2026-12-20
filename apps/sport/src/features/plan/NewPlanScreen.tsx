@@ -1,8 +1,9 @@
-import type { PlanPreview, StarterId } from "@study/sport-module";
+import type { PlanDetail, PlanPreview, StarterId } from "@study/sport-module";
 import { Button, Icon, IconButton, ScreenShell, Skeleton, useLayoutClass } from "@study/ui";
+import { useState } from "react";
 import { go, href } from "../../app/route";
 import { type MessageKey, useI18n } from "../../i18n";
-import { useCommand } from "../../shared/data";
+import { errorMessage, useCommand, useSport } from "../../shared/data";
 import { openTextFile } from "../../shared/files";
 import { localName } from "../../shared/hooks";
 import { ErrorCard, NoticeBar, Section, useNotice } from "../../shared/ui";
@@ -12,10 +13,28 @@ type Starter = PlanPreview & { id: StarterId; notes: string | null };
 
 /** Екран 10: Шаблон для ШІ, вставити відповідь / файл, стартові плани, порожній план. */
 export function NewPlanScreen() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const layout = useLayoutClass();
   const wide = layout !== "compact";
   const [notice, notify] = useNotice();
+  const { mutate, readOnly } = useSport();
+  const [creating, setCreating] = useState(false);
+  /** Порожня чернетка з одним днем → одразу день, щоб додати вправи. */
+  const createEmpty = () => {
+    const name = t("new.empty.name");
+    const day = t("day.newName", { n: 1 });
+    setCreating(true);
+    mutate<PlanDetail>("sport.plan.create", {
+      name,
+      nameUk: locale === "uk" ? name : null,
+      days: [{ name: day, nameUk: locale === "uk" ? day : null }],
+    })
+      .then((plan) => go({ tab: "plan", planId: plan.id, dayId: plan.days[0]?.id ?? null }))
+      .catch((e: unknown) => {
+        notify(errorMessage(e));
+        setCreating(false);
+      });
+  };
   const starters = useCommand<Starter[]>("sport.plan.starter.list", {});
 
   const ai = (
@@ -89,6 +108,15 @@ export function NewPlanScreen() {
     <div className="flex flex-col gap-2 rounded-xl border border-dashed border-outline-variant p-4">
       <span className="t-title-md">{t("new.empty")}</span>
       <span className="t-body-md text-on-surface-variant">{t("new.empty.text")}</span>
+      <Button
+        variant="secondary"
+        icon="add"
+        className="mt-1 h-12! self-start rounded-full!"
+        disabled={creating || readOnly}
+        onClick={createEmpty}
+      >
+        {t("new.empty.create")}
+      </Button>
     </div>
   );
 

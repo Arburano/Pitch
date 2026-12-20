@@ -1,5 +1,6 @@
-// Буфер обміну, завантаження й відкриття файлів у браузері. У Tauri (S10) — системний
-// діалог збереження через platform; екрани кличуть лише ці функції.
+// Буфер обміну, збереження й відкриття файлів. Збереження — через platform (браузер:
+// завантаження, Tauri: системний діалог); екрани кличуть лише ці функції.
+import { getPlatform } from "../platform";
 
 /** Скопіювати текст; false — браузер не дав доступу (показати запасний шлях). */
 export async function copyText(text: string): Promise<boolean> {
@@ -23,21 +24,21 @@ export async function pasteText(): Promise<string | null> {
   }
 }
 
-/** Завантажити текст файлом (у Завантаження браузера). */
-export function downloadText(fileName: string, text: string, type = "text/markdown"): boolean {
+/**
+ * Зберегти текст файлом: у браузері — завантаження, у Tauri — діалог «Зберегти як» (Rust).
+ * `saved` — збережено, `cancelled` — користувач закрив діалог, `failed` — помилка (у консолі).
+ */
+export async function saveText(
+  fileName: string,
+  text: string,
+  kind: "md" | "json" = "md",
+): Promise<"saved" | "cancelled" | "failed"> {
   try {
-    const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fileName;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return true;
+    const { files } = await getPlatform();
+    return (await files.save(fileName, kind, text)) === null ? "cancelled" : "saved";
   } catch (e) {
-    console.error("sport: download failed", e);
-    return false;
+    console.error("sport: save failed", e);
+    return "failed";
   }
 }
 

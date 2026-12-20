@@ -466,6 +466,88 @@ describe("sport.plan.*", () => {
     await expect(h.run("sport.plan.day.update", { id: "nope" })).rejects.toThrow(/not found/);
   });
 
+  it("creates an empty plan and adds and removes days", async () => {
+    const h = await harness();
+    const empty = await h.run<PlanDetail>("sport.plan.create", { name: "My plan" });
+    expect(empty).toMatchObject({ name: "My plan", status: "draft", source: "manual" });
+    expect(empty.daysPerWeek).toBe(1);
+    expect(empty.days.map((d) => [d.key, d.name, d.nameUk, d.items.length])).toEqual([
+      ["day-1", "Day 1", "День 1", 0],
+    ]);
+    const two = await h.run<PlanDetail>("sport.plan.create", {
+      name: "Split",
+      days: [{ name: "Push", weekday: 1 }, { name: "Pull" }],
+    });
+    expect(two.days.map((d) => [d.key, d.weekday])).toEqual([
+      ["day-1", 1],
+      ["day-2", null],
+    ]);
+    await expect(h.run("sport.plan.create", { name: "x", days: [] })).rejects.toThrow();
+
+    const legs = await h.run<PlanDetail["days"][0]>("sport.plan.day.add", {
+      planId: empty.id,
+      name: "Legs",
+      nameUk: "Ноги",
+      weekday: 3,
+    });
+    expect(legs).toMatchObject({ key: "day-2", name: "Legs", ord: 1, items: [] });
+    const first = await h.run<PlanDetail["days"][0]>("sport.plan.day.add", {
+      planId: empty.id,
+      name: "Warm-up",
+      position: 0,
+    });
+    expect(first.ord).toBe(0);
+    let plan = await h.run<PlanDetail>("sport.plan.get", { id: empty.id });
+    expect(plan.days.map((d) => [d.name, d.ord])).toEqual([
+      ["Warm-up", 0],
+      ["Day 1", 1],
+      ["Legs", 2],
+    ]);
+    expect(plan.daysPerWeek).toBe(3);
+    await h.run("sport.plan.item.add", { dayId: legs.id, exerciseKey: SQUAT, sets: 3 });
+
+    expect(await h.run("sport.plan.day.delete", { id: legs.id })).toEqual({ deleted: legs.id });
+    plan = await h.run<PlanDetail>("sport.plan.get", { id: empty.id });
+    expect(plan.days.map((d) => [d.name, d.ord])).toEqual([
+      ["Warm-up", 0],
+      ["Day 1", 1],
+    ]);
+    expect(plan.daysPerWeek).toBe(2);
+    // Ключ звільненого дня не повторює наявний.
+    const again = await h.run<PlanDetail["days"][0]>("sport.plan.day.add", {
+      planId: empty.id,
+      name: "Again",
+    });
+    expect(plan.days.map((d) => d.key)).not.toContain(again.key);
+
+    for (const d of (await h.run<PlanDetail>("sport.plan.get", { id: empty.id })).days.slice(1)) {
+      await h.run("sport.plan.day.delete", { id: d.id });
+    }
+    const last = (await h.run<PlanDetail>("sport.plan.get", { id: empty.id })).days[0];
+    await expect(h.run("sport.plan.day.delete", { id: last?.id })).rejects.toThrow(
+      /at least one day/,
+    );
+    for (let i = 0; i < 6; i++) {
+      await h.run("sport.plan.day.add", { planId: empty.id, name: `D${i}` });
+    }
+    await expect(h.run("sport.plan.day.add", { planId: empty.id, name: "8th" })).rejects.toThrow(
+      /at most 7/,
+    );
+
+    // День активного тренування не видаляється.
+    const ul = await upperLower(h);
+    await h.run("sport.plan.activate", { id: ul.id });
+    const today = await h.run<TodayResult>("sport.workout.today");
+    const w = await h.run<{ workout: WorkoutView }>("sport.workout.start", {
+      dayId: ul.days[0]?.id,
+    });
+    expect(today.plan?.id).toBe(ul.id);
+    expect(w.workout.status).toBe("active");
+    await expect(h.run("sport.plan.day.delete", { id: ul.days[0]?.id })).rejects.toThrow(
+      /Finish the workout/,
+    );
+  });
+
   it("limits a day to 15 exercises", async () => {
     const h = await harness();
     const p = await createPlan(h.ctx, {

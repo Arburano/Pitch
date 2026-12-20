@@ -29,5 +29,5 @@
     "Finish with node scripts/task.mjs verify sport-tauri, pnpm lint, pnpm test and tasks/sport-tauri/report.md.",
     "БОРГИ.md belongs to a parallel task: put owner device checks in tasks/sport-tauri/notes.md «Перевірити власнику»; the orchestrator merges them."
   ],
-  "status": "todo"
+  "status": "done"
 }
