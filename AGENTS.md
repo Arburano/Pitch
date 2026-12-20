@@ -117,7 +117,7 @@ pnpm --filter @study/workspace dev        # Workspace у браузері з moc
 pnpm --filter @study/workspace tauri dev  # Workspace як десктоп-вікно (SQLite: <app data>/workspace.sqlite, нотатки: ~/Documents/LifeOS/Notes, ключ Gemini — системне сховище ключів)
 pnpm --filter @study/workspace tauri android build --apk --debug --target aarch64   # APK Workspace (gen/android закомічений; потрібні Android SDK + NDK)
 cargo clippy --manifest-path apps/workspace/src-tauri/Cargo.toml -- -D warnings
-node apps/workspace/e2e/screens.mjs       # скріншоти Workspace у 3 в'юпортах + сценарій швидкого додавання (потрібен `pnpm --filter @study/workspace preview`, порт 4450)
+node apps/workspace/e2e/screens.mjs       # скріншоти Workspace у 3 в'юпортах + сценарій швидкого додавання (потрібен `pnpm --filter @study/workspace preview`, порт 4450); ONLY=<частини> — лише вибрані сценарії
 pnpm --filter @study/sport dev            # Sport у браузері з mock-базою sql.js і демо-даними: план «Верх/Низ» + 20 тижнів історії (http://localhost:1460)
 pnpm --filter @study/sport preview        # зібраний Sport для скріншотів (порт 4460; спершу `pnpm --filter @study/sport build`)
 node apps/sport/e2e/screens.mjs           # скріншоти Sport у 3 в'юпортах + сценарій сесії (почати → підхід → відпочинок → диски → суперсет → завершення) у artifacts/sport; ONLY=train,session — частина

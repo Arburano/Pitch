@@ -15,21 +15,22 @@
 
 ## Задачі (по черзі)
 
-| id                        | що                                                                                                           | залежить від |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------ |
-| W0 `workspace-design-v3`  | дизайн: 5 вкладок, повернути «Огляд»; токени: workspace → green                                              | —            |
-| W1 `workspace-schema`     | `ws_project`, `ws_task` у `packages/db`, міграція, SYNCED_TABLES                                             | —            |
-| W2 `workspace-module`     | `modules/workspace`: проєкти, задачі, quick-add, today, review                                               | W1           |
-| W3 `workspace-app-tasks`  | `apps/workspace` у браузері: Сьогодні, Проєкти, Проєкт, Задача, Огляд                                        | W0, W2       |
-| W4a `notes-core`          | `modules/notes`: сховище `.md`, front matter, теки, `[[посилання]]`, пошук                                   | —            |
-| T1 `workspace-timer-core` | `ws_time_entry`, команди таймера (25/50 хв, секундомір), години в огляді                                     | W2           |
-| W4b `workspace-notes-ui`  | вкладка «Нотатки»: теки, папка, пошук, нотатка, редактор, тека проєкту                                       | W3, W4a      |
-| T2 `workspace-timer-ui`   | таймер у додатку: запуск з задачі/проєкту, міні-панель, історія                                              | T1, W3       |
-| W5a `agent-core`          | `modules/agent`: цикл з інструментами, `ChatLlm` (Gemini), історія й пропозиції в БД                         | W2, W4a      |
-| W5b `workspace-agent`     | вкладка «Агент»: чат, пропозиції, пошук по нотатках, швидкі нотатка/задача                                   | W3, W4b, W5a |
-| W6 `workspace-android`    | Tauri, SQLite, `gen/android`, APK у CI                                                                       | W3           |
-| W7 `workspace-notify`     | шторка сповіщень Android: таймер, задачі на сьогодні, агент з відповіддю, швидка нотатка/задача; нагадування | W6, T1, W5   |
-| `workspace-projects`      | Проєкти повністю: створити / редагувати / видалити, дошка, підзадачі, ручний порядок, статистика             | W3, W4b, T2  |
+| id                           | що                                                                                                           | залежить від |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------ |
+| W0 `workspace-design-v3`     | дизайн: 5 вкладок, повернути «Огляд»; токени: workspace → green                                              | —            |
+| W1 `workspace-schema`        | `ws_project`, `ws_task` у `packages/db`, міграція, SYNCED_TABLES                                             | —            |
+| W2 `workspace-module`        | `modules/workspace`: проєкти, задачі, quick-add, today, review                                               | W1           |
+| W3 `workspace-app-tasks`     | `apps/workspace` у браузері: Сьогодні, Проєкти, Проєкт, Задача, Огляд                                        | W0, W2       |
+| W4a `notes-core`             | `modules/notes`: сховище `.md`, front matter, теки, `[[посилання]]`, пошук                                   | —            |
+| T1 `workspace-timer-core`    | `ws_time_entry`, команди таймера (25/50 хв, секундомір), години в огляді                                     | W2           |
+| W4b `workspace-notes-ui`     | вкладка «Нотатки»: теки, папка, пошук, нотатка, редактор, тека проєкту                                       | W3, W4a      |
+| T2 `workspace-timer-ui`      | таймер у додатку: запуск з задачі/проєкту, міні-панель, історія                                              | T1, W3       |
+| W5a `agent-core`             | `modules/agent`: цикл з інструментами, `ChatLlm` (Gemini), історія й пропозиції в БД                         | W2, W4a      |
+| W5b `workspace-agent`        | вкладка «Агент»: чат, пропозиції, пошук по нотатках, швидкі нотатка/задача                                   | W3, W4b, W5a |
+| W6 `workspace-android`       | Tauri, SQLite, `gen/android`, APK у CI                                                                       | W3           |
+| W7 `workspace-notify`        | шторка сповіщень Android: таймер, задачі на сьогодні, агент з відповіддю, швидка нотатка/задача; нагадування | W6, T1, W5   |
+| `workspace-projects`         | Проєкти повністю: створити / редагувати / видалити, дошка, підзадачі, ручний порядок, статистика             | W3, W4b, T2  |
+| W8a `workspace-model-select` | вибір моделі агента: список з API Gemini + запасний, фонова модель, модель розмови, Groq (необов'язково)     | W5b          |
 
 ## Рішення
 
@@ -66,3 +67,12 @@
     - **Дошка** (UI, `shared/board.ts`): Зараз = `doing`; Далі = `todo` з терміном ≤ сьогодні + 6 днів (і прострочені) або P1; Згодом = решта `todo`; Готово = останні 20 за `completed_at`. Перенесення змінює лише статус (найпростіше з варіантів картки): «Далі» і «Згодом» обидва `todo` без зміни дати / пріоритету, тож колонку між ними визначають дані, а тост пояснює правило. Перетягування — рідні pointer events (без нової залежності) лише для миші й пера; на дотик і з клавіатури — меню «⋯ → Перемістити в…» і кнопки ↑↓.
     - **Іконки проєкту** — 16 назв Material Symbols (`PROJECT_ICONS`); у `icon` пишеться назва, невідома (наприклад, від агента) показується як «тека».
 13. **Синхронізація розмов агента** (рішення власника 15 груд 2026): `agent_thread`, `agent_message` і `agent_proposal` синхронізуються через GAS (тексти розмов лежать у Google Таблиці власника) — так розмову, почату на телефоні, можна продовжити на ПК.
+14. **Вибір моделі агента** (W8a `workspace-model-select`; `docs/workspace/PROACTIVE.md` рішення 25–27; SCREENS §24).
+    - **Посилання на модель** — рядок `<provider>:<id>` (`gemini:gemini-flash-latest`, `groq:llama-3.3-70b-versatile`; у Groq id бувають зі слешем, тож роздільник — двокрапка); голий `gemini-…` читається як Gemini. Пишеться в `ws_setting` (`agent.model`, `agent.backgroundModel`), `agent_thread.model` і `agent_message.model`.
+    - **Каталог** (`packages/providers/src/models.ts`): Gemini з `GET v1beta/models` (ключ у заголовку, до 5 сторінок): лише з `generateContent`; виключено `pro`, `image`, `tts`, `live`, `embedding`, `audio`, `native`, `aqa`, `imagen`, `veo`, `computer-use`, `robotics`; allowlist `gemini-[N.N-]flash[-lite][-latest|-preview…|-NNN]` → безкоштовні; решта (напр. `gemma-*`, `learnlm-*`) → «експериментальні», видно лише з перемикачем, ліміт-оцінка 5/хв · 100/день. Вбудований запасний список: Gemini Flash (10/хв · 250/день), Flash-Lite (15/хв · 1000/день) і Groq-allowlist. `-latest`-псевдоніми лишаються в каталозі завжди.
+    - **Groq** (`GroqChatLlm`, `packages/providers/src/groq.ts`): OpenAI-сумісний `chat/completions` з `tools`, ті самі `ProviderError` і лімітер (ключ `groq.<id>`; 429 → `retry-after` або `x-ratelimit-reset-requests`). Лише allowlist `GROQ_MODELS`, перевірений на виклик інструментів: Llama 3.3 70B (30/хв · 1000/день), GPT-OSS 120B (30/хв · 1000/день), Llama 3.1 8B (30/хв · 14 400/день); `GET /openai/v1/models` лише перетинається з ним (нова модель Groq сама не з'являється). Ключ `groq.key` — системне сховище (whitelist `secrets.rs`), у браузері — пам'ять вкладки; HTTP-scope Tauri + `https://api.groq.com/*`.
+    - **Команди** (`modules/agent/src/models.ts`): `agent.models.list { refresh }` — каталог з лімітами, «сьогодні N», `blockedUntil`, `needsKey`, джерело (`api` / `cache` / `builtin`) і `error` (вид, без тексту), без винятку при офлайні; кеш 7 днів, автоматична спроба при застарілому кеші — не частіше ніж раз на 10 хв; `agent.settings.get` / `agent.settings.set { chatModel?, backgroundModel?, experimental? }` (невідома / платна модель → `invalid`; експериментальна — лише з перемикачем); `agent.thread.set-model { threadId, model | null }`. **Id не `agent.thread.setModel`**, як у PROACTIVE: `defineCommand` приймає лише нижній регістр (`module.action-name`). Команди `agent.*` агенту не видно.
+    - **Вибір у `agent.send`**: розмова → глобальна → запасна (`resolveModel`); недоступна (невідома, експериментальна при вимкненому перемикачі) пропускається. `AgentCtx.models?: AgentModelHost` (хост дає `hasKey`, `available`, `fetchGemini`, `fetchGroq`, `llm(model)`, `usage(model)`); без нього — як раніше `ctx.llm`. Відповідь пише `agent_message.model = llm.model`. Тексти помилок називають провайдера («Додайте ключ Groq…»).
+    - **Квоту вичерпано** → рядок помилки в розмові має `model` і `switchTo { ref, label }`: безкоштовна не експериментальна модель, яка зараз відповість (ключ або демо), не заблокована й не вичерпала добу; спершу того ж провайдера. Картка помилки — кнопка «Перемкнути на …» (`agent.thread.set-model` + `retry`). Питання через `agent.ask` — у W8b.
+    - **Хост** (`apps/workspace/src/shared/agentHost.ts`): `HostModels` — один `RateLimiter` з лімітами, що дописуються для моделей з API; лічильники за добу квоти — `localStorage` (`workspace.agent.usage.*`, не секрет, лише пристрій); блокування після 429 — у пам'яті. Без жодного ключа Gemini-моделям відповідає демо (`reply.model = "demo"`), Groq без ключа — `missing_key`. `HostLlm` лишився як `AgentCtx.llm` за замовчуванням (Gemini Flash / демо).
+    - **UI**: Налаштування → «Модель агента» (підекран тієї ж шторки: модель чату, фонова модель, список моделей з «Оновити» і «Експериментальні», ключі Gemini / Groq); чип моделі в шапці розмови (вкладка й права панель ПК) → шторка «Модель розмови» («Як у налаштуваннях» або модель лише для розмови; позначка-шпилька, коли перевизначено). Фонова модель поки лише зберігається — використає W8e (`ws.day.summary`).

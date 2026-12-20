@@ -50,7 +50,7 @@ export function AgentProvider({
   const [dockPref, setDockPref] = useState<boolean | null>(null);
   const dockOpen = dockPref ?? DOCK_DEFAULT[route.tab];
   const [editing, setEditing] = useState<ProposalView | null>(null);
-  const [settings, setSettings] = useState(false);
+  const [settings, setSettings] = useState<null | "main" | "model">(null);
   const projects = useCommand<ProjectWithStats[]>("ws.project.list", { all: true });
 
   // Контекст останнього «предметного» екрана: на вкладці «Агент» лишається той, звідки прийшли.
@@ -203,7 +203,8 @@ export function AgentProvider({
       planDay,
       askReview,
       edit: setEditing,
-      openSettings: () => setSettings(true),
+      openSettings: () => setSettings("main"),
+      openModels: () => setSettings("model"),
       dockOpen,
       setDockOpen: setDockPref,
       notice: onNotice,
@@ -215,7 +216,12 @@ export function AgentProvider({
     <AgentUiContext.Provider value={value}>
       {children}
       <ProposalEditSheet proposal={editing} onClose={() => setEditing(null)} />
-      <SettingsSheet open={settings} onClose={() => setSettings(false)} />
+      <SettingsSheet
+        open={settings !== null}
+        view={settings ?? "main"}
+        onView={(v) => setSettings(v)}
+        onClose={() => setSettings(null)}
+      />
     </AgentUiContext.Provider>
   );
 }

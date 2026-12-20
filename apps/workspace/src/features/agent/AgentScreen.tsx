@@ -1,14 +1,14 @@
 import type { ProposalView, Thread } from "@study/agent-module";
 import { cn, Icon, IconButton, ScreenHeader, Sheet, Skeleton, useLayoutClass } from "@study/ui";
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { go } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { useAgentUi } from "../../shared/agent";
-import { geminiKeyStore } from "../../shared/agentHost";
-import { useCommand, useWorkspace } from "../../shared/data";
+import { useCommand } from "../../shared/data";
 import { useTimerActions } from "../../shared/timerActions";
 import { Empty, ErrorCard, SectionTitle } from "../../shared/ui";
 import { AgentChat } from "./AgentChat";
+import { ModelStatus } from "./ModelSettings";
 import { ProposalCard } from "./ProposalCard";
 import { ThreadList } from "./ThreadList";
 
@@ -16,29 +16,6 @@ import { ThreadList } from "./ThreadList";
 export function usePendingProposals(): number {
   const q = useCommand<ProposalView[]>("agent.proposal.list", { status: "pending" });
   return q.data?.length ?? 0;
-}
-
-/** «Gemini · безкоштовно» / «Демо-модель · без ключа» / «Немає ключа». */
-export function ModelStatus({ className }: { className?: string }) {
-  const { t } = useI18n();
-  const { agentLlm } = useWorkspace();
-  const hasKey = useSyncExternalStore(geminiKeyStore.subscribe, geminiKeyStore.has);
-  const label = hasKey
-    ? t("agent.model.gemini")
-    : agentLlm.usesDemo
-      ? t("agent.model.demo")
-      : t("agent.model.noKey");
-  return (
-    <span
-      className={cn("t-caption inline-flex items-center gap-1.5 text-on-surface-muted", className)}
-    >
-      <span
-        aria-hidden="true"
-        className={cn("size-1.5 rounded-full", hasKey ? "bg-accent" : "bg-surface-bright")}
-      />
-      {label}
-    </span>
-  );
 }
 
 /** Іконка «вхідні» з бейджем кількості пропозицій → екран «Пропозиції». */
@@ -87,7 +64,7 @@ export function AgentScreen({ threadId: routeThread }: { threadId?: string | und
   const header = (
     <ScreenHeader
       title={t("agent.title")}
-      meta={<ModelStatus className="normal-case tracking-normal" />}
+      meta={<ModelStatus threadId={current} className="normal-case tracking-normal" />}
       actions={
         <>
           {!expanded && (

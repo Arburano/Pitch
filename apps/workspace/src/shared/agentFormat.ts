@@ -145,3 +145,24 @@ export function clockOf(iso: string | undefined, locale: string): string | null 
     hourCycle: "h23",
   }).format(d);
 }
+
+/**
+ * Коли оновлено список моделей: того ж дня — лише час (`{ today: true }`), інакше дата
+ * («19 груд.» / «19 Dec»). Битий рядок — `null`.
+ */
+export function updatedOf(
+  iso: string | null | undefined,
+  locale: string,
+  now: Date,
+): { today: boolean; text: string } | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const tag = locale === "uk" ? "uk-UA" : "en-GB";
+  const day = (x: Date) => new Intl.DateTimeFormat("en-CA").format(x);
+  if (day(d) === day(now)) return { today: true, text: clockOf(iso, locale) ?? "" };
+  return {
+    today: false,
+    text: new Intl.DateTimeFormat(tag, { day: "numeric", month: "short" }).format(d),
+  };
+}

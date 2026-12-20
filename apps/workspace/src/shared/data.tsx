@@ -31,7 +31,9 @@ import {
   APPLY_EDITED,
   createAgentHost,
   geminiKeyStore,
+  groqKeyStore,
   type HostLlm,
+  type HostModels,
   setAgentLanguage,
 } from "./agentHost";
 import { DEMO_PROJECTS, DEMO_TASKS, DEMO_TIME, demoDate } from "./demo";
@@ -61,6 +63,8 @@ export interface Workspace {
   readOnly: boolean;
   /** Модель агента (Gemini з ключем або демо). */
   agentLlm: HostLlm;
+  /** Моделі агента (W8a): ключі «є / немає», демо, лімітер. */
+  agentModels: HostModels;
   /** Тека нотаток на диску (Tauri); `null` — браузерне демо. */
   notesFolder: NotesFolder | null;
   /** Браузерні сповіщення (`Notification`); у Tauri вимкнено — там шторка (`notify`). */
@@ -275,6 +279,9 @@ async function boot(): Promise<Ready> {
     .catch((e: unknown) =>
       console.warn("workspace: could not read the Gemini key", errorMessage(e)),
     );
+  await groqKeyStore
+    .attach(platform.secrets)
+    .catch((e: unknown) => console.warn("workspace: could not read the Groq key", errorMessage(e)));
   const invoke = async <T,>(id: string, input: unknown = {}): Promise<T> => {
     if (id === APPLY_EDITED) {
       const i = input as { id: string; input: unknown };
@@ -347,6 +354,7 @@ async function boot(): Promise<Ready> {
     mock: platform.mock,
     readOnly: sql.readOnly,
     agentLlm: agent.llm,
+    agentModels: agent.models,
     notesFolder,
     browserNotifications: platform.browserNotifications,
     notify: platform.notify,

@@ -16,6 +16,10 @@ const viewports = [
   { name: "expanded", width: 1440, height: 900, touch: false },
 ];
 
+// ONLY=models,agent — лише ці частини (screens, a11y, quick, timer, notes, agent, projects, models).
+const ONLY = (process.env.ONLY ?? "").split(",").filter(Boolean);
+const want = (name) => ONLY.length === 0 || ONLY.includes(name);
+
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const errors = [];
@@ -59,80 +63,81 @@ async function openProject(page, name) {
   await page.waitForTimeout(300);
 }
 
-for (const vp of viewports) {
-  for (const lang of ["uk", "en"]) {
-    const context = await browser.newContext({
-      viewport: { width: vp.width, height: vp.height },
-      hasTouch: vp.touch,
-      isMobile: vp.touch,
-    });
-    const page = await context.newPage();
-    const suffix = `${vp.name}${lang === "en" ? ".en" : ""}`;
-    watch(page, suffix);
-    await page.goto(`${BASE_URL}/?lang=${lang}#/`);
-    await ready(page);
-    await shot(page, `today.${suffix}`);
-    if (lang === "uk" && vp.name === "compact") {
-      await page.mouse.wheel(0, 700);
-      await page.waitForTimeout(300);
-      await shot(page, `today-scrolled.${suffix}`);
-    }
-    await openProject(page, "Minecraft Rust");
-    await shot(page, `project.${suffix}`);
-    if (lang === "uk") {
-      await page.goto(`${BASE_URL}/#/projects`);
+if (want("screens"))
+  for (const vp of viewports) {
+    for (const lang of ["uk", "en"]) {
+      const context = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        hasTouch: vp.touch,
+        isMobile: vp.touch,
+      });
+      const page = await context.newPage();
+      const suffix = `${vp.name}${lang === "en" ? ".en" : ""}`;
+      watch(page, suffix);
+      await page.goto(`${BASE_URL}/?lang=${lang}#/`);
       await ready(page);
-      await shot(page, `projects.${suffix}`);
-
-      // Задача: шторка з «Сьогодні».
-      await page.goto(`${BASE_URL}/#/`);
-      await ready(page);
-      await page
-        .getByRole("button", { name: /Генерація чанків шумом Перліна/ })
-        .first()
-        .click();
-      await page.waitForSelector('[role="dialog"] textarea');
-      await page.waitForTimeout(600);
-      await shot(page, `task-sheet.${suffix}`);
-      await page.keyboard.press("Escape");
-      await page.waitForTimeout(400);
-
-      // Швидке додавання з фразою (без збереження).
-      await page.getByRole("button", { name: "Нова задача" }).first().click();
-      await page
-        .getByLabel("Задача природною мовою")
-        .fill("завтра о 20 чанки перліном #minecraft-rust !1 нагадай за 30 хв");
-      await page.waitForTimeout(600);
-      await shot(page, `quick-add.${suffix}`);
-      await page.keyboard.press("Escape");
-      await page.waitForTimeout(400);
-
-      for (const tab of ["review", "agent"]) {
-        await page.goto(`${BASE_URL}/#/${tab}`);
-        await ready(page);
-        await shot(page, `${tab}.${suffix}`);
+      await shot(page, `today.${suffix}`);
+      if (lang === "uk" && vp.name === "compact") {
+        await page.mouse.wheel(0, 700);
+        await page.waitForTimeout(300);
+        await shot(page, `today-scrolled.${suffix}`);
       }
-      // Агент: пропозиція в чаті, екран «Пропозиції».
-      await sendToAgent(page, "створи 3 задачі для чанків у Minecraft Rust");
-      await page.getByRole("button", { name: "Підтвердити" }).first().waitFor({ timeout: 8000 });
-      await page.waitForTimeout(300);
-      await shot(page, `agent-proposal.${suffix}`);
-      await page.goto(`${BASE_URL}/#/agent/proposals`);
-      await ready(page);
-      await shot(page, `proposals.${suffix}`);
-      await page.goto(`${BASE_URL}/#/review`);
-      await ready(page);
-      await page.getByRole("radio", { name: "Місяць" }).click();
-      await page.waitForTimeout(400);
-      await shot(page, `review-month.${suffix}`);
+      await openProject(page, "Minecraft Rust");
+      await shot(page, `project.${suffix}`);
+      if (lang === "uk") {
+        await page.goto(`${BASE_URL}/#/projects`);
+        await ready(page);
+        await shot(page, `projects.${suffix}`);
+
+        // Задача: шторка з «Сьогодні».
+        await page.goto(`${BASE_URL}/#/`);
+        await ready(page);
+        await page
+          .getByRole("button", { name: /Генерація чанків шумом Перліна/ })
+          .first()
+          .click();
+        await page.waitForSelector('[role="dialog"] textarea');
+        await page.waitForTimeout(600);
+        await shot(page, `task-sheet.${suffix}`);
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(400);
+
+        // Швидке додавання з фразою (без збереження).
+        await page.getByRole("button", { name: "Нова задача" }).first().click();
+        await page
+          .getByLabel("Задача природною мовою")
+          .fill("завтра о 20 чанки перліном #minecraft-rust !1 нагадай за 30 хв");
+        await page.waitForTimeout(600);
+        await shot(page, `quick-add.${suffix}`);
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(400);
+
+        for (const tab of ["review", "agent"]) {
+          await page.goto(`${BASE_URL}/#/${tab}`);
+          await ready(page);
+          await shot(page, `${tab}.${suffix}`);
+        }
+        // Агент: пропозиція в чаті, екран «Пропозиції».
+        await sendToAgent(page, "створи 3 задачі для чанків у Minecraft Rust");
+        await page.getByRole("button", { name: "Підтвердити" }).first().waitFor({ timeout: 8000 });
+        await page.waitForTimeout(300);
+        await shot(page, `agent-proposal.${suffix}`);
+        await page.goto(`${BASE_URL}/#/agent/proposals`);
+        await ready(page);
+        await shot(page, `proposals.${suffix}`);
+        await page.goto(`${BASE_URL}/#/review`);
+        await ready(page);
+        await page.getByRole("radio", { name: "Місяць" }).click();
+        await page.waitForTimeout(400);
+        await shot(page, `review-month.${suffix}`);
+      }
+      await context.close();
     }
-    await context.close();
   }
-}
 
 // Доступність шторок: початковий фокус, Esc закриває, фокус повертається на кнопку, що відкрила.
 const a11y = [];
-{
+if (want("a11y")) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
@@ -193,7 +198,7 @@ const a11y = [];
 
 // Сценарій: швидке додавання → задача в проєкті з P1, дзвінком і «Завтра · 20:00» → виконати → reload.
 const flow = [];
-{
+if (want("quick")) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
@@ -241,7 +246,7 @@ const flow = [];
 // продовження; reload лишає таймер (він з бази); заміна активного з підтвердженням;
 // стоп із нотаткою → запис у «Журналі» проєкту.
 const timerFlow = [];
-{
+if (want("timer")) {
   const ok = (cond, what) => timerFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
   const task = "Генерація чанків шумом Перліна";
   const mini = (page) => page.locator('section[aria-label="Активний таймер"]');
@@ -410,7 +415,7 @@ const timerFlow = [];
 
 // Нотатки: усі екрани в 3 в'юпортах (домівка, папка, пошук, нотатка, редактор, шторки, кошик,
 // вкладка проєкту, зв'язки задачі).
-{
+if (want("notes")) {
   const note = (p) => `${BASE_URL}/#/notes/note/${encodeURIComponent(p)}`;
   const FORMAT = "Minecraft Rust/Формат чанків.md";
   for (const vp of viewports) {
@@ -521,7 +526,7 @@ const timerFlow = [];
 // автозбереження → reload зберігає → пошук із підсвіткою → перейменування оновлює посилання →
 // переміщення → видалення з «Скасувати». Плюс фокус шторки нової нотатки.
 const notesFlow = [];
-{
+if (want("notes")) {
   const ok = (cond, what) => notesFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -685,7 +690,7 @@ const notesFlow = [];
 }
 
 // ПК: набрати текст і одразу перейменувати з «⋯» у режимі редагування — текст не губиться.
-{
+if (want("notes")) {
   const ok = (cond, what) => notesFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
@@ -723,7 +728,7 @@ const notesFlow = [];
 // Агент (W5b) з демо-моделлю: пропозиція → Підтвердити / Відхилити / Змінити, швидкі нотатка й задача,
 // «Спланувати день», помилка квоти, огляд, налаштування ключа, ПК-панель.
 const agentFlow = [];
-{
+if (want("agent")) {
   const ok = (cond, what) => agentFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -871,7 +876,7 @@ const agentFlow = [];
     (await page.getByText("Сплануй мій день", { exact: false }).count()) >= 1,
     "plan request is sent",
   );
-  await page.getByRole("button", { name: "Розмови" }).click();
+  await page.getByRole("button", { name: "Розмови", exact: true }).click();
   await page.waitForTimeout(500);
   ok(
     (await page.locator('[role="dialog"]').getByText("План дня").count()) === 1,
@@ -912,7 +917,7 @@ const agentFlow = [];
 }
 
 // ПК: панель агента праворуч, автофокус поля, відповідь з чипами нотаток → нотатка.
-{
+if (want("agent")) {
   const ok = (cond, what) => agentFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
@@ -971,7 +976,7 @@ const agentFlow = [];
 // мишею); ручний порядок (↑↓ і ручка); перейменування з текою (посилання задачі на нотатку
 // живе); видалення з «Перенести у Вхідні» → «Скасувати». Знімки в 3 в'юпортах.
 const projectsFlow = [];
-{
+if (want("projects")) {
   const ok = (cond, what) => projectsFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
   const name = "Minecraft Rust 2";
   const context = await browser.newContext({
@@ -1201,7 +1206,7 @@ const projectsFlow = [];
 }
 
 // Проєкти на ПК: «+ Проєкт» у рейці, перетягування на дошці й ручне перетягування рядка.
-{
+if (want("projects")) {
   const ok = (cond, what) => projectsFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
@@ -1267,7 +1272,7 @@ const projectsFlow = [];
 }
 
 // Ті самі екрани в landscape (дотик): дошка, шторка нового проєкту.
-{
+if (want("projects")) {
   const context = await browser.newContext({
     viewport: { width: 844, height: 390 },
     hasTouch: true,
@@ -1288,9 +1293,119 @@ const projectsFlow = [];
   await context.close();
 }
 
+// Модель агента (W8a): екран «Модель агента» в налаштуваннях, чип моделі в шапці розмови,
+// шторка «Модель розмови» і «Перемкнути на …» після вичерпаної квоти (демо-модель). 3 в'юпорти.
+const modelsFlow = [];
+if (want("models")) {
+  const ok = (cond, what) => modelsFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  for (const vp of viewports) {
+    for (const lang of vp.name === "compact" ? ["uk", "en"] : ["uk"]) {
+      const en = lang === "en";
+      const L = en
+        ? { settings: "Agent settings", models: "Agent model", lite: /Gemini Flash-Lite/ }
+        : { settings: "Налаштування агента", models: "Модель агента", lite: /Gemini Flash-Lite/ };
+      const suffix = `${vp.name}${en ? ".en" : ""}`;
+      const context = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        hasTouch: vp.touch,
+        isMobile: vp.touch,
+      });
+      const page = await context.newPage();
+      watch(page, `models.${suffix}`);
+      await page.goto(`${BASE_URL}/?lang=${lang}#/`);
+      await ready(page);
+      await page.getByRole("button", { name: L.settings }).first().click();
+      await page.getByRole("button", { name: new RegExp(`^${L.models}`) }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("radio").first().waitFor();
+      await page.waitForTimeout(500);
+      await shot(page, `models.${suffix}`);
+      if (en) {
+        await context.close();
+        continue;
+      }
+      ok(
+        (await dialog.getByText("gemini-flash-lite-latest").count()) >= 1,
+        `${vp.name}: built-in list shows Flash-Lite`,
+      );
+      ok(
+        (await dialog.getByText("llama-3.3-70b-versatile").count()) === 1,
+        `${vp.name}: Groq model is listed`,
+      );
+      ok((await dialog.getByText(/pro\b/i).count()) === 0, `${vp.name}: no Pro models`);
+      // Вибір Flash-Lite як моделі чату.
+      await dialog
+        .getByRole("radio", { name: /^Gemini Flash-Lite/ })
+        .first()
+        .check({ force: true });
+      await dialog.getByText("Збережено", { exact: true }).first().waitFor({ timeout: 4000 });
+      ok(
+        await dialog
+          .getByRole("radio", { name: /^Gemini Flash-Lite/ })
+          .first()
+          .isChecked(),
+        `${vp.name}: Flash-Lite is the chat model`,
+      );
+      // Оновлення без ключа — пояснення, а не помилка.
+      await dialog.getByRole("button", { name: "Оновити" }).click();
+      await dialog.getByText("Потрібен ключ Gemini, щоб прочитати список з API.").waitFor();
+      ok(true, `${vp.name}: refresh without a key explains why`);
+      if (vp.name === "compact") {
+        await dialog.getByRole("button", { name: /^Ранковий план/ }).click();
+        await page.waitForTimeout(300);
+        await dialog.getByText("Ключі · лише до закриття вкладки").scrollIntoViewIfNeeded();
+        await page.waitForTimeout(300);
+        await shot(page, `models-scrolled.${suffix}`);
+      }
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+
+      // Чип моделі в шапці розмови → «Модель розмови» → Gemini Flash лише для цієї розмови.
+      await sendToAgent(page, vp.name === "expanded" ? "привіт" : "привіт", {
+        here: vp.name === "expanded",
+      });
+      const scope = vp.name === "expanded" ? page.locator('aside[aria-label="Агент"]') : page;
+      await scope
+        .getByText(/демо-агент|demo agent/i)
+        .first()
+        .waitFor({ timeout: 8000 });
+      const chip = scope.getByRole("button", { name: /^Модель розмови/ }).first();
+      await chip.click();
+      await dialog.getByRole("radio").first().waitFor();
+      await page.waitForTimeout(500);
+      await shot(page, `thread-model.${suffix}`);
+      await dialog
+        .getByRole("radio", { name: /^Gemini Flash\s*gemini-flash-latest/ })
+        .click({ force: true });
+      await page.getByText("Розмова тепер на Gemini Flash").first().waitFor({ timeout: 4000 });
+      ok(true, `${vp.name}: thread pinned to Gemini Flash`);
+      await page.waitForTimeout(400);
+
+      // Квота → «Перемкнути на Gemini Flash-Lite» у картці помилки.
+      await sendToAgent(page, "перевір ліміт", { here: true });
+      const sw = scope.getByRole("button", { name: /^Перемкнути на Gemini Flash-Lite/ });
+      await sw.waitFor({ timeout: 8000 });
+      await page.waitForTimeout(300);
+      await shot(page, `agent-quota-switch.${suffix}`);
+      await sw.click();
+      await page.getByText("Розмова тепер на Gemini Flash-Lite").first().waitFor({ timeout: 4000 });
+      ok(true, `${vp.name}: «Switch to» pins the thread to Flash-Lite and retries`);
+      await context.close();
+    }
+  }
+}
+
 await browser.close();
 for (const f of files) console.log(f);
-for (const f of [...a11y, ...flow, ...timerFlow, ...notesFlow, ...agentFlow, ...projectsFlow]) {
+for (const f of [
+  ...a11y,
+  ...flow,
+  ...timerFlow,
+  ...notesFlow,
+  ...agentFlow,
+  ...projectsFlow,
+  ...modelsFlow,
+]) {
   console.log(f);
 }
 if (errors.length) {
@@ -1298,8 +1413,8 @@ if (errors.length) {
 }
 if (
   errors.length ||
-  [...a11y, ...flow, ...timerFlow, ...notesFlow, ...agentFlow, ...projectsFlow].some((f) =>
-    f.startsWith("FAIL"),
+  [...a11y, ...flow, ...timerFlow, ...notesFlow, ...agentFlow, ...projectsFlow, ...modelsFlow].some(
+    (f) => f.startsWith("FAIL"),
   )
 ) {
   process.exit(1);

@@ -1,0 +1,19 @@
+{
+  "id": "chatcmpl-1",
+  "object": "chat.completion",
+  "model": "llama-3.3-70b-versatile",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          { "id": "call_abc1", "type": "function", "function": { "name": "ws__task__list", "arguments": "{\"date\":\"2026-12-19\"}" } }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": { "prompt_tokens": 900, "completion_tokens": 20, "total_tokens": 920 }
+}

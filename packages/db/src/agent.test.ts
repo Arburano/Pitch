@@ -43,3 +43,33 @@ describe("agent tables", () => {
     expect(await threads.get(t.id)).toBeUndefined();
   });
 });
+
+describe("agent model selection (W8a)", () => {
+  it("stores the per-thread model override, the reply model and ws_setting rows", async () => {
+    expect(SYNCED_TABLES.ws_setting.mode).toBe("lww");
+    const store = await openStore(createNodeExecutor(), { deviceKind: "pc" });
+    const threads = createRepository(store, schema.agentThread);
+    const messages = createRepository(store, schema.agentMessage);
+    const settings = createRepository(store, schema.wsSetting);
+
+    const t = await threads.insert({ title: "Огляди" });
+    expect(t.model).toBeNull();
+    const moved = await threads.update(t.id, { model: "gemini:gemini-flash-lite-latest" });
+    expect(moved?.model).toBe("gemini:gemini-flash-lite-latest");
+    const m = await messages.insert({ threadId: t.id, role: "assistant", text: "ok" });
+    expect(m.model).toBeNull();
+    const r = await messages.insert({
+      threadId: t.id,
+      role: "assistant",
+      text: "ok",
+      model: "groq:llama-3.3-70b-versatile",
+    });
+    expect(r.model).toBe("groq:llama-3.3-70b-versatile");
+
+    const s = await settings.insert({
+      key: "agent.model",
+      valueJson: '"gemini:gemini-flash-latest"',
+    });
+    expect((await settings.get(s.id))?.valueJson).toBe('"gemini:gemini-flash-latest"');
+  });
+});

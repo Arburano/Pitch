@@ -4,7 +4,8 @@ import { useI18n } from "../../i18n";
 import { useAgentUi } from "../../shared/agent";
 import { AgentMark } from "../../shared/ui";
 import { AgentChat } from "./AgentChat";
-import { ModelStatus, ProposalsButton } from "./AgentScreen";
+import { ProposalsButton } from "./AgentScreen";
+import { ModelStatus } from "./ModelSettings";
 
 /**
  * Агент праворуч на ПК (D1): розгорнута панель 420px із тим самим чатом, що й вкладка, або
@@ -49,7 +50,7 @@ export function AgentDock() {
         <AgentMark />
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="t-title">{t("agent.title")}</h2>
-          <ModelStatus />
+          <ModelStatus threadId={agent.threadId} />
         </div>
         <IconButton
           icon="add_comment"

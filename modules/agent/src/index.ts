@@ -2,6 +2,7 @@ export * from "./commands";
 export * from "./errors";
 export * from "./labels";
 export * from "./loop";
+export * from "./models";
 export * from "./prompt";
 export * from "./proposals";
 export * from "./safety";

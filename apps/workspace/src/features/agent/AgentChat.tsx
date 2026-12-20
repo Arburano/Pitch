@@ -442,6 +442,8 @@ function AssistantMessage({
           code={err.code}
           label={err.label}
           retryAt={err.retryAt}
+          switchTo={err.switchTo}
+          model={err.model}
           last={last}
         />
       ) : (
@@ -467,16 +469,38 @@ function ErrorReply({
   code,
   label,
   retryAt,
+  switchTo,
+  model,
   last,
 }: {
   threadId: string;
   code: string;
   label: string;
   retryAt?: string;
+  /** Квоту вичерпано — безкоштовна модель, на яку можна перевести розмову (W8a). */
+  switchTo?: { ref: string; label: string } | undefined;
+  /** Модель, що не відповіла: ключ Groq — на екрані «Модель агента», Gemini — у налаштуваннях. */
+  model?: string | undefined;
   last: boolean;
 }) {
   const { t, locale } = useI18n();
   const agent = useAgentUi();
+  const { mutate } = useWorkspace();
+  const [switching, setSwitching] = useState(false);
+  /** «Перемкнути на …»: перевизначення моделі розмови й повтор останнього повідомлення. */
+  const switchModel = async () => {
+    if (!switchTo) return;
+    setSwitching(true);
+    try {
+      await mutate("agent.thread.set-model", { threadId, model: switchTo.ref });
+      agent.notice(t("agent.model.changed", { model: switchTo.label }));
+      await agent.retry(threadId);
+    } catch (e) {
+      agent.notice(t("models.saveFailed", { message: errorMessage(e) }));
+    } finally {
+      setSwitching(false);
+    }
+  };
   const at = code === "quota" ? clockOf(retryAt, locale) : null;
   const keyProblem = code === "missing_key" || code === "invalid_key";
   return (
@@ -501,8 +525,24 @@ function ErrorReply({
       {at && !label.includes(at) && (
         <p className="t-meta text-on-surface-muted">{t("agent.error.quotaAt", { time: at })}</p>
       )}
+      {last && switchTo && code === "quota" && (
+        <p className="t-meta text-on-surface-variant">
+          {t("agent.error.switchHint", { model: switchTo.label })}
+        </p>
+      )}
       {last && (
         <div className="flex flex-wrap gap-2">
+          {switchTo && code === "quota" && (
+            <button
+              type="button"
+              disabled={switching}
+              onClick={() => void switchModel()}
+              className="t-label inline-flex h-10 items-center gap-2 rounded-full bg-accent px-4 font-semibold text-on-accent transition-state hover:brightness-110 disabled:opacity-50 touch:h-11"
+            >
+              <Icon name="swap_horiz" size={18} />
+              {t("agent.error.switchTo", { model: switchTo.label })}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void agent.retry(threadId)}
@@ -514,7 +554,7 @@ function ErrorReply({
           {keyProblem && (
             <button
               type="button"
-              onClick={agent.openSettings}
+              onClick={model?.startsWith("groq:") ? agent.openModels : agent.openSettings}
               className="t-label inline-flex h-10 items-center gap-2 rounded-full border border-outline-variant px-4 transition-state hover:bg-surface-high touch:h-11"
             >
               <Icon name="settings" size={18} />

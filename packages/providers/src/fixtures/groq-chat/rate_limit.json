@@ -1,0 +1,7 @@
+{
+  "error": {
+    "message": "Rate limit reached for model `llama-3.3-70b-versatile` in organization `org_x` service tier `on_demand` on requests per day (RPD): Limit 1000, Used 1000, Requested 1. Please try again in 1m26.4s.",
+    "type": "requests",
+    "code": "rate_limit_exceeded"
+  }
+}

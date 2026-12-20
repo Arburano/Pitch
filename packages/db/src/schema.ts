@@ -255,6 +255,17 @@ export const finSetting = sqliteTable("fin_setting", {
 // ── Workspace ────────────────────────────────────────────────────────────
 // Дати `due_local_date` — YYYY-MM-DD, `due_local_time` — HH:MM (null — на весь день); JSON-колонки — рядки.
 
+/**
+ * Налаштування Workspace і агента (не секрети): `agent.model`, `agent.backgroundModel`,
+ * `agent.modelsCache`, `agent.experimentalModels`, далі W8 — `ws.mirror.enabled`, `ws.notifier`.
+ * id — UUIDv5 від `ws:set:<key>`; унікальність key — на читанні за найновішим rev.
+ */
+export const wsSetting = sqliteTable("ws_setting", {
+  ...syncColumns(),
+  key: text("key").notNull(),
+  valueJson: text("value_json").notNull(),
+});
+
 export const wsProject = sqliteTable("ws_project", {
   ...syncColumns(),
   name: text("name").notNull(),
@@ -345,6 +356,8 @@ export const wsTimeEntry = sqliteTable(
 export const agentThread = sqliteTable("agent_thread", {
   ...syncColumns(),
   title: text("title").notNull(),
+  /** Перевизначення моделі розмови (`gemini:<id>` / `groq:<id>`); null — глобальна модель чату. */
+  model: text("model"),
 });
 
 export const agentMessage = sqliteTable(
@@ -361,6 +374,8 @@ export const agentMessage = sqliteTable(
     traceJson: text("trace_json").notNull().default("[]"),
     /** JSON: string[] — id рядків agent_proposal, створених цією відповіддю. */
     proposalIdsJson: text("proposal_ids_json").notNull().default("[]"),
+    /** Модель, що відповідала (`gemini:<id>` / `groq:<id>`, `scripted` у демо); null — користувач / подія. */
+    model: text("model"),
   },
   (t) => [index("agent_message_thread_idx").on(t.threadId, t.seq)],
 );

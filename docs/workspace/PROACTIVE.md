@@ -305,7 +305,7 @@
 | `ws.mirror.export { projectId? }` / `import { path }` / `rebuild`                                         | так             | ні                    | рішення 30                                               |
 | `agent.ask`                                                                                               | —               | вбудований інструмент | рішення 20                                               |
 | `agent.answer { questionId, optionIds, other? }` · `agent.question.list { status }`                       | так / —         | ні                    | рішення 22                                               |
-| `agent.models.list { refresh? }` · `agent.thread.setModel { threadId, model \| null }`                    | — / так         | ні                    | рішення 25–26                                            |
+| `agent.models.list { refresh? }` · `agent.thread.set-model { threadId, model \| null }`                    | — / так         | ні                    | рішення 25–26                                            |
 
 CLI: `life ws day plan --date 2026-12-21`, `life ws day move --task … --to tomorrow --yes`, `life ws checkin add --kind dnd --minutes 60`, `life ws mirror rebuild`.
 

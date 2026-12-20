@@ -21,7 +21,7 @@ export interface OpenedNotes {
 }
 
 /** Ключі секретів (лише системне сховище ОС, ніколи не SQLite, нотатки чи логи). */
-export type SecretKey = "gemini.key";
+export type SecretKey = "gemini.key" | "groq.key";
 
 /** Системне сховище ключів (Keystore / Credential Manager / Secret Service / Keychain). */
 export interface SecretsHost {

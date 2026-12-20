@@ -6,6 +6,13 @@ import { z } from "zod";
 import { AgentError, toAgentError } from "./errors";
 import { subjectOf } from "./labels";
 import { exposedCommands, runAgentTurn } from "./loop";
+import {
+  catalogOf,
+  modelCommands,
+  readModelSettings,
+  resolveModel,
+  switchCandidate,
+} from "./models";
 import { deviceTimeZone, systemPrompt } from "./prompt";
 import { DbProposalStore, type ProposalView } from "./proposals";
 import { cleanText } from "./safety";
@@ -250,10 +257,15 @@ export const send = defineCommand({
       toolNames: exposedCommands(ctx.tools, ctx.policy).map((c) => c.id),
     });
     const created: string[] = [];
+    // Модель: розмова → глобальна → запасна (W8a). Без `models` — завжди `ctx.llm`.
+    const settings = ctx.models ? await readModelSettings(ctx.store) : null;
+    const info = settings ? resolveModel(settings, thread.model, "chat") : null;
+    const llm = ctx.models && info ? ctx.models.llm(info) : ctx.llm;
+    const providerName = info?.provider === "groq" ? "Groq" : "Gemini";
     let reply: MessageRow;
     try {
       const result = await runAgentTurn({
-        llm: ctx.llm,
+        llm,
         registry: ctx.tools,
         toolCtx: ctx.toolCtx,
         system,
@@ -274,9 +286,19 @@ export const send = defineCommand({
         seq: nextSeq(rows, ctx.now().getTime()),
         traceJson: JSON.stringify(result.trace),
         proposalIdsJson: JSON.stringify(result.proposalIds),
+        model: llm.model,
       });
     } catch (e) {
-      const err = toAgentError(e, language, timeZone, ctx.debug);
+      const err = toAgentError(e, language, timeZone, ctx.debug, providerName);
+      const alt =
+        err.code === "quota" && ctx.models && settings && info
+          ? switchCandidate(
+              catalogOf(settings.cache, settings.experimental),
+              info,
+              ctx.models,
+              ctx.now(),
+            )
+          : null;
       // Відповідь-помилка видна в історії; `retry` її прибере. Пропозиції, створені до помилки, — з нею.
       await r.messages.insert({
         threadId: thread.id,
@@ -289,9 +311,12 @@ export const send = defineCommand({
             code: err.code,
             label: err.message,
             ...(err.retryAt ? { retryAt: err.retryAt.toISOString() } : {}),
+            ...(info ? { model: info.ref } : {}),
+            ...(alt ? { switchTo: { ref: alt.ref, label: alt.label } } : {}),
           } satisfies TraceEntry,
         ]),
         proposalIdsJson: JSON.stringify(created),
+        model: llm.model,
       });
       await r.threads.update(thread.id, { title: thread.title });
       throw new AgentError(err.code, err.message, {
@@ -465,6 +490,7 @@ export const agentCommands: AnyCommand<AgentCtx>[] = [
   proposalList,
   proposalApply,
   proposalReject,
+  ...modelCommands,
 ];
 
 /**

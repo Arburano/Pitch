@@ -35,6 +35,8 @@ export interface AgentUi {
   /** «Змінити» пропозицію: редактор цілі з заповненими полями. */
   edit(p: ProposalView): void;
   openSettings(): void;
+  /** Налаштування → «Модель агента» (W8a). */
+  openModels(): void;
   /** Права панель (ПК): розгорнута / згорнута для поточної вкладки. */
   dockOpen: boolean;
   setDockOpen(open: boolean): void;
@@ -57,6 +59,7 @@ export const AgentUiContext = createContext<AgentUi>({
   askReview: fail,
   edit: noop,
   openSettings: noop,
+  openModels: noop,
   dockOpen: false,
   setDockOpen: noop,
   notice: noop,

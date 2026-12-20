@@ -32,5 +32,5 @@
     "Finish with node scripts/task.mjs verify workspace-model-select, pnpm lint, pnpm test and tasks/workspace-model-select/report.md.",
     "Document decisions in docs/workspace/PLAN.md (PROACTIVE.md belongs to the parallel task)."
   ],
-  "status": "todo"
+  "status": "done"
 }
