@@ -94,6 +94,9 @@ export const DEFAULT_POLICY: ToolPolicy = {
     "ws.day.setup",
     "ws.day.accept",
     "ws.day.summary",
+    // Дзеркало Задачі.md — службове: імпорт/відновлення з файлів запускає лише користувач.
+    "ws.mirror.import",
+    "ws.mirror.rebuild",
   ],
 };
 
