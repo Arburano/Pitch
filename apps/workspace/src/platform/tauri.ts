@@ -1,4 +1,5 @@
 import type { SqlExecutor, SqlQuery, SqlResult } from "@study/db";
+import type { VaultFs } from "@study/vault";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
   NotesFolderHost,
@@ -6,8 +7,20 @@ import type {
   OpenedSql,
   SecretKey,
   SecretsHost,
+  SharedFolderHost,
   WorkspacePlatform,
 } from "./index";
+import { cleanupMigrated, type MigrationReport, migrateNotes } from "./notesMigrate";
+import {
+  createSafFs,
+  filesStatus,
+  type PluginInvoke,
+  pickTree,
+  releaseTree,
+  SAF_NOTES_ROOT,
+  type SafFs,
+  type SharedTree,
+} from "./safFs";
 
 /** SQLite у Rust (src-tauri/src/db.rs): одне з'єднання, `db_batch` — SAVEPOINT. */
 const executor: SqlExecutor = {
@@ -73,6 +86,106 @@ export interface FolderDeps {
   pick: (() => Promise<string | null>) | null;
 }
 
+/** Обрана спільна тека LifeOS (URI дозволу SAF, не секрет) — лише на цьому пристрої. */
+export const SHARED_TREE_KEY = "workspace.lifeosTree";
+/** Звіт перенесення нотаток, поки стару приватну копію не прибрано. */
+export const MIGRATION_KEY = "workspace.notesMigration";
+
+export interface SharedDeps {
+  invoke: PluginInvoke;
+  storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
+  /** Приватна тека нотаток (`<app data>/Notes`) і її ФС — звідки переносимо. */
+  privateRoot(): Promise<string>;
+  privateFs: VaultFs;
+  now(): Date;
+  /** Суфікс конфліктної копії (`з телефона`). */
+  conflictSuffix: string;
+}
+
+/**
+ * Спільна тека LifeOS на Android (SAF). Дозвіл перевіряється в `status` при кожному запуску:
+ * після перевстановлення URI в сховищі вже немає (localStorage теж видаляється), а якщо дозвіл
+ * відкликали — `lost()`, і застосунок просить обрати теку знову (нотатки тим часом — у приватній).
+ */
+export function createSharedFolder(deps: SharedDeps): SharedFolderHost & {
+  fsFor(tree: SharedTree): SafFs;
+} {
+  let checked: Promise<SharedTree | null> | null = null;
+  let lost = false;
+  const fsCache = new Map<string, SafFs>();
+  const fsFor = (tree: SharedTree) => {
+    let f = fsCache.get(tree.uri);
+    if (!f) {
+      f = createSafFs(deps.invoke, tree.uri);
+      fsCache.set(tree.uri, f);
+    }
+    return f;
+  };
+  const check = async (): Promise<SharedTree | null> => {
+    const saved = deps.storage?.getItem(SHARED_TREE_KEY) ?? null;
+    if (!saved) return null;
+    const { trees } = await filesStatus(deps.invoke);
+    const tree = trees.find((t) => t.uri === saved) ?? null;
+    lost = tree === null;
+    return tree;
+  };
+  const readReport = (): MigrationReport | null => {
+    const raw = deps.storage?.getItem(MIGRATION_KEY);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as MigrationReport;
+    } catch {
+      return null;
+    }
+  };
+  const current = () => {
+    checked ??= check().catch((e: unknown) => {
+      checked = null;
+      console.warn("workspace: could not check the LifeOS folder", e);
+      return null;
+    });
+    return checked;
+  };
+  return {
+    fsFor,
+    current,
+    lost: () => lost,
+    async choose() {
+      const tree = await pickTree(deps.invoke);
+      if (!tree) return null;
+      const previous = deps.storage?.getItem(SHARED_TREE_KEY) ?? null;
+      const report = await migrateNotes(
+        { fs: deps.privateFs, root: await deps.privateRoot() },
+        { fs: fsFor(tree), root: SAF_NOTES_ROOT },
+        { now: deps.now(), conflictSuffix: deps.conflictSuffix },
+      );
+      deps.storage?.setItem(SHARED_TREE_KEY, tree.uri);
+      deps.storage?.setItem(MIGRATION_KEY, JSON.stringify(report));
+      if (previous && previous !== tree.uri) {
+        await releaseTree(deps.invoke, previous).catch((e: unknown) =>
+          console.warn("workspace: could not release the previous LifeOS folder", e),
+        );
+      }
+      lost = false;
+      checked = Promise.resolve(tree);
+      return { tree, report };
+    },
+    migration: readReport,
+    async cleanup() {
+      const report = readReport();
+      const tree = await current();
+      if (!report || !tree) return { removed: 0, kept: [] };
+      const out = await cleanupMigrated(
+        { fs: deps.privateFs, root: await deps.privateRoot() },
+        { fs: fsFor(tree), root: SAF_NOTES_ROOT },
+        report.conflicts,
+      );
+      if (out.kept.length === 0) deps.storage?.removeItem(MIGRATION_KEY);
+      return out;
+    },
+  };
+}
+
 /**
  * Тека нотаток: збережений вибір дозволяється в fs-scope заново при кожному запуску
  * (`notes_allow_dir`); не вдалося (теку видалили, диск від'єднано) — типова тека, а вибір
@@ -126,24 +239,27 @@ export function createNotesFolder(deps: FolderDeps): NotesFolderHost {
       return (await adopt(Promise.resolve({ path: slashes(real), isDefault: false }))).path;
     },
     pick: deps.pick,
+    display: async () => (await load()).path,
+    shared: null,
   };
 }
 
 const isAndroid = () => /android/i.test(globalThis.navigator?.userAgent ?? "");
 
 export async function tauriPlatform(): Promise<WorkspacePlatform> {
-  const [{ tauriNotesFs }, http, dialog, { createTauriNotify }] = await Promise.all([
-    import("./tauriFs"),
-    import("@tauri-apps/plugin-http"),
-    import("@tauri-apps/plugin-dialog"),
-    import("./notify"),
-  ]);
+  const [{ tauriNotesFs, tauriModifiedAt }, http, dialog, { createTauriNotify }] =
+    await Promise.all([
+      import("./tauriFs"),
+      import("@tauri-apps/plugin-http"),
+      import("@tauri-apps/plugin-dialog"),
+      import("./notify"),
+    ]);
   // Android — шторка; ПК — status() каже supported: false → null.
   const notify = await createTauriNotify({
     invoke: (cmd, args) => invoke(cmd, args),
     newChannel: () => new Channel<unknown>(),
   });
-  const notesFolder = createNotesFolder({
+  const base = createNotesFolder({
     invoke: (cmd, args) => invoke(cmd, args),
     storage: globalThis.localStorage ?? null,
     // Android: системний вибір теки дає content://, які tauri-plugin-fs не пише як звичайну теку.
@@ -154,13 +270,53 @@ export async function tauriPlatform(): Promise<WorkspacePlatform> {
           return typeof r === "string" ? r : null;
         },
   });
-  const openNotes = async (): Promise<OpenedNotes> => ({
-    fs: tauriNotesFs,
-    root: await notesFolder.path(),
-    readOnly: false,
-    // Кожна зміна одразу на диску.
-    flush: async () => {},
-  });
+  // Android: спільна тека LifeOS (SAF); до вибору — приватна `<app data>/Notes` (типова тека).
+  const shared = isAndroid()
+    ? createSharedFolder({
+        invoke: (cmd, args) => invoke(cmd, args),
+        storage: globalThis.localStorage ?? null,
+        privateRoot: () => base.path(),
+        privateFs: tauriNotesFs,
+        now: () => new Date(),
+        conflictSuffix: /^uk\b/i.test(globalThis.navigator?.language ?? "uk")
+          ? "з телефона"
+          : "from phone",
+      })
+    : null;
+  const notesFolder: NotesFolderHost = shared
+    ? {
+        path: async () => ((await shared.current()) ? SAF_NOTES_ROOT : base.path()),
+        isDefault: () => base.isDefault(),
+        set: (path) => base.set(path),
+        pick: null,
+        async display() {
+          const tree = await shared.current();
+          return tree ? `${tree.name}/Notes` : base.path();
+        },
+        shared,
+      }
+    : base;
+  const openNotes = async (): Promise<OpenedNotes> => {
+    const tree = shared ? await shared.current() : null;
+    if (tree && shared) {
+      const fs = shared.fsFor(tree);
+      return {
+        fs,
+        root: SAF_NOTES_ROOT,
+        readOnly: false,
+        flush: async () => {},
+        modifiedAt: (p) => fs.modifiedAt(p),
+      };
+    }
+    return {
+      fs: tauriNotesFs,
+      root: await base.path(),
+      readOnly: false,
+      // Кожна зміна одразу на диску.
+      flush: async () => {},
+      modifiedAt: tauriModifiedAt,
+    };
+  };
   return {
     mock: false,
     deviceKind: isAndroid() ? "android" : "pc",

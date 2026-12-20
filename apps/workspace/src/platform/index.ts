@@ -1,9 +1,13 @@
 import type { VaultFs } from "@study/vault";
 import { isTauri } from "@tauri-apps/api/core";
+import type { MigrationReport } from "./notesMigrate";
 import type { NotifyHost } from "./notify";
+import type { SharedTree } from "./safFs";
 import type { PersistedSql } from "./sqlPersist";
 
+export type { MigrationReport } from "./notesMigrate";
 export type { NotifyHost } from "./notify";
+export type { SharedTree } from "./safFs";
 
 export interface OpenedSql extends PersistedSql {
   /** База відкрита лише для читання (уже відкрита в іншій вкладці). */
@@ -18,6 +22,11 @@ export interface OpenedNotes {
   readOnly: boolean;
   /** Записати відкладені зміни зараз. */
   flush(): Promise<void>;
+  /**
+   * Час зміни файлу (абсолютний шлях, epoch мс); null — невідомо (браузерне демо) або файлу
+   * немає. Дзеркало `Задачі.md` бере його для злиття «новіша сторона перемагає».
+   */
+  modifiedAt(path: string): Promise<number | null>;
 }
 
 /** Ключі секретів (лише системне сховище ОС, ніколи не SQLite, нотатки чи логи). */
@@ -38,8 +47,34 @@ export interface NotesFolderHost {
   isDefault(): boolean;
   /** Зберегти обрану теку (`null` — повернутись до типової); повертає шлях, який тепер діє. */
   set(path: string | null): Promise<string>;
-  /** Системний діалог вибору теки (ПК); `null` — на Android вибору немає. */
+  /** Системний діалог вибору теки (ПК); `null` — на Android (там `shared`). */
   readonly pick: (() => Promise<string | null>) | null;
+  /** Шлях для людини: ПК — як `path()`, Android зі спільною текою — `Documents/LifeOS/Notes`. */
+  display(): Promise<string>;
+  /** Android: спільна тека LifeOS (SAF), що переживає видалення застосунку; `null` — ПК. */
+  readonly shared: SharedFolderHost | null;
+}
+
+/**
+ * Спільна тека LifeOS на Android (W8c2, рішення 15 у PLAN.md): обирається системним вибором теки
+ * (Storage Access Framework), дозвіл зберігається. Нотатки (а з ними `Задачі.md`) живуть у
+ * `<тека>/Notes`; до вибору — у приватній `<app data>/Notes`, яку Android видаляє разом із
+ * застосунком.
+ */
+export interface SharedFolderHost {
+  /** Обрана тека, до якої ще є дозвіл; `null` — не обрано або дозвіл втрачено. */
+  current(): Promise<SharedTree | null>;
+  /** Тека була обрана, але дозволу вже немає (перевстановлення, відкликано) — треба обрати знову. */
+  lost(): boolean;
+  /**
+   * Системний вибір теки → нотатки з приватної теки копіюються туди один раз (нічого не
+   * перезаписується, кожен файл перевіряється). `null` — користувач скасував.
+   */
+  choose(): Promise<{ tree: SharedTree; report: MigrationReport } | null>;
+  /** Перенесення, стара копія якого ще не прибрана (чекає підтвердження). */
+  migration(): MigrationReport | null;
+  /** Прибрати стару приватну копію (лише точні копії); повертає, що лишилось. */
+  cleanup(): Promise<{ removed: number; kept: string[] }>;
 }
 
 /** `fetch` для зовнішніх API (Gemini). */

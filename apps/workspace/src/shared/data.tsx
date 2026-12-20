@@ -4,11 +4,15 @@ import { getMeta, openStore, setMeta } from "@study/db";
 import { type NotesCtx, NotesError, notesCommands } from "@study/notes-module";
 import {
   deviceTimeZone,
+  MIRROR_FILE,
+  type MirrorCtx,
+  mirrorKeyOfTask,
   type Project,
   type TaskView,
   type WorkspaceCtx,
   WorkspaceError,
   workspaceCommands,
+  workspaceMirrorCommands,
   zonedToUtc,
 } from "@study/workspace-module";
 import {
@@ -23,8 +27,11 @@ import {
 import { useI18n } from "../i18n";
 import {
   getPlatform,
+  type MigrationReport,
   type NotesFolderHost,
   type NotifyHost,
+  type OpenedNotes,
+  type SharedTree,
   type WorkspacePlatform,
 } from "../platform";
 import {
@@ -40,6 +47,8 @@ import { DEMO_PROJECTS, DEMO_TASKS, DEMO_TIME, demoDate } from "./demo";
 import { createDemoLlm } from "./demoAgent";
 import { noteTitleOf } from "./demoNotes";
 import { todayLocal } from "./format";
+import { type RestoreReport, restoreFromFiles } from "./mirrorRestore";
+import { type MirrorEvent, type MirrorRunSummary, MirrorSync, mirrorKeysFor } from "./mirrorSync";
 import { relinkPlan } from "./relink";
 
 type Invoke = <T>(id: string, input?: unknown) => Promise<T>;
@@ -73,6 +82,24 @@ export interface Workspace {
   notify: NotifyHost | null;
   /** Виклик як `invoke`, але з «зараз» = `at` (див. `mutateAt`). */
   invokeAt: <T>(at: number, id: string, input?: unknown) => Promise<T>;
+  /** Дзеркало задач у `Задачі.md` (W8c2). */
+  mirror: MirrorHost;
+}
+
+/** Дзеркало задач у `Задачі.md`: черга, перемикач пристрою, перебудова й відновлення. */
+export interface MirrorHost {
+  sync: MirrorSync;
+  enabled(): boolean;
+  /** Перемикач пристрою (`local_meta`); увімкнення одразу синхронізує з файлами. */
+  setEnabled(on: boolean): Promise<void>;
+  /** Тека нотаток, де лежать `<тека проєкту>/Задачі.md` (для людини). */
+  folder(): Promise<string>;
+  /** Переписати всі файли з бази (рядки задач, яких немає в застосунку, зникнуть). */
+  rebuild(): Promise<MirrorRunSummary>;
+  /** Повернути задачі з файлів у базу (див. `mirrorRestore.ts`). */
+  restore(): Promise<RestoreReport>;
+  /** Події черги (тости). */
+  onEvent(fn: (e: MirrorEvent) => void): () => void;
 }
 
 /** Тека нотаток і перевідкриття сховища після її зміни. */
@@ -80,6 +107,11 @@ export interface NotesFolder {
   host: NotesFolderHost;
   /** Змінити теку (`null` — типова) і перевідкрити нотатки; повертає шлях, що діє. */
   change(path: string | null): Promise<string>;
+  /**
+   * Android: обрати спільну теку LifeOS (SAF), перенести туди нотатки й перевідкрити сховище;
+   * `null` — скасовано або це не Android.
+   */
+  chooseShared(): Promise<{ tree: SharedTree; report: MigrationReport } | null>;
 }
 
 /** Зміна в режимі «лише читання» (база відкрита в іншій вкладці). */
@@ -95,7 +127,10 @@ export const DEMO_SEEDED = "workspace_demo_seeded";
 /** Маркер записів часу (T2): демо-бази, засіяні до таймера, отримують їх один раз. */
 export const DEMO_TIME_SEEDED = "workspace_demo_time_seeded";
 
-type Ready = Omit<Workspace, "version" | "mutate" | "mutateAt" | "refresh">;
+type Ready = Omit<Workspace, "version" | "mutate" | "mutateAt" | "refresh"> & {
+  /** Імпорт із `Задачі.md` змінив задачі — перечитати екрани. */
+  setMirrorChanged(fn: () => void): void;
+};
 type Boot =
   | { status: "loading" }
   | { status: "error"; message: string }
@@ -214,13 +249,23 @@ async function seedTimeLater(invoke: Invoke) {
 function notesInvoker(platform: WorkspacePlatform): {
   invoke: Invoke;
   ctx(): Promise<NotesCtx>;
+  /** Відкрите сховище (з `modifiedAt`). */
+  opened(): Promise<OpenedNotes>;
   /** Забути відкрите сховище (змінилась тека) — наступний виклик відкриє його заново. */
   reset(): void;
 } {
   const registry = new Registry(notesCommands);
+  let raw: Promise<OpenedNotes> | null = null;
   let opening: Promise<NotesCtx> | null = null;
+  const openRaw = () => {
+    raw ??= platform.openNotes().catch((e: unknown) => {
+      raw = null;
+      throw e;
+    });
+    return raw;
+  };
   const open = () => {
-    opening ??= platform.openNotes().then(
+    opening ??= openRaw().then(
       (n): NotesCtx => ({ fs: n.fs, root: n.root, now: () => new Date() }),
       (e: unknown) => {
         opening = null;
@@ -240,11 +285,16 @@ function notesInvoker(platform: WorkspacePlatform): {
   return {
     invoke,
     ctx: open,
+    opened: openRaw,
     reset: () => {
       opening = null;
+      raw = null;
     },
   };
 }
+
+/** Перемикач дзеркала на цьому пристрої (`local_meta`, не синхронізується): типово увімкнено. */
+export const MIRROR_ENABLED = "workspace.mirror.enabled";
 
 async function boot(): Promise<Ready> {
   const platform = await getPlatform();
@@ -282,9 +332,82 @@ async function boot(): Promise<Ready> {
   await groqKeyStore
     .attach(platform.secrets)
     .catch((e: unknown) => console.warn("workspace: could not read the Groq key", errorMessage(e)));
+  // ---------- дзеркало Задачі.md (W8c2) ----------
+  const mirrorRegistry = new Registry(workspaceMirrorCommands);
+  const mutating = new Set(workspaceCommands.filter((c) => c.mutates).map((c) => c.id));
+  let mirrorOn = (await getMeta(store.db, MIRROR_ENABLED)) !== "0";
+  const mirrorCtx = async (): Promise<MirrorCtx> => {
+    const n = await notesHost.ctx();
+    return {
+      ...ctx,
+      notes: {
+        fs: n.fs,
+        root: n.root,
+        ensureFolder: async (name) =>
+          (await notes<{ path: string }>("notes.folder.ensure", { path: name })).path,
+      },
+    };
+  };
+  const runMirror = async <T,>(id: string, input: unknown = {}): Promise<T> => {
+    const r = await mirrorRegistry.invoke(id, input, await mirrorCtx(), { caller: "user" });
+    if (r.status !== "done") throw new Error(`${id} was not applied`);
+    return r.output as T;
+  };
+  const absOf = async (rel: string) => `${(await notesHost.ctx()).root.replace(/\/+$/, "")}/${rel}`;
+  const readFile = async (rel: string) => {
+    const n = await notesHost.ctx();
+    const path = await absOf(rel);
+    return (await n.fs.exists(path)) ? n.fs.readText(path) : null;
+  };
+  const taskExists = async (id: string) => {
+    try {
+      const r = await registry.invoke("ws.task.get", { id }, ctx, { caller: "user" });
+      return r.status === "done";
+    } catch (e) {
+      if (e instanceof WorkspaceError && e.code === "not_found") return false;
+      throw e;
+    }
+  };
+  const mirrorListeners = new Set<(e: MirrorEvent) => void>();
+  let onMirrorChanged: () => void = () => {};
+  const mirror = new MirrorSync({
+    run: runMirror,
+    readFile,
+    modifiedAt: async (rel) => (await notesHost.opened()).modifiedAt(await absOf(rel)),
+    taskExists,
+    refreshNotes: async (paths) => {
+      await notes("notes.refresh", { paths });
+    },
+    changed: () => onMirrorChanged(),
+    enabled: () => mirrorOn && !sql.readOnly,
+    onEvent: (e) => {
+      for (const fn of mirrorListeners) fn(e);
+    },
+  });
+  /** Після мутації задач / проєктів — які файли переписати (дебаунс 2 с у `MirrorSync`). */
+  const afterMutation = async (id: string, input: unknown, out: unknown) => {
+    if (!mirror || !mirrorOn) return;
+    const keys = mirrorKeysFor(id, input, out);
+    if (!keys) return;
+    const hasProject =
+      typeof input === "object" && input !== null && "projectId" in input && id !== "ws.task.add";
+    if (keys.all || hasProject) {
+      mirror.schedule();
+      return;
+    }
+    const out2: (string | null)[] = [...keys.projectIds];
+    for (const t of keys.taskIds) out2.push(await mirrorKeyOfTask(ctx, t));
+    mirror.schedule(out2.length ? out2 : undefined);
+  };
+  const scheduleAfter = (id: string, input: unknown, out: unknown) => {
+    afterMutation(id, input, out).catch((e: unknown) =>
+      console.warn("workspace: could not schedule the Задачі.md export", e),
+    );
+  };
   const invoke = async <T,>(id: string, input: unknown = {}): Promise<T> => {
     if (id === APPLY_EDITED) {
       const i = input as { id: string; input: unknown };
+      // Внутрішній виклик іде через `invoke` — експорт заплановано там.
       const out = await agent.applyEdited(i.id, i.input, (command, edited) =>
         invoke(command, edited),
       );
@@ -296,16 +419,27 @@ async function boot(): Promise<Ready> {
         const { proposal, result } = out as { proposal: ProposalView; result: unknown };
         if (proposal.command.startsWith("notes."))
           await relink(proposal.command, proposal.input, result);
+        // Пропозиції агента застосовуються в обхід цього `invoke` — експорт тут.
+        if (proposal.command.startsWith("ws.")) scheduleAfter("agent.proposal.apply", {}, {});
       }
       return out;
     }
     if (id.startsWith("notes.")) {
       const out = await notes<T>(id, input);
       await relink(id, input, out);
+      // Правка `Задачі.md` у редакторі нотаток — одразу в задачі.
+      const path = (input as { path?: unknown } | null)?.path;
+      if (
+        id === "notes.update" &&
+        typeof path === "string" &&
+        (path === MIRROR_FILE || path.endsWith(`/${MIRROR_FILE}`))
+      )
+        void mirror.syncFromFiles();
       return out;
     }
     const r = await registry.invoke(id, input, ctx, { caller: "user" });
     if (r.status !== "done") throw new Error(`${id} was not applied`);
+    if (mutating.has(id)) scheduleAfter(id, input, r.output);
     return r.output as T;
   };
   const invokeAt = async <T,>(at: number, id: string, input: unknown = {}): Promise<T> => {
@@ -339,16 +473,96 @@ async function boot(): Promise<Ready> {
     });
   }
   const folder = platform.notesFolder;
+  /** Нове сховище: дзеркало пише туди (стан лишається — файлів ще немає, буде експорт). */
+  const reopened = () => {
+    notesHost.reset();
+    void mirror.syncFromFiles();
+  };
   const notesFolder: NotesFolder | null = folder
     ? {
         host: folder,
         async change(path) {
-          const out = await folder.set(path);
-          notesHost.reset();
+          const out = await mirror.flush().then(() => folder.set(path));
+          reopened();
+          return out;
+        },
+        async chooseShared() {
+          if (!folder.shared) return null;
+          await mirror.flush();
+          const out = await folder.shared.choose();
+          if (out) reopened();
           return out;
         },
       }
     : null;
+  const listFiles = async (): Promise<string[]> => {
+    const n = await notesHost.ctx();
+    const out: string[] = [];
+    const walk = async (dir: string): Promise<void> => {
+      for (const e of await n.fs.list(dir ? await absOf(dir) : n.root)) {
+        if (e.name.startsWith(".")) continue;
+        const rel = dir ? `${dir}/${e.name}` : e.name;
+        if (e.isDir) await walk(rel);
+        else out.push(rel);
+      }
+    };
+    await walk("");
+    return out;
+  };
+  const mirrorHost: MirrorHost = {
+    sync: mirror,
+    enabled: () => mirrorOn,
+    async setEnabled(on) {
+      mirrorOn = on;
+      await setMeta(store.db, MIRROR_ENABLED, on ? "1" : "0");
+      if (on) void mirror.syncFromFiles();
+    },
+    folder: async () => (folder ? folder.display() : (await notesHost.ctx()).root),
+    rebuild: () =>
+      mirror.exclusive(async () => {
+        const r = await runMirror<{ results: { status: string; path: string | null }[] }>(
+          "ws.mirror.rebuild",
+        );
+        const written = r.results.filter((x) => x.status === "written" && x.path);
+        await notes("notes.refresh", { paths: written.map((x) => x.path) }).catch((e: unknown) =>
+          console.warn("workspace: could not refresh mirrored notes", e),
+        );
+        return {
+          written: written.length,
+          unchanged: r.results.filter((x) => x.status === "unchanged").length,
+          skipped: r.results.filter((x) => x.status === "skipped").length,
+          updated: 0,
+          created: 0,
+          conflicts: [],
+          blocked: [],
+        };
+      }),
+    restore: async () => {
+      const report = await mirror.exclusive(() =>
+        restoreFromFiles({
+          run: async (id, input) =>
+            id.startsWith("ws.mirror.") ? runMirror(id, input) : invoke(id, input),
+          listFiles,
+          readFile,
+          writeFile: async (rel, content) => {
+            const n = await notesHost.ctx();
+            await n.fs.writeText(await absOf(rel), content);
+          },
+          taskExists,
+        }),
+      );
+      // Файли тепер з id цієї бази — звичайна синхронізація (і зняття блокування).
+      await mirror.syncFromFiles();
+      onMirrorChanged();
+      return report;
+    },
+    onEvent(fn) {
+      mirrorListeners.add(fn);
+      return () => mirrorListeners.delete(fn);
+    },
+  };
+  // Старт: імпорт змінених файлів і експорт усього (не чекаємо — екрани відкриваються одразу).
+  if (!sql.readOnly) void mirror.syncFromFiles();
   return {
     invoke,
     mock: platform.mock,
@@ -359,6 +573,10 @@ async function boot(): Promise<Ready> {
     browserNotifications: platform.browserNotifications,
     notify: platform.notify,
     invokeAt,
+    mirror: mirrorHost,
+    setMirrorChanged: (fn: () => void) => {
+      onMirrorChanged = fn;
+    },
   };
 }
 
@@ -413,6 +631,7 @@ export function WorkspaceProvider({
     [ready],
   );
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
+  useEffect(() => ready?.setMirrorChanged(refresh), [ready, refresh]);
   const value = useMemo(
     () => (ready ? { ...ready, version, mutate, mutateAt, refresh } : null),
     [ready, version, mutate, mutateAt, refresh],

@@ -6,12 +6,14 @@ import { geminiKeyStore } from "../../shared/agentHost";
 import { errorMessage, type NotesFolder, useCommand, useWorkspace } from "../../shared/data";
 import { LanguageToggle } from "../../shared/LanguageToggle";
 import { ActionButton } from "../../shared/ui";
+import { MirrorSection } from "./MirrorSection";
 import { ModelSettings } from "./ModelSettings";
 import { NotifySection } from "./NotifySection";
+import { SharedFolderSection } from "./SharedFolderSection";
 
 /**
- * Налаштування (шестерня в шапці «Сьогодні»): ключ Gemini, тека нотаток (пристрій), сповіщення
- * (Android, W7) і мова.
+ * Налаштування (шестерня в шапці «Сьогодні»): ключ Gemini, тека нотаток (ПК) або спільна тека
+ * LifeOS (Android, W8c2), задачі як markdown (W8c2), сповіщення (Android, W7) і мова.
  * Ключ (`geminiKeyStore`): у браузері — лише в пам'яті вкладки, на пристрої — ще й у системному
  * сховищі ключів. Поле не має `name`/автозаповнення, значення не пишеться в URL, базу чи логи.
  */
@@ -149,7 +151,12 @@ function SettingsBody({ onModels }: { onModels(): void }) {
           <p className="t-meta text-on-surface-muted">{t("settings.free")}</p>
         </form>
       </section>
-      {notesFolder && <NotesFolderSection folder={notesFolder} />}
+      {notesFolder?.host.shared ? (
+        <SharedFolderSection folder={notesFolder} shared={notesFolder.host.shared} />
+      ) : (
+        notesFolder && <NotesFolderSection folder={notesFolder} />
+      )}
+      <MirrorSection />
       {notify && <NotifySection host={notify} />}
       <section className="flex flex-col gap-3">
         <h3 className="t-section text-on-surface-muted">{t("settings.language")}</h3>

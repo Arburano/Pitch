@@ -87,7 +87,15 @@ interface NoteRecord {
   body: string;
   /** `proposal` з front matter: пропозиція агента, що створила нотатку (ідемпотентне застосування). */
   proposal: string | null;
+  /**
+   * Службовий файл LifeOS (`lifeos: tasks` — дзеркало задач `Задачі.md`): видно в списках, але не
+   * в пошуку — задачі шукаються в задачах, а не дублюються в результатах нотаток.
+   */
+  system: boolean;
 }
+
+/** Значення `lifeos:` у front matter, які роблять файл службовим (не для пошуку). */
+const SYSTEM_KINDS = new Set(["tasks"]);
 
 export interface NoteSummary {
   path: string;
@@ -255,6 +263,36 @@ export class NotesStore {
     });
   }
 
+  /**
+   * Перечитати окремі файли (відносні шляхи) після запису в обхід команд — напр. дзеркало задач
+   * `Задачі.md`: дешевше за `rebuild()`. Зниклий файл прибирається з індексу; нечитний — теж
+   * (і потрапляє в `skipped`).
+   */
+  refresh(paths: string[]): Promise<{ refreshed: string[]; removed: string[] }> {
+    return this.serial(async () => {
+      await this.ready();
+      const refreshed: string[] = [];
+      const removed: string[] = [];
+      for (const raw of paths) {
+        const rel = notePath(raw);
+        if (await this.fs.exists(this.abs(rel))) {
+          try {
+            await this.reindexFile(rel);
+            refreshed.push(rel);
+            continue;
+          } catch {
+            this.skipped.push(rel);
+          }
+        }
+        if (this.notes.has(rel)) {
+          this.unindex(rel);
+          removed.push(rel);
+        }
+      }
+      return { refreshed, removed };
+    });
+  }
+
   private async build(): Promise<void> {
     this.notes = new Map();
     this.byTitle = new Map();
@@ -322,6 +360,7 @@ export class NotesStore {
       preview: previewOf(parsed.body),
       body: parsed.body,
       proposal: stringOrNull(fmGet(fm, "proposal")),
+      system: SYSTEM_KINDS.has(String(fmGet(fm, "lifeos") ?? "")),
     };
     this.notes.set(path, rec);
     const key = rec.title.toLowerCase();
@@ -331,11 +370,13 @@ export class NotesStore {
       this.byTitle.set(key, set);
     }
     set.add(path);
-    this.search.add(path, {
-      title: rec.title,
-      headings: headings.map((h) => h.text),
-      body: rec.body,
-    });
+    if (!rec.system) {
+      this.search.add(path, {
+        title: rec.title,
+        headings: headings.map((h) => h.text),
+        body: rec.body,
+      });
+    }
     for (let f = rec.folder; f !== ""; f = parentOf(f)) this.folders.add(f);
     return rec;
   }
@@ -704,7 +745,7 @@ export class NotesStore {
     const limit = opts.limit ?? 50;
     const accept = (path: string) => {
       const r = this.notes.get(path);
-      if (!r) return false;
+      if (!r || r.system) return false;
       if (folder !== undefined && !isInside(r.folder, folder)) return false;
       if (tag !== undefined && !r.tags.some((t) => t === tag || t.startsWith(`${tag}/`)))
         return false;

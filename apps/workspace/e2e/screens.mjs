@@ -16,7 +16,7 @@ const viewports = [
   { name: "expanded", width: 1440, height: 900, touch: false },
 ];
 
-// ONLY=models,agent — лише ці частини (screens, a11y, quick, timer, notes, agent, projects, models).
+// ONLY=models,agent — лише ці частини (screens, a11y, quick, timer, notes, agent, projects, models, mirror).
 const ONLY = (process.env.ONLY ?? "").split(",").filter(Boolean);
 const want = (name) => ONLY.length === 0 || ONLY.includes(name);
 
@@ -1395,6 +1395,95 @@ if (want("models")) {
   }
 }
 
+// ---------- Задачі.md: налаштування й тост конфлікту (W8c2) ----------
+const mirrorFlow = [];
+if (want("mirror")) {
+  const ok = (cond, what) => mirrorFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  const TASK = "Оплатити інтернет";
+  const FILE = "Вхідні/Задачі.md";
+  for (const vp of viewports) {
+    const context = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+      hasTouch: vp.touch,
+      isMobile: vp.touch,
+    });
+    const page = await context.newPage();
+    watch(page, `mirror.${vp.name}`);
+    const openSettings = async () => {
+      await page.getByRole("button", { name: "Налаштування агента" }).first().click();
+      const section = page.getByRole("region", { name: "Задачі як markdown" });
+      await section.waitFor();
+      return section;
+    };
+    await page.goto(`${BASE_URL}/#/`);
+    await ready(page);
+    // Старт: експорт усіх файлів дзеркала.
+    await page.waitForTimeout(1500);
+    let section = await openSettings();
+    await section.scrollIntoViewIfNeeded();
+    await section.getByText(/Остання синхронізація/).waitFor({ timeout: 8000 });
+    await page.waitForTimeout(300);
+    await shot(page, `mirror-settings.${vp.name}`);
+    ok(
+      await section
+        .getByRole("checkbox", { name: "Зберігати задачі у файли Задачі.md" })
+        .isChecked(),
+      `${vp.name}: mirror is on by default`,
+    );
+    await section.getByRole("button", { name: "Експортувати зараз" }).click();
+    await section.getByText(/Записано файлів: \d+, без змін: \d+/).waitFor({ timeout: 8000 });
+    ok(true, `${vp.name}: «Export now» reports written/unchanged files`);
+    await section.getByRole("button", { name: "Перезаписати файли з застосунку" }).click();
+    await section.getByRole("alertdialog").waitFor();
+    if (vp.name === "compact") await shot(page, `mirror-rebuild-confirm.${vp.name}`);
+    await section.getByRole("button", { name: "Скасувати" }).click();
+
+    // Конфлікт: дзеркало вимкнено → задачу закрито в застосунку → у файлі позначено [/] → увімкнено.
+    await section.getByRole("checkbox", { name: "Зберігати задачі у файли Задачі.md" }).uncheck();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(500);
+    await page
+      .getByRole("checkbox", { name: `Позначити виконаною: ${TASK}` })
+      .first()
+      .click();
+    await page.waitForTimeout(800);
+    await page.goto(`${BASE_URL}/#/notes/edit/${encodeURIComponent(FILE)}`);
+    await page.waitForSelector(".cm-content");
+    const line = page.locator(".cm-line", { hasText: TASK }).first();
+    // Лівий край першого візуального рядка (довгий рядок переноситься, Home веде до переносу).
+    await line.click({ position: { x: 1, y: 6 } });
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Delete");
+    await page.keyboard.type("/");
+    await page.waitForTimeout(1500);
+    ok(
+      ((await line.textContent()) ?? "").startsWith("- [/]"),
+      `${vp.name}: the task line in ${FILE} is edited`,
+    );
+    await page.goto(`${BASE_URL}/#/`);
+    await ready(page);
+    section = await openSettings();
+    await section.getByRole("checkbox", { name: "Зберігати задачі у файли Задачі.md" }).check();
+    const toast = page.getByText(/^Конфлікт у Задачі\.md/).first();
+    await toast.waitFor({ timeout: 8000 });
+    ok(true, `${vp.name}: conflict toast after turning the mirror back on`);
+    await section.getByText("Останні конфлікти").waitFor({ timeout: 4000 });
+    await section.getByText("Останні конфлікти").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    if (vp.name === "compact") await shot(page, `mirror-conflicts-list.${vp.name}`);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(500);
+    await toast.waitFor();
+    await shot(page, `mirror-conflict.${vp.name}`);
+    // Новіша зміна — файл: задача знову відкрита («в роботі»).
+    ok(
+      (await page.getByRole("checkbox", { name: `Позначити виконаною: ${TASK}` }).count()) > 0,
+      `${vp.name}: the newer file change wins (task reopened)`,
+    );
+    await context.close();
+  }
+}
+
 await browser.close();
 for (const f of files) console.log(f);
 for (const f of [
@@ -1405,6 +1494,7 @@ for (const f of [
   ...agentFlow,
   ...projectsFlow,
   ...modelsFlow,
+  ...mirrorFlow,
 ]) {
   console.log(f);
 }
@@ -1413,9 +1503,16 @@ if (errors.length) {
 }
 if (
   errors.length ||
-  [...a11y, ...flow, ...timerFlow, ...notesFlow, ...agentFlow, ...projectsFlow, ...modelsFlow].some(
-    (f) => f.startsWith("FAIL"),
-  )
+  [
+    ...a11y,
+    ...flow,
+    ...timerFlow,
+    ...notesFlow,
+    ...agentFlow,
+    ...projectsFlow,
+    ...modelsFlow,
+    ...mirrorFlow,
+  ].some((f) => f.startsWith("FAIL"))
 ) {
   process.exit(1);
 }

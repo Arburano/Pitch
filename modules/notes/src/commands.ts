@@ -181,6 +181,15 @@ export const notesRebuild = defineCommand({
   run: (_i, ctx: NotesCtx) => storeOf(ctx).rebuild(),
 });
 
+export const notesRefresh = defineCommand({
+  id: "notes.refresh",
+  summary:
+    "Re-read only these note files after they were written outside the notes commands (e.g. the Задачі.md task mirror).",
+  mutates: false,
+  input: z.object({ paths: z.array(z.string().min(1)).max(500) }),
+  run: (i, ctx: NotesCtx) => storeOf(ctx).refresh(i.paths),
+});
+
 export const folderList = defineCommand({
   id: "notes.folder.list",
   summary: "Folder tree of the vault with note counts (direct and total).",
@@ -242,6 +251,7 @@ export const notesCommands: AnyCommand<NotesCtx>[] = [
   noteSearch,
   noteTags,
   notesRebuild,
+  notesRefresh,
   folderList,
   folderCreate,
   folderEnsure,

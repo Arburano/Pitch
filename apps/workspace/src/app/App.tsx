@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AgentDock } from "../features/agent/AgentDock";
 import { AgentProvider } from "../features/agent/AgentProvider";
 import { AgentScreen, ProposalsScreen } from "../features/agent/AgentScreen";
+import { MirrorBridge } from "../features/mirror/MirrorBridge";
 import { NotesScreen } from "../features/notes/NotesScreen";
 import { INBOX_FOLDER, NotesProvider } from "../features/notes/NotesSheets";
 import { NotifyBridge } from "../features/notify/NotifyBridge";
@@ -376,6 +377,7 @@ function Shell() {
               <SubtasksConfirm target={subsAsk} onAnswer={answerSubs} onClose={closeSubs} />
               <TimerAlerts view={view} onNotice={showNotice} />
               <NotifyBridge inboxFolder={INBOX_FOLDER} onNotice={showNotice} />
+              <MirrorBridge onNotice={notify} />
               <NoticeBar
                 text={
                   taskId || quick || timerTarget || timerOpen || projectSheet || subsAsk

@@ -133,7 +133,13 @@ async function openMockNotes(): Promise<OpenedNotes> {
     seed: (fs) => seedDemoVault(fs, VAULT_ROOT),
   });
   if (writer) flushOnHide(() => void vault.flush());
-  return { fs: vault.fs, root: VAULT_ROOT, readOnly: !writer, flush: vault.flush };
+  return {
+    fs: vault.fs,
+    root: VAULT_ROOT,
+    readOnly: !writer,
+    flush: vault.flush,
+    modifiedAt: vault.modifiedAt,
+  };
 }
 
 export const mockPlatform: WorkspacePlatform = {

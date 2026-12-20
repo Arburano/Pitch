@@ -2081,6 +2081,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-fs",
  "tauri-plugin-http",
+ "tauri-plugin-lifeos-files",
  "tauri-plugin-lifeos-notify",
  "tempfile",
  "windows-native-keyring-store",
@@ -3966,6 +3967,15 @@ dependencies = [
  "tokio",
  "url",
  "urlpattern",
+]
+
+[[package]]
+name = "tauri-plugin-lifeos-files"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
 ]
 
 [[package]]

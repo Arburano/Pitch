@@ -2,6 +2,7 @@
 //! (`notes_dir.rs`, fs-scope лише на неї) і ключ Gemini у системному сховищі (`secrets.rs`).
 //! Фронтенд кличе команди й плагіни лише з `apps/workspace/src/platform/`.
 //! Сповіщення в шторці Android — плагін `plugins/lifeos-notify` (W7, рішення 11 у PLAN.md).
+//! Спільна тека LifeOS на Android — плагін `plugins/lifeos-files` (W8c2, рішення 15 у PLAN.md).
 
 mod db;
 mod notes_dir;
@@ -21,6 +22,9 @@ pub fn run() {
         // Шторка сповіщень Android: таймер, «Сьогодні», агент, швидкий запис, нагадування.
         // На ПК status() каже supported: false — лишаються тости в застосунку.
         .plugin(tauri_plugin_lifeos_notify::init())
+        // Android: спільна тека LifeOS (SAF) для нотаток і Задачі.md — переживає видалення
+        // застосунку. На ПК status() каже supported: false.
+        .plugin(tauri_plugin_lifeos_files::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
