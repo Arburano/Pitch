@@ -187,6 +187,7 @@ async function seedDemo(invoke: Invoke, setNow: (ms: number | null) => void) {
         ? { links: d.notes.map((ref) => ({ kind: "note", ref, title: noteTitleOf(ref) })) }
         : {}),
       ...(d.status ? { status: d.status } : {}),
+      ...(d.estimate ? { estimateMin: d.estimate } : {}),
     });
     if (!taskIds.has(d.title)) taskIds.set(d.title, task.id);
     if (d.done === undefined) continue;
@@ -421,6 +422,11 @@ async function boot(): Promise<Ready> {
           await relink(proposal.command, proposal.input, result);
         // Пропозиції агента застосовуються в обхід цього `invoke` — експорт тут.
         if (proposal.command.startsWith("ws.")) scheduleAfter("agent.proposal.apply", {}, {});
+      }
+      // Відповідь на питання застосовує дії варіантів (напр. `ws.day.move` → ⏳ у Задачі.md).
+      if (id === "agent.answer") {
+        const r = out as { applied?: unknown[] };
+        if (r.applied?.length) scheduleAfter("agent.proposal.apply", {}, {});
       }
       return out;
     }

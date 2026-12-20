@@ -19,6 +19,8 @@ import { TaskSheet } from "../features/task/TaskSheet";
 import { MiniBar } from "../features/timer/MiniBar";
 import { TimerAlerts } from "../features/timer/TimerAlerts";
 import { TimerSheet, TimerStartSheet } from "../features/timer/TimerSheets";
+import { DayPlanScreen } from "../features/today/DayPlanScreen";
+import { DayTemplateScreen } from "../features/today/DayTemplateScreen";
 import { TodayScreen } from "../features/today/TodayScreen";
 import { I18nProvider, useI18n } from "../i18n";
 import {
@@ -29,6 +31,7 @@ import {
   WorkspaceProvider,
 } from "../shared/data";
 import { activeElement, returnFocus } from "../shared/focus";
+import { todayLocal } from "../shared/format";
 import { LanguageToggle } from "../shared/LanguageToggle";
 import { useNotesActions } from "../shared/notes";
 import {
@@ -55,7 +58,7 @@ function Shell() {
   const route = useRoute();
   const layout = useLayoutClass();
   const [taskId, setTaskId] = useState<string | null>(null);
-  const [quick, setQuick] = useState<{ projectId?: string } | null>(null);
+  const [quick, setQuick] = useState<{ projectId?: string; planDate?: string } | null>(null);
   const [notice, setNotice] = useState<{ text: string; action?: NoticeAction } | null>(null);
   const [timerTarget, setTimerTarget] = useState<TimerTarget | null>(null);
   const [timerOpen, setTimerOpen] = useState(false);
@@ -136,9 +139,12 @@ function Shell() {
         opener.current = activeElement();
         setTaskId(id);
       },
-      quick: (projectId) => {
+      quick: (projectId, opts) => {
         opener.current = activeElement();
-        setQuick(projectId ? { projectId } : {});
+        setQuick({
+          ...(projectId ? { projectId } : {}),
+          ...(opts?.planDate ? { planDate: opts.planDate } : {}),
+        });
       },
       toggle: (task: TaskView) => {
         const fail = (e: unknown) => {
@@ -263,7 +269,7 @@ function Shell() {
   const projectsList = route.tab === "projects" && !route.projectId;
   // Список проєктів: FAB «Новий проєкт» лише на телефоні вертикально; landscape — кнопка в шапці.
   const fabTab =
-    route.tab === "today" ||
+    (route.tab === "today" && route.view !== "template") ||
     (route.tab === "projects" && !(projectsList && layout !== "compact")) ||
     notesFab;
   let screen: ReactNode;
@@ -290,7 +296,14 @@ function Shell() {
         );
       break;
     default:
-      screen = <TodayScreen />;
+      screen =
+        route.view === "template" ? (
+          <DayTemplateScreen />
+        ) : route.view === "plan" ? (
+          <DayPlanScreen />
+        ) : (
+          <TodayScreen />
+        );
   }
 
   return (
@@ -301,7 +314,14 @@ function Shell() {
             <AgentProvider route={route} onNotice={notify}>
               <WsShell
                 route={route}
-                dock={layout === "expanded" && route.tab !== "agent" ? <AgentDock /> : undefined}
+                dock={
+                  // Шаблон дня на ПК — тиждень на всю ширину з панеллю блоку (SCREENS §20).
+                  layout === "expanded" &&
+                  route.tab !== "agent" &&
+                  !(route.tab === "today" && route.view === "template") ? (
+                    <AgentDock />
+                  ) : undefined
+                }
                 footer={<LanguageToggle />}
                 miniBar={
                   view
@@ -343,7 +363,9 @@ function Shell() {
                 <Fab
                   label={t("today.newTask")}
                   onClick={() =>
-                    actions.quick(route.tab === "projects" ? route.projectId : undefined)
+                    route.tab === "today" && route.view === "plan"
+                      ? actions.quick(undefined, { planDate: todayLocal() })
+                      : actions.quick(route.tab === "projects" ? route.projectId : undefined)
                   }
                   raised={layout === "compact"}
                   lifted={layout === "compact" && view !== null}

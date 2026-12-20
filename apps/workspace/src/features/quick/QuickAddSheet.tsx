@@ -18,6 +18,8 @@ import { ActionButton } from "../../shared/ui";
 export interface QuickTarget {
   /** Проєкт за замовчуванням (екран проєкту), якщо у фразі немає #тегу. */
   projectId?: string;
+  /** «План дня»: нова задача одразу в план цього дня (`plan_date`), термін не змінюється. */
+  planDate?: string;
 }
 
 /** Швидке додавання (макет 2): одне поле природної мови, живі чипи «Розпізнано», «Додати задачу». */
@@ -36,7 +38,7 @@ export function QuickAddSheet({
       open={target !== null}
       onOpenChange={(open) => !open && onClose()}
       title={t("quick.title")}
-      description={t("quick.smart")}
+      description={target?.planDate ? t("quick.toPlan") : t("quick.smart")}
       closeLabel={t("common.close")}
     >
       {target && (
@@ -130,10 +132,13 @@ function QuickForm({ target, onDone }: { target: QuickTarget; onDone(text: strin
     setBusy(true);
     setError(null);
     try {
-      await mutate<{ task: TaskView }>("ws.task.quick", {
+      const r = await mutate<{ task: TaskView }>("ws.task.quick", {
         text: trimmed,
         ...(target.projectId ? { projectId: target.projectId } : {}),
       });
+      if (target.planDate && !r.task.planDate) {
+        await mutate("ws.task.update", { id: r.task.id, planDate: target.planDate });
+      }
       onDone(t("quick.added"));
     } catch (err) {
       console.error("workspace: quick add failed", err);

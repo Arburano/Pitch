@@ -283,8 +283,11 @@ export interface TaskActions {
   open(id: string): void;
   /** Відмітити виконаною / повернути. */
   toggle(task: TaskView): void;
-  /** Швидке додавання (необов'язково — з проєктом за замовчуванням). */
-  quick(projectId?: string): void;
+  /**
+   * Швидке додавання (необов'язково — з проєктом за замовчуванням; `planDate` — задача одразу
+   * в план цього дня, FAB «План дня»).
+   */
+  quick(projectId?: string, opts?: { planDate?: string }): void;
 }
 
 export const TaskActionsContext = createContext<TaskActions>({

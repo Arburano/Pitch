@@ -1,0 +1,31 @@
+{
+  "id": "workspace-day-plan-ui",
+  "title": "W8e + W8b UI: «План дня», шаблон дня, меню задачі в плані, картка питання агента в чаті",
+  "agent": "worker-hard",
+  "goal": "Build the apps/workspace UI for stage W8e and the UI part of W8b, on top of the already-committed module commands (modules/workspace ws.day.* from W8d, modules/agent agent.ask / agent.answer / agent.question.* from W8b). Follow docs/workspace/SCREENS.md §20 (Шаблон дня + шторка блоку), §21 (План дня: перемикач Список / План дня у «Сьогодні», hero з summary, «Не вміщається · N», таймлайн від «зараз», FAB з plan_date=сьогодні), §22 (меню задачі: Почати зараз, Зробити раніше…, На завтра — лише вибрана задача, Не сьогодні, оцінка часу, Скасувати задачу… з підтвердженням; тост «Скасувати» після дії), §23 (картка питання в чаті: 2–6 варіантів, multi чекбокси + «Готово», allowOther, термін з expiresAt, підсвітка defaultId, «Обрано: …», «зі шторки» при via=notification, «Питання закрито о …», «Продовжити» через agent.send retry при error; agent.question.expire при відкритті розмови), розмова «План дня» (питання планувальника «що перенести на завтра?» через agent.question.create). Owner rules: confirm with a button (no auto-apply), «На завтра» moves only the selected task, nudges cool-down 20 min and no daily cap (show in settings text). All three layout classes via ScreenShell + Sheet, states loading/empty/offline/error, all strings in uk.ts and en.ts, only tokens. Mock platform demo data so the screens show a realistic day (wake 08:00, Mon/Wed/Fri gym). Playwright screenshots in 390×844, 844×390, 1440×900 into artifacts/workspace (day-plan, day-plan-menu, day-template, day-block-sheet, agent-question) via apps/workspace/e2e/screens.mjs with ONLY parts; no console errors.",
+  "scope": {
+    "write": [
+      "apps/workspace/src/**",
+      "apps/workspace/e2e/**",
+      "docs/workspace/SCREENS.md",
+      "docs/workspace/PROACTIVE.md",
+      "artifacts/workspace/**"
+    ],
+    "read": [
+      "docs/workspace/**",
+      "design/workspace/**",
+      "modules/workspace/**",
+      "modules/agent/**",
+      "packages/ui/**"
+    ]
+  },
+  "check": "pnpm exec biome check apps/workspace && pnpm --filter @study/workspace typecheck && (cd apps/workspace && pnpm vitest run) && pnpm --filter @study/workspace build",
+  "notes": [
+    "Do not change modules/* or packages/db; if a module command is missing or wrong, write it under 'Питання до оркестратора' in report.md and work around in the app only if trivial.",
+    "PROACTIVE.md is shared — append a short «Реалізація W8e (UI)» section, don't rewrite others.",
+    "Proactive notifications (W8f), app usage (W8j), focus blocking (W8k) are out of scope.",
+    "Owner checks go into tasks/workspace-day-plan-ui/notes.md under «Перевірити власнику» (orchestrator merges into БОРГИ.md).",
+    "Finish with node scripts/task.mjs verify workspace-day-plan-ui, pnpm lint, pnpm test and report.md. Stop any preview server you start. Do not commit."
+  ],
+  "status": "done"
+}

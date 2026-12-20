@@ -17,6 +17,8 @@ import {
  *  - «сплануй день» / «plan my day» → `ws.today` → план текстом з `[[посиланням]]`;
  *  - «що я записав про чанки» / «find notes about chunks» → `notes.search` → нотатки з `[[…]]`;
  *  - «огляд за тиждень» / «review of the week» → `ws.review.summary` → текст огляду;
+ *  - «посунь …» / «move …» → `ws.day.plan` → `agent.ask` з варіантами (пізніше / завтра / не
+ *    сьогодні) і діями `ws.day.move` / `ws.day.skip`; відповідь «Обрано: …» → підтвердження;
  *  - «ліміт» / «quota» і «офлайн» / «offline» — помилки квоти й мережі (стани UI);
  *  - інше — пояснення, що вміє демо.
  * Модель без стану: кожен крок вирішується з історії запиту (повідомлення й результати інструментів).
@@ -355,6 +357,60 @@ function help(lang: Lang): ChatReply {
   );
 }
 
+const clip = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1)}…`);
+
+/** «Посунь …»: план дня → питання з трьома варіантами для найближчої задачі плану. */
+function moveAsk(lang: Lang, outputs: ToolOutput[], now: () => Date): ChatReply {
+  const plan = outputs.find((o) => o.name === "ws__day__plan");
+  if (!plan) return tools(call("ws__day__plan", {}));
+  const uk = lang === "uk";
+  const next = arr(obj(plan.data).items)
+    .map(obj)
+    .find((x) => Date.parse(str(x.endAt)) > now().getTime());
+  if (!next) {
+    return say(
+      uk
+        ? "У плані на сьогодні вже немає задач, які можна посунути."
+        : "There is nothing left in today's plan to move.",
+    );
+  }
+  const taskId = str(next.taskId);
+  const title = clip(str(next.title), 60);
+  return {
+    text: uk ? "Є три варіанти. Що обираєш?" : "There are three options. Which one?",
+    toolCalls: [
+      call("agent__ask", {
+        question: uk ? `Як посунути «${title}»?` : `How should I move “${title}”?`,
+        defaultId: "later",
+        options: [
+          {
+            id: "later",
+            label: uk ? "Пізніше сьогодні" : "Later today",
+            detail: uk ? `${title} → приблизно за годину` : `${title} → in about an hour`,
+            action: { command: "ws.day.move", input: { taskId, to: "later" } },
+          },
+          {
+            id: "tomorrow",
+            label: uk ? "На завтра" : "Tomorrow",
+            detail: uk
+              ? `${title} → завтра, термін не змінюється`
+              : `${title} → tomorrow, due date stays`,
+            action: { command: "ws.day.move", input: { taskId, to: "tomorrow" } },
+          },
+          {
+            id: "skip",
+            label: uk ? "Сьогодні без неї" : "Not today",
+            detail: uk
+              ? "Прибрати з плану, задача лишається відкритою"
+              : "Remove from today's plan, the task stays open",
+            action: { command: "ws.day.skip", input: { taskId } },
+          },
+        ],
+      }),
+    ],
+  };
+}
+
 /** Один крок демо-моделі за історією запиту. */
 export function demoReply(req: ChatRequest, now: () => Date = () => new Date()): ChatReply {
   const { text, outputs } = lastExchange(req.turns);
@@ -364,11 +420,28 @@ export function demoReply(req: ChatRequest, now: () => Date = () => new Date()):
     throw new QuotaExceeded("Demo quota", new Date(now().getTime() + 60_000));
   }
   if (/офлайн|offline/.test(lower)) throw new NetworkError("Demo network error");
+  // Відповідь на питання (`agent.answer` → новий хід): «Обрано: …».
+  // Сусідні повідомлення користувача зливаються: дивимось на останній абзац (без службових `[…]`).
+  const tail =
+    lower
+      .split("\n\n")
+      .filter((x) => !x.startsWith("["))
+      .at(-1) ?? lower;
+  if (/^(обрано|chosen|інше|other):/.test(tail)) {
+    return say(
+      lang === "uk" || /^(обрано|інше):/.test(tail)
+        ? "Готово — план оновлено. Подивитись можна в «План дня» на вкладці «Сьогодні»."
+        : "Done, the plan is updated. See «Day plan» on the Today tab.",
+    );
+  }
   if (/(^|\s)(створ\p{L}*|додай|create|add)(\s|$)/u.test(lower) && /(задач|task)/.test(lower)) {
     return createTasks(text, lang, outputs);
   }
   if (/(огляд|підсум|review|summary)/.test(lower)) return review(text, lang, outputs);
   if (/(план|plan)/.test(lower)) return planDay(lang, outputs);
+  // «Посунь англійську» — без слова «план» (запит «Спланувати день» каже «перенести»).
+  if (/(посун|перенес|зсун|\bmove\b|reschedule)/.test(lower)) return moveAsk(lang, outputs, now);
+
   if (/(чанк|chunk|нотат|note|знайд|find|записав)/.test(lower)) {
     return findNotes(text, lang, outputs);
   }

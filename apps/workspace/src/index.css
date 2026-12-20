@@ -393,3 +393,24 @@ body {
     opacity: 0.6;
   }
 }
+
+/* ---------- План дня і шаблон дня (features/today, W8e) ---------- */
+:root {
+  /* Картка питання агента в landscape — не ширша (SCREENS §23). */
+  --ws-question-w: 560px;
+}
+/* Спортзал: помаранчевий акцент Sport (сигнал іншого додатка, docs/ECOSYSTEM.md). */
+@utility text-sport {
+  color: var(--c-accent-orange);
+}
+@utility bg-sport-soft {
+  background: color-mix(in srgb, var(--c-accent-orange) 16%, transparent);
+}
+/* Сон / тихі години: діагональне штрихування з токенів поверхні. */
+@utility bg-hatch {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--c-surface) 0 var(--s-2),
+    var(--c-surface-high) var(--s-2) calc(var(--s-2) * 2)
+  );
+}

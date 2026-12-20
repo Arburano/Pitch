@@ -9,8 +9,11 @@ export type NotesView =
   | { view: "search"; q?: string; tag?: string }
   | { view: "trash" };
 
+/** Вигляд вкладки «Сьогодні»: список (типово), план дня (W8e) або шаблон дня. */
+export type TodayView = "plan" | "template";
+
 export type Route =
-  | { tab: "today" }
+  | { tab: "today"; view?: TodayView }
   | { tab: "projects"; projectId?: string }
   | { tab: "notes"; notes?: NotesView }
   | { tab: "agent"; threadId?: string; view?: "proposals" }
@@ -74,6 +77,8 @@ export function parseRoute(hash: string): Route {
     }
     case "review":
       return { tab: head };
+    case "plan":
+      return { tab: "today", view: rest[0] === "template" ? "template" : "plan" };
     default:
       return { tab: "today" };
   }
@@ -101,7 +106,11 @@ function notesHref(v: NotesView | undefined): string {
 export function href(route: Route): string {
   switch (route.tab) {
     case "today":
-      return "#/";
+      return route.view === "plan"
+        ? "#/plan"
+        : route.view === "template"
+          ? "#/plan/template"
+          : "#/";
     case "projects":
       return route.projectId ? `#/projects/${encodeURIComponent(route.projectId)}` : "#/projects";
     case "notes":

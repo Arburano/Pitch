@@ -5,6 +5,8 @@ describe("route", () => {
   it("round-trips every tab and a project id", () => {
     const routes: Route[] = [
       { tab: "today" },
+      { tab: "today", view: "plan" },
+      { tab: "today", view: "template" },
       { tab: "projects" },
       { tab: "projects", projectId: "0193-ab/c" },
       { tab: "notes" },

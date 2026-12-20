@@ -16,7 +16,7 @@ const viewports = [
   { name: "expanded", width: 1440, height: 900, touch: false },
 ];
 
-// ONLY=models,agent — лише ці частини (screens, a11y, quick, timer, notes, agent, projects, models, mirror).
+// ONLY=models,agent — лише ці частини (screens, a11y, quick, timer, notes, agent, projects, models, mirror, dayplan).
 const ONLY = (process.env.ONLY ?? "").split(",").filter(Boolean);
 const want = (name) => ONLY.length === 0 || ONLY.includes(name);
 
@@ -1484,6 +1484,162 @@ if (want("mirror")) {
   }
 }
 
+// План дня (W8e) і питання агента (W8b UI): закріплений годинник — понеділок 17:42 у Києві
+// (будні, спортзал), як у макетах 25–29 і D5. WS_NOW — інший момент.
+const dayFlow = [];
+if (want("dayplan")) {
+  const ok = (cond, what) => dayFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  const NOW = new Date(process.env.WS_NOW ?? "2026-12-21T17:42:00+02:00");
+  const TASK = "Генерація чанків шумом Перліна";
+  for (const vp of viewports) {
+    const context = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+      hasTouch: vp.touch,
+      isMobile: vp.touch,
+      timezoneId: "Europe/Kyiv",
+      locale: "uk-UA",
+    });
+    const page = await context.newPage();
+    await page.clock.setFixedTime(NOW);
+    watch(page, `dayplan.${vp.name}`);
+    const dialog = () => page.locator('[role="dialog"]').last();
+    const overflowCount = async () => {
+      const text =
+        (await page
+          .getByRole("heading", { name: /^Не вміщається/ })
+          .first()
+          .textContent()) ?? "";
+      return Number(/(\d+)/.exec(text)?.[1] ?? 0);
+    };
+
+    await page.goto(`${BASE_URL}/#/plan`);
+    await ready(page);
+    await page
+      .getByRole("heading", { name: /^Не вміщається/ })
+      .first()
+      .waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(300);
+    await shot(page, `day-plan.${vp.name}`);
+    ok((await page.getByText("17:42").count()) > 0, `${vp.name}: the «now» line shows 17:42`);
+    ok(
+      (await page.getByRole("button", { name: new RegExp(`^${TASK}`) }).count()) > 0,
+      `${vp.name}: the P1 task with a time is in the timeline`,
+    );
+
+    // Меню задачі (§22).
+    await page
+      .getByRole("button", { name: new RegExp(`^${TASK}`) })
+      .first()
+      .click();
+    await dialog()
+      .getByRole("button", { name: /^Почати зараз/ })
+      .waitFor();
+    await page.waitForTimeout(500);
+    await shot(page, `day-plan-menu.${vp.name}`);
+    ok(
+      (await dialog().getByText("термін сьогодні").count()) > 0,
+      `${vp.name}: the menu says «термін сьогодні»`,
+    );
+    if (vp.name === "compact") {
+      await dialog()
+        .getByRole("button", { name: /^На завтра/ })
+        .click();
+      await page.getByText(`На завтра: ${TASK}`).waitFor({ timeout: 4000 });
+      ok(
+        (await page.getByRole("button", { name: new RegExp(`^${TASK}`) }).count()) === 0,
+        "«На завтра» removes only this task from today's plan",
+      );
+      await page.getByRole("button", { name: "Скасувати", exact: true }).click();
+      await page
+        .getByRole("button", { name: new RegExp(`^${TASK}`) })
+        .first()
+        .waitFor({ timeout: 4000 });
+      ok(true, "«Скасувати» in the toast brings the task back");
+      // Оцінка часу змінює тривалість у плані.
+      await page
+        .getByRole("button", { name: new RegExp(`^${TASK}`) })
+        .first()
+        .click();
+      await dialog().getByRole("button", { name: "90 хв" }).click();
+      await page.getByText("Оцінка: 90 хв").waitFor({ timeout: 4000 });
+      ok(
+        (await page.getByRole("button", { name: new RegExp(`^${TASK}.*~1 год 30 хв`) }).count()) >
+          0,
+        "the estimate of 90 min is used by the plan",
+      );
+    } else {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(500);
+    }
+
+    // Шаблон дня (§20) і шторка / панель блоку.
+    await page.goto(`${BASE_URL}/#/plan/template`);
+    await ready(page);
+    await page.getByRole("radio", { name: "Будні" }).waitFor();
+    await page.waitForTimeout(300);
+    await shot(page, `day-template.${vp.name}`);
+    ok(
+      (await page.getByRole("radio", { name: "Будні" }).getAttribute("aria-checked")) === "true",
+      `${vp.name}: Monday opens the «Будні» template`,
+    );
+    await page
+      .getByRole("button", { name: /^Фокус/ })
+      .first()
+      .click();
+    await page.getByRole("button", { name: "Зберегти" }).waitFor();
+    await page.waitForTimeout(500);
+    await shot(page, `day-block-sheet.${vp.name}`);
+    // Перетин: кінець фокусу 19:00 заходить на спортзал 18:45 (пн) — «Зберегти» неактивне.
+    await page.getByLabel("Кінець").fill("19:00");
+    await page.getByText("Блоки перетинаються").first().waitFor({ timeout: 3000 });
+    ok(
+      await page.getByRole("button", { name: "Зберегти" }).isDisabled(),
+      `${vp.name}: overlapping blocks cannot be saved`,
+    );
+    if (vp.name !== "expanded") {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(500);
+    }
+
+    // «Вибрати…» → питання планувальника в розмові «План дня» (§23).
+    await page.goto(`${BASE_URL}/#/plan`);
+    await ready(page);
+    const before = await overflowCount();
+    await page.getByRole("button", { name: "Вибрати…" }).first().click();
+    const card = page.locator('form[aria-label^="Питання"]').last();
+    await card.waitFor({ timeout: 8000 });
+    await page.waitForTimeout(400);
+    await shot(page, `agent-question.${vp.name}`);
+    ok((await card.getByText("вибір одразу змінить план").count()) === 1, `${vp.name}: card hint`);
+    if (vp.name === "compact") {
+      await card.getByRole("button", { name: "Обрати" }).click();
+      await card.getByText(/Обрано:/).waitFor({ timeout: 5000 });
+      await shot(page, `agent-question-answered.${vp.name}`);
+      await page.goto(`${BASE_URL}/#/plan`);
+      await ready(page);
+      await page.waitForTimeout(400);
+      const after = await overflowCount();
+      ok(
+        after === before - 1,
+        `the chosen option moved one task to tomorrow (${before} → ${after})`,
+      );
+
+      // Питання від (демо-)моделі: «посунь …» → картка з варіантами → вибір → агент продовжує.
+      await page.goto(`${BASE_URL}/#/agent`);
+      await ready(page);
+      await sendToAgent(page, "не встигаю — посунь наступну задачу");
+      const asked = page.locator('form[aria-label^="Питання: Як посунути"]').last();
+      await asked.waitFor({ timeout: 8000 });
+      ok((await asked.getByRole("radio").count()) === 3, "the model's question has 3 options");
+      await asked.getByRole("button", { name: "Обрати" }).click();
+      await page.getByText(/^Готово — план оновлено/).waitFor({ timeout: 8000 });
+      ok(true, "after the answer the agent continues");
+      await shot(page, `agent-question-continue.${vp.name}`);
+    }
+    await context.close();
+  }
+}
+
 await browser.close();
 for (const f of files) console.log(f);
 for (const f of [
@@ -1495,6 +1651,7 @@ for (const f of [
   ...projectsFlow,
   ...modelsFlow,
   ...mirrorFlow,
+  ...dayFlow,
 ]) {
   console.log(f);
 }
@@ -1512,6 +1669,7 @@ if (
     ...projectsFlow,
     ...modelsFlow,
     ...mirrorFlow,
+    ...dayFlow,
   ].some((f) => f.startsWith("FAIL"))
 ) {
   process.exit(1);

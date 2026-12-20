@@ -35,6 +35,8 @@ export interface DemoTask {
   status?: "doing";
   /** Виконано в день «сьогодні + done» (≤ 0) о `time` або 18:00. */
   done?: number;
+  /** Оцінка часу, хв (`estimate_min`, план дня W8e). */
+  estimate?: number;
 }
 
 export const DEMO_PROJECTS: DemoProject[] = [
@@ -84,7 +86,8 @@ export const DEMO_TASKS: DemoTask[] = [
     title: "Генерація чанків шумом Перліна",
     priority: 1,
     due: 0,
-    time: "20:00",
+    time: "20:45",
+    estimate: 60,
     reminders: [30, 60],
     status: "doing",
     checklist: [
@@ -105,13 +108,14 @@ export const DEMO_TASKS: DemoTask[] = [
     time: "12:00",
     reminders: [30],
   },
-  { project: "mc", title: "Налаштувати CI для cargo test", priority: 2, due: -1 },
+  { project: "mc", title: "Налаштувати CI для cargo test", priority: 2, due: -1, estimate: 30 },
   {
     project: "mc",
     title: "Серіалізація світу в region-файли",
     priority: 2,
     due: 2,
     time: "19:00",
+    estimate: 100,
     reminders: [0],
     notes: ["Minecraft Rust/Архітектура.md"],
   },
@@ -132,12 +136,19 @@ export const DEMO_TASKS: DemoTask[] = [
     priority: 3,
     due: 7,
     time: "18:00",
+    estimate: 45,
     reminders: [10],
     repeat: "FREQ=WEEKLY",
   },
   { project: "mc", title: "Greedy meshing для чанків", priority: 3, due: null },
   { project: "mc", title: "Тест: збереження й завантаження світу", priority: 3, due: null },
-  { project: "mc", title: "Вибрати формат текстурного атласу", priority: 4, due: null },
+  {
+    project: "mc",
+    title: "Вибрати формат текстурного атласу",
+    priority: 4,
+    due: null,
+    estimate: 60,
+  },
   { project: "mc", title: "Налаштувати workspace у Cargo", priority: 3, due: -6, done: -6 },
   { project: "mc", title: "Handshake: специфікація пакетів", priority: 2, due: -5, done: -5 },
   { project: "mc", title: "Камера від першої особи", priority: 2, due: -3, done: -3 },
@@ -177,9 +188,11 @@ export const DEMO_TASKS: DemoTask[] = [
     priority: 4,
     due: 0,
     time: "18:00",
+    estimate: 25,
     repeat: "FREQ=DAILY",
   },
-  { project: "en", title: "Writing: есе про технології", priority: 2, due: 3 },
+  { project: "en", title: "Урок: Present Perfect", priority: 3, due: 0, estimate: 25 },
+  { project: "en", title: "Writing: есе про технології", priority: 2, due: 3, estimate: 45 },
   {
     project: "en",
     title: "Listening: BBC 6 Minute English",

@@ -1,6 +1,8 @@
 import type { ModelsList } from "@study/agent-module";
 import { Icon, Sheet } from "@study/ui";
+import type { DayTemplateView } from "@study/workspace-module";
 import { type FormEvent, useEffect, useId, useState, useSyncExternalStore } from "react";
+import { go } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { geminiKeyStore } from "../../shared/agentHost";
 import { errorMessage, type NotesFolder, useCommand, useWorkspace } from "../../shared/data";
@@ -41,7 +43,7 @@ export function SettingsSheet({
         (view === "model" ? (
           <ModelSettings onBack={() => onView?.("main")} />
         ) : (
-          <SettingsBody onModels={() => onView?.("model")} />
+          <SettingsBody onModels={() => onView?.("model")} onClose={onClose} />
         ))}
     </Sheet>
   );
@@ -70,7 +72,7 @@ function ModelsRow({ onOpen }: { onOpen(): void }) {
   );
 }
 
-function SettingsBody({ onModels }: { onModels(): void }) {
+function SettingsBody({ onModels, onClose }: { onModels(): void; onClose(): void }) {
   const { t } = useI18n();
   const { notesFolder, notify } = useWorkspace();
   const ids = useId();
@@ -156,6 +158,7 @@ function SettingsBody({ onModels }: { onModels(): void }) {
       ) : (
         notesFolder && <NotesFolderSection folder={notesFolder} />
       )}
+      <DayPlanSection onClose={onClose} />
       <MirrorSection />
       {notify && <NotifySection host={notify} />}
       <section className="flex flex-col gap-3">
@@ -163,6 +166,46 @@ function SettingsBody({ onModels }: { onModels(): void }) {
         <LanguageToggle />
       </section>
     </div>
+  );
+}
+
+/**
+ * План дня (W8e): шаблон дня і правила підказок (відповідь власника 2: пауза 20 хв між
+ * підказками, ліміту на день немає). Самі підказки — W8f.
+ */
+function DayPlanSection({ onClose }: { onClose(): void }) {
+  const { t } = useI18n();
+  const q = useCommand<DayTemplateView | null>("ws.day.template.get", {});
+  const nudge = q.data?.nudge;
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="t-section text-on-surface-muted">{t("settings.dayPlan")}</h3>
+      <button
+        type="button"
+        onClick={() => {
+          onClose();
+          go({ tab: "today", view: "template" });
+        }}
+        className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-surface-high px-4 py-3 text-left transition-state hover:bg-surface-highest"
+      >
+        <Icon name="view_timeline" size={20} className="shrink-0 text-on-surface-muted" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="t-body">{t("template.title")}</span>
+          <span className="t-meta text-on-surface-muted">
+            {q.data
+              ? `${q.data.name} · ${q.data.wakeTime}–${q.data.sleepTime}`
+              : t("settings.dayPlanNone")}
+          </span>
+        </span>
+        <Icon name="chevron_right" size={20} className="shrink-0 text-on-surface-muted" />
+      </button>
+      <p className="t-meta text-on-surface-muted">
+        {nudge?.maxPerDay
+          ? t("plan.notify.rulesMax", { min: nudge.cooldownMin, n: nudge.maxPerDay })
+          : t("plan.notify.rules", { min: nudge?.cooldownMin ?? 20 })}{" "}
+        {t("settings.dayPlanNudges")}
+      </p>
+    </section>
   );
 }
 

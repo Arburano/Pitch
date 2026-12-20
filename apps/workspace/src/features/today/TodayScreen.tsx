@@ -24,6 +24,7 @@ import {
   TaskRow,
   useTaskActions,
 } from "../../shared/ui";
+import { ViewSwitch } from "./ViewSwitch";
 
 export function TodayScreen() {
   const { t, locale } = useI18n();
@@ -48,9 +49,7 @@ export function TodayScreen() {
     ),
     actions: expanded ? (
       <>
-        <ActionButton icon="calendar_month" disabled title={t("today.plan")}>
-          {t("today.plan")}
-        </ActionButton>
+        <ViewSwitch value="list" />
         <ActionButton tone="accent" icon="add" onClick={() => actions.quick()}>
           {t("today.newTask")}
         </ActionButton>
@@ -58,7 +57,6 @@ export function TodayScreen() {
       </>
     ) : (
       <>
-        <IconButton icon="calendar_month" label={t("today.plan")} disabled />
         <LanguageToggle compact />
         <IconButton icon="settings" label={t("brief.settings")} onClick={agent.openSettings} />
       </>
@@ -91,6 +89,7 @@ export function TodayScreen() {
     body = (
       <div className="grid grid-cols-2 items-start gap-6 pb-fab">
         <div className="flex flex-col gap-3">
+          <ViewSwitch value="list" block />
           {brief}
           {strip}
           {weekCard}
@@ -104,6 +103,7 @@ export function TodayScreen() {
   } else {
     body = (
       <div className="flex flex-col gap-3 pb-fab">
+        <ViewSwitch value="list" block />
         {brief}
         {strip}
         {weekCard}

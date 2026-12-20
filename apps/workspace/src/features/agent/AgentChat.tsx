@@ -1,4 +1,11 @@
-import type { ContextChip, Message, ProposalView, Thread, TraceRef } from "@study/agent-module";
+import type {
+  ContextChip,
+  Message,
+  ProposalView,
+  QuestionView,
+  Thread,
+  TraceRef,
+} from "@study/agent-module";
 import type { NoteSummary } from "@study/notes-module";
 import { cn, Icon, useLayoutClass } from "@study/ui";
 import { deviceTimeZone, localDateOf, type TaskView } from "@study/workspace-module";
@@ -30,11 +37,13 @@ import { AgentMark, useTaskActions } from "../../shared/ui";
 import { Markdown, type MarkdownHandlers } from "../notes/Markdown";
 import { INBOX_FOLDER } from "../notes/NotesSheets";
 import { ProposalCard } from "./ProposalCard";
+import { QuestionCard } from "./QuestionCard";
 
 interface ThreadData {
   thread: Thread;
   messages: Message[];
   proposals: ProposalView[];
+  questions?: QuestionView[];
 }
 
 /**
@@ -60,6 +69,17 @@ export function AgentChat({
     { id: threadId ?? "" },
     { skip: !threadId },
   );
+  const { invoke, refresh, readOnly } = useWorkspace();
+  // Відкрили розмову — прострочені питання закриваються (їхні дії відхиляються), SCREENS §23.
+  useEffect(() => {
+    if (!threadId || readOnly) return;
+    invoke<{ expired: string[] }>("agent.question.expire", { threadId }).then(
+      (r) => {
+        if (r.expired.length > 0) refresh();
+      },
+      (e: unknown) => console.warn("workspace: could not close expired questions", e),
+    );
+  }, [threadId, readOnly, invoke, refresh]);
   const pendingText = threadId ? agent.pending[threadId] : undefined;
   const waiting = pendingText !== undefined;
   const messages = threadId && data.data?.thread.id === threadId ? data.data.messages : [];
@@ -138,6 +158,7 @@ export function AgentChat({
         threadId={threadId as string}
         messages={messages}
         proposals={data.data?.proposals ?? []}
+        questions={data.data?.questions ?? []}
         waiting={waiting}
         sent={showSent ? (pendingText ?? null) : null}
       />
@@ -227,16 +248,19 @@ function Messages({
   threadId,
   messages,
   proposals,
+  questions,
   waiting,
   sent,
 }: {
   threadId: string;
   messages: Message[];
   proposals: ProposalView[];
+  questions: QuestionView[];
   waiting: boolean;
   sent: string | null;
 }) {
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
+  const agent = useAgentUi();
   const notesList = useCommand<NoteSummary[]>("notes.list", { recursive: true });
   const find = useMemo(() => wikiIndex(notesList.data ?? []), [notesList.data]);
   const fmt = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", {
@@ -257,8 +281,10 @@ function Messages({
         </li>,
       );
     }
-    if (m.role === "user") rows.push(<UserBubble key={m.id} text={m.text} />);
-    else if (m.role === "tool") {
+    if (m.role === "user") {
+      const via = m.answerOf && m.answerJson?.includes('"via":"notification"');
+      rows.push(<UserBubble key={m.id} text={m.text} note={via ? t("question.viaShade") : null} />);
+    } else if (m.role === "tool") {
       rows.push(
         <li
           key={m.id}
@@ -276,22 +302,42 @@ function Messages({
           m={m}
           last={m.id === lastId && !waiting}
           proposals={proposalsOf(m, proposals)}
+          questions={questions.filter((q) => q.messageId === m.id)}
           find={find}
         />,
       );
     }
+  }
+  // Відповідь на питання агента збережена, а хід агента не відбувся (офлайн, ліміт) — «Продовжити».
+  const last = messages.at(-1);
+  const answered = last?.answerOf ? questions.find((q) => q.id === last.answerOf) : undefined;
+  if (answered?.origin === "agent" && !waiting && !sent) {
+    rows.push(
+      <li key="continue" className="flex flex-wrap items-center gap-3 pl-9">
+        <span className="t-meta text-on-surface-muted">{t("question.waiting")}</span>
+        <button
+          type="button"
+          onClick={() => void agent.retry(threadId)}
+          className="t-label inline-flex h-10 items-center gap-2 rounded-full bg-surface-high px-4 transition-state hover:bg-surface-highest touch:h-11"
+        >
+          <Icon name="play_arrow" size={18} />
+          {t("question.continue")}
+        </button>
+      </li>,
+    );
   }
   if (sent) rows.push(<UserBubble key="sent" text={sent} />);
   if (waiting) rows.push(<Typing key="typing" />);
   return <ol className="flex flex-col gap-3 pb-4">{rows}</ol>;
 }
 
-function UserBubble({ text }: { text: string }) {
+function UserBubble({ text, note }: { text: string; note?: string | null }) {
   return (
-    <li className="flex justify-end">
+    <li className="flex flex-col items-end gap-1">
       <p className="t-body max-w-[85%] rounded-2xl rounded-br-md bg-surface-high px-4 py-2.5 break-words whitespace-pre-wrap">
         {text}
       </p>
+      {note && <span className="t-caption text-on-surface-muted">{note}</span>}
     </li>
   );
 }
@@ -332,12 +378,14 @@ function AssistantMessage({
   m,
   last,
   proposals,
+  questions,
   find,
 }: {
   threadId: string;
   m: Message;
   last: boolean;
   proposals: ProposalView[];
+  questions: QuestionView[];
   find: (target: string) => string[];
 }) {
   const { t } = useI18n();
@@ -459,6 +507,9 @@ function AssistantMessage({
         )
       )}
       {proposals.length > 0 && <ProposalCard proposals={proposals} />}
+      {questions.map((q) => (
+        <QuestionCard key={q.id} question={q} threadId={threadId} />
+      ))}
       {!err && m.text && <ReplyActions text={m.text} />}
     </li>
   );
