@@ -1,5 +1,6 @@
 import type { AnyCommand } from "@study/commands";
 import type { WorkspaceCtx } from "./context";
+import { dayCommands } from "./day";
 import {
   projectAdd,
   projectArchive,
@@ -38,9 +39,12 @@ import { today } from "./today";
 
 export * from "./context";
 export * from "./dates";
+export * from "./day";
+export * from "./dayTemplate";
 export * from "./errors";
 export * from "./mirror";
 export * from "./mirrorFormat";
+export * from "./planner";
 export * from "./project";
 export * from "./quick";
 export * from "./reminders";
@@ -82,4 +86,5 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   timerList,
   timerDelete,
   timerAdd,
+  ...dayCommands,
 ];

@@ -85,7 +85,16 @@ export const DEFAULT_POLICY: ToolPolicy = {
   allow: ["ws.", "notes."],
   // Швидке додавання — лише з UI (агент: ws.task.parse → ws.task.add); rebuild — службове;
   // видалення/відновлення проєкту — лише дія користувача, навіть як пропозиція.
-  deny: ["ws.task.quick", "notes.rebuild", "ws.project.delete", "ws.project.restore"],
+  deny: [
+    "ws.task.quick",
+    "notes.rebuild",
+    "ws.project.delete",
+    "ws.project.restore",
+    // План дня: налаштування, прийняття й підсумок — дії користувача, агент їх не пропонує.
+    "ws.day.setup",
+    "ws.day.accept",
+    "ws.day.summary",
+  ],
 };
 
 /** Контекст команд `agent.*`. `C` — контекст модулів, які агент викликає як інструменти. */

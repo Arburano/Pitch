@@ -320,7 +320,8 @@ async function applyPatch(ctx: MirrorCtx, task: Task, patch: Partial<MirrorField
   }
   if (target === "doing" || target === "cancelled") update.status = target;
   else if (target === "todo" && task.status === "doing") update.status = "todo";
-  // `plan_date` з'явиться у W8d; до того ⏳ лише читається (див. warnings).
+  // ⏳ — план (`plan_date`, W8d); нова дата скидає `plan_time` (у файлі його немає).
+  if (patch.planDate !== undefined) update.planDate = patch.planDate;
   if (Object.keys(update).length > 1) {
     await taskUpdate.run(taskUpdate.input.parse(update), c);
   }
@@ -374,9 +375,6 @@ async function importContent(
     const prev = state?.tasks[line.id];
     const raw = line.raw.trim();
     if (prev && prev.line.trim() === raw) continue;
-    if (line.planDate !== (task as { planDate?: string | null }).planDate && line.planDate) {
-      result.warnings.push(`${line.id}: ⏳ plan date is not stored yet`);
-    }
     const merge = mergeFields({
       base: prev ? lineFields(prev.line) : null,
       file: line,
@@ -384,10 +382,8 @@ async function importContent(
       appChanged: !prev || prev.rev !== task.rev,
       fileNewer: fileTime > task.updatedAt,
     });
-    delete merge.patch.planDate;
     result.warnings.push(...merge.warnings.map((w) => `${line.id}: ${w}`));
     for (const c of merge.conflicts) {
-      if (c.field === "planDate") continue;
       result.conflicts.push({ ...c, taskId: task.id, title: task.title });
     }
     const fields = Object.keys(merge.patch) as (keyof MirrorFields)[];
@@ -435,6 +431,7 @@ async function importContent(
           status: line.status === "doing" ? "doing" : "todo",
           priority: line.priority,
           dueDate: line.dueDate,
+          planDate: line.planDate,
           dueTime: line.dueTime,
           repeat: line.repeat ?? null,
           source: "user",

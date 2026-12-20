@@ -422,4 +422,31 @@ describe("ws.mirror.rebuild / status", () => {
       ["ws.mirror.status", false],
     ]);
   });
+
+  it("stores ⏳ plan_date both ways; a new plan date from the file clears plan_time", async () => {
+    const h = await harness();
+    const { a } = await seed(h);
+    await h.run("ws.task.update", { id: a.id, planDate: "2026-12-20", planTime: "18:00" });
+    await exportAll(h);
+    expect(h.file(P)).toContain("⏳ 2026-12-20");
+    expect(h.file(P)).not.toContain("18:00");
+    h.tick();
+    h.edit(P, (x) => x.replace("⏳ 2026-12-20", "⏳ 2026-12-22"));
+    const r = await importFile(h);
+    expect(r.warnings).toEqual([]);
+    expect(r.updated).toEqual([{ taskId: a.id, title: "Шум Перліна", fields: ["planDate"] }]);
+    const t = await getTask(h, a.id);
+    expect([t.planDate, t.planTime, t.dueLocalDate]).toEqual(["2026-12-22", null, "2026-12-21"]);
+
+    h.tick();
+    h.edit(P, (x) =>
+      x
+        .replace(" ⏳ 2026-12-22", "")
+        .replace("## Відкриті\n\n", "## Відкриті\n\n- [ ] Новий ⏳ 2026-12-23\n"),
+    );
+    await importFile(h);
+    expect((await getTask(h, a.id)).planDate).toBeNull();
+    const created = await h.run<TaskView[]>("ws.task.list", { q: "Новий" });
+    expect(created.map((x) => x.planDate)).toEqual(["2026-12-23"]);
+  });
 });

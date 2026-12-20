@@ -23,5 +23,5 @@
     "Existing apps' tests must stay green (pnpm test).",
     "Finish with node scripts/task.mjs verify workspace-day-template, pnpm lint, pnpm test and tasks/workspace-day-template/report.md."
   ],
-  "status": "todo"
+  "status": "done"
 }

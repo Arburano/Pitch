@@ -52,6 +52,19 @@ describe("commands", () => {
     const mutating = workspaceCommands.filter((c) => c.mutates).map((c) => c.id);
     expect(mutating.sort()).toEqual(
       [
+        "ws.day.accept",
+        "ws.day.blocks.set",
+        "ws.day.move",
+        "ws.day.pin",
+        "ws.day.setup",
+        "ws.day.skip",
+        "ws.day.summary",
+        "ws.day.template.block.add",
+        "ws.day.template.block.delete",
+        "ws.day.template.block.update",
+        "ws.day.template.delete",
+        "ws.day.template.set",
+        "ws.day.unskip",
         "ws.project.add",
         "ws.project.archive",
         "ws.project.delete",

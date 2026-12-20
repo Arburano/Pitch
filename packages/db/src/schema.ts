@@ -311,6 +311,12 @@ export const wsTask = sqliteTable(
     source: text("source", { enum: ["user", "agent", "quick"] })
       .notNull()
       .default("user"),
+    /** Оцінка, хв (5…600); null — планувальник бере 30. Міграція 0010 (W8d). */
+    estimateMin: integer("estimate_min"),
+    /** «Зробити цього дня» (YYYY-MM-DD) — план, не термін. */
+    planDate: text("plan_date"),
+    /** «О цій годині» (HH:MM), лише разом із `plan_date`. */
+    planTime: text("plan_time"),
   },
   (t) => [
     index("ws_task_project_idx").on(t.projectId),
@@ -348,6 +354,53 @@ export const wsTimeEntry = sqliteTable(
     index("ws_time_entry_project_idx").on(t.projectId),
     index("ws_time_entry_task_idx").on(t.taskId),
   ],
+);
+
+/**
+ * Шаблон дня (W8d, docs/workspace/PROACTIVE.md рішення 1–2): блоки дня для планувальника й
+ * підказок. JSON-колонки — рядки; формат перевіряє `modules/workspace` (dayTemplate.ts).
+ */
+export const wsDayTemplate = sqliteTable("ws_day_template", {
+  ...syncColumns(),
+  name: text("name").notNull(),
+  /** JSON: number[] — дні тижня, 1 = пн … 7 = нд; день належить щонайбільше одному шаблону. */
+  weekdaysJson: text("weekdays_json").notNull().default("[]"),
+  wakeTime: text("wake_time").notNull().default("08:00"),
+  sleepTime: text("sleep_time").notNull().default("23:30"),
+  morningOffsetMin: integer("morning_offset_min").notNull().default(10),
+  /** JSON: {id,kind,start,end,label?,projectIds?,nudge?,days?}[]. */
+  blocksJson: text("blocks_json").notNull().default("[]"),
+  /** JSON: {start,end} — тихі години. */
+  quietJson: text("quiet_json").notNull().default("{}"),
+  /** JSON: {cooldownMin,maxPerDay,freeBlocks,workBlocks,checkIns}. */
+  nudgeJson: text("nudge_json").notNull().default("{}"),
+  sortKey: text("sort_key").notNull().default(""),
+});
+
+/**
+ * Знімок плану дня: рядок на дату, id `uuidv5("ws:day:<date>")`. Воля користувача — у
+ * `blocks_json` (правки дня), `skip_json` і полях задач; `items_json` — кеш розрахунку.
+ */
+export const wsDayPlan = sqliteTable(
+  "ws_day_plan",
+  {
+    ...syncColumns(),
+    localDate: text("local_date").notNull(),
+    templateId: text("template_id"),
+    /** JSON: блоки дня або null — блоки шаблону. */
+    blocksJson: text("blocks_json"),
+    /** JSON: string[] — id задач, прибраних з цього дня. */
+    skipJson: text("skip_json").notNull().default("[]"),
+    /** JSON: останній `DayPlan` (кеш). */
+    itemsJson: text("items_json"),
+    status: text("status", { enum: ["draft", "accepted"] })
+      .notNull()
+      .default("draft"),
+    acceptedAt: text("accepted_at"), // UTC ISO
+    summary: text("summary"),
+    summaryModel: text("summary_model"),
+  },
+  (t) => [index("ws_day_plan_date_idx").on(t.localDate)],
 );
 
 // ── Агент ────────────────────────────────────────────────────────────────

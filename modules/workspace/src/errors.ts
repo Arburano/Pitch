@@ -1,14 +1,16 @@
 /**
  * Типізована помилка модуля: `invalid` — погані дані, `not_found` — немає запису,
  * `conflict` — стан не дозволяє, `duplicate` — назва вже зайнята (проєкти: без регістру, серед
- * не видалених), `unsupported_repeat` — правило повтору поза підтримуваною підмножиною RRULE.
+ * не видалених), `unsupported_repeat` — правило повтору поза підтримуваною підмножиною RRULE,
+ * `template_overlap` — день тижня вже належить іншому шаблону дня.
  */
 export type WorkspaceErrorCode =
   | "invalid"
   | "not_found"
   | "conflict"
   | "duplicate"
-  | "unsupported_repeat";
+  | "unsupported_repeat"
+  | "template_overlap";
 
 export class WorkspaceError extends Error {
   constructor(

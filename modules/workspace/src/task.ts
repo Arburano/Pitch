@@ -75,6 +75,31 @@ const checklistInput = z
   .array(z.union([z.string().trim().min(1).max(500), checklistItemSchema]))
   .max(200);
 const prioritySchema = z.number().int().min(1).max(4).describe("1 = highest … 4 = normal");
+const estimateInput = z
+  .number()
+  .int()
+  .min(5)
+  .max(600)
+  .describe("estimated minutes, 5–600; omitted = the planner assumes 30");
+const planDateInput = dateInput.describe(
+  "YYYY-MM-DD: the day the user plans to do it (not the deadline — that is dueDate)",
+);
+const planTimeInput = timeInput.describe("HH:MM: planned start time, only with planDate");
+
+/** Поля плану задачі (`plan_date` / `plan_time`): час без дати не має сенсу. */
+export function resolvePlan(
+  date: string | null,
+  time: string | null,
+): { planDate: string | null; planTime: string | null } {
+  if (!date) {
+    if (time) throw new WorkspaceError("invalid", "planTime needs planDate");
+    return { planDate: null, planTime: null };
+  }
+  if (!isValidDate(date)) throw new WorkspaceError("invalid", `Bad date "${date}"`);
+  if (time !== null && !TIME_RE.test(time))
+    throw new WorkspaceError("invalid", `Bad time "${time}"`);
+  return { planDate: date, planTime: time };
+}
 
 const toItems = (raw: z.output<typeof checklistInput>) =>
   raw.map((x) => (typeof x === "string" ? { text: x, done: false } : x));
@@ -94,6 +119,9 @@ export interface TaskDraft {
   links?: z.output<typeof linkSchema>[] | undefined;
   source?: "user" | "agent" | "quick" | undefined;
   sortKey?: string | undefined;
+  estimateMin?: number | null | undefined;
+  planDate?: string | null | undefined;
+  planTime?: string | null | undefined;
 }
 
 /** Дія агента завжди позначається `agent`, хоч би що було у вводі. */
@@ -141,6 +169,8 @@ export async function createTask(ctx: WorkspaceCtx, d: TaskDraft, id?: string): 
     sortKey: d.sortKey ?? "",
     completedAt: null,
     source: sourceOf(ctx, d.source ?? "user"),
+    estimateMin: d.estimateMin ?? null,
+    ...resolvePlan(d.planDate ?? null, d.planTime ?? null),
   };
   if (!id) return toView(await repos(ctx).tasks.insert(values));
   const { row } = await insertOrExisting(ctx, wsTask, id, () =>
@@ -167,6 +197,9 @@ export const taskAdd = defineCommand({
     links: z.array(linkSchema).max(50).optional(),
     source: z.enum(["user", "agent", "quick"]).default("user"),
     sortKey: z.string().max(100).optional(),
+    estimateMin: estimateInput.optional(),
+    planDate: planDateInput.optional(),
+    planTime: planTimeInput.optional(),
   }),
   mutates: true,
   run: async (input, ctx: WorkspaceCtx, meta): Promise<TaskView> =>
@@ -254,6 +287,9 @@ export const taskUpdate = defineCommand({
     checklist: checklistInput.optional(),
     links: z.array(linkSchema).max(50).optional(),
     sortKey: z.string().max(100).optional(),
+    estimateMin: estimateInput.nullable().optional(),
+    planDate: planDateInput.nullable().optional().describe("null clears the plan (and planTime)"),
+    planTime: planTimeInput.nullable().optional(),
   }),
   mutates: true,
   run: async (input, ctx: WorkspaceCtx): Promise<TaskView> => {
@@ -282,6 +318,18 @@ export const taskUpdate = defineCommand({
     }
     if (input.links !== undefined) patch.linksJson = JSON.stringify(input.links);
     if (input.sortKey !== undefined) patch.sortKey = input.sortKey;
+    if (input.estimateMin !== undefined) patch.estimateMin = input.estimateMin;
+    if (input.planDate !== undefined || input.planTime !== undefined) {
+      const date = input.planDate !== undefined ? input.planDate : prev.planDate;
+      // Нова дата без часу скидає час (план «на завтра» не тягне старої години).
+      const time =
+        input.planTime !== undefined
+          ? input.planTime
+          : input.planDate !== undefined && input.planDate !== prev.planDate
+            ? null
+            : prev.planTime;
+      Object.assign(patch, resolvePlan(date, time));
+    }
 
     const dueTouched = input.dueDate !== undefined || input.dueTime !== undefined;
     let date = input.dueDate !== undefined ? input.dueDate : prev.dueLocalDate;
@@ -386,6 +434,10 @@ export const taskComplete = defineCommand({
           sortKey: t.sortKey,
           completedAt: null,
           source: t.source,
+          // Оцінка переходить на наступний екземпляр; план (`plan_*`) — ні, він про цей день.
+          estimateMin: t.estimateMin,
+          planDate: null,
+          planTime: null,
         };
         next = toView(await insertOnce(ctx, values, nextId));
       }
