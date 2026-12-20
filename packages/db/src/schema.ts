@@ -429,6 +429,10 @@ export const agentMessage = sqliteTable(
     proposalIdsJson: text("proposal_ids_json").notNull().default("[]"),
     /** Модель, що відповідала (`gemini:<id>` / `groq:<id>`, `scripted` у демо); null — користувач / подія. */
     model: text("model"),
+    /** Відповідь на питання агента: id рядка agent_question (W8b). */
+    answerOf: text("answer_of"),
+    /** JSON: `{ optionIds, other? }` — копія відповіді, щоб вона пережила LWW рядка питання. */
+    answerJson: text("answer_json"),
   },
   (t) => [index("agent_message_thread_idx").on(t.threadId, t.seq)],
 );
@@ -474,6 +478,38 @@ export const agentProposalDecision = sqliteTable(
     note: text("note"),
   },
   (t) => [index("agent_proposal_decision_proposal_idx").on(t.proposalId)],
+);
+
+/**
+ * Питання агента з варіантами (`agent.ask`, docs/workspace/PROACTIVE.md рішення 20–22). LWW;
+ * ефективний статус — найвищий за правилом answered > expired > superseded > open з урахуванням
+ * повідомлення-відповіді (`agent_message.answer_of`): відповідь з іншого пристрою не губиться.
+ */
+export const agentQuestion = sqliteTable(
+  "agent_question",
+  {
+    ...syncColumns(),
+    threadId: text("thread_id").notNull(),
+    /** Повідомлення асистента, під яким показується картка питання. */
+    messageId: text("message_id"),
+    question: text("question").notNull(),
+    /** JSON: `{ id, label, detail?, action?, proposalId? }[]` — 2…6 варіантів. */
+    optionsJson: text("options_json").notNull(),
+    multi: integer("multi", { mode: "boolean" }).notNull().default(false),
+    allowOther: integer("allow_other", { mode: "boolean" }).notNull().default(false),
+    expiresAt: text("expires_at"), // UTC ISO 8601
+    defaultId: text("default_id"),
+    status: text("status", { enum: ["open", "answered", "expired", "superseded"] })
+      .notNull()
+      .default("open"),
+    /** JSON: `{ optionIds, other? }`. */
+    answerJson: text("answer_json"),
+    answeredAt: text("answered_at"), // UTC ISO 8601
+    origin: text("origin", { enum: ["agent", "planner"] })
+      .notNull()
+      .default("agent"),
+  },
+  (t) => [index("agent_question_thread_idx").on(t.threadId, t.status)],
 );
 
 // ── Sport ────────────────────────────────────────────────────────────────

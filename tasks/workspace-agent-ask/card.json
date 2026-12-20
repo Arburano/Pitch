@@ -23,5 +23,5 @@
     "Keep existing agent tests green; pnpm test must pass for packages you touch.",
     "Finish with node scripts/task.mjs verify workspace-agent-ask, pnpm lint, pnpm test and tasks/workspace-agent-ask/report.md including what the UI card needs."
   ],
-  "status": "todo"
+  "status": "done"
 }

@@ -130,7 +130,8 @@ describe("agent.send — read-only tools", () => {
     expect(names).toContain("notes__search");
     expect(names).toContain("ws__task__add");
     expect(names).not.toContain("ws__task__quick");
-    expect(names.some((n) => n.startsWith("agent__"))).toBe(false);
+    // agent.* команди не видно; agent__ask — вбудований інструмент циклу, не команда реєстру.
+    expect(names.filter((n) => n.startsWith("agent__"))).toEqual(["agent__ask"]);
     expect(first.tools.find((t) => t.name === "ws__task__add")?.description).toContain(
       "the user confirms it",
     );

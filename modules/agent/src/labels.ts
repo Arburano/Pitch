@@ -84,6 +84,9 @@ export function toolLabel(
   }
 }
 
+export const askLabel = (lang: AgentLanguage) =>
+  lang === "uk" ? "Поставив питання" : "Asked a question";
+
 export const limitLabel = (lang: AgentLanguage) =>
   lang === "uk"
     ? "Зупинився: забагато кроків за одну відповідь"

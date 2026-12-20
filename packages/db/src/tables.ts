@@ -33,6 +33,7 @@ export const SYNCED_TABLES = {
   agent_message: { table: s.agentMessage, mode: "lww" },
   agent_proposal: { table: s.agentProposal, mode: "lww" },
   agent_proposal_decision: { table: s.agentProposalDecision, mode: "append" },
+  agent_question: { table: s.agentQuestion, mode: "lww" },
   sp_exercise: { table: s.spExercise, mode: "lww" },
   sp_plan: { table: s.spPlan, mode: "lww" },
   sp_plan_day: { table: s.spPlanDay, mode: "lww" },

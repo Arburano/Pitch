@@ -5,5 +5,6 @@ export * from "./loop";
 export * from "./models";
 export * from "./prompt";
 export * from "./proposals";
+export * from "./questions";
 export * from "./safety";
 export * from "./types";

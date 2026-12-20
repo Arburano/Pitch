@@ -34,6 +34,8 @@ export type TraceEntry =
       label: string;
       count?: number;
       proposalId?: string;
+      /** `agent.ask`: id рядка agent_question. */
+      questionId?: string;
       error?: string;
       refs?: TraceRef[];
     }

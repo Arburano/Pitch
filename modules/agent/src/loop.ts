@@ -1,6 +1,8 @@
-import { type AnyCommand, CommandError, type Registry } from "@study/commands";
+import { type AnyCommand, CommandError, type Registry, toolName } from "@study/commands";
 import type { ChatLlm, ChatTool, ChatToolResult, ChatTurn } from "@study/providers";
-import { countOf, limitLabel, limitReply, refsOf, subjectOf, toolLabel } from "./labels";
+import { z } from "zod";
+import { askLabel, countOf, limitLabel, limitReply, refsOf, subjectOf, toolLabel } from "./labels";
+import { askSchema } from "./questions";
 import { canonicalJson, cleanText, sha256Hex, truncate, wrapToolData } from "./safety";
 import {
   type AgentLanguage,
@@ -40,12 +42,36 @@ export function agentTools<C>(
   return { tools, byName };
 }
 
+/** Вбудований інструмент `agent.ask` (не команда реєстру; рішення 20 PROACTIVE). */
+export const ASK_TOOL_ID = "agent.ask";
+export const ASK_TOOL_NAME = toolName(ASK_TOOL_ID);
+
+export const askTool = (): ChatTool => ({
+  name: ASK_TOOL_NAME,
+  description:
+    "Ask the user to choose between 2–6 options (buttons in the app and in the notification). Ends your reply: the answer arrives as the next user message. Options with `action` apply that change when chosen (instead of a separate proposal).",
+  parameters: askParameters(),
+});
+
+function askParameters(): Record<string, unknown> {
+  const { $schema: _, ...schema } = z.toJSONSchema(askSchema, { io: "input" }) as Record<
+    string,
+    unknown
+  >;
+  return schema;
+}
+
+/** Хост циклу для `agent.ask`: зберігає питання й повертає його id; помилка — текст для моделі. */
+export type AskHandler = (args: Record<string, unknown>, reason?: string) => Promise<string>;
+
 export interface TurnResult {
   text: string;
   trace: TraceEntry[];
   proposalIds: string[];
   rounds: number;
   toolCalls: number;
+  /** Питання, яке поставила модель (хід завершено на ньому). */
+  questionId?: string;
 }
 
 export interface TurnOptions<C> {
@@ -60,6 +86,8 @@ export interface TurnOptions<C> {
   policy?: ToolPolicy;
   /** Викликається, щойно створено пропозицію (напр. прив'язати її до розмови). */
   onProposal?: (proposalId: string) => Promise<void>;
+  /** Є — модель бачить інструмент `agent.ask`; виклик завершує хід. */
+  ask?: AskHandler;
 }
 
 const errorText = (e: unknown) =>
@@ -78,6 +106,7 @@ const errorText = (e: unknown) =>
 export async function runAgentTurn<C>(opts: TurnOptions<C>): Promise<TurnResult> {
   const { llm, registry, limits, language } = opts;
   const { tools, byName } = agentTools(registry, opts.policy);
+  if (opts.ask) tools.push(askTool());
   const turns = [...opts.turns];
   const trace: TraceEntry[] = [];
   const proposalIds: string[] = [];
@@ -103,9 +132,50 @@ export async function runAgentTurn<C>(opts: TurnOptions<C>): Promise<TurnResult>
     turns.push({ role: "assistant", text: reply.text, toolCalls: reply.toolCalls });
     const results: ChatToolResult[] = [];
     let capped = false;
+    let questionId: string | undefined;
     for (const call of reply.toolCalls) {
       const respond = (output: Record<string, unknown>) =>
         results.push({ callId: call.id, name: call.name, output });
+      if (opts.ask && call.name === ASK_TOOL_NAME) {
+        if (questionId) {
+          respond({ status: "error", error: "Only one question per reply." });
+          continue;
+        }
+        if (calls >= limits.maxToolCalls) {
+          capped = true;
+          respond({
+            status: "error",
+            error: "Tool call limit for this reply reached. Answer now.",
+          });
+          continue;
+        }
+        calls++;
+        try {
+          questionId = await opts.ask(
+            call.args,
+            reply.text ? cleanText(reply.text, 300) : undefined,
+          );
+          trace.push({
+            kind: "tool",
+            command: ASK_TOOL_ID,
+            status: "done",
+            questionId,
+            label: askLabel(language),
+          });
+          respond({ status: "asked", questionId });
+        } catch (e) {
+          const error = cleanText(errorText(e), 500);
+          trace.push({
+            kind: "tool",
+            command: ASK_TOOL_ID,
+            status: "error",
+            error,
+            label: toolLabel(language, ASK_TOOL_ID, "error"),
+          });
+          respond({ status: "error", error });
+        }
+        continue;
+      }
       const commandId = byName.get(call.name);
       if (!commandId) {
         trace.push({
@@ -180,6 +250,10 @@ export async function runAgentTurn<C>(opts: TurnOptions<C>): Promise<TurnResult>
       }
     }
     turns.push({ role: "tool", results });
+    if (questionId) {
+      // Питання завершує відповідь: відповідь користувача прийде новим ходом (рішення 20).
+      return { text: reply.text, trace, proposalIds, rounds: round, toolCalls: calls, questionId };
+    }
     if (capped && !trace.some((t) => t.kind === "limit")) {
       trace.push({ kind: "limit", label: limitLabel(language) });
     }
