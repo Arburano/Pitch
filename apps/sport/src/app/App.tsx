@@ -11,7 +11,11 @@ import {
 } from "@study/ui";
 import { AnalyticsScreen } from "../features/analytics/AnalyticsScreen";
 import { ExercisesScreen } from "../features/exercises/ExercisesScreen";
+import { ImportScreen } from "../features/plan/ImportScreen";
+import { NewPlanScreen } from "../features/plan/NewPlanScreen";
 import { PlanScreen } from "../features/plan/PlanScreen";
+import { StarterScreen } from "../features/plan/StarterScreen";
+import { TemplateScreen } from "../features/plan/TemplateScreen";
 import { FinishScreen } from "../features/session/FinishScreen";
 import { SessionScreen } from "../features/session/SessionScreen";
 import { SettingsScreen } from "../features/soon/SettingsScreen";
@@ -127,7 +131,19 @@ function Shell() {
       ) : route.tab === "finish" ? (
         <FinishScreen />
       ) : route.tab === "plan" ? (
-        <PlanScreen dayId={route.dayId} />
+        <PlanScreen
+          key={route.planId ?? "active"}
+          dayId={route.dayId}
+          {...(route.planId ? { planId: route.planId } : {})}
+        />
+      ) : route.tab === "plan-new" ? (
+        <NewPlanScreen />
+      ) : route.tab === "plan-template" ? (
+        <TemplateScreen step={route.step} />
+      ) : route.tab === "plan-import" ? (
+        <ImportScreen />
+      ) : route.tab === "plan-starter" ? (
+        <StarterScreen id={route.id} />
       ) : route.tab === "analytics" ? (
         <AnalyticsScreen view={route.view ?? "overview"} exerciseKey={route.key ?? null} />
       ) : route.tab === "exercises" ? (

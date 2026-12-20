@@ -120,7 +120,7 @@ cargo clippy --manifest-path apps/workspace/src-tauri/Cargo.toml -- -D warnings
 node apps/workspace/e2e/screens.mjs       # скріншоти Workspace у 3 в'юпортах + сценарій швидкого додавання (потрібен `pnpm --filter @study/workspace preview`, порт 4450); ONLY=<частини> — лише вибрані сценарії
 pnpm --filter @study/sport dev            # Sport у браузері з mock-базою sql.js і демо-даними: план «Верх/Низ» + 20 тижнів історії (http://localhost:1460)
 pnpm --filter @study/sport preview        # зібраний Sport для скріншотів (порт 4460; спершу `pnpm --filter @study/sport build`)
-node apps/sport/e2e/screens.mjs           # скріншоти Sport у 3 в'юпортах + сценарій сесії (почати → підхід → відпочинок → диски → суперсет → завершення) у artifacts/sport; ONLY=train,session — частина
+node apps/sport/e2e/screens.mjs           # скріншоти Sport у 3 в'юпортах + сценарій сесії (почати → підхід → відпочинок → диски → суперсет → завершення) у artifacts/sport; ONLY=train,session,plan-edit,plan-import — частина
 pnpm life help                            # CLI агента; LIFE_INBOX=<тека Inbox> pnpm life inbox list --since today
 LIFE_GEMINI_KEY=… LIFE_GROQ_KEY=… pnpm life inbox process # обробити нові записи на ПК: сторінки → транскрипція (Groq, ключ необов'язковий) → Gemini (підсумок, теми) → переклад; LIFE_TRANSLATE_TO (uk|en, типово uk), LIFE_TRANSLATE_KEEP (мови через кому, типово uk,en,ru); ключі лише в змінних середовища
 LIFE_GEMINI_KEY=… pnpm life inbox translate # лише прохід перекладу записів іншими мовами (ті самі LIFE_TRANSLATE_*)

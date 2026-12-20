@@ -1,6 +1,6 @@
 import { fromGrams, type SportSettings, type WeightUnit } from "@study/sport-module";
 import { Button, cn, Icon, MetaLabel } from "@study/ui";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useI18n } from "../i18n";
 import { useCommand } from "./data";
 import { num, tonnage, weight } from "./format";
@@ -327,4 +327,59 @@ export function useStoredChoice<T extends string>(
     setValue(v);
   };
   return [value, set];
+}
+
+/** Перемикач-рядок: підпис, підказка і повзунок (стан через aria-checked). */
+export function Toggle({
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className="flex min-h-12 w-full items-center justify-between gap-4 text-left disabled:opacity-40"
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className="t-body-lg">{label}</span>
+        {hint && <span className="t-body-md text-on-surface-variant">{hint}</span>}
+      </span>
+      <span
+        className={cn(
+          "relative h-7 w-12 shrink-0 rounded-full transition-state",
+          checked ? "bg-accent" : "bg-surface-highest",
+        )}
+      >
+        <span
+          className={cn(
+            "absolute top-1 size-5 rounded-full bg-on-surface transition-state",
+            checked ? "left-6" : "left-1",
+          )}
+        />
+      </span>
+    </button>
+  );
+}
+
+/** Тост на 2,5 с: `[текст, показати]`. */
+export function useNotice(): [string | null, (text: string) => void] {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    if (!text) return;
+    const timer = setTimeout(() => setText(null), 2500);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return [text, setText];
 }

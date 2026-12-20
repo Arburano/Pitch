@@ -1,11 +1,12 @@
 // Скріншоти Sport у трьох в'юпортах (uk, частина — en) + повний сценарій сесії: почати
 // тренування → записати підхід → таймер відпочинку (+15 с, Далі) → диски → суперсет → завершення
 // з RPE → Тренування з оновленою смугою тижня; плюс день плану й минуле тренування. Помилки
-// консолі — у кінці (код 1).
+// консолі — у кінці (код 1). Плюс план: правка дня (параметри вправи, «+ Вправа») і повний шлях
+// Шаблон для ШІ → «брудна» відповідь (fixtures/) → помилки → виправлена → зіставлення → активний.
 // Потрібен запущений preview: `pnpm --filter @study/sport build && pnpm --filter @study/sport preview`
 // Запуск (з кореня): BASE_URL=http://localhost:4460 OUT=artifacts/sport node apps/sport/e2e/screens.mjs
 // Playwright — з кореня репозиторію або через NODE_PATH. ONLY=train,session — частина.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -32,7 +33,13 @@ const routes = [
   ["exercises", "/#/exercises"],
   ["exercise-card", `/#/exercises/${BENCH}`],
   ["settings", "/#/settings"],
+  ["plan-new", "/#/plan/new"],
+  ["plan-template", "/#/plan/template"],
+  ["plan-template-2", "/#/plan/template/2"],
+  ["plan-import-empty", "/#/plan/import"],
+  ["plan-starter", "/#/plan/starter/upper-lower"],
 ];
+const fixture = (name) => readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8");
 const english = new Set([
   "train",
   "plan",
@@ -42,6 +49,8 @@ const english = new Set([
   "records",
   "exercises",
   "exercise-card",
+  "plan-new",
+  "plan-template-2",
 ]);
 // Прокручені стани телефона (довгі екрани).
 const scrolled = new Set([
@@ -50,6 +59,8 @@ const scrolled = new Set([
   "analytics-exercise",
   "analytics-muscles",
   "exercise-card",
+  "plan-new",
+  "plan-template",
 ]);
 
 mkdirSync(OUT, { recursive: true });
@@ -89,6 +100,7 @@ for (const vp of viewports) {
     viewport: { width: vp.width, height: vp.height },
     hasTouch: vp.touch,
     isMobile: vp.touch,
+    permissions: ["clipboard-read", "clipboard-write"],
   });
   // Перша сторінка засіює демо-базу (план + 20 тижнів) — один раз на контекст.
   for (const [name, path] of routes) {
@@ -274,6 +286,117 @@ for (const vp of viewports) {
     const text = (await page.locator("main").first().textContent()) ?? "";
     check(!/Продовжити ·/.test(text), `[${vp.name} session] workout is still active after finish`);
     await shot(page, `train-after.${vp.name}`);
+    await page.close();
+  }
+
+  // Правка дня плану: параметри вправи → зберегти; «+ Вправа» з бібліотеки.
+  if (want("plan-edit")) {
+    const page = await context.newPage();
+    watch(page, `${vp.name} plan-edit`);
+    await page.goto(`${BASE_URL}/?lang=uk#/plan`, { waitUntil: "networkidle" });
+    await ready(page);
+    await page.getByRole("link", { name: /Низ A/ }).first().click();
+    await ready(page);
+    await page
+      .getByRole("button", { name: /^Змінити параметри:/ })
+      .first()
+      .click();
+    await page.getByRole("dialog").waitFor();
+    await page.getByRole("button", { name: "підходів: більше" }).click();
+    await page.getByRole("button", { name: "дроп-сет", exact: true }).click();
+    await page.waitForTimeout(400);
+    await shot(page, `plan-item-sheet.${vp.name}`);
+    await page.getByRole("dialog").getByRole("button", { name: "Зберегти" }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Вправа", exact: true }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.getByRole("dialog").getByRole("textbox").fill("гіперекстензія");
+    await page.waitForTimeout(700);
+    await shot(page, `plan-add-exercise.${vp.name}`);
+    await page.getByRole("dialog").getByRole("listitem").first().getByRole("button").click();
+    // Після додавання відкривається шторка параметрів нової вправи.
+    await page.getByRole("dialog").getByRole("button", { name: "Зберегти" }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await page.waitForTimeout(400);
+    await shot(page, `plan-day-edited.${vp.name}`);
+    const text = (await page.locator("body").textContent()) ?? "";
+    check(/дроп-сет/.test(text), `[${vp.name} plan-edit] technique not saved`);
+    await page.close();
+  }
+
+  // Шаблон для ШІ → вставити «брудну» відповідь → помилки → виправлена → зіставлення → активний.
+  if (want("plan-import")) {
+    const page = await context.newPage();
+    watch(page, `${vp.name} plan-import`);
+    await page.goto(`${BASE_URL}/?lang=uk#/plan/new`, { waitUntil: "networkidle" });
+    await ready(page);
+    await page.getByRole("button", { name: "Створити шаблон" }).click();
+    await page.waitForURL(/#\/plan\/template/);
+    await ready(page);
+    await page.getByRole("button", { name: "Сила", exact: true }).click();
+    await page.getByRole("button", { name: "Більше днів" }).click();
+    await page
+      .getByRole("textbox", { name: "Обмеження й травми" })
+      .fill("Ліве плече — без жиму за голову");
+    await page.waitForTimeout(800);
+    await shot(page, `tpl-step1.${vp.name}`);
+    await page.getByRole("button", { name: "Далі", exact: true }).click();
+    await page.waitForURL(/#\/plan\/template\/2/);
+    await ready(page);
+    const md = (await page.locator("pre").first().textContent()) ?? "";
+    check(/сила|strength/i.test(md), `[${vp.name} plan-import] goal missing in the template`);
+    check(/плече/.test(md), `[${vp.name} plan-import] limitations missing in the template`);
+    await page.getByRole("button", { name: "Скопіювати", exact: true }).click();
+    await page.waitForTimeout(300);
+    await shot(page, `tpl-step2.${vp.name}`);
+    await page.getByRole("button", { name: "Імпорт відповіді" }).click();
+    await page.waitForURL(/#\/plan\/import/);
+    await ready(page);
+    await page.getByRole("textbox", { name: "Відповідь ШІ" }).fill(fixture("llm-reply-broken.md"));
+    await page.getByText(/Помилок: 1/).waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(300);
+    await shot(page, `import-errors.${vp.name}`);
+    await page.getByRole("button", { name: "Помилки для ШІ" }).click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+    check(/рядок/.test(copied), `[${vp.name} plan-import] errors for AI not copied`);
+    await page.getByRole("textbox", { name: "Відповідь ШІ" }).fill(fixture("llm-reply.md"));
+    await page.getByText(/JSON знайдено/).waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(500);
+    await shot(page, `import-checked.${vp.name}`);
+    if (vp.name === "compact") {
+      await page.getByRole("button", { name: "Далі: перегляд" }).click();
+      await page.waitForTimeout(300);
+    }
+    await shot(page, `import-review.${vp.name}`);
+    for (let i = 0; i < 8; i++) {
+      const map = page.getByRole("button", { name: "Зіставити", exact: true });
+      if ((await map.count()) === 0) break;
+      await map.first().click();
+      await page.getByRole("dialog").waitFor();
+      await page.waitForTimeout(400);
+      if (i === 0) await shot(page, `import-mapping.${vp.name}`);
+      const create = page.getByRole("dialog").getByRole("radio", { name: /^Створити/ });
+      if ((await create.getAttribute("aria-checked")) === "true") {
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "сідниці", exact: true })
+          .click();
+      }
+      await page.getByRole("dialog").getByRole("button", { name: "Обрати" }).click();
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+    }
+    await page.waitForTimeout(300);
+    await shot(page, `import-mapped.${vp.name}`);
+    await page.getByRole("button", { name: "Зробити активним" }).click();
+    await page.waitForURL((u) => u.hash === "#/plan");
+    await ready(page);
+    const plan = (await page.locator("main").first().textContent()) ?? "";
+    check(
+      /Верх\/Низ · гіпертрофія/.test(plan),
+      `[${vp.name} plan-import] imported plan is not active`,
+    );
+    check(/Чернетки/.test(plan), `[${vp.name} plan-import] previous plan not listed as draft`);
+    await shot(page, `plan-imported.${vp.name}`);
     await page.close();
   }
   await context.close();

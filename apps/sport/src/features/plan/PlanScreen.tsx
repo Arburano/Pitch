@@ -26,16 +26,27 @@ import { clock, dayMonth, longDate, repsRange, weekdayName } from "../../shared/
 import { useExercises, useNames } from "../../shared/hooks";
 import { dayMuscles, estimateMinutes, groupItems } from "../../shared/plan";
 import { ErrorCard, Pill, Section, useWeight } from "../../shared/ui";
+import { ExercisePicker } from "./ExercisePicker";
+import { NEW_ITEM } from "./logic";
+import { DaySheet, ItemSheet, PlanMenu } from "./PlanEdit";
+import { PlanHero } from "./PlanHero";
 
-/** Вкладка План (екран 8) і день плану (екран 9). */
-export function PlanScreen({ dayId }: { dayId: string | null }) {
+/** Вкладка План (екран 8) і день плану (екран 9); `planId` — чернетка чи архівний план. */
+export function PlanScreen({ dayId, planId }: { dayId: string | null; planId?: string }) {
   const { t } = useI18n();
   const layout = useLayoutClass();
   const { name } = useNames();
-  const planQ = useCommand<PlanDetail | null>("sport.plan.active", {});
+  const planQ = useCommand<PlanDetail | null>(
+    planId ? "sport.plan.get" : "sport.plan.active",
+    planId ? { id: planId } : {},
+  );
   const todayQ = useCommand<TodayResult>("sport.workout.today", {});
   const plan = planQ.data ?? null;
+  const isActive = plan?.status === "active";
+  const today = isActive ? todayQ.data : undefined;
   const day = plan?.days.find((d) => d.id === dayId) ?? null;
+  const [dayEdit, setDayEdit] = useState(false);
+  const planRoute = { tab: "plan" as const, dayId: null, ...(planId ? { planId } : {}) };
 
   // Телефон: день — окремий екран зі стрілкою назад.
   if (dayId && layout !== "expanded") {
@@ -45,12 +56,16 @@ export function PlanScreen({ dayId }: { dayId: string | null }) {
           title: day ? name(day) : t("plan.day"),
           meta: day ? <DayMeta day={day} /> : undefined,
           back: (
-            <IconButton
-              icon="arrow_back"
-              label={t("common.back")}
-              onClick={() => go({ tab: "plan", dayId: null })}
-            />
+            <IconButton icon="arrow_back" label={t("common.back")} onClick={() => go(planRoute)} />
           ),
+          actions:
+            day && plan ? (
+              <IconButton
+                icon="more_horiz"
+                label={t("day.edit")}
+                onClick={() => setDayEdit(true)}
+              />
+            ) : undefined,
         }}
         primary={
           planQ.status === "error" ? (
@@ -58,7 +73,10 @@ export function PlanScreen({ dayId }: { dayId: string | null }) {
           ) : !plan ? (
             <DaySkeleton />
           ) : day ? (
-            <DayDetail day={day} plan={plan} />
+            <>
+              <DayDetail day={day} plan={plan} />
+              <DaySheet day={day} plan={plan} open={dayEdit} onClose={() => setDayEdit(false)} />
+            </>
           ) : (
             <EmptyState icon="event_busy" title={t("plan.dayMissing")} />
           )
@@ -80,20 +98,27 @@ export function PlanScreen({ dayId }: { dayId: string | null }) {
       </div>
     );
   } else if (!plan) {
-    body = <NoPlan />;
+    body = planId ? (
+      <EmptyState icon="event_busy" title={t("plan.missing")} />
+    ) : (
+      <div className="flex flex-col gap-6">
+        <NoPlan />
+        <OtherPlans />
+      </div>
+    );
   } else {
-    const card = <PlanCard plan={plan} today={todayQ.data} />;
+    const card = <PlanCard plan={plan} today={today} />;
     const days = (
       <Days
         plan={plan}
-        today={todayQ.data}
+        today={today}
         selected={
-          layout === "expanded" ? (dayId ?? todayQ.data?.day?.id ?? plan.days[0]?.id ?? null) : null
+          layout === "expanded" ? (dayId ?? today?.day?.id ?? plan.days[0]?.id ?? null) : null
         }
         grid={layout === "expanded"}
       />
     );
-    const others = <OtherPlans />;
+    const others = planId ? null : <OtherPlans />;
     body =
       layout === "compact" || layout === "expanded" ? (
         <div className="flex flex-col gap-6">
@@ -114,22 +139,39 @@ export function PlanScreen({ dayId }: { dayId: string | null }) {
 
   const selected =
     layout === "expanded" && plan
-      ? (plan.days.find((d) => d.id === (dayId ?? todayQ.data?.day?.id)) ?? plan.days[0] ?? null)
+      ? (plan.days.find((d) => d.id === (dayId ?? today?.day?.id)) ?? plan.days[0] ?? null)
       : null;
   return (
     <ScreenShell
-      header={{ title: t("plan.title"), large: true }}
+      header={{
+        title: planId && plan ? name(plan) : t("plan.title"),
+        large: !planId,
+        back: planId ? (
+          <IconButton
+            icon="arrow_back"
+            label={t("common.back")}
+            onClick={() => go({ tab: "plan", dayId: null })}
+          />
+        ) : undefined,
+        actions: (
+          <IconButton icon="add" label={t("new.title")} onClick={() => go({ tab: "plan-new" })} />
+        ),
+      }}
       primary={body}
       tertiary={
         selected && plan ? (
           <div className="flex flex-col gap-4 rounded-xl bg-surface p-5">
-            <div className="flex flex-col gap-1">
-              <h2 className="t-headline-md">{name(selected)}</h2>
-              <p className="t-body-md text-on-surface-variant">
-                <DayMeta day={selected} />
-              </p>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-col gap-1">
+                <h2 className="t-headline-md">{name(selected)}</h2>
+                <p className="t-body-md text-on-surface-variant">
+                  <DayMeta day={selected} />
+                </p>
+              </div>
+              <IconButton icon="edit" label={t("day.edit")} onClick={() => setDayEdit(true)} />
             </div>
             <DayDetail day={selected} plan={plan} />
+            <DaySheet day={selected} plan={plan} open={dayEdit} onClose={() => setDayEdit(false)} />
           </div>
         ) : undefined
       }
@@ -172,17 +214,29 @@ function NoPlan() {
       title={t("plan.empty")}
       description={t("plan.empty.text")}
       action={
-        <Button
-          variant="secondary"
-          icon="play_arrow"
-          onClick={() =>
-            void mutate("sport.workout.start", { free: true })
-              .then(() => go({ tab: "session" }))
-              .catch((e: unknown) => console.error("sport: start failed", e))
-          }
-        >
-          {t("train.free")}
-        </Button>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button
+            variant="accent"
+            icon="auto_awesome"
+            onClick={() => go({ tab: "plan-template", step: 1 })}
+          >
+            {t("new.ai")}
+          </Button>
+          <Button variant="secondary" icon="list_alt" onClick={() => go({ tab: "plan-new" })}>
+            {t("plan.empty.starter")}
+          </Button>
+          <Button
+            variant="ghost"
+            icon="play_arrow"
+            onClick={() =>
+              void mutate("sport.workout.start", { free: true })
+                .then(() => go({ tab: "session" }))
+                .catch((e: unknown) => console.error("sport: start failed", e))
+            }
+          >
+            {t("train.free")}
+          </Button>
+        </div>
       }
     />
   );
@@ -203,56 +257,73 @@ function ruleName(p: PlanView["progression"], t: (k: MessageKey) => string): str
 function PlanCard({ plan, today }: { plan: PlanDetail; today: TodayResult | undefined }) {
   const { t, locale } = useI18n();
   const { name } = useNames();
-  const current = today?.week?.week ?? null;
+  const { mutate, readOnly } = useSport();
+  const [menu, setMenu] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const facts = [
     t("plan.daysPerWeek", { n: plan.daysPerWeek ?? plan.days.length }),
     t("plan.weeks", { n: plan.lengthWeeks }),
     ruleName(plan.progression, t),
-  ].filter(Boolean);
+  ].filter((x): x is string => Boolean(x));
   return (
-    <section
-      className="bg-hero-sp flex flex-col gap-4 rounded-xl p-5"
-      aria-label={t("plan.active")}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <span className="t-label-sm opacity-85">
-          {t("plan.active")} · {t(SOURCE_KEY[plan.source])}
-        </span>
-        {plan.startDate && (
-          <span className="t-label-sm opacity-85">
-            {t("plan.since", { date: dayMonth(plan.startDate, locale) })}
-          </span>
-        )}
-      </div>
-      <h2 className="t-headline-lg">{name(plan)}</h2>
-      <p className="t-body-lg opacity-90">{facts.join(" · ")}</p>
-      <ol className="flex gap-2" aria-label={t("plan.weekStrip")}>
-        {Array.from({ length: plan.lengthWeeks }, (_, i) => i + 1).map((n) => {
-          const spec = plan.weeks.find((w) => w.week === n);
-          const deload = spec?.deload === true;
-          const state =
-            current === null ? "next" : n < current ? "done" : n === current ? "now" : "next";
-          return (
-            <li
-              key={n}
-              aria-current={state === "now" ? "step" : undefined}
-              className={cn(
-                "flex h-11 flex-1 items-center justify-center rounded-md t-label-lg tabular-nums",
-                state === "now"
-                  ? "bg-on-hero text-bg"
-                  : state === "done"
-                    ? "bg-hero-chip text-on-hero"
-                    : deload
-                      ? "border border-on-surface-variant text-on-hero"
-                      : "bg-bg/60 text-on-hero",
-              )}
+    <>
+      <PlanHero
+        label={`${t(`plan.status.${plan.status}` as MessageKey)} · ${t(SOURCE_KEY[plan.source])}`}
+        aside={
+          plan.startDate && plan.status === "active"
+            ? t("plan.since", { date: dayMonth(plan.startDate, locale) })
+            : undefined
+        }
+        name={name(plan)}
+        facts={facts}
+        lengthWeeks={plan.lengthWeeks}
+        weeks={plan.weeks}
+        current={today?.week?.week ?? null}
+        action={
+          <IconButton
+            icon="more_horiz"
+            label={t("planMenu.label")}
+            className="text-on-hero"
+            onClick={() => setMenu(true)}
+          />
+        }
+      >
+        {plan.status !== "active" && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="primary"
+              className="rounded-full!"
+              icon="play_circle"
+              disabled={readOnly}
+              onClick={() =>
+                void mutate("sport.plan.activate", { id: plan.id })
+                  .then(() => go({ tab: "plan", dayId: null }))
+                  .catch((e: unknown) => setError(errorMessage(e)))
+              }
             >
-              {deload ? `${n} · D` : n}
-            </li>
-          );
-        })}
-      </ol>
-    </section>
+              {t("preview.activate")}
+            </Button>
+            {plan.status === "archived" && (
+              <Button
+                variant="ghost"
+                className="text-on-hero"
+                icon="unarchive"
+                disabled={readOnly}
+                onClick={() =>
+                  void mutate("sport.plan.archive", { id: plan.id, archived: false }).catch(
+                    (e: unknown) => setError(errorMessage(e)),
+                  )
+                }
+              >
+                {t("planMenu.restore")}
+              </Button>
+            )}
+          </div>
+        )}
+        {error && <p className="t-body-md">{error}</p>}
+      </PlanHero>
+      <PlanMenu plan={plan} open={menu} onClose={() => setMenu(false)} />
+    </>
   );
 }
 
@@ -288,7 +359,11 @@ function Days({
           return (
             <li key={d.id}>
               <a
-                href={href({ tab: "plan", dayId: d.id })}
+                href={href({
+                  tab: "plan",
+                  dayId: d.id,
+                  ...(plan.status === "active" ? {} : { planId: plan.id }),
+                })}
                 aria-current={isSel ? "true" : undefined}
                 className={cn(
                   "flex flex-col gap-2 rounded-xl border bg-surface p-4 transition-state hover:bg-surface-high",
@@ -334,28 +409,45 @@ function OtherPlans() {
   const { t, locale } = useI18n();
   const { name } = useNames();
   const q = useCommand<PlanView[]>("sport.plan.list", {});
-  const others = (q.data ?? []).filter((p) => p.status !== "active");
-  if (others.length === 0) return null;
+  const drafts = (q.data ?? []).filter((p) => p.status === "draft");
+  const archived = (q.data ?? []).filter((p) => p.status === "archived");
+  if (drafts.length + archived.length === 0) return null;
+  const list = (title: string, plans: PlanView[]) =>
+    plans.length > 0 && (
+      <Section title={title}>
+        <ul className="flex flex-col gap-2">
+          {plans.map((p) => (
+            <li key={p.id}>
+              <a
+                href={href({ tab: "plan", dayId: null, planId: p.id })}
+                className="flex min-h-14 items-center gap-3 rounded-lg bg-surface px-4 py-3 transition-state hover:bg-surface-high"
+              >
+                <Icon
+                  name={p.status === "archived" ? "inventory_2" : "edit_note"}
+                  className="text-on-surface-variant"
+                />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="t-title-md truncate">{name(p)}</span>
+                  <span className="t-body-md text-on-surface-variant">
+                    {[
+                      t(SOURCE_KEY[p.source]),
+                      t("plan.daysPerWeek", { n: p.daysPerWeek ?? 0 }),
+                      longDate(new Date(p.updatedAt).toISOString().slice(0, 10), locale),
+                    ].join(" · ")}
+                  </span>
+                </span>
+                <Icon name="chevron_right" className="text-on-surface-muted" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    );
   return (
-    <Section title={t("plan.others")}>
-      <ul className="flex flex-col gap-2">
-        {others.map((p) => (
-          <li key={p.id} className="flex items-center gap-3 rounded-lg bg-surface px-4 py-3">
-            <Icon
-              name={p.status === "archived" ? "inventory_2" : "edit_note"}
-              className="text-on-surface-variant"
-            />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="t-title-md truncate">{name(p)}</span>
-              <span className="t-body-md text-on-surface-variant">
-                {t(p.status === "archived" ? "plan.archived" : "plan.draft")} ·{" "}
-                {longDate(new Date(p.updatedAt).toISOString().slice(0, 10), locale)}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Section>
+    <div className="flex flex-col gap-6">
+      {list(t("plan.drafts"), drafts)}
+      {list(t("plan.archive"), archived)}
+    </div>
   );
 }
 
@@ -364,7 +456,23 @@ function DayDetail({ day, plan }: { day: PlanDayView; plan: PlanDetail }) {
   const { t } = useI18n();
   const exercises = useExercises(day.items.map((i) => i.exerciseKey));
   const muscles = dayMuscles(day.items, exercises);
+  const { mutate } = useSport();
   const [menu, setMenu] = useState<PlanItemView | null>(null);
+  const [editing, setEditing] = useState<PlanItemView | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const add = (e: ExerciseView) => {
+    setBusy(true);
+    setAddError(null);
+    mutate<PlanItemView>("sport.plan.item.add", { dayId: day.id, exerciseKey: e.key, ...NEW_ITEM })
+      .then((it) => {
+        setAdding(false);
+        setEditing(it);
+      })
+      .catch((err: unknown) => setAddError(errorMessage(err)))
+      .finally(() => setBusy(false));
+  };
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col">
@@ -381,6 +489,7 @@ function DayDetail({ day, plan }: { day: PlanDayView; plan: PlanDetail }) {
                   plan={plan}
                   exercise={exercises.get(it.exerciseKey)}
                   onMenu={() => setMenu(it)}
+                  onEdit={() => setEditing(it)}
                   inGroup
                 />
               ))}
@@ -393,11 +502,24 @@ function DayDetail({ day, plan }: { day: PlanDayView; plan: PlanDetail }) {
                 plan={plan}
                 exercise={exercises.get(it.exerciseKey)}
                 onMenu={() => setMenu(it)}
+                onEdit={() => setEditing(it)}
               />
             ))
           ),
         )}
       </div>
+      {day.items.length === 0 && (
+        <p className="t-body-md text-on-surface-variant">{t("day.empty")}</p>
+      )}
+      <Button
+        variant="secondary"
+        icon="add"
+        className="h-12! rounded-full!"
+        disabled={day.items.length >= 15}
+        onClick={() => setAdding(true)}
+      >
+        {t("day.addExercise")}
+      </Button>
       {muscles.primary.length > 0 && (
         <Section title={t("plan.muscles")}>
           <div className="flex justify-center gap-6 rounded-xl bg-surface-low p-4">
@@ -417,7 +539,23 @@ function DayDetail({ day, plan }: { day: PlanDayView; plan: PlanDetail }) {
           </div>
         </Section>
       )}
-      <ItemMenu item={menu} day={day} onClose={() => setMenu(null)} />
+      <ItemMenu
+        item={menu}
+        day={day}
+        onClose={() => setMenu(null)}
+        onEdit={(it) => {
+          setMenu(null);
+          setEditing(it);
+        }}
+      />
+      <ItemSheet item={editing} plan={plan} onClose={() => setEditing(null)} />
+      <ExercisePicker
+        open={adding}
+        onClose={() => setAdding(false)}
+        onPick={add}
+        busy={busy}
+        error={addError}
+      />
     </div>
   );
 }
@@ -427,12 +565,14 @@ function ItemRow({
   plan,
   exercise,
   onMenu,
+  onEdit,
   inGroup,
 }: {
   item: PlanItemView;
   plan: PlanDetail;
   exercise: ExerciseView | undefined;
   onMenu: () => void;
+  onEdit: () => void;
   inGroup?: boolean;
 }) {
   const { t } = useI18n();
@@ -453,7 +593,12 @@ function ItemRow({
       )}
     >
       <Icon name="drag_indicator" className="mt-0.5 text-on-surface-muted" />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <button
+        type="button"
+        onClick={onEdit}
+        aria-label={t("item.editAria", { name: ex(exercise ?? item, item.exerciseKey) })}
+        className="flex min-w-0 flex-1 flex-col gap-2 rounded-md text-left transition-state hover:opacity-90"
+      >
         <div className="flex flex-col">
           <span className="t-title-md">{ex(exercise ?? item, item.exerciseKey)}</span>
           {muscles.length > 0 && (
@@ -482,7 +627,7 @@ function ItemRow({
             </Pill>
           )}
         </div>
-      </div>
+      </button>
       <IconButton icon="more_vert" label={t("plan.itemMenu")} onClick={onMenu} />
     </div>
   );
@@ -492,10 +637,12 @@ function ItemMenu({
   item,
   day,
   onClose,
+  onEdit,
 }: {
   item: PlanItemView | null;
   day: PlanDayView;
   onClose: () => void;
+  onEdit: (item: PlanItemView) => void;
 }) {
   const { t } = useI18n();
   const { mutate } = useSport();
@@ -523,6 +670,10 @@ function ItemMenu({
     >
       {item && (
         <div className="flex flex-col">
+          <button type="button" className={row} onClick={() => onEdit(item)}>
+            <Icon name="tune" />
+            {t("item.edit")}
+          </button>
           <button
             type="button"
             className={row}

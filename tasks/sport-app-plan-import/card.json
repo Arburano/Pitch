@@ -22,5 +22,5 @@
     "Extend apps/sport/e2e/screens.mjs: full flow template → paste a realistic messy LLM reply fixture → fix mapping → activate, in 3 viewports; look at shots, fix defects; stop servers you start.",
     "Finish with node scripts/task.mjs verify sport-app-plan-import, pnpm lint, pnpm test and tasks/sport-app-plan-import/report.md."
   ],
-  "status": "todo"
+  "status": "done"
 }

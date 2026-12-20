@@ -57,6 +57,10 @@ body {
 @utility bg-accent-soft {
   background-color: color-mix(in srgb, var(--c-accent) 22%, var(--c-surface));
 }
+/* Фон картки помилок перевірки (Імпорт плану). */
+@utility bg-danger-soft {
+  background-color: color-mix(in srgb, var(--c-danger) 12%, var(--c-surface));
+}
 
 /* Карта мʼязів: тепло змішується з сірим мʼяза, а не з поверхнею (design/sport/sport.css). */
 .bodymap {

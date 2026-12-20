@@ -15,7 +15,12 @@ export type Route =
   | { tab: "workout"; id: string }
   | { tab: "session" }
   | { tab: "finish" }
-  | { tab: "plan"; dayId: string | null }
+  /** `planId` — не активний план (чернетка, архів); без нього — активний. */
+  | { tab: "plan"; dayId: string | null; planId?: string }
+  | { tab: "plan-new" }
+  | { tab: "plan-template"; step: 1 | 2 }
+  | { tab: "plan-import" }
+  | { tab: "plan-starter"; id: string }
   /** `key` — вправа сегмента «Вправи» (null — найчастіша). */
   | { tab: "analytics"; view?: AnalyticsView; key?: string | null }
   /** `key` — відкрита картка вправи; `muscle` — фільтр групи. */
@@ -47,6 +52,17 @@ export function parseRoute(hash: string): Route {
     case "session":
       return parts[1] === "finish" ? { tab: "finish" } : { tab: "session" };
     case "plan": {
+      if (parts[1] === "new") return { tab: "plan-new" };
+      if (parts[1] === "import") return { tab: "plan-import" };
+      if (parts[1] === "template") return { tab: "plan-template", step: parts[2] === "2" ? 2 : 1 };
+      if (parts[1] === "starter")
+        return parts[2] && ID.test(parts[2])
+          ? { tab: "plan-starter", id: parts[2] }
+          : { tab: "plan-new" };
+      if (parts[1] === "p" && parts[2] && ID.test(parts[2])) {
+        const day = parts[3] === "day" && parts[4] && ID.test(parts[4]) ? parts[4] : null;
+        return { tab: "plan", dayId: day, planId: parts[2] };
+      }
       const day = parts[1] === "day" && parts[2] && ID.test(parts[2]) ? parts[2] : null;
       return { tab: "plan", dayId: day };
     }
@@ -76,8 +92,18 @@ export function href(route: Route): string {
       return "#/session";
     case "finish":
       return "#/session/finish";
-    case "plan":
-      return route.dayId ? `#/plan/day/${route.dayId}` : "#/plan";
+    case "plan": {
+      const base = route.planId ? `#/plan/p/${route.planId}` : "#/plan";
+      return route.dayId ? `${base}/day/${route.dayId}` : base;
+    }
+    case "plan-new":
+      return "#/plan/new";
+    case "plan-template":
+      return route.step === 2 ? "#/plan/template/2" : "#/plan/template";
+    case "plan-import":
+      return "#/plan/import";
+    case "plan-starter":
+      return `#/plan/starter/${route.id}`;
     case "analytics": {
       const view = route.view ?? "overview";
       if (view === "overview") return "#/analytics";
@@ -99,7 +125,8 @@ export function href(route: Route): string {
 /** Вкладка нижньої панелі для маршруту. */
 export function tabOf(route: Route): Tab {
   if (route.tab === "workout" || route.tab === "session" || route.tab === "finish") return "train";
-  return route.tab;
+  if (route.tab.startsWith("plan")) return "plan";
+  return route.tab as Tab;
 }
 
 export function useRoute(): Route {
