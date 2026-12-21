@@ -1,6 +1,5 @@
 //! Нативне ядро Archive: доступ до теки `Inbox/`, секрети, HTTP для обробки записів,
-//! Share-перехоплювач на Android (плагін `share-target`). yt-dlp і фонова черга з'являться
-//! як плагіни (docs/port/MAP.md, F1).
+//! Share-перехоплювач на Android (плагін `share-target`), yt-dlp (плагін `lifeos-ytdlp`).
 
 mod backup;
 mod inbox;
@@ -22,6 +21,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         // Android Share: команди take / finish і подія share-received; на ПК take дає null.
         .plugin(tauri_plugin_share_target::init())
+        // Відео й аудіо за посиланнями: yt-dlp пише лише в <Inbox>/.cache/staging.
+        .plugin(tauri_plugin_lifeos_ytdlp::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -42,6 +43,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             inbox::allow_inbox,
+            inbox::inbox_sha256,
             backup::allow_backup_dir,
             backup::backup_write_zip,
             backup::backup_list_zip,

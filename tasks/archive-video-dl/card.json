@@ -1,0 +1,30 @@
+{
+  "id": "archive-video-dl",
+  "title": "Archive: завантаження відео й аудіо (yt-dlp) на ПК і Android",
+  "agent": "worker-hard",
+  "goal": "Continue the Archive app with the biggest missing piece of the port (docs/port/MAP.md: ytdlp, video-dl, the download part of bg-service): a saved video link must get its media into the item. Read the Flutter original in /home/user/Share-Archive (read only: lib/downloaders/video_downloader.dart, Downloader.kt, docs) and keep the Inbox file format compatible with it. Port the logic (arguments, quality limit, Wi-Fi only, size limit, subtitles, output into Inbox/.cache/staging then into media/ through packages/vault only) as the existing VideoDownloader interface, with tests from the Dart ones. Desktop: run yt-dlp and ffmpeg found in PATH or at a path the owner picks in settings, started from Rust with an argument array (never a shell string), only http/https URLs, with progress and cancel; missing binary = clear message with the install command, not a crash; do not commit binaries. Android: new plugin plugins/lifeos-ytdlp using the same youtubedl-android library as the Flutter app, with a foreground service (type dataSync), progress notification and cancel; check the library licence and record it in docs/port/DECISIONS.md. UI: status and progress on the item, retry, settings (quality, Wi-Fi only, path on desktop). After download the existing transcribe step gets the audio. Private content and anything Instagram/ig-session is out of scope and must not be changed.",
+  "scope": {
+    "write": [
+      "apps/archive/**",
+      "modules/inbox/**",
+      "packages/vault/**",
+      "plugins/lifeos-ytdlp/**",
+      "docs/port/**"
+    ],
+    "read": [
+      "../Share-Archive/**",
+      "plugins/share-target/**",
+      "plugins/lifeos-notify/**",
+      "docs/port/**"
+    ]
+  },
+  "check": "pnpm exec biome check apps/archive modules/inbox packages/vault && pnpm --filter @study/archive typecheck && (cd modules/inbox && pnpm vitest run) && (cd packages/vault && pnpm vitest run) && (cd apps/archive && pnpm vitest run) && pnpm --filter @study/archive build && cargo clippy --manifest-path apps/archive/src-tauri/Cargo.toml -- -D warnings",
+  "notes": [
+    "Do not commit. Do not edit БОРГИ.md: put owner checks into notes.md of this task under «Перевірити власнику» (Ukrainian).",
+    "Several agents work in parallel on this machine: run only this card's check and your own e2e parts, not the whole pnpm test / pnpm lint (the orchestrator runs them once at the end). Stop only processes you started.",
+    "No Android SDK here: Kotlin is compiled only by CI, so check every Android API signature carefully and say in the report that Kotlin was not compiled.",
+    "All UI strings in uk.ts and en.ts, only design tokens, three layout classes, loading/empty/error states.",
+    "Finish with task.mjs verify, report.md and notes.md; the report must separate what was verified from what was not."
+  ],
+  "status": "done"
+}

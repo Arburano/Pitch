@@ -53,6 +53,10 @@ packages/ai          AiProvider, промпти, офлайн-черга, схе
 packages/media-sources  SourceProvider + вбудовані легальні провайдери, субтитри, TMDB/AniList
 sandboxes/*          ізольовані iframe-бандли: circuitjs, avr, gerber, ai-demo
 plugins/tauri-plugin-media  Kotlin (Android): NewPipeExtractor, завантаження, WorkManager
+plugins/lifeos-notify       Android: шторка (таймер, одна поточна задача, нагадування); Workspace і Sport
+plugins/lifeos-files        Android: спільна тека LifeOS через системний вибір теки (SAF)
+plugins/lifeos-usage        Android: сеанси використання застосунків для звіту дня (лише на пристрої)
+plugins/lifeos-ytdlp        yt-dlp для Archive: ПК — програми з системи, Android — youtubedl-android (GPL-3.0)
 services/gas-connector      Google Apps Script конектор (TypeScript + clasp)
 ```
 

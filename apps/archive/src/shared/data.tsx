@@ -68,6 +68,21 @@ export interface BackupActivity {
   autoError: unknown;
 }
 
+/** Запис, над яким конвеєр працює зараз. Окремий контекст: відсотки змінюються часто. */
+export interface CurrentStep {
+  id: string;
+  step: string;
+  /** Працює yt-dlp (його можна зупинити): 0–100, `-1` — відсоток невідомий. */
+  percent?: number;
+}
+
+const CurrentCtx = createContext<CurrentStep | null>(null);
+
+export const useCurrentStep = (): CurrentStep | null => useContext(CurrentCtx);
+
+/** Як часто перевіряти, чи з'явився Wi-Fi, поки відео його чекають. */
+const WIFI_CHECK_MS = 5 * 60_000;
+
 interface ArchiveData {
   state: ArchiveState;
   prefs: Prefs;
@@ -104,6 +119,12 @@ interface ArchiveData {
   deleteItem(id: string): Promise<void>;
   /** Повторити крок: стан → `pending`, лічильник спроб скинуто, обробка запускається. */
   retry(id: string, step: string): Promise<void>;
+  /** «Завантажити відео» / «Завантажити зараз»: попри режим відео і мобільну мережу. */
+  downloadVideo(id: string): Promise<void>;
+  /** Зупинити yt-dlp: запис лишається «скасовано» до ручного повтору. */
+  cancelDownload(): Promise<void>;
+  /** Мережа платна (мобільні дані): відео чекають Wi-Fi. */
+  metered: boolean;
   /** AI-підсумок одного запису примусово; кидає `PrivateItem` для приватних тем. */
   summarize(id: string): Promise<void>;
   /** Тека архіву змінилась: відкрити vault заново. */
@@ -131,6 +152,10 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     process: null,
     telegram: null,
   });
+  const [current, setCurrent] = useState<CurrentStep | null>(null);
+  const [metered, setMetered] = useState(false);
+  const meteredRef = useRef(false);
+  const forced = useRef(new Set<string>()).current;
   const busy = useRef(false);
   const [backupPolicy, setBackupPolicyState] = useState<BackupPolicy>(() => readBackupPolicy());
   const policyRef = useRef(backupPolicy);
@@ -200,6 +225,27 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     if (ready) await read(ready.vault, ready.platform, ready.mock);
   }, [ready, read]);
 
+  const checkNetwork = useCallback(async (platform: ArchivePlatform) => {
+    const now = await platform.downloader.isMetered().catch((e: unknown) => {
+      console.error("Could not read the network state", e);
+      return false;
+    });
+    meteredRef.current = now;
+    setMetered(now);
+    return now;
+  }, []);
+
+  /** Перечитати один запис: стан кроку видно одразу, а не після всього проходу. */
+  const refreshEntry = useCallback(async (vault: Vault, id: string) => {
+    const entry = await vault.readEntry(id);
+    if (!entry) return;
+    setState((s) =>
+      s.status === "ready"
+        ? { ...s, entries: s.entries.map((e) => (e.item.id === id ? entry : e)) }
+        : s,
+    );
+  }, []);
+
   type RunCtx = { vault: Vault; platform: ArchivePlatform; mock: boolean };
   const runRef = useRef<
     ((kind: "process" | "telegram", ctx: RunCtx, p: Prefs) => Promise<void>) | null
@@ -225,7 +271,20 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
           }));
           setActivity((a) => ({ ...a, telegram: r }));
         } else {
-          const r = await processAll(ctx.platform, ctx.vault, p)
+          await checkNetwork(ctx.platform);
+          const r = await processAll(ctx.platform, ctx.vault, p, {
+            forced,
+            onStart: (step, id) => setCurrent({ id, step }),
+            onProgress: (id, value) => {
+              const percent = Math.round(value);
+              setCurrent((c) => (c?.id !== id || c.percent === percent ? c : { ...c, percent }));
+            },
+            onDone: (step, id) => {
+              if (step === "fetch") forced.delete(id);
+              setCurrent(null);
+              void refreshEntry(ctx.vault, id).catch((e: unknown) => console.error(e));
+            },
+          })
             .then(summarizeProcess)
             .catch((e: unknown) => ({ kind: "error" as const, message: message(e) }));
           setActivity((a) => ({ ...a, process: r }));
@@ -233,6 +292,7 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
         await read(ctx.vault, ctx.platform, ctx.mock);
       } finally {
         busy.current = false;
+        setCurrent(null);
         setActivity((a) => ({ ...a, running: null }));
       }
       if (rerun.current) {
@@ -240,10 +300,32 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
         await runRef.current?.("process", ctx, p);
       }
     },
-    [read],
+    [read, checkNetwork, refreshEntry, forced],
   );
 
   runRef.current = run;
+
+  // Відео чекають Wi-Fi: щойно мережа перестала бути платною — обробити.
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+  const platform = ready?.platform;
+  useEffect(() => {
+    if (!platform || !metered) return;
+    const check = async () => {
+      const ctx = readyRef.current;
+      if (!ctx || !meteredRef.current || (await checkNetwork(platform))) return;
+      if (prefsRef.current.autoProcess) await runRef.current?.("process", ctx, prefsRef.current);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    const timer = setInterval(() => void check(), WIFI_CHECK_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [platform, metered, checkNetwork]);
 
   // Запуск: відкрити vault, забрати пости з бота і (якщо ввімкнено) обробити нове.
   // biome-ignore lint/correctness/useExhaustiveDependencies: лише при першому показі
@@ -251,6 +333,7 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     let alive = true;
     void (async () => {
       const ctx = await open();
+      if (ctx) await checkNetwork(ctx.platform);
       if (!ctx || ctx.mock) return;
       // Автокопія: перевірка при старті й щогодини, поки додаток відкритий.
       if (alive && ctx.platform.backups)
@@ -358,6 +441,15 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
       await reload();
       await run("process", ready, prefs);
     },
+    downloadVideo: async (id) => {
+      if (!ready) return;
+      forced.add(id);
+      await value.retry(id, "fetch");
+    },
+    cancelDownload: async () => {
+      await ready?.platform.downloader.cancel();
+    },
+    metered,
     summarize: async (id) => {
       if (!ready) return;
       try {
@@ -372,7 +464,11 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     },
   };
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      <CurrentCtx.Provider value={current}>{children}</CurrentCtx.Provider>
+    </Ctx.Provider>
+  );
 }
 
 export function useArchive(): ArchiveData {

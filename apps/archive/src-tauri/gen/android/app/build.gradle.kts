@@ -81,6 +81,13 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    // plugins/lifeos-ytdlp: youtubedl-android runs Python and ffmpeg from the native library
+    // folder, so its .so files must be extracted on install.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
 }
 
 kotlin {

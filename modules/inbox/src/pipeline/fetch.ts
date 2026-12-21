@@ -17,13 +17,13 @@ import {
   type Item,
   type ItemEntry,
   join,
-  prefersYtDlp,
   type Vault,
   type VaultFs,
   youtubePostId,
 } from "@study/vault";
 import { fetchedBody } from "./enrich";
 import { MeteredNetwork, type StepPlan, type StepRunner } from "./stepQueue";
+import { usesYtDlp } from "./ytdlp";
 
 /** Скільки картинок поста зберігати (як `maxPostImages` у Flutter). */
 const MAX_POST_IMAGES = 20;
@@ -43,11 +43,14 @@ export interface VideoFetch {
     language?: string;
   };
   hasVideo: boolean;
+  /** Вид запису, якщо він не «відео» (подкаст, SoundCloud: лише звук). */
+  kind?: "audio";
+  /** Запис збережено, але не повністю (відео завелике) → `errors.fetch` при `done`. */
+  warning?: string;
 }
 
 /**
- * yt-dlp за інтерфейсом (MAP: `ytdlp`, `video-dl`, `bg-service`): на ПК — sidecar, на Android — плагін
- * з foreground service. Кидає `DownloadFailed` (з `noVideo`, якщо відео на сторінці немає).
+ * yt-dlp за інтерфейсом; реалізація — `YtDlpDownloader` поверх плагіна `lifeos-ytdlp` (ПК і Android). Кидає `DownloadFailed` (з `noVideo`, якщо відео на сторінці немає).
  */
 export interface VideoDownloader {
   readonly available: boolean;
@@ -141,7 +144,7 @@ export class FetchRunner implements StepRunner {
       !item.skipVideo &&
       !this.opts.forced?.has(item.id) &&
       this.opts.videos?.available === true &&
-      prefersYtDlp(new URL(url))
+      usesYtDlp(new URL(url))
     );
   }
 
@@ -168,7 +171,7 @@ export class FetchRunner implements StepRunner {
         return;
       }
       const videos = this.opts.videos;
-      if (videos?.available && prefersYtDlp(new URL(url))) {
+      if (videos?.available && usesYtDlp(new URL(url))) {
         if (this.waitsForWifi(item)) throw new MeteredNetwork();
         try {
           const forced = this.opts.forced?.has(item.id) ?? false;
@@ -184,8 +187,13 @@ export class FetchRunner implements StepRunner {
             content: v.content,
             info: v.info,
             source: v.source,
-            ...(v.hasVideo || v.source.durationSec !== undefined ? { kind: "video" } : {}),
+            ...(v.kind
+              ? { kind: v.kind }
+              : v.hasVideo || v.source.durationSec !== undefined
+                ? { kind: "video" }
+                : {}),
           });
+          if (v.warning) await vault.setStep(item.id, this.step, "done", { error: v.warning });
           return;
         } catch (e) {
           // Фото-пости й текстові твіти не мають відео: читаємо сторінку.

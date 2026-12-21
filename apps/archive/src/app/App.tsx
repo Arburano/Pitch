@@ -20,7 +20,7 @@ import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { TopicsScreen } from "../features/topics/TopicsScreen";
 import { TrashScreen } from "../features/trash/TrashScreen";
 import { I18nProvider, useT } from "../i18n";
-import { ArchiveProvider } from "../shared/data";
+import { ArchiveProvider, useArchive } from "../shared/data";
 import { type Notice, NoticeBar } from "../shared/Notice";
 import { href, type Route, useRoute } from "./route";
 
@@ -76,6 +76,18 @@ function Shell() {
     const timer = setTimeout(() => setNotice(null), 4000);
     return () => clearTimeout(timer);
   }, [notice]);
+  // Сповіщення про завантаження на Android малює плагін: тексти — мовою інтерфейсу.
+  const { state } = useArchive();
+  const downloader = state.status === "ready" ? state.platform.downloader : null;
+  useEffect(() => {
+    void downloader
+      ?.setLabels({
+        channel: t("notify.downloads"),
+        title: t("notify.downloading"),
+        cancel: t("item.dl.cancel"),
+      })
+      .catch((e: unknown) => console.error(e));
+  }, [downloader, t]);
   const rail = layout !== "compact";
   // Налаштування й запис — екрани «углиб»: без нижньої панелі, лише стрілка назад.
   const pushed =

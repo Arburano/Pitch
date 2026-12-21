@@ -1,3 +1,4 @@
+import { STEP_CANCELLED, VIDEO_TOO_LARGE } from "@study/inbox";
 import { describe, expect, it } from "vitest";
 import fixtures from "../../../../docs/port/fixtures/ui-item.json";
 import { en } from "../i18n/en";
@@ -50,9 +51,7 @@ describe("ui-item parity", () => {
     expect(isLongText(text, input.lines)).toBe(c.expected.long);
   });
 
-  // Пропущено: "fetch pending on metered network" (на десктопі мережа не «платна»).
-  const supported = g.stepLines.filter((c) => !("metered" in c.input && c.input.metered === true));
-  it.each(supported)("stepLines: $name", (c) => {
+  it.each(g.stepLines)("stepLines: $name", (c) => {
     const lines = stepLines(c.input as StepInput);
     expect(lines).toHaveLength(1);
     const line = lines[0];
@@ -66,9 +65,29 @@ describe("stepLines extras", () => {
   it("shows the missing-video and nothing-downloaded lines with a retry", () => {
     const a = stepLines({ status: { fetch: "done" }, url: "u", missingVideo: true });
     expect(a[0]?.key).toBe("item.dl.noVideo");
-    expect(a[0]?.action?.kind).toBe("retry");
+    expect(a[0]?.action?.kind).toBe("force");
     const b = stepLines({ status: { fetch: "skipped" }, url: "u", gotNothing: true });
     expect(b[0]?.key).toBe("item.dl.nothing");
+  });
+  it("offers to stop yt-dlp and explains cancelled and oversized downloads", () => {
+    const running = stepLines({ status: { fetch: "running" }, progress: 12, cancellable: true });
+    expect(running[0]?.action).toEqual({ key: "item.dl.cancel", kind: "cancel" });
+    const audio = stepLines({ status: { transcribe: "running" }, cancellable: true });
+    expect(audio[0]?.action?.kind).toBe("cancel");
+    const errors = { fetch: STEP_CANCELLED, transcribe: STEP_CANCELLED };
+    const cancelled = stepLines({ status: { fetch: "failed", transcribe: "failed" }, errors });
+    expect(cancelled.map((l) => [l.key, l.action?.kind])).toEqual([
+      ["item.dl.cancelled", "retry"],
+      ["item.tr.cancelled", "retry"],
+    ]);
+    const big = { status: { fetch: "done" }, url: "u", missingVideo: true };
+    expect(stepLines({ ...big, errors: { fetch: VIDEO_TOO_LARGE } })[0]?.key).toBe(
+      "item.dl.tooLarge",
+    );
+  });
+  it("does not miss a video in an audio-only item", () => {
+    const media = [{ role: "audio" }];
+    expect(missingVideo({ url: "u", kind: "audio", media, durationSec: 5 })).toBe(false);
   });
   it("hides done steps and explains pending enrich", () => {
     expect(stepLines({ status: { fetch: "done", transcribe: "done", enrich: "done" } })).toEqual(

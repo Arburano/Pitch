@@ -2,7 +2,7 @@ import { ClassifyRunner, StepQueue } from "@study/inbox";
 import { type HttpClient, NetworkError, response } from "@study/providers";
 import { MemoryFs, Vault } from "@study/vault";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ArchivePlatform } from "../platform";
+import type { ArchivePlatform, DownloaderHost, DownloaderStatus } from "../platform";
 import {
   acceptTopicSuggestion,
   DEFAULT_PREFS,
@@ -39,6 +39,8 @@ describe("processing settings", () => {
       model: "flashLite" as const,
       translateKeep: ["uk"],
       translateTo: "en" as const,
+      videoMode: "off" as const,
+      videoHeight: 480 as const,
     };
     writePrefs(custom, s);
     expect(readPrefs(s)).toEqual(custom);
@@ -49,7 +51,10 @@ describe("processing settings", () => {
       autoProcess: false,
       model: "flashLite",
     });
-    s.setItem("archive.prefs", '{"autoProcess":"yes","model":"pro"}');
+    s.setItem(
+      "archive.prefs",
+      '{"autoProcess":"yes","model":"pro","videoMode":"5g","videoHeight":4320}',
+    );
     expect(readPrefs(s)).toEqual(DEFAULT_PREFS);
     s.setItem("archive.prefs", "{broken");
     expect(readPrefs(s)).toEqual(DEFAULT_PREFS);
@@ -154,14 +159,23 @@ describe("processAll", () => {
       "https://generativelanguage.googleapis.com/",
     );
 
+  let fs: MemoryFs;
   let vault: Vault;
   let gemCalls: number;
+  /** Без yt-dlp, якщо тест не замінить. */
+  let downloader: Partial<DownloaderHost>;
 
   beforeEach(() => {
     const store = memoryStorage();
     vi.stubGlobal("localStorage", store);
-    vault = new Vault(new MemoryFs(), "/Inbox", { deviceKind: "pc" });
+    fs = new MemoryFs();
+    vault = new Vault(fs, "/Inbox", { deviceKind: "pc" });
     gemCalls = 0;
+    downloader = {
+      available: false,
+      isMetered: async () => false,
+      refresh: async () => ({}) as DownloaderStatus,
+    };
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -180,8 +194,9 @@ describe("processAll", () => {
     };
     return {
       mock: true,
-      fs: new MemoryFs(),
+      fs,
       http,
+      downloader,
       secrets: { get: async (k: string) => (k === "gemini.key" ? geminiKey : null) },
     } as unknown as ArchivePlatform;
   };
@@ -216,6 +231,34 @@ describe("processAll", () => {
     const r = await processAll(p, vault, DEFAULT_PREFS);
     expect(Object.keys(r)).toEqual(["fetch", "transcribe", "enrich", "classify", "translate"]);
     expect(r.translate).toMatchObject({ kind: "done", translated: 0 });
+  });
+
+  it("downloads a video with the settings and reports what it does", async () => {
+    const args: string[] = [];
+    downloader = {
+      ...downloader,
+      available: true,
+      run: async (job) => {
+        args.push(...job.args);
+        await fs.writeText(`${job.dir}/media.info.json`, '{"title":"Clip","duration":3}');
+        await fs.writeText(`${job.dir}/media.mp4`, "video");
+        job.onProgress?.(50);
+        return { out: "" };
+      },
+    };
+    const p = platformWith(async () => gemini("{}"), null);
+    const { item } = await vault.createItem({ text: "https://youtu.be/abc" });
+    const seen: string[] = [];
+    const prefs = { ...DEFAULT_PREFS, videoMode: "off" as const, videoHeight: 480 as const };
+    await processAll(p, vault, prefs, {
+      forced: new Set([item.id]),
+      onStart: (step) => seen.push(`${step}:start`),
+      onProgress: (id, percent) => seen.push(`${id === item.id}:${percent}`),
+      onDone: (step) => seen.push(`${step}:done`),
+    });
+    expect(args.join(" ")).toContain("res:480");
+    expect(seen.slice(0, 4)).toEqual(["fetch:start", "true:-1", "true:50", "fetch:done"]);
+    expect((await vault.readItem(item.id))?.media.map((m) => m.role)).toEqual(["video"]);
   });
 
   it("does not hold a page item back waiting for a transcript", async () => {

@@ -6,7 +6,7 @@
 | --- | --- | --- | --- | --- | --- |
 | agent-core | W5a: agent core — chat with tool calling over the command registry, proposals, history | done | worker-hard | 2026-12-14 | [card](agent-core/card.json) [report](agent-core/report.md) [review](agent-core/review.md) [receipt](agent-core/receipt.json) |
 | agent-infra | Task board, statuses and reports for an external executor agent | done | worker | 2026-12-12 | [card](agent-infra/card.json) [receipt](agent-infra/receipt.json) |
-| archive-video-dl | Archive: завантаження відео й аудіо (yt-dlp) на ПК і Android | todo | worker-hard |  | [card](archive-video-dl/card.json) |
+| archive-video-dl | Archive: завантаження відео й аудіо (yt-dlp) на ПК і Android | done | worker-hard | 2026-12-21 | [card](archive-video-dl/card.json) [report](archive-video-dl/report.md) [receipt](archive-video-dl/receipt.json) |
 | backup-native | Archive Tauri: streaming zip commands and backup folder scope | done | port-native | 2026-12-12 | [card](backup-native/card.json) [review](backup-native/review.md) [receipt](backup-native/receipt.json) |
 | backup-policy | Backup policy in packages/vault: plan, per-topic limits, rotation, due check, streaming IO | done | worker-hard | 2026-12-12 | [card](backup-policy/card.json) [review](backup-policy/review.md) [receipt](backup-policy/receipt.json) |
 | ci-archive-android | CI: build the Archive Android APK (compiles the share-target Kotlin) | done | worker |  | [card](ci-archive-android/card.json) |

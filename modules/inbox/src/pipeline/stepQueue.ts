@@ -26,6 +26,17 @@ export type StepPlan =
 /** Мережа платна (мобільні дані): відео чекає Wi-Fi. */
 export class MeteredNetwork extends Error {}
 
+/** Текст у `errors.<step>` скасованого кроку; UI порівнює з ним. */
+export const STEP_CANCELLED = "Cancelled";
+
+/** Користувач скасував крок: запис лишається `failed` без автоповтору, до ручного «Повторити». */
+export class StepCancelled extends Error {
+  constructor() {
+    super(STEP_CANCELLED);
+    this.name = "StepCancelled";
+  }
+}
+
 /** Один крок конвеєра. Пише результат через vault сам (ставлячи крок `done`); помилки — `ProviderError`. */
 export interface StepRunner {
   /** `fetch`, `transcribe`, `enrich`… */
@@ -144,6 +155,13 @@ export class StepQueue {
         if (e instanceof MeteredNetwork) {
           await set(item.id, "pending");
           noteRetry(now + 15 * 60_000);
+          done(item.id);
+          continue;
+        }
+        if (e instanceof StepCancelled) {
+          this.retries.write(retryKey(step, item.id), RETRY_DELAYS_MS.length + 1);
+          await set(item.id, "failed", STEP_CANCELLED);
+          processed++;
           done(item.id);
           continue;
         }
