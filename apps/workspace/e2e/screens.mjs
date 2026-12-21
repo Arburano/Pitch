@@ -16,7 +16,7 @@ const viewports = [
   { name: "expanded", width: 1440, height: 900, touch: false },
 ];
 
-// ONLY=models,agent — лише ці частини (screens, a11y, quick, timer, notes, agent, projects, models, mirror, dayplan, notify).
+// ONLY=models,agent — лише ці частини (screens, a11y, quick, timer, notes, agent, projects, models, mirror, dayplan, notify, dayreport).
 const ONLY = (process.env.ONLY ?? "").split(",").filter(Boolean);
 const want = (name) => ONLY.length === 0 || ONLY.includes(name);
 
@@ -1763,6 +1763,183 @@ if (want("notify")) {
   }
 }
 
+// Звіт дня (W8j): годинник — понеділок 22:50 у Києві; сеанси застосунків вигадані (platform/mockUsage.ts).
+// `?usage=denied|unsupported|error` — стани доступу. Другий прохід — ніч переходу на зимовий час.
+const reportFlow = [];
+if (want("dayreport")) {
+  const ok = (cond, what) => reportFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  const NOW = new Date(process.env.WS_NOW ?? "2026-12-21T22:50:00+02:00");
+  for (const vp of viewports) {
+    const open = async (hash, { query = "", now = NOW, lang = "uk" } = {}) => {
+      const context = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        hasTouch: vp.touch,
+        isMobile: vp.touch,
+        timezoneId: "Europe/Kyiv",
+        locale: "uk-UA",
+      });
+      const page = await context.newPage();
+      await page.clock.setFixedTime(now);
+      watch(page, `dayreport.${vp.name}${query}`);
+      await page.goto(`${BASE_URL}/?lang=${lang}${query}#/${hash}`);
+      await ready(page);
+      await page.waitForTimeout(700);
+      return { context, page };
+    };
+    const full = async (page, name) => {
+      const file = `${OUT}/${name}.png`;
+      await page.screenshot({ path: file, fullPage: true });
+      files.push(file);
+    };
+    const noOverflow = async (page, what) =>
+      ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+        `${vp.name}: no horizontal overflow (${what})`,
+      );
+    const hours = (page) => page.getByRole("region", { name: "День за годинами" });
+    const dialog = (page) => page.locator('[role="dialog"]').last();
+
+    {
+      const { context, page } = await open("review");
+      await page.getByRole("radio", { name: "Звіт дня" }).click();
+      await hours(page).waitFor({ timeout: 8000 });
+      await page.waitForTimeout(500);
+      ok(page.url().endsWith("#/review/day"), `${vp.name}: the switch opens the day report`);
+      await shot(page, `day-report.${vp.name}`);
+      await full(page, `day-report-full.${vp.name}`);
+      await noOverflow(page, "today");
+      const text = await hours(page).textContent();
+      ok(/YouTube/.test(text) && /Генерація чанків/.test(text), `${vp.name}: tasks and apps`);
+      ok(/немає даних/.test(text), `${vp.name}: gaps say so`);
+      ok(/виконано/.test(text), `${vp.name}: completed tasks are marked`);
+
+      await page.getByRole("button", { name: "09:00 — точні сеанси" }).click();
+      await dialog(page).waitFor();
+      await page.waitForTimeout(600);
+      ok(
+        /09:00.09:50/.test(await dialog(page).textContent()),
+        `${vp.name}: the hour shows exact sessions`,
+      );
+      await shot(page, `day-report-hour.${vp.name}`);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(600);
+
+      const tile = page
+        .getByRole("region", { name: "Підсумки дня" })
+        .getByText(/за день/)
+        .last();
+      const before = await tile.textContent();
+      await hours(page)
+        .getByRole("button", { name: /YouTube/ })
+        .first()
+        .click();
+      await dialog(page).waitFor();
+      await page.waitForTimeout(600);
+      await shot(page, `day-report-app.${vp.name}`);
+      await dialog(page).getByRole("radio", { name: "робочий" }).click();
+      await page.waitForTimeout(500);
+      ok(
+        (await dialog(page)
+          .getByRole("radio", { name: "робочий" })
+          .getAttribute("aria-checked")) === "true",
+        `${vp.name}: the category is saved`,
+      );
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(600);
+      ok((await tile.textContent()) !== before, `${vp.name}: distraction is recounted`);
+
+      await page.getByRole("button", { name: "Попередній день" }).click();
+      await page.waitForTimeout(600);
+      ok(page.url().endsWith("#/review/day/2026-12-20"), `${vp.name}: previous day`);
+      await full(page, `day-report-prev-full.${vp.name}`);
+      await page.goto(`${BASE_URL}/?lang=uk#/review/day/2026-11-02`);
+      await ready(page);
+      await page.waitForTimeout(500);
+      await shot(page, `day-report-empty.${vp.name}`);
+      ok(
+        (await page.getByText("За цей день немає даних").count()) === 1,
+        `${vp.name}: an old day is empty, not zero`,
+      );
+      await context.close();
+    }
+    {
+      const { context, page } = await open("review/day", { query: "&usage=denied" });
+      const allow = page.getByRole("button", { name: "Відкрити налаштування Android" });
+      await allow.waitFor({ timeout: 8000 });
+      await shot(page, `day-report-access.${vp.name}`);
+      await noOverflow(page, "no access");
+      await allow.click();
+      await hours(page).getByText("YouTube").first().waitFor({ timeout: 8000 });
+      ok((await allow.count()) === 0, `${vp.name}: after access the apps appear by themselves`);
+      await context.close();
+    }
+    {
+      const { context, page } = await open("review/day", { query: "&usage=unsupported" });
+      await page.getByText(/збирається лише на Android/).waitFor({ timeout: 8000 });
+      await shot(page, `day-report-pc.${vp.name}`);
+      await context.close();
+    }
+    {
+      const { context, page } = await open("review/day", { query: "&usage=error" });
+      await page.getByText("Не вдалося оновити використання застосунків").waitFor();
+      await shot(page, `day-report-error.${vp.name}`);
+      await page.evaluate(() => {
+        window.__usage.mode = "granted";
+      });
+      await page.getByRole("button", { name: "Повторити" }).click();
+      await hours(page).getByText("YouTube").first().waitFor({ timeout: 8000 });
+      ok(true, `${vp.name}: retry imports after an error`);
+      await context.close();
+    }
+    {
+      const { context, page } = await open("review/day/2026-10-25", {
+        now: new Date("2026-10-26T12:00:00+02:00"),
+      });
+      await hours(page).getByText("вдруге").waitFor({ timeout: 8000 });
+      ok(
+        (await page.getByRole("button", { name: "03:00 — точні сеанси" }).count()) === 2,
+        `${vp.name}: 03:00 is shown twice on the clock change day`,
+      );
+      await full(page, `day-report-dst-full.${vp.name}`);
+      await context.close();
+    }
+    {
+      const { context, page } = await open("review/day", { lang: "en" });
+      await shot(page, `day-report.${vp.name}.en`);
+      await noOverflow(page, "en");
+      await context.close();
+    }
+    {
+      const { context, page } = await open("");
+      await page.getByRole("button", { name: "Налаштування агента" }).first().click();
+      const toggle = page.getByRole("checkbox", {
+        name: "Показувати агенту використання застосунків",
+      });
+      await toggle.waitFor({ timeout: 8000 });
+      ok(!(await toggle.isChecked()), `${vp.name}: the agent does not see app usage by default`);
+      await toggle.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(500);
+      await shot(page, `settings-usage.${vp.name}`);
+      await page
+        .getByRole("combobox", { name: /Категорія застосунку Chrome/ })
+        .selectOption("work");
+      await page.getByRole("combobox", { name: "Зберігати історію" }).selectOption("30");
+      await page
+        .getByRole("combobox", { name: /Категорія застосунку Chrome/ })
+        .scrollIntoViewIfNeeded();
+      await page.waitForTimeout(500);
+      await shot(page, `settings-usage-categories.${vp.name}`);
+      ok(
+        (await page.getByRole("combobox", { name: "Зберігати історію" }).inputValue()) === "30",
+        `${vp.name}: retention is saved`,
+      );
+      await context.close();
+    }
+  }
+}
+
 await browser.close();
 for (const f of files) console.log(f);
 for (const f of [
@@ -1776,6 +1953,7 @@ for (const f of [
   ...mirrorFlow,
   ...dayFlow,
   ...notifyFlow,
+  ...reportFlow,
 ]) {
   console.log(f);
 }
@@ -1795,6 +1973,7 @@ if (
     ...mirrorFlow,
     ...dayFlow,
     ...notifyFlow,
+    ...reportFlow,
   ].some((f) => f.startsWith("FAIL"))
 ) {
   process.exit(1);

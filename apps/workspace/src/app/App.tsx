@@ -13,6 +13,7 @@ import { ProjectScreen } from "../features/projects/ProjectScreen";
 import { ProjectSheet } from "../features/projects/ProjectSheet";
 import { ProjectsScreen } from "../features/projects/ProjectsScreen";
 import { QuickAddSheet } from "../features/quick/QuickAddSheet";
+import { DayReportScreen } from "../features/review/DayReportScreen";
 import { ReviewScreen } from "../features/review/ReviewScreen";
 import { SubtasksConfirm } from "../features/task/SubtasksConfirm";
 import { TaskSheet } from "../features/task/TaskSheet";
@@ -22,6 +23,7 @@ import { TimerSheet, TimerStartSheet } from "../features/timer/TimerSheets";
 import { DayPlanScreen } from "../features/today/DayPlanScreen";
 import { DayTemplateScreen } from "../features/today/DayTemplateScreen";
 import { TodayScreen } from "../features/today/TodayScreen";
+import { UsageBridge } from "../features/usage/UsageBridge";
 import { I18nProvider, useI18n } from "../i18n";
 import {
   errorMessage,
@@ -282,7 +284,12 @@ function Shell() {
       );
       break;
     case "review":
-      screen = <ReviewScreen />;
+      screen =
+        route.view === "day" ? (
+          <DayReportScreen {...(route.date ? { date: route.date } : {})} />
+        ) : (
+          <ReviewScreen />
+        );
       break;
     case "notes":
       screen = <NotesScreen view={route.notes} />;
@@ -400,6 +407,7 @@ function Shell() {
               <TimerAlerts view={view} onNotice={showNotice} />
               <NotifyBridge inboxFolder={INBOX_FOLDER} onNotice={showNotice} />
               <MirrorBridge onNotice={notify} />
+              <UsageBridge />
               <NoticeBar
                 text={
                   taskId || quick || timerTarget || timerOpen || projectSheet || subsAsk

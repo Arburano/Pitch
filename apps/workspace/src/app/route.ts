@@ -1,3 +1,4 @@
+import { DATE_RE, isValidDate } from "@study/workspace-module";
 import { useEffect, useState } from "react";
 
 export type Tab = "today" | "projects" | "notes" | "agent" | "review";
@@ -17,7 +18,8 @@ export type Route =
   | { tab: "projects"; projectId?: string }
   | { tab: "notes"; notes?: NotesView }
   | { tab: "agent"; threadId?: string; view?: "proposals" }
-  | { tab: "review" };
+  /** `view: "day"` — «Звіт дня» за годинами (W8j); без `date` — сьогодні. */
+  | { tab: "review"; view?: "day"; date?: string };
 
 function parseNotes(rest: string[], query: URLSearchParams): Route {
   const [kind, raw] = rest;
@@ -75,8 +77,13 @@ export function parseRoute(hash: string): Route {
       const id = rest[0] === "t" && rest[1] ? safeDecode(rest[1]) : undefined;
       return id ? { tab: "agent", threadId: id } : { tab: "agent" };
     }
-    case "review":
-      return { tab: head };
+    case "review": {
+      if (rest[0] !== "day") return { tab: "review" };
+      const date = rest[1] ?? "";
+      return DATE_RE.test(date) && isValidDate(date)
+        ? { tab: "review", view: "day", date }
+        : { tab: "review", view: "day" };
+    }
     case "plan":
       return { tab: "today", view: rest[0] === "template" ? "template" : "plan" };
     default:
@@ -119,7 +126,8 @@ export function href(route: Route): string {
       if (route.view === "proposals") return "#/agent/proposals";
       return route.threadId ? `#/agent/t/${encodeURIComponent(route.threadId)}` : "#/agent";
     default:
-      return `#/${route.tab}`;
+      if (route.view !== "day") return "#/review";
+      return route.date ? `#/review/day/${route.date}` : "#/review/day";
   }
 }
 

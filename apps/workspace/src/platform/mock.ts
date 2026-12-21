@@ -1,5 +1,6 @@
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import type { OpenedNotes, OpenedSql, WorkspacePlatform } from "./index";
+import { createFakeUsage, type FakeUsageMode } from "./mockUsage";
 import { asSnapshot, createPersistedVault, type VaultSnapshotStore } from "./notesPersist";
 import { createFakeNotify } from "./notify";
 import { createPersistedSql, type DbSnapshotStore } from "./sqlPersist";
@@ -148,6 +149,11 @@ if (new URLSearchParams(globalThis.location?.search ?? "").get("notify") === "de
   Object.assign(globalThis, { __notify: fakeNotify });
 }
 
+// `?usage=denied|unsupported|error` — стани «Звіту дня»; типово — дозвіл є, сеанси вигадані.
+const usageMode = new URLSearchParams(globalThis.location?.search ?? "").get("usage");
+const fakeUsage = createFakeUsage((usageMode ?? "granted") as FakeUsageMode);
+if (usageMode) Object.assign(globalThis, { __usage: fakeUsage });
+
 export const mockPlatform: WorkspacePlatform = {
   mock: true,
   deviceKind: "web",
@@ -160,4 +166,5 @@ export const mockPlatform: WorkspacePlatform = {
   browserNotifications: true,
   // Сповіщень пристрою немає: фейк записує виклики (видно налаштування «Сповіщення» в демо).
   notify: fakeNotify,
+  usage: fakeUsage,
 };

@@ -9,6 +9,7 @@ import { dayMonth, monthLabel, rangeLabel, weekdayShort } from "../../shared/for
 import { useNotesActions } from "../../shared/notes";
 import { formatMinutes } from "../../shared/timer";
 import { ActionButton, AgentMark, Empty, ErrorCard } from "../../shared/ui";
+import { ReviewSwitch } from "./ReviewSwitch";
 
 export function ReviewScreen() {
   const { t, locale } = useI18n();
@@ -125,10 +126,16 @@ export function ReviewScreen() {
             {meta}
           </span>
         ),
-        actions: expanded ? segment : undefined,
+        actions: expanded ? (
+          <>
+            {segment}
+            <ReviewSwitch value="period" />
+          </>
+        ) : undefined,
       }}
       primary={
         <div className="flex flex-col gap-4">
+          {!expanded && <ReviewSwitch value="period" block />}
           {!expanded && segment}
           {body}
         </div>

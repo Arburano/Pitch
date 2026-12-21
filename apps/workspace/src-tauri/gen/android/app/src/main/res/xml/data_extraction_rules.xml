@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12+. No <include>: everything is backed up, but to the cloud only when the backup is
+    end-to-end encrypted (the phone has a screen lock); otherwise nothing leaves the phone.
+    No <device-transfer> section: direct transfer to a new phone stays fully enabled.
+-->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true" />
+</data-extraction-rules>

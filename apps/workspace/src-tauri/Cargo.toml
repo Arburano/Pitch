@@ -27,6 +27,9 @@ tauri-plugin-lifeos-notify = { path = "../../../plugins/lifeos-notify" }
 # Спільна тека LifeOS на Android (SAF: обрана користувачем тека переживає видалення застосунку);
 # на ПК status() каже supported: false — нотатки в звичайній теці через tauri-plugin-fs.
 tauri-plugin-lifeos-files = { path = "../../../plugins/lifeos-files" }
+# Історія застосунків Android для «Звіту дня» (UsageStatsManager, лише читання після дозволу
+# власника в системних налаштуваннях); на ПК status() каже supported: false.
+tauri-plugin-lifeos-usage = { path = "../../../plugins/lifeos-usage" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Та сама SQLite, що й у apps/app та Finance (bundled — однаково на ПК і Android, з FTS5).

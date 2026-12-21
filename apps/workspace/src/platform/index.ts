@@ -4,10 +4,12 @@ import type { MigrationReport } from "./notesMigrate";
 import type { NotifyHost } from "./notify";
 import type { SharedTree } from "./safFs";
 import type { PersistedSql } from "./sqlPersist";
+import type { UsageHost } from "./usage";
 
 export type { MigrationReport } from "./notesMigrate";
 export type { NotifyHost } from "./notify";
 export type { SharedTree } from "./safFs";
+export type { UsageHost } from "./usage";
 
 export interface OpenedSql extends PersistedSql {
   /** База відкрита лише для читання (уже відкрита в іншій вкладці). */
@@ -113,6 +115,8 @@ export interface WorkspacePlatform {
    * записує виклики; `null` — ПК (лишаються тости).
    */
   readonly notify: NotifyHost | null;
+  /** Використання застосунків (W8j): Android — плагін `lifeos-usage`, ПК — `supported: false`. */
+  readonly usage: UsageHost;
 }
 
 /** Синхронно: чи працюємо в Tauri (для UI, що не чекає на `getPlatform()`). */

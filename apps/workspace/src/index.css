@@ -414,3 +414,25 @@ body {
     var(--c-surface-high) var(--s-2) calc(var(--s-2) * 2)
   );
 }
+
+/* ---------- Звіт дня (features/review/DayReportScreen, W8j) ---------- */
+/* Застосунок, що відволікає: смуги, а не лише колір. */
+@utility bg-distracting {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--c-danger) 0 var(--s-1),
+    color-mix(in srgb, var(--c-danger) 45%, var(--c-bg)) var(--s-1) calc(var(--s-1) * 2)
+  );
+}
+/* Година звіту: час | задачі | застосунки. */
+@utility grid-hour {
+  display: grid;
+  grid-template-columns: calc(var(--s-12) + var(--s-2)) repeat(2, minmax(0, 1fr));
+  column-gap: var(--s-3);
+}
+/* Без доріжки застосунків (ПК, немає доступу). */
+@utility grid-hour-tasks {
+  display: grid;
+  grid-template-columns: calc(var(--s-12) + var(--s-2)) minmax(0, 1fr);
+  column-gap: var(--s-3);
+}

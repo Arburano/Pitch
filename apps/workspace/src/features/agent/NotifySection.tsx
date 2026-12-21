@@ -149,7 +149,7 @@ export function NotifySection({ host }: { host: NotifyHost }) {
   );
 }
 
-function Toggle({
+export function Toggle({
   checked,
   disabled = false,
   onChange,

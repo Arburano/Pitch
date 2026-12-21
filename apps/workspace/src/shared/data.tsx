@@ -50,6 +50,7 @@ import { todayLocal } from "./format";
 import { type RestoreReport, restoreFromFiles } from "./mirrorRestore";
 import { type MirrorEvent, type MirrorRunSummary, MirrorSync, mirrorKeysFor } from "./mirrorSync";
 import { relinkPlan } from "./relink";
+import { UsageSync } from "./usageSync";
 
 type Invoke = <T>(id: string, input?: unknown) => Promise<T>;
 
@@ -84,6 +85,8 @@ export interface Workspace {
   invokeAt: <T>(at: number, id: string, input?: unknown) => Promise<T>;
   /** Дзеркало задач у `Задачі.md` (W8c2). */
   mirror: MirrorHost;
+  /** Імпорт використання застосунків (W8j): дозвіл, стан, помилка. */
+  usage: UsageSync;
 }
 
 /** Дзеркало задач у `Задачі.md`: черга, перемикач пристрою, перебудова й відновлення. */
@@ -580,6 +583,12 @@ async function boot(): Promise<Ready> {
     notify: platform.notify,
     invokeAt,
     mirror: mirrorHost,
+    usage: new UsageSync({
+      host: platform.usage,
+      run: invoke,
+      now: () => Date.now(),
+      canWrite: !sql.readOnly,
+    }),
     setMirrorChanged: (fn: () => void) => {
       onMirrorChanged = fn;
     },

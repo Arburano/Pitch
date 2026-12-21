@@ -21,6 +21,7 @@ import {
   type SafFs,
   type SharedTree,
 } from "./safFs";
+import { createTauriUsage } from "./usage";
 
 /** SQLite у Rust (src-tauri/src/db.rs): одне з'єднання, `db_batch` — SAVEPOINT. */
 const executor: SqlExecutor = {
@@ -328,5 +329,6 @@ export async function tauriPlatform(): Promise<WorkspacePlatform> {
     fetch: (input, init) => http.fetch(input, init),
     browserNotifications: false,
     notify,
+    usage: createTauriUsage((cmd, args) => invoke(cmd, args)),
   };
 }
