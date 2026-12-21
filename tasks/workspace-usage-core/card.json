@@ -1,0 +1,30 @@
+{
+  "id": "workspace-usage-core",
+  "title": "W8j (основа): збір використання застосунків на Android і звіт дня за годинами",
+  "agent": "worker-hard",
+  "goal": "The owner wants a day report that shows hour by hour what he did: tasks AND app usage on one timeline. Build the core without UI. (A) New Tauri plugin plugins/lifeos-usage, structured like plugins/lifeos-files: status() (supported, granted), openSettings() (Usage access screen, for this package when possible), sessions({fromMs,toMs}) returning foreground sessions [{pkg,label,startMs,endMs}] built from UsageStatsManager.queryEvents (ACTIVITY_RESUMED/PAUSED/STOPPED, screen off/keyguard, shutdown; handle a session open at either edge, missing pause, overlaps between activities of the same app, merge gaps < 5 s; skip launchers and system UI), icons({pkgs}) small PNGs optional. Permission PACKAGE_USAGE_STATS with a manifest comment saying why; for app labels use a <queries> LAUNCHER intent, not QUERY_ALL_PACKAGES. Desktop/unsupported: supported=false and no errors. (B) packages/db: LOCAL-ONLY table ws_app_session (not in SYNCED_TABLES, not sent to the connector) with a new migration, repository with idempotent upsert for re-imported ranges (the system keeps events only for a few days, so the app must save them) and retention cleanup. (C) modules/workspace: pure usage.ts (normalise, clip to a local day incl. DST, per-app totals, app categories work/neutral/distracting with sensible defaults and owner overrides, switches count) and dayReport.ts: for a local date merge timer entries, completed tasks (completed_at), planned items from ws_day_plan and app sessions into hour rows and a chronological timeline, plus totals: focus minutes, app minutes, top apps, distracting minutes inside work/focus blocks, planned vs done, untracked time. Never invent activity: gaps are gaps. Commands ws.usage.import, ws.usage.day, ws.usage.category.set, ws.day.report {date}. Agent access: ws.usage.* must not be available to the agent, and ws.day.report called by the agent must omit app usage unless the owner's setting «Показувати агенту використання застосунків» is on (default OFF), in which case only aggregated app names and minutes are returned. Thorough tests including the privacy rules.",
+  "scope": {
+    "write": [
+      "plugins/lifeos-usage/**",
+      "modules/workspace/**",
+      "modules/agent/src/types.ts",
+      "modules/agent/src/*.test.ts",
+      "packages/db/**",
+      "docs/ARCHITECTURE.md",
+      "docs/workspace/PLAN.md"
+    ],
+    "read": [
+      "plugins/lifeos-files/**",
+      "docs/workspace/PROACTIVE.md"
+    ]
+  },
+  "check": "pnpm exec biome check modules/workspace modules/agent packages/db plugins/lifeos-usage && (cd packages/db && pnpm vitest run) && pnpm --filter @study/workspace-module typecheck && (cd modules/workspace && pnpm vitest run) && (cd modules/agent && pnpm vitest run) && cargo clippy --manifest-path plugins/lifeos-usage/Cargo.toml -- -D warnings",
+  "notes": [
+    "Do not commit. Do not edit БОРГИ.md: put owner checks into notes.md of this task under «Перевірити власнику» (Ukrainian).",
+    "Several agents work in parallel on this machine: run only this card's check and your own e2e parts, not the whole pnpm test / pnpm lint (the orchestrator runs them once at the end). Stop only processes you started.",
+    "No Android SDK here: Kotlin is compiled only by CI, so check every Android API signature carefully and say in the report that Kotlin was not compiled.",
+    "All UI strings in uk.ts and en.ts, only design tokens, three layout classes, loading/empty/error states.",
+    "Finish with task.mjs verify, report.md and notes.md; the report must separate what was verified from what was not."
+  ],
+  "status": "done"
+}

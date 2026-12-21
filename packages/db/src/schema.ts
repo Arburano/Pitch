@@ -769,6 +769,28 @@ export const finMarketCache = sqliteTable("fin_market_cache", {
   source: text("source").notNull(),
 });
 
+/**
+ * Використання застосунків на цьому пристрої (W8j, плагін `lifeos-usage`): сеанси на передньому
+ * плані. Приватні дані — лише локально: немає службових колонок, поза `SYNCED_TABLES` і
+ * `sync_outbox`. Android тримає події кілька днів, тож застосунок зберігає їх тут.
+ */
+export const wsAppSession = sqliteTable(
+  "ws_app_session",
+  {
+    /** Назва пакета Android, напр. `com.google.android.youtube`. */
+    pkg: text("pkg").notNull(),
+    startMs: integer("start_ms").notNull(), // мс UTC
+    endMs: integer("end_ms").notNull(),
+    /** Назва застосунку на момент імпорту (його можуть видалити з телефона). */
+    label: text("label").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.pkg, t.startMs] }),
+    index("ws_app_session_start_idx").on(t.startMs),
+    index("ws_app_session_end_idx").on(t.endMs),
+  ],
+);
+
 /** Службові значення пристрою: device_id, останній HLC, курсор синхронізації. */
 export const localMeta = sqliteTable("local_meta", {
   key: text("key").primaryKey(),

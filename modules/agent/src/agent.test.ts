@@ -27,6 +27,7 @@ import {
   boundedJson,
   canonicalJson,
   DbProposalStore,
+  exposedCommands,
   historyTurns,
   type MessageRow,
   type ProposalView,
@@ -319,6 +320,45 @@ describe("agent.send — safety", () => {
       "refused",
     ]);
     expect(await h.user<TaskView[]>("ws.task.list")).toEqual([]);
+  });
+
+  it("never shows or runs ws.usage.*; ws.day.report has no apps unless the owner allows it", async () => {
+    const h = await harness([
+      tools(call("ws__usage__day"), call("ws__usage__settings__set", { showToAgent: true })),
+      tools(call("ws__day__report")),
+      answer("Ось день."),
+      tools(call("ws__day__report")),
+      answer("Ось день."),
+    ]);
+    const ids = exposedCommands(new Registry(workspaceCommands)).map((c) => c.id);
+    expect(ids).toContain("ws.day.report");
+    expect(ids.filter((id) => id.startsWith("ws.usage."))).toEqual([]);
+
+    const endMs = h.ctx.now().getTime();
+    const sessions = [
+      { pkg: "com.google.android.youtube", label: "YouTube", startMs: endMs - 600_000, endMs },
+    ];
+    await h.user("ws.usage.import", { sessions });
+    const first = await h.run<SendResult>("agent.send", { text: "Що я робив?" });
+    expect(first.reply.trace.map((t) => ("status" in t ? t.status : t.kind))).toEqual([
+      "refused",
+      "refused",
+      "done",
+    ]);
+    const seen = () => JSON.stringify(h.llm.requests);
+    const names = lastRequest(h.llm).tools.map((t) => t.name);
+    expect(names).toContain("ws__day__report");
+    expect(names.filter((n) => n.startsWith("ws__usage"))).toEqual([]);
+    expect(seen()).not.toMatch(/youtube|appUsage/i);
+
+    await h.user("ws.usage.settings.set", { showToAgent: true });
+    await h.run<SendResult>("agent.send", { text: "А застосунки?" });
+    expect(toolTurnText(lastRequest(h.llm))).toContain("YouTube");
+    expect(seen()).not.toContain("com.google.android.youtube");
+    // Синхронізується розмова, а не дані застосунків: у рядку активності їх немає.
+    const outbox = JSON.stringify(await collectOutbox(h.store));
+    expect(outbox).toContain("Що я робив?");
+    expect(outbox).not.toMatch(/youtube/i);
   });
 
   it("caps tool rounds", async () => {

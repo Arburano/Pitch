@@ -331,7 +331,7 @@ async function patchDay(
   }
 }
 
-function parseSkip(json: string | undefined | null): string[] {
+export function parseSkip(json: string | undefined | null): string[] {
   if (!json) return [];
   try {
     const v: unknown = JSON.parse(json);

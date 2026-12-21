@@ -85,6 +85,9 @@ describe("commands", () => {
         "ws.timer.resume",
         "ws.timer.start",
         "ws.timer.stop",
+        "ws.usage.category.set",
+        "ws.usage.import",
+        "ws.usage.settings.set",
       ].sort(),
     );
     const r = await h.registry.invoke("ws.task.add", { title: "x" }, h.ctx, { caller: "agent" });

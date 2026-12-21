@@ -1,6 +1,7 @@
 import type { AnyCommand } from "@study/commands";
 import type { WorkspaceCtx } from "./context";
 import { dayCommands } from "./day";
+import { dayReport } from "./dayReportCommand";
 import {
   projectAdd,
   projectArchive,
@@ -36,10 +37,13 @@ import {
   timerStop,
 } from "./timer";
 import { today } from "./today";
+import { usageCommands } from "./usageCommands";
 
 export * from "./context";
 export * from "./dates";
 export * from "./day";
+export * from "./dayReport";
+export * from "./dayReportCommand";
 export * from "./dayTemplate";
 export * from "./errors";
 export * from "./mirror";
@@ -54,6 +58,8 @@ export * from "./sortKey";
 export * from "./task";
 export * from "./timer";
 export * from "./today";
+export * from "./usage";
+export * from "./usageCommands";
 export * from "./uuid";
 
 export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
@@ -87,4 +93,6 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   timerDelete,
   timerAdd,
   ...dayCommands,
+  dayReport,
+  ...usageCommands,
 ];

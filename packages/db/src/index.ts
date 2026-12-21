@@ -1,3 +1,9 @@
+export {
+  type AppSessionRow,
+  listAppSessions,
+  pruneAppSessions,
+  upsertAppSessions,
+} from "./appSession";
 export { createDatabase, type Database } from "./client";
 export {
   type DictionaryHit,

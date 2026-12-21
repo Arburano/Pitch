@@ -99,6 +99,8 @@ export const DEFAULT_POLICY: ToolPolicy = {
     // Дзеркало Задачі.md — службове: імпорт/відновлення з файлів запускає лише користувач.
     "ws.mirror.import",
     "ws.mirror.rebuild",
+    // Використання застосунків — приватне: агент бачить лише те, що віддає ws.day.report (W8j).
+    "ws.usage.",
   ],
 };
 
