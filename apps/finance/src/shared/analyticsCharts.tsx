@@ -11,6 +11,8 @@ export interface Segment {
   /** CSS-колір (токен): `var(--c-cat-3)`. */
   color: string;
   opacity?: number;
+  /** Куди веде тап по сектору (`#/…`). */
+  href?: string;
 }
 
 export interface Ring {
@@ -80,6 +82,7 @@ export function Donut({
                   if (!a || a.length <= 0) return null;
                   const len = Math.max(0.5, a.length * c - gap);
                   return (
+                    // biome-ignore lint/a11y/noStaticElementInteractions: графік — aria-hidden; ті самі посилання для клавіатури й скрінрідера — у списку поруч
                     <circle
                       key={s.key}
                       cx={size / 2}
@@ -91,6 +94,14 @@ export function Donut({
                       strokeWidth={ring.width}
                       strokeDasharray={`${len} ${c}`}
                       strokeDashoffset={-a.start * c}
+                      className={s.href ? "cursor-pointer" : undefined}
+                      onClick={
+                        s.href
+                          ? () => {
+                              location.hash = s.href ?? "";
+                            }
+                          : undefined
+                      }
                     />
                   );
                 })}
@@ -98,7 +109,7 @@ export function Donut({
             );
           })}
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           {center}
         </div>
       </div>

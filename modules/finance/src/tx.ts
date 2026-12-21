@@ -1,6 +1,6 @@
 import { defineCommand } from "@study/commands";
 import { type NewRow, schema } from "@study/db";
-import { and, desc, eq, gte, lte, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, lte, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import {
   type Account,
@@ -197,7 +197,7 @@ export const txAdd = defineCommand({
     categoryId: z.string().optional(),
     note: z.string().max(2000).optional(),
     counterparty: z.string().max(200).optional(),
-    tag: z.string().max(60).optional(),
+    tag: z.string().trim().max(60).optional(),
   }),
   mutates: true,
   run: async (input, ctx: FinanceCtx): Promise<Tx> => {
@@ -215,7 +215,7 @@ export const txAdd = defineCommand({
       title: input.title,
       note: input.note ?? null,
       counterparty: input.counterparty ?? null,
-      tag: input.tag ?? null,
+      tag: input.tag || null,
       ...when(ctx, input.occurredAt ?? ctx.now().getTime()),
     });
     return repos(ctx).txs.insert(values);
@@ -279,6 +279,22 @@ export const txGet = defineCommand({
   run: async (input, ctx: FinanceCtx): Promise<Tx> => requireTx(ctx, input.id),
 });
 
+/**
+ * Назва, підставлена з категорії, не переживає зміну категорії чи типу: інакше «Продукти»
+ * лишались би підписом операції, перенесеної в «Кафе». Власна назва зберігається.
+ */
+async function keptTitle(
+  ctx: FinanceCtx,
+  prev: Tx,
+  kind: TxKind,
+  categoryId: string | null | undefined,
+): Promise<string | undefined> {
+  const sameCategory = categoryId === undefined || categoryId === prev.categoryId;
+  if (!prev.categoryId || (kind === prev.kind && sameCategory)) return prev.title;
+  const cat = await repos(ctx).categories.get(prev.categoryId);
+  return cat && cat.name === prev.title ? undefined : prev.title;
+}
+
 export const txUpdate = defineCommand({
   id: "finance.tx.update",
   summary: "Edit an operation; amounts in base currency are recomputed",
@@ -290,7 +306,7 @@ export const txUpdate = defineCommand({
     categoryId: z.string().nullable().optional(),
     note: z.string().max(2000).nullable().optional(),
     counterparty: z.string().max(200).nullable().optional(),
-    tag: z.string().max(60).nullable().optional(),
+    tag: z.string().trim().max(60).nullable().optional(),
   }),
   mutates: true,
   run: async (input, ctx: FinanceCtx): Promise<Tx> => {
@@ -307,8 +323,17 @@ export const txUpdate = defineCommand({
     const toAccountId =
       kind === "transfer" ? (input.toAccountId ?? (wasTransfer ? prev.toAccountId : null)) : null;
     const toGiven = input.toAmount !== undefined || input.toAmountMinor !== undefined;
+    // У тій самій валюті нова сума — це й нова отримана: інакше лишилась би стара.
+    const amount = amountOf(input.amount, input.amountMinor, account.currency, "Amount");
+    const target = toAccountId ? await requireAccount(ctx, toAccountId) : null;
+    const follows =
+      target?.currency === account.currency && (amount ?? prev.amountMinor) !== prev.amountMinor;
     const keepTo =
-      kind === "transfer" && wasTransfer && !toGiven && toAccountId === prev.toAccountId;
+      kind === "transfer" &&
+      wasTransfer &&
+      !toGiven &&
+      toAccountId === prev.toAccountId &&
+      !follows;
     // Без нового часу local_date лишається тим, що був (інший пояс пристрою не зсуває день).
     const at =
       input.occurredAt === undefined
@@ -335,10 +360,10 @@ export const txUpdate = defineCommand({
         toAmountMinor: keepTo ? (prev.toAmountMinor ?? undefined) : input.toAmountMinor,
         // Знімок курсу лишається, поки валюта та сама — історія не «пливе».
         fxRate: input.fxRate ?? (sameCurrency ? (prev.fxRate ?? undefined) : undefined),
-        title: input.title ?? prev.title,
+        title: input.title ?? (await keptTitle(ctx, prev, kind, input.categoryId)),
         note: input.note !== undefined ? input.note : prev.note,
         counterparty: input.counterparty !== undefined ? input.counterparty : prev.counterparty,
-        tag: input.tag !== undefined ? input.tag : prev.tag,
+        tag: input.tag !== undefined ? input.tag || null : prev.tag,
         ...at,
       },
       prev,
@@ -379,6 +404,44 @@ export interface TxListResult {
   days: TxDay[];
 }
 
+/** Чи є текст `q` (без регістру) у назві, нотатці, контрагенті чи тегу операції. */
+export function txMatches(
+  tx: Pick<Tx, "title" | "note" | "counterparty" | "tag">,
+  q: string,
+): boolean {
+  const needle = q.trim().toLocaleLowerCase();
+  if (!needle) return true;
+  return [tx.title, tx.note, tx.counterparty, tx.tag]
+    .filter(Boolean)
+    .join("\n")
+    .toLocaleLowerCase()
+    .includes(needle);
+}
+
+/** Операції (від найновішої) → дні з сумами й загальний підсумок; перекази в суми не входять. */
+export function groupByDay(rows: readonly Tx[]): Omit<TxListResult, "baseCurrency"> {
+  const totals: DayTotals = { expenseMinor: 0, incomeMinor: 0 };
+  // Map, а не «останній день»: записи з інших поясів можуть мати local_date не по порядку.
+  const byDate = new Map<string, TxDay>();
+  for (const r of rows) {
+    let day = byDate.get(r.localDate);
+    if (!day) {
+      day = { date: r.localDate, totals: { expenseMinor: 0, incomeMinor: 0 }, items: [] };
+      byDate.set(r.localDate, day);
+    }
+    day.items.push(r);
+    if (r.kind === "expense") {
+      day.totals.expenseMinor += r.baseAmountMinor;
+      totals.expenseMinor += r.baseAmountMinor;
+    } else if (r.kind === "income") {
+      day.totals.incomeMinor += r.baseAmountMinor;
+      totals.incomeMinor += r.baseAmountMinor;
+    }
+  }
+  const days = [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date));
+  return { count: rows.length, totals, days };
+}
+
 export const txList = defineCommand({
   id: "finance.tx.list",
   summary: "List operations, newest first, grouped by day with day totals in base currency",
@@ -390,7 +453,8 @@ export const txList = defineCommand({
     accountId: z.string().optional(),
     categoryId: z.string().optional(),
     tag: z.string().optional(),
-    q: z.string().optional().describe("text in title or note"),
+    subscriptionId: z.string().optional().describe("charges recorded by this subscription"),
+    q: z.string().optional().describe("text in title, note, counterparty or tag"),
     limit: z.number().int().positive().max(5000).optional(),
   }),
   mutates: false,
@@ -411,40 +475,61 @@ export const txList = defineCommand({
     }
     if (input.categoryId) where.push(eq(finTx.categoryId, input.categoryId));
     if (input.tag) where.push(eq(finTx.tag, input.tag));
+    if (input.subscriptionId) where.push(eq(finTx.subscriptionId, input.subscriptionId));
     let rows = (await ctx.store.db
       .select()
       .from(finTx)
       .where(and(...where))
       .orderBy(desc(finTx.occurredAt), desc(finTx.id))
       .all()) as Tx[];
-    const q = input.q?.trim().toLocaleLowerCase();
-    if (q) {
-      rows = rows.filter((r) => `${r.title}\n${r.note ?? ""}`.toLocaleLowerCase().includes(q));
-    }
+    const q = input.q;
+    if (q) rows = rows.filter((r) => txMatches(r, q));
     if (input.limit) rows = rows.slice(0, input.limit);
 
-    const totals: DayTotals = { expenseMinor: 0, incomeMinor: 0 };
-    const days: TxDay[] = [];
-    // Map, а не «останній день»: записи з інших поясів можуть мати local_date не по порядку.
-    const byDate = new Map<string, TxDay>();
-    for (const r of rows) {
-      let day = byDate.get(r.localDate);
-      if (!day) {
-        day = { date: r.localDate, totals: { expenseMinor: 0, incomeMinor: 0 }, items: [] };
-        byDate.set(r.localDate, day);
-        days.push(day);
-      }
-      day.items.push(r);
-      if (r.kind === "expense") {
-        day.totals.expenseMinor += r.baseAmountMinor;
-        totals.expenseMinor += r.baseAmountMinor;
-      } else if (r.kind === "income") {
-        day.totals.incomeMinor += r.baseAmountMinor;
-        totals.incomeMinor += r.baseAmountMinor;
-      }
-    }
-    days.sort((a, b) => b.date.localeCompare(a.date));
     const { baseCurrency } = await readSettings(ctx);
-    return { baseCurrency, count: rows.length, totals, days };
+    return { baseCurrency, ...groupByDay(rows) };
+  },
+});
+
+export interface TagInfo {
+  tag: string;
+  count: number;
+  /** Остання дата операції з тегом (YYYY-MM-DD). */
+  lastDate: string;
+  /** Витрати й доходи з тегом у базовій валюті, за весь час. */
+  expenseMinor: number;
+  incomeMinor: number;
+}
+
+export const tagList = defineCommand({
+  id: "finance.tag.list",
+  summary: "List operation tags with counts and totals, most recently used first",
+  input: z.object({}),
+  mutates: false,
+  run: async (_input, ctx: FinanceCtx): Promise<TagInfo[]> => {
+    const rows = (await ctx.store.db
+      .select()
+      .from(finTx)
+      .where(and(eq(finTx.isDeleted, false), isNotNull(finTx.tag)))
+      .all()) as Tx[];
+    const map = new Map<string, TagInfo>();
+    for (const r of rows) {
+      if (!r.tag) continue;
+      const cur = map.get(r.tag) ?? {
+        tag: r.tag,
+        count: 0,
+        lastDate: r.localDate,
+        expenseMinor: 0,
+        incomeMinor: 0,
+      };
+      cur.count += 1;
+      if (r.localDate > cur.lastDate) cur.lastDate = r.localDate;
+      if (r.kind === "expense") cur.expenseMinor += r.baseAmountMinor;
+      if (r.kind === "income") cur.incomeMinor += r.baseAmountMinor;
+      map.set(r.tag, cur);
+    }
+    return [...map.values()].sort(
+      (a, b) => b.lastDate.localeCompare(a.lastDate) || a.tag.localeCompare(b.tag),
+    );
   },
 });

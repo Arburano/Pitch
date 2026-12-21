@@ -1,5 +1,6 @@
 import { defineCommand } from "@study/commands";
 import { z } from "zod";
+import { accountsWithBalances } from "./catalog";
 import {
   currencySchema,
   type FinanceCtx,
@@ -10,12 +11,12 @@ import {
   type Tx,
   timeZoneOf,
 } from "./context";
-import { localDateOf } from "./dates";
+import { localDateOf, parseWhen } from "./dates";
 import { decToString, isPositiveDecimal, mulToMinor, normalizeDecimal, parseDec } from "./decimal";
 import { FinanceError } from "./errors";
-import { convertMinor, isCrypto, isRate, parseAmount } from "./money";
+import { divRoundHalfEven, isCrypto, parseAmount } from "./money";
 import { txAdd } from "./tx";
-import { rateToBase } from "./valuation";
+import { cashOf, converter, rateToBase } from "./valuation";
 
 export const HOLDING_ASSETS = ["stock", "etf", "fund", "crypto", "bond"] as const;
 export type HoldingAsset = (typeof HOLDING_ASSETS)[number];
@@ -159,6 +160,17 @@ export const holdingDelete = defineCommand({
   },
 });
 
+/** a ± b точно, десятковим рядком. */
+function addQty(a: string, b: string, sign: 1n | -1n): string {
+  const x = parseDec(a);
+  const y = parseDec(b);
+  const scale = Math.max(x.scale, y.scale);
+  return decToString({
+    int: x.int * 10n ** BigInt(scale - x.scale) + sign * y.int * 10n ** BigInt(scale - y.scale),
+    scale,
+  });
+}
+
 export interface BuyResult {
   holding: Holding;
   /** Переказ з рахунку оплати на рахунок позиції; null — оплачено з вільних грошей рахунку. */
@@ -214,20 +226,8 @@ export const holdingBuy = defineCommand({
     if (input.payFromAccountId) {
       const from = await requireAccount(ctx, input.payFromAccountId);
       // Скільки списати з рахунку оплати (у його валюті) і скільки прийде на рахунок позиції.
-      const { baseCurrency } = await readSettings(ctx);
       const today = localDateOf(ctx.now().getTime(), timeZoneOf(ctx));
-      const convert = async (minor: number, cur: string, to: string): Promise<number> => {
-        if (cur === to) return minor;
-        const r = ctx.rates ? await ctx.rates(cur, to, today) : null;
-        if (r && isRate(r)) return convertMinor(minor, cur, to, r);
-        // Через базову валюту (останні відомі курси).
-        const a = await rateToBase(ctx, cur, baseCurrency, today);
-        const b = await rateToBase(ctx, to, baseCurrency, today);
-        if (!a || !b) {
-          throw new FinanceError("invalid", `No ${cur}→${to} rate: pass payAmount in ${to}`);
-        }
-        return convertMinor(convertMinor(minor, cur, baseCurrency, a), baseCurrency, to, b);
-      };
+      const convert = await converter(ctx, today, "pass payAmount");
       const received = await convert(cost, currency, account.currency);
       const paid =
         input.payAmount !== undefined
@@ -250,17 +250,7 @@ export const holdingBuy = defineCommand({
     const { holdings } = repos(ctx);
     let holding: Holding;
     if (existing) {
-      const qty = decToString(
-        (() => {
-          const a = parseDec(existing.quantity);
-          const b = parseDec(input.quantity);
-          const s = Math.max(a.scale, b.scale);
-          return {
-            int: a.int * 10n ** BigInt(s - a.scale) + b.int * 10n ** BigInt(s - b.scale),
-            scale: s,
-          };
-        })(),
-      );
+      const qty = addQty(existing.quantity, input.quantity, 1n);
       // Собівартість додається, лише якщо обидві в одній валюті й відома попередня.
       const sameCur = existing.currency === currency;
       holding = (await holdings.update(existing.id, {
@@ -278,5 +268,179 @@ export const holdingBuy = defineCommand({
       });
     }
     return { holding, tx };
+  },
+});
+
+/** Собівартість проданої частки: cost × sold / held (одне банківське округлення). */
+export function soldCostMinor(costMinor: number, sold: string, held: string): number {
+  const s = parseDec(sold);
+  const h = parseDec(held);
+  const num = BigInt(costMinor) * s.int * 10n ** BigInt(h.scale);
+  return Number(divRoundHalfEven(num, h.int * 10n ** BigInt(s.scale)));
+}
+
+export interface SellResult {
+  /** Позиція після продажу; null — продано все. */
+  holding: Holding | null;
+  /** Валюта сум нижче — валюта позиції. */
+  currency: string;
+  proceedsMinor: number;
+  /** Собівартість проданої частки; null — невідома. */
+  costMinor: number | null;
+  /** Прибуток (+) чи збиток (−); null — собівартість невідома. */
+  gainMinor: number | null;
+  /** Дохід або витрата на суму результату на рахунку позиції; null — результат 0 чи невідомий. */
+  resultTx: Tx | null;
+  /** Переказ виручки на `toAccountId`; null — лишилась вільними коштами рахунку. */
+  transferTx: Tx | null;
+}
+
+/**
+ * Продаж: зменшує кількість і собівартість (пропорційно), виручка стає вільними коштами рахунку.
+ *
+ * Вільні кошти = баланс − собівартість позицій (`cashOf`), тож собівартість «повертається» сама,
+ * а різницю (прибуток чи збиток) записуємо операцією дохід/витрата — її видно в журналі. Якщо
+ * позицію внесли без поповнення рахунку, або її собівартість невідома чи в іншій валюті, баланс
+ * цих грошей не знає: бракує внесеного — його додаємо до залишку на старті. Інваріант:
+ * вільні кошти після продажу = вільні кошти до нього + виручка.
+ */
+export const holdingSell = defineCommand({
+  id: "finance.holding.sell",
+  summary:
+    "Sell a holding or part of it: lowers quantity and cost, records the gain or loss, proceeds become free cash or go to another account",
+  input: z.object({
+    id: z.string(),
+    quantity: quantityInput,
+    price: z
+      .union([z.string(), z.number()])
+      .optional()
+      .describe("price per unit in the holding currency; or give proceeds"),
+    proceeds: amountInput.optional().describe("total received in the holding currency"),
+    toAccountId: z.string().optional().describe("transfer the proceeds to this account"),
+    toAmount: amountInput
+      .optional()
+      .describe("amount received on toAccountId in its currency (if it differs)"),
+    title: z.string().max(200).optional().describe("title of the recorded operations"),
+    occurredAt: z.union([z.string(), z.number().int()]).optional(),
+  }),
+  mutates: true,
+  run: async (input, ctx: FinanceCtx): Promise<SellResult> => {
+    // Усе, що може не вийти (курс, дата, рахунок), перевіряємо до першого запису.
+    const h = await requireHolding(ctx, input.id);
+    const left = addQty(h.quantity, input.quantity, -1n);
+    if (left.startsWith("-")) {
+      throw new FinanceError("invalid", `Only ${h.quantity} ${h.symbol} to sell`);
+    }
+    const all = left === "0";
+    let proceeds: number;
+    if (input.proceeds !== undefined) {
+      proceeds = parseAmount(toStr(input.proceeds), h.currency);
+    } else if (input.price !== undefined) {
+      const price = normalizeDecimal(toStr(input.price));
+      if (!isPositiveDecimal(price)) throw new FinanceError("invalid", "price must be positive");
+      proceeds = mulToMinor([input.quantity, price], h.currency);
+    } else {
+      throw new FinanceError("invalid", "Give price or proceeds of the sale");
+    }
+    if (proceeds <= 0) throw new FinanceError("invalid", "Proceeds must be positive");
+
+    const account = (await accountsWithBalances(ctx, true)).find((a) => a.id === h.accountId);
+    if (!account) throw new FinanceError("not_found", `Account ${h.accountId} not found`);
+    if (account.archived) {
+      throw new FinanceError("invalid", `Account ${account.name} is archived`);
+    }
+    const target = input.toAccountId ? await requireAccount(ctx, input.toAccountId) : null;
+    if (target?.id === account.id) {
+      throw new FinanceError("invalid", "toAccountId must be another account");
+    }
+    if (target?.archived) throw new FinanceError("invalid", `Account ${target.name} is archived`);
+    const when = parseWhen(input.occurredAt ?? ctx.now().getTime(), timeZoneOf(ctx));
+
+    const cost =
+      h.costMinor === null
+        ? null
+        : all
+          ? h.costMinor
+          : soldCostMinor(h.costMinor, input.quantity, h.quantity);
+    const convert = await converter(ctx, when.localDate, "set toAmount");
+    const proceedsAcc = await convert(proceeds, h.currency, account.currency);
+    const gainAcc =
+      cost === null ? 0 : proceedsAcc - (await convert(cost, h.currency, account.currency));
+
+    const { holdings, accounts } = repos(ctx);
+    const own = (await holdings.list()).filter((x) => x.accountId === account.id);
+    const sameCost = own
+      .filter((x) => x.currency === account.currency)
+      .reduce((a, x) => a + (x.costMinor ?? 0), 0);
+    const sameCostAfter = sameCost - (h.currency === account.currency ? (cost ?? 0) : 0);
+    const missing =
+      cashOf(account, own) + proceedsAcc - (account.balanceMinor + gainAcc - sameCostAfter);
+
+    let received: number | undefined;
+    if (target && target.currency !== account.currency) {
+      received =
+        input.toAmount !== undefined
+          ? parseAmount(toStr(input.toAmount), target.currency)
+          : await convert(proceeds, h.currency, target.currency);
+      if (received <= 0) throw new FinanceError("invalid", "Received amount must be positive");
+    }
+    const { baseCurrency } = await readSettings(ctx);
+    const fxRate =
+      gainAcc !== 0 || target
+        ? await rateToBase(ctx, account.currency, baseCurrency, when.localDate)
+        : "1";
+    if (!fxRate) {
+      throw new FinanceError("invalid", `No ${account.currency}→${baseCurrency} rate for the sale`);
+    }
+
+    const title = input.title?.trim() || `${h.symbol} × ${input.quantity}`;
+    const record = (fields: Record<string, unknown>) =>
+      txAdd.run(
+        txAdd.input.parse({
+          accountId: account.id,
+          title,
+          fxRate,
+          ...(input.occurredAt !== undefined ? { occurredAt: input.occurredAt } : {}),
+          ...fields,
+        }),
+        ctx,
+      );
+    let holding: Holding | null = null;
+    if (all) await holdings.remove(h.id);
+    else {
+      holding = (await holdings.update(h.id, {
+        quantity: left,
+        costMinor: h.costMinor === null || cost === null ? null : h.costMinor - cost,
+      })) as Holding;
+    }
+    if (missing !== 0) {
+      await accounts.update(account.id, {
+        openingBalanceMinor: account.openingBalanceMinor + missing,
+      });
+    }
+    const resultTx =
+      gainAcc === 0
+        ? null
+        : await record({
+            kind: gainAcc > 0 ? "income" : "expense",
+            amountMinor: Math.abs(gainAcc),
+          });
+    const transferTx = target
+      ? await record({
+          kind: "transfer",
+          toAccountId: target.id,
+          amountMinor: proceedsAcc,
+          ...(received !== undefined ? { toAmountMinor: received } : {}),
+        })
+      : null;
+    return {
+      holding,
+      currency: h.currency,
+      proceedsMinor: proceeds,
+      costMinor: cost,
+      gainMinor: cost === null ? null : proceeds - cost,
+      resultTx,
+      transferTx,
+    };
   },
 });

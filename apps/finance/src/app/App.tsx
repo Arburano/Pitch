@@ -77,6 +77,7 @@ function Shell() {
     () => ({
       add: (kind) => setTarget({ mode: "new", kind }),
       edit: (id) => setTarget({ mode: "edit", id }),
+      notice: setNotice,
     }),
     [],
   );
@@ -86,6 +87,12 @@ function Shell() {
     setTimeout(() => setNotice(text), 350);
   }, []);
   const kind = route.tab === "operations" ? route.kind : "expense";
+  // Інший розділ відкривається згори: інакше перехід з Аналітики лишав би стару прокрутку.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: тригер — зміна розділу
+  useEffect(() => {
+    // Без return: у нових Chromium scrollTo повертає Promise, і React прийняв би його за cleanup.
+    window.scrollTo(0, 0);
+  }, [route.tab]);
   useReminderSync();
   const subsItem = {
     id: "subs",
@@ -171,9 +178,9 @@ function Shell() {
         {!readOnly && <SubsBanner />}
         {!readOnly && route.tab !== "settings" && <BudgetAlert />}
         {route.tab === "operations" ? (
-          <OperationsScreen kind={route.kind} />
+          <OperationsScreen kind={route.kind} filter={route.filter} />
         ) : route.tab === "analytics" ? (
-          <AnalyticsScreen view={route.view} />
+          <AnalyticsScreen view={route.view} filter={route.filter} />
         ) : route.tab === "budget" ? (
           <BudgetScreen view={route.view} />
         ) : route.tab === "subs" ? (
@@ -189,7 +196,11 @@ function Shell() {
         )}
       </AppShell>
       {route.tab === "operations" && layout === "compact" && (
-        <Fab label={t("ops.add")} onClick={() => actions.add(kind)} raised={layout === "compact"} />
+        <Fab
+          label={t(kind === "transfer" ? "overview.add.transfer" : "ops.add")}
+          onClick={() => actions.add(kind)}
+          raised={layout === "compact"}
+        />
       )}
       <TxSheet target={target} onClose={close} onNotice={showNotice} />
       {/* Тост — лише коли шторка закрита, щоб не лягав на неї. */}

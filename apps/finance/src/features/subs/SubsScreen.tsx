@@ -1,4 +1,4 @@
-import type { SubBadge, SubMonth, SubPeriod, SubRow } from "@study/finance-module";
+import type { SubBadge, SubMonth, SubRow } from "@study/finance-module";
 import {
   Button,
   cn,
@@ -10,18 +10,15 @@ import {
   useLayoutClass,
 } from "@study/ui";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { type TFunction, useI18n } from "../../i18n";
+import { useI18n } from "../../i18n";
 import { catBg, materialIcon } from "../../shared/category";
 import { useCommand } from "../../shared/data";
 import { dayShort, money, shiftMonth, todayLocal, wholeMoney } from "../../shared/format";
 import { monthGrid } from "../../shared/subForm";
 import { ErrorCard, Fab, MonthSwitcher, NoticeBar, Section } from "../../shared/ui";
+import { periodLabel } from "./period";
+import { SubDetails } from "./SubDetails";
 import { SubSheet, type SubSheetTarget } from "./SubSheet";
-
-/** «щомісяця» / «кожні 2 міс.». */
-export function periodLabel(t: TFunction, period: SubPeriod, every: number): string {
-  return every === 1 ? t(`subs.period.${period}`) : t(`subs.every.${period}`, { n: every });
-}
 
 export function SubsScreen() {
   const { t } = useI18n();
@@ -30,6 +27,7 @@ export function SubsScreen() {
   const [month, setMonth] = useState(thisMonth);
   const [day, setDay] = useState<string | null>(null);
   const [target, setTarget] = useState<SubSheetTarget | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const q = useCommand<SubMonth>("finance.sub.month", { month });
   const compact = layout === "compact";
@@ -91,7 +89,8 @@ export function SubsScreen() {
         data={data}
         day={day}
         onClearDay={() => setDay(null)}
-        onOpen={(id) => setTarget({ mode: "edit", id })}
+        selected={expanded ? selected : null}
+        onOpen={expanded ? setSelected : (id) => setTarget({ mode: "edit", id })}
       />
     );
     const note = (
@@ -112,7 +111,7 @@ export function SubsScreen() {
       );
     } else if (expanded) {
       body = (
-        <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start gap-6">
+        <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,4fr)] items-start gap-6">
           <section className="flex flex-col gap-5 rounded-xl bg-surface p-5">
             {summary}
             {calendar}
@@ -150,6 +149,16 @@ export function SubsScreen() {
           ),
         }}
         primary={body}
+        tertiary={
+          expanded && q.data && q.data.rows.length > 0 ? (
+            <SubDetails
+              row={q.data.rows.find((r) => r.id === selected)}
+              data={q.data}
+              onEdit={(id) => setTarget({ mode: "edit", id })}
+              onNotice={setNotice}
+            />
+          ) : undefined
+        }
       />
       {compact && <Fab label={t("subs.add")} onClick={add} raised />}
       <SubSheet target={target} onClose={close} onNotice={showNotice} />
@@ -325,10 +334,12 @@ function SubList({
   data,
   day,
   onClearDay,
+  selected,
   onOpen,
 }: {
   data: SubMonth;
   day: string | null;
+  selected: string | null;
   onClearDay(): void;
   onOpen(id: string): void;
 }) {
@@ -355,7 +366,12 @@ function SubList({
         <ul className="flex flex-col">
           {rows.map((r) => (
             <li key={r.id}>
-              <SubRowButton row={r} base={data.baseCurrency} onOpen={() => onOpen(r.id)} />
+              <SubRowButton
+                row={r}
+                base={data.baseCurrency}
+                selected={selected === r.id}
+                onOpen={() => onOpen(r.id)}
+              />
             </li>
           ))}
         </ul>
@@ -364,7 +380,17 @@ function SubList({
   );
 }
 
-function SubRowButton({ row, base, onOpen }: { row: SubRow; base: string; onOpen(): void }) {
+function SubRowButton({
+  row,
+  base,
+  selected,
+  onOpen,
+}: {
+  row: SubRow;
+  base: string;
+  selected: boolean;
+  onOpen(): void;
+}) {
   const { t } = useI18n();
   const foreign = row.currency !== base;
   const sub = [
@@ -382,8 +408,10 @@ function SubRowButton({ row, base, onOpen }: { row: SubRow; base: string; onOpen
     <button
       type="button"
       onClick={onOpen}
+      aria-current={selected ? "true" : undefined}
       className={cn(
         "flex min-h-14 w-full items-center gap-3 rounded-md px-1 py-2 text-left transition-state hover:bg-surface-high",
+        selected && "bg-surface-high",
         !row.active && "opacity-60",
       )}
     >

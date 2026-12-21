@@ -85,6 +85,7 @@ export async function bucketTotals(
   from: string,
   to: string,
   by: "month" | "day",
+  accountId?: string,
 ): Promise<Bucket[]> {
   const bucket =
     by === "month"
@@ -104,6 +105,7 @@ export async function bucketTotals(
         eq(finTx.kind, kind),
         gte(finTx.localDate, from),
         lte(finTx.localDate, to),
+        ...(accountId ? [eq(finTx.accountId, accountId)] : []),
       ),
     )
     .groupBy(bucket, finTx.categoryId)
@@ -163,6 +165,7 @@ export const analyticsStructure = defineCommand({
     to: z.string().regex(DATE_RE, "YYYY-MM-DD").optional(),
     kind: z.enum(["expense", "income"]).default("expense"),
     months: z.number().int().min(1).max(36).default(6).describe("month bars for the selector"),
+    accountId: z.string().optional().describe("only operations of this account"),
   }),
   mutates: false,
   run: async (input, ctx: FinanceCtx): Promise<StructureResult> => {
@@ -177,7 +180,7 @@ export const analyticsStructure = defineCommand({
     const to = month ? monthEnd(month) : (input.to ?? today);
     if (from > to) throw new FinanceError("invalid", "from is after to");
     const idx = await categoryIndex(ctx);
-    const rows = await bucketTotals(ctx, input.kind, from, to, "day");
+    const rows = await bucketTotals(ctx, input.kind, from, to, "day", input.accountId);
 
     const raw = new Map<string, { id: string | null; sum: number; n: number }>();
     for (const r of rows) {
@@ -224,7 +227,14 @@ export const analyticsStructure = defineCommand({
 
     const end = to.slice(0, 7);
     const first = addMonths(end, -(input.months - 1));
-    const perMonth = await bucketTotals(ctx, input.kind, dayOf(first, 1), monthEnd(end), "month");
+    const perMonth = await bucketTotals(
+      ctx,
+      input.kind,
+      dayOf(first, 1),
+      monthEnd(end),
+      "month",
+      input.accountId,
+    );
     const months = monthRange(first, end).map((m) => {
       const rs = perMonth.filter((r) => r.bucket === m);
       return {
@@ -297,6 +307,7 @@ export const analyticsDynamics = defineCommand({
     kind: z.enum(["expense", "income"]).default("expense"),
     categories: z.array(z.string()).max(8).optional().describe("series to draw; default top"),
     top: z.number().int().min(1).max(8).default(4),
+    accountId: z.string().optional().describe("only operations of this account"),
   }),
   mutates: false,
   run: async (input, ctx: FinanceCtx): Promise<DynamicsResult> => {
@@ -308,7 +319,13 @@ export const analyticsDynamics = defineCommand({
       const row = await ctx.store.db
         .select({ d: min(finTx.localDate) })
         .from(finTx)
-        .where(and(eq(finTx.isDeleted, false), eq(finTx.kind, input.kind)))
+        .where(
+          and(
+            eq(finTx.isDeleted, false),
+            eq(finTx.kind, input.kind),
+            ...(input.accountId ? [eq(finTx.accountId, input.accountId)] : []),
+          ),
+        )
         .get();
       const earliest = row?.d ? row.d.slice(0, 7) : end;
       first = earliest;
@@ -319,7 +336,14 @@ export const analyticsDynamics = defineCommand({
     }
     const months = monthRange(first, end);
     const idx = await categoryIndex(ctx);
-    const rows = await bucketTotals(ctx, input.kind, dayOf(first, 1), monthEnd(end), "month");
+    const rows = await bucketTotals(
+      ctx,
+      input.kind,
+      dayOf(first, 1),
+      monthEnd(end),
+      "month",
+      input.accountId,
+    );
 
     const perCat = new Map<string, { id: string | null; values: number[] }>();
     const totals = months.map(() => 0);
@@ -344,6 +368,7 @@ export const analyticsDynamics = defineCommand({
         dayOf(first, 1),
         dayOf(first, uptoDay),
         "month",
+        input.accountId,
       );
       for (const r of part) {
         const k = key(idx.top(r.categoryId));

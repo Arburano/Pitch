@@ -3,6 +3,9 @@ import {
   isPositiveDecimal,
   mulToMinor,
   normalizeDecimal,
+  type Position,
+  parseDec,
+  soldCostMinor,
 } from "@study/finance-module";
 import { MONEY_LOCALE, type UiLocale } from "./format";
 
@@ -126,3 +129,63 @@ export function buyTotalMinor(d: BuyDraft): number | null {
 /** Валюта ціни за замовчуванням: крипта й цінні папери — USD (котирування Yahoo/CoinGecko). */
 export const defaultPriceCurrency = (_asset: HoldingAsset, accountCurrency: string) =>
   accountCurrency === "UAH" ? "USD" : accountCurrency;
+
+export interface SellDraft {
+  quantity: string;
+  price: string;
+  /** "" — лишити вільними коштами рахунку. */
+  toAccountId: string;
+  /** Порожньо — за курсом дня. */
+  toAmount: string;
+  date: string;
+}
+
+export type SellField = "quantity" | "tooMuch" | "price";
+
+/** a > b для додатних десяткових рядків, точно. */
+function moreThan(a: string, b: string): boolean {
+  const x = parseDec(a);
+  const y = parseDec(b);
+  return x.int * 10n ** BigInt(y.scale) > y.int * 10n ** BigInt(x.scale);
+}
+
+export function invalidSellFields(d: SellDraft, held: string): SellField[] {
+  const out: SellField[] = [];
+  const q = decimal(d.quantity);
+  if (!q) out.push("quantity");
+  else if (moreThan(q, held)) out.push("tooMuch");
+  if (!decimal(d.price)) out.push("price");
+  return out;
+}
+
+/** Виручка й результат продажу у валюті позиції — ті самі формули, що в команді. */
+export function sellPreview(
+  d: SellDraft,
+  p: Pick<Position, "quantity" | "costMinor" | "costCurrency">,
+): { proceedsMinor: number; gainMinor: number | null } | null {
+  if (invalidSellFields(d, p.quantity).length > 0) return null;
+  const q = decimal(d.quantity) as string;
+  try {
+    const proceedsMinor = mulToMinor([q, decimal(d.price) as string], p.costCurrency);
+    return {
+      proceedsMinor,
+      gainMinor:
+        p.costMinor === null ? null : proceedsMinor - soldCostMinor(p.costMinor, q, p.quantity),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Чернетка → вхід `finance.holding.sell`. */
+export function sellInput(d: SellDraft, id: string, today: string, title: string) {
+  return {
+    id,
+    quantity: decimal(d.quantity),
+    price: decimal(d.price),
+    title,
+    ...(d.toAccountId ? { toAccountId: d.toAccountId } : {}),
+    ...(d.toAccountId && d.toAmount.trim() ? { toAmount: d.toAmount } : {}),
+    ...(d.date !== today ? { occurredAt: d.date } : {}),
+  };
+}

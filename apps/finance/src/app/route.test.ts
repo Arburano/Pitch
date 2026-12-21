@@ -38,4 +38,32 @@ describe("route", () => {
       expect(parseRoute(href(r))).toEqual(r);
     }
   });
+
+  it("keeps operation filters in the hash", () => {
+    const all: Route[] = [
+      { tab: "operations", kind: "transfer" },
+      { tab: "operations", kind: "expense", filter: { month: "2026-11", category: "c1:own" } },
+      {
+        tab: "operations",
+        kind: "income",
+        filter: {
+          from: "2026-11-05",
+          to: "2026-12-04",
+          account: "a1",
+          tag: "Відпустка & Ко",
+          q: "кава?",
+        },
+      },
+      { tab: "operations", kind: "expense", filter: { all: true, q: "100% #1/2" } },
+      { tab: "analytics", view: "dynamics", filter: { month: "2026-10", account: "a1" } },
+    ];
+    for (const r of all) expect(parseRoute(href(r))).toEqual(r);
+  });
+
+  it("drops a broken period instead of failing", () => {
+    expect(parseRoute("#/operations?month=2026-13&from=2026-12-05&to=2026-12-01")).toEqual({
+      tab: "operations",
+      kind: "expense",
+    });
+  });
 });

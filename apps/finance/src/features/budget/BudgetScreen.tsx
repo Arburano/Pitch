@@ -15,7 +15,7 @@ import {
   useLayoutClass,
 } from "@study/ui";
 import { type ReactNode, useState } from "react";
-import { type BudgetView, go } from "../../app/route";
+import { type BudgetView, go, href, type OpsFilter } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { Donut, MultiLine, RingProgress } from "../../shared/analyticsCharts";
 import { CategoryMark } from "../../shared/CategoryMark";
@@ -30,6 +30,7 @@ import {
   todayLocal,
   wholeMoney,
 } from "../../shared/format";
+import { NO_CATEGORY, withPeriod } from "../../shared/ops";
 import { ErrorCard, MonthSwitcher, Section } from "../../shared/ui";
 import { BudgetSheet } from "./BudgetSheet";
 
@@ -265,38 +266,51 @@ function MonthPanel({
     <Section title={t("budget.categories")}>
       <ul className="flex flex-col">
         {b.categories.map((c) => (
-          <li key={c.categoryId ?? "none"} className="flex items-center gap-3 py-2.5">
-            <CategoryMark slot={c.colorSlot} icon={c.icon} />
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="t-label-lg truncate">{catLabel(c, none)}</span>
-                <span className="t-label-lg tabular-nums">
-                  {money(c.spentMinor, base)}
-                  {c.limitMinor !== null && (
-                    <span className="text-on-surface-muted"> / {money(c.limitMinor, base)}</span>
-                  )}
-                </span>
+          <li key={c.categoryId ?? "none"}>
+            <a
+              href={href({
+                tab: "operations",
+                kind: "expense",
+                filter: withPeriod<OpsFilter>(
+                  { category: c.categoryId ?? NO_CATEGORY },
+                  { type: "month", month },
+                  todayLocal().slice(0, 7),
+                ),
+              })}
+              className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 transition-state hover:bg-surface-high"
+            >
+              <CategoryMark slot={c.colorSlot} icon={c.icon} />
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="t-label-lg truncate">{catLabel(c, none)}</span>
+                  <span className="t-label-lg tabular-nums">
+                    {money(c.spentMinor, base)}
+                    {c.limitMinor !== null && (
+                      <span className="text-on-surface-muted"> / {money(c.limitMinor, base)}</span>
+                    )}
+                  </span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-surface-high">
+                  <div
+                    className={cn("h-full rounded-full", c.over ? "bg-danger" : catBg(c.colorSlot))}
+                    style={{
+                      // Без ліміту — лише доріжка: смуга показує частку ліміту, а не суму.
+                      width: `${c.spentBp === null ? 0 : Math.min(100, c.spentBp / 100)}%`,
+                    }}
+                  />
+                </div>
+                <div className="flex justify-between gap-2 t-body-md text-on-surface-muted">
+                  <span>{t("overview.ops", { count: c.count })}</span>
+                  <span className={cn("tabular-nums", c.over && "text-danger")}>
+                    {c.leftMinor === null
+                      ? t("budget.noLimit")
+                      : c.over
+                        ? t("budget.cat.over", { amount: money(-c.leftMinor, base) })
+                        : t("budget.cat.left", { amount: money(c.leftMinor, base) })}
+                  </span>
+                </div>
               </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-surface-high">
-                <div
-                  className={cn("h-full rounded-full", c.over ? "bg-danger" : catBg(c.colorSlot))}
-                  style={{
-                    // Без ліміту — лише доріжка: смуга показує частку ліміту, а не суму.
-                    width: `${c.spentBp === null ? 0 : Math.min(100, c.spentBp / 100)}%`,
-                  }}
-                />
-              </div>
-              <div className="flex justify-between gap-2 t-body-md text-on-surface-muted">
-                <span>{t("overview.ops", { count: c.count })}</span>
-                <span className={cn("tabular-nums", c.over && "text-danger")}>
-                  {c.leftMinor === null
-                    ? t("budget.noLimit")
-                    : c.over
-                      ? t("budget.cat.over", { amount: money(-c.leftMinor, base) })
-                      : t("budget.cat.left", { amount: money(c.leftMinor, base) })}
-                </span>
-              </div>
-            </div>
+            </a>
           </li>
         ))}
       </ul>

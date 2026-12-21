@@ -1,4 +1,5 @@
 import {
+  type AccountWithBalance,
   type CategoryRef,
   type DynamicsRange,
   type DynamicsResult,
@@ -10,13 +11,22 @@ import {
   Chip,
   cn,
   EmptyState,
+  Icon,
+  IconButton,
   ScreenShell,
   SegmentedControl,
   Skeleton,
   useLayoutClass,
 } from "@study/ui";
 import { type ReactNode, useState } from "react";
-import { type AnalyticsView, go } from "../../app/route";
+import {
+  type AnalyticsFilter,
+  type AnalyticsView,
+  go,
+  href,
+  type OpsFilter,
+  replaceRoute,
+} from "../../app/route";
 import { type MessageKey, useI18n } from "../../i18n";
 import {
   Donut,
@@ -30,6 +40,7 @@ import { CategoryMark } from "../../shared/CategoryMark";
 import { catVar } from "../../shared/category";
 import { AreaChart } from "../../shared/charts";
 import { useCommand } from "../../shared/data";
+import { FilterSheet } from "../../shared/FilterSheet";
 import {
   bpPercent,
   dayShort,
@@ -41,7 +52,16 @@ import {
   percent,
   todayLocal,
 } from "../../shared/format";
-import { ErrorCard, MonthSwitcher, Section } from "../../shared/ui";
+import {
+  NO_CATEGORY,
+  ownKey,
+  type Period,
+  periodInput,
+  periodLabel,
+  periodOf,
+  withPeriod,
+} from "../../shared/ops";
+import { ErrorCard, FilterTag, MonthSwitcher, Section } from "../../shared/ui";
 
 const VIEWS: { value: AnalyticsView; key: MessageKey }[] = [
   { value: "structure", key: "an.structure" },
@@ -49,32 +69,92 @@ const VIEWS: { value: AnalyticsView; key: MessageKey }[] = [
   { value: "summary", key: "an.summary" },
 ];
 
-export function AnalyticsScreen({ view }: { view: AnalyticsView }) {
-  const { t } = useI18n();
+/** Операції категорії за той самий період і рахунок, що й на екрані. */
+const opsHref = (f: AnalyticsFilter | undefined, period: Period, category: string) => {
+  const thisMonth = todayLocal().slice(0, 7);
+  const filter = withPeriod<OpsFilter>({ account: f?.account, category }, period, thisMonth);
+  return href({ tab: "operations", kind: "expense", filter });
+};
+
+export function AnalyticsScreen({
+  view,
+  filter,
+}: {
+  view: AnalyticsView;
+  filter?: AnalyticsFilter;
+}) {
+  const { t, locale } = useI18n();
   const layout = useLayoutClass();
   const thisMonth = todayLocal().slice(0, 7);
-  const [month, setMonth] = useState(thisMonth);
+  const [sheet, setSheet] = useState(false);
+  const accounts = useCommand<AccountWithBalance[]>("finance.account.list", {
+    includeArchived: true,
+  });
+  const period = periodOf(filter, thisMonth);
+  // Динаміка й Підсумок рахуються місяцями: для довільного періоду — місяць його кінця.
+  const month =
+    period.type === "month"
+      ? period.month
+      : period.type === "range" && period.to < thisMonth
+        ? period.to.slice(0, 7)
+        : thisMonth;
   const expanded = layout === "expanded";
   const compact = layout === "compact";
+  const apply = (f: AnalyticsFilter) => replaceRoute({ tab: "analytics", view, filter: f });
+  const setMonth = (m: string) => apply(withPeriod(filter, { type: "month", month: m }, thisMonth));
 
-  const switcher = (
-    <MonthSwitcher
-      month={month}
-      onChange={setMonth}
-      max={thisMonth}
-      className={compact ? "w-full justify-between" : undefined}
+  const ranged = period.type === "range";
+  const conditions = Number(ranged) + Number(Boolean(filter?.account));
+  const switcher =
+    ranged && (expanded || view === "structure") ? (
+      <FilterTag label={periodLabel(period, locale, "")} onRemove={() => setMonth(thisMonth)} />
+    ) : (
+      <MonthSwitcher
+        month={month}
+        onChange={setMonth}
+        max={thisMonth}
+        className={compact ? "min-w-0 flex-1 justify-between" : undefined}
+      />
+    );
+  const accountTag = filter?.account && (expanded || view !== "summary") && (
+    <FilterTag
+      label={accounts.data?.find((a) => a.id === filter.account)?.name ?? t("tx.account")}
+      onRemove={() => apply({ ...filter, account: undefined })}
     />
   );
+  const filterButton = (
+    <IconButton
+      icon="tune"
+      variant={conditions > 0 ? "secondary" : "ghost"}
+      label={conditions > 0 ? t("filter.open.count", { count: conditions }) : t("filter.open")}
+      onClick={() => setSheet(true)}
+      className={conditions > 0 ? "text-accent" : undefined}
+    />
+  );
+  const notes = expanded
+    ? [
+        ranged ? t("an.scope.period", { month: monthTitle(month, locale) }) : null,
+        filter?.account ? t("an.scope.account") : null,
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : "";
   const tabs = expanded ? undefined : (
     <div className={cn("flex flex-col gap-2 pb-2", compact ? "px-4" : "px-6")}>
       <SegmentedControl
         label={t("an.view")}
         value={view}
-        onChange={(v) => go({ tab: "analytics", view: v })}
+        onChange={(v) => go({ tab: "analytics", view: v, filter })}
         options={VIEWS.map((v) => ({ value: v.value, label: t(v.key) }))}
         block
       />
-      {compact && switcher}
+      {compact && (
+        <div className="flex items-center justify-between gap-2">
+          {switcher}
+          {filterButton}
+        </div>
+      )}
+      {accountTag && <div className="flex">{accountTag}</div>}
     </div>
   );
 
@@ -83,32 +163,61 @@ export function AnalyticsScreen({ view }: { view: AnalyticsView }) {
     body = (
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(var(--inspector-w),1fr)] items-start gap-6">
         <Card title={t("an.structure.title")}>
-          <StructurePanel month={month} onMonth={setMonth} wide />
+          <StructurePanel period={period} filter={filter} onMonth={setMonth} wide />
         </Card>
         <Card title={t("an.summary")}>
           <SummaryPanel month={month} brief />
         </Card>
         <Card title={t("an.dynamics.title")}>
-          <DynamicsPanel month={month} part="chart" />
+          <DynamicsPanel month={month} filter={filter} part="chart" />
         </Card>
         <Card title={t("an.grew")}>
-          <DynamicsPanel month={month} part="grew" />
+          <DynamicsPanel month={month} filter={filter} part="grew" />
         </Card>
       </div>
     );
   } else if (view === "structure") {
-    body = <StructurePanel month={month} onMonth={setMonth} wide={!compact} />;
+    body = <StructurePanel period={period} filter={filter} onMonth={setMonth} wide={!compact} />;
   } else if (view === "dynamics") {
-    body = <DynamicsPanel month={month} part="all" wide={!compact} />;
+    body = <DynamicsPanel month={month} filter={filter} part="all" wide={!compact} />;
   } else {
     body = <SummaryPanel month={month} wide={!compact} />;
   }
 
   return (
-    <ScreenShell
-      header={{ title: t("an.title"), large: true, actions: compact ? undefined : switcher, tabs }}
-      primary={body}
-    />
+    <>
+      <ScreenShell
+        header={{
+          title: t("an.title"),
+          large: true,
+          actions: compact ? undefined : (
+            <>
+              {expanded && accountTag}
+              {switcher}
+              {filterButton}
+            </>
+          ),
+          tabs,
+        }}
+        primary={
+          notes ? (
+            <div className="flex flex-col gap-4">
+              <p className="t-body-md text-on-surface-muted">{notes}</p>
+              {body}
+            </div>
+          ) : (
+            body
+          )
+        }
+      />
+      <FilterSheet
+        open={sheet}
+        onClose={() => setSheet(false)}
+        value={filter}
+        fields={{}}
+        onApply={({ from, to, month: m, account }) => apply({ from, to, month: m, account })}
+      />
+    </>
   );
 }
 
@@ -121,21 +230,30 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** Рядок-посилання на операції: підсвітка виходить за край тексту, як у журналі. */
+const rowLink =
+  "-mx-2 flex items-center gap-3 rounded-md px-2 transition-state hover:bg-surface-high";
+
 export const catLabel = (c: CategoryRef, none: string) => c.name ?? none;
 
 // ── Структура ────────────────────────────────────────────────────────────
 
 function StructurePanel({
-  month,
+  period,
+  filter,
   onMonth,
   wide,
 }: {
-  month: string;
+  period: Period;
+  filter: AnalyticsFilter | undefined;
   onMonth(m: string): void;
   wide?: boolean;
 }) {
   const { t, locale } = useI18n();
-  const q = useCommand<StructureResult>("finance.analytics.structure", { month });
+  const q = useCommand<StructureResult>("finance.analytics.structure", {
+    ...periodInput(period),
+    ...(filter?.account ? { accountId: filter.account } : {}),
+  });
   if (q.status === "error") {
     return <ErrorCard title={t("an.error")} message={q.message} onRetry={q.retry} />;
   }
@@ -155,7 +273,7 @@ function StructurePanel({
   const bars = (
     <MonthBars
       label={t("an.month.pick")}
-      selected={month}
+      selected={period.type === "month" ? period.month : ""}
       onSelect={onMonth}
       items={s.months.map((m) => ({
         key: m.month,
@@ -168,15 +286,25 @@ function StructurePanel({
   if (s.totalMinor === 0) {
     return (
       <div className="flex flex-col gap-6">
-        <EmptyState icon="donut_large" title={t("an.structure.empty")} />
+        <EmptyState
+          icon="donut_large"
+          title={t(period.type === "month" ? "an.structure.empty" : "an.empty.period")}
+        />
         {bars}
       </div>
     );
   }
+  const open = (id: string | null) => opsHref(filter, period, id ?? NO_CATEGORY);
+  // Перший рядок підкатегорій — власні операції категорії, без решти.
+  const openSub = (c: CategoryRef, sub: CategoryRef) =>
+    sub.categoryId && sub.categoryId === c.categoryId
+      ? opsHref(filter, period, ownKey(sub.categoryId))
+      : open(sub.categoryId);
   const outer: Segment[] = s.categories.map((c) => ({
     key: c.categoryId ?? "none",
     value: c.totalMinor,
     color: catVar(c.colorSlot),
+    href: open(c.categoryId),
   }));
   const inner: Segment[] = s.categories.flatMap((c) =>
     c.children.length > 0
@@ -185,6 +313,7 @@ function StructurePanel({
           value: sub.totalMinor,
           color: catVar(c.colorSlot),
           opacity: i % 2 === 0 ? 0.9 : 0.55,
+          href: openSub(c, sub),
         }))
       : [
           {
@@ -192,6 +321,7 @@ function StructurePanel({
             value: c.totalMinor,
             color: catVar(c.colorSlot),
             opacity: 0.55,
+            href: open(c.categoryId),
           },
         ],
   );
@@ -218,24 +348,30 @@ function StructurePanel({
       <ul className="flex flex-col">
         {s.categories.map((c) => (
           <li key={c.categoryId ?? "none"} className="flex flex-col">
-            <div className="flex items-center gap-3 py-2">
+            <a href={open(c.categoryId)} className={cn(rowLink, "py-2")}>
               <CategoryMark slot={c.colorSlot} icon={c.icon} />
               <span className="t-label-lg min-w-0 flex-1 truncate">{catLabel(c, none)}</span>
               <span className="t-label-lg tabular-nums">{money(c.totalMinor, base)}</span>
               <span className="w-12 text-right t-mono-md text-on-surface-variant">
                 {bpPercent(c.shareBp)}
               </span>
-            </div>
+              <Icon name="chevron_right" size={18} className="-ml-2 text-on-surface-muted" />
+            </a>
             {c.children.length > 0 && (
               <ul className="flex flex-col border-l border-outline-variant pl-4 ml-5">
                 {c.children.map((sub) => (
-                  <li
-                    key={sub.categoryId ?? "none"}
-                    className="flex items-center gap-3 py-1 t-body-md text-on-surface-variant"
-                  >
-                    <span className="min-w-0 flex-1 truncate">{catLabel(sub, none)}</span>
-                    <span className="tabular-nums">{money(sub.totalMinor, base)}</span>
-                    <span className="w-12 text-right t-mono-md">{bpPercent(sub.shareBp)}</span>
+                  <li key={sub.categoryId ?? "none"}>
+                    <a
+                      href={openSub(c, sub)}
+                      className={cn(
+                        rowLink,
+                        "min-h-8 touch:min-h-11 py-1 t-body-md text-on-surface-variant",
+                      )}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{catLabel(sub, none)}</span>
+                      <span className="tabular-nums">{money(sub.totalMinor, base)}</span>
+                      <span className="w-12 text-right t-mono-md">{bpPercent(sub.shareBp)}</span>
+                    </a>
                   </li>
                 ))}
               </ul>
@@ -276,17 +412,23 @@ const RANGES: { value: DynamicsRange; key: MessageKey }[] = [
 
 function DynamicsPanel({
   month,
+  filter,
   part,
   wide,
 }: {
   month: string;
+  filter: AnalyticsFilter | undefined;
   part: "all" | "chart" | "grew";
   wide?: boolean;
 }) {
   const { t, locale } = useI18n();
   const [range, setRange] = useState<DynamicsRange>("6m");
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
-  const q = useCommand<DynamicsResult>("finance.analytics.dynamics", { range, month });
+  const q = useCommand<DynamicsResult>("finance.analytics.dynamics", {
+    range,
+    month,
+    ...(filter?.account ? { accountId: filter.account } : {}),
+  });
   if (q.status === "error") {
     return <ErrorCard title={t("an.error")} message={q.message} onRetry={q.retry} />;
   }
@@ -325,13 +467,19 @@ function DynamicsPanel({
     ) : (
       <ul className="flex flex-col">
         {d.grew.map((g) => (
-          <li key={keyOf(g)} className="flex items-center gap-3 py-2">
-            <CategoryMark slot={g.colorSlot} icon={g.icon} />
-            <span className="t-label-lg min-w-0 flex-1 truncate">{catLabel(g, none)}</span>
-            <Sparkline values={g.points} color={catVar(g.colorSlot)} />
-            <span className="min-w-16 whitespace-nowrap text-right t-label-lg tabular-nums text-danger">
-              {g.change.pctBp === null ? t("an.grew.new") : `↑ ${percent(g.change)}`}
-            </span>
+          <li key={keyOf(g)}>
+            <a
+              href={opsHref(filter, { type: "month", month }, g.categoryId ?? NO_CATEGORY)}
+              aria-label={t("an.open", { name: catLabel(g, none) })}
+              className={cn(rowLink, "py-2")}
+            >
+              <CategoryMark slot={g.colorSlot} icon={g.icon} />
+              <span className="t-label-lg min-w-0 flex-1 truncate">{catLabel(g, none)}</span>
+              <Sparkline values={g.points} color={catVar(g.colorSlot)} />
+              <span className="min-w-16 whitespace-nowrap text-right t-label-lg tabular-nums text-danger">
+                {g.change.pctBp === null ? t("an.grew.new") : `↑ ${percent(g.change)}`}
+              </span>
+            </a>
           </li>
         ))}
       </ul>

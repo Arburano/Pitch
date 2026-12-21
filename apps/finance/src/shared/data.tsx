@@ -106,7 +106,18 @@ async function seedDemo(invoke: <T>(id: string, input?: unknown) => Promise<T>) 
       occurredAt: tx.date,
       ...(category ? { categoryId: category.id } : {}),
       ...(tx.title ? { title: tx.title } : {}),
+      ...(tx.tag ? { tag: tx.tag } : {}),
       ...(tx.account === "cash" ? { accountId: cash } : card ? { accountId: card } : {}),
+    });
+  }
+  // Зняття готівки — приклад переказу між своїми рахунками.
+  if (card) {
+    await invoke("finance.tx.add", {
+      kind: "transfer",
+      accountId: card,
+      toAccountId: cash,
+      amountMinor: 200_000,
+      occurredAt: `${todayLocal().slice(0, 7)}-01`,
     });
   }
   for (const b of demoBudgets(todayLocal())) {

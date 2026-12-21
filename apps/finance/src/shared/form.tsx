@@ -8,7 +8,7 @@ export const fieldLabel = "t-label-sm text-on-surface-muted";
 export const selectClass =
   "h-10 touch:h-11 w-full min-w-0 rounded-md border border-outline-variant bg-surface-lowest px-3 t-body-md text-on-surface";
 export const submitClass =
-  "bg-action inline-flex h-11 flex-1 items-center justify-center rounded-full t-label-lg transition-state hover:brightness-110 disabled:opacity-40";
+  "bg-action inline-flex h-11 min-h-11 flex-1 items-center justify-center rounded-full t-label-lg transition-state hover:brightness-110 disabled:opacity-40";
 /** Валюти рахунків у формах (інші — через CLI/агента). */
 export const ACCOUNT_CURRENCIES = ["UAH", "USD", "EUR", "GBP", "PLN"];
 

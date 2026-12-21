@@ -5,6 +5,7 @@ import { z } from "zod";
 import { accountsWithBalances } from "./catalog";
 import { currencySchema, type FinanceCtx, readSettings, repos, timeZoneOf } from "./context";
 import { DATE_RE, localDateOf } from "./dates";
+import { FinanceError } from "./errors";
 import {
   type FxRate,
   HISTORY_RANGES,
@@ -13,7 +14,7 @@ import {
   type PriceHistory,
   type Quote,
 } from "./market/types";
-import { liveHoldings, marketAssetOf } from "./valuation";
+import { converter, liveHoldings, marketAssetOf } from "./valuation";
 
 const NO_MARKET = {
   ok: false as const,
@@ -88,6 +89,36 @@ export const marketFx = defineCommand({
     const to = input.to ?? (await readSettings(ctx)).baseCurrency;
     const date = input.date ?? localDateOf(ctx.now().getTime(), timeZoneOf(ctx));
     return ctx.market.fxRate(input.from, to, date, { force: input.force });
+  },
+});
+
+export interface ConvertResult {
+  from: string;
+  to: string;
+  /** Сума в `to` за курсом дня; null — курсу немає (або джерело курсу — «вручну»). */
+  minor: number | null;
+}
+
+export const marketConvert = defineCommand({
+  id: "finance.market.convert",
+  summary: "Convert an amount between currencies at the day's rate (null when no rate is known)",
+  input: z.object({
+    amountMinor: z.number().int(),
+    from: currencySchema,
+    to: currencySchema.optional().describe("defaults to the base currency"),
+    date: z.string().regex(DATE_RE, "YYYY-MM-DD").optional().describe("defaults to today"),
+  }),
+  mutates: false,
+  run: async (input, ctx: FinanceCtx): Promise<ConvertResult> => {
+    const to = input.to ?? (await readSettings(ctx)).baseCurrency;
+    const date = input.date ?? localDateOf(ctx.now().getTime(), timeZoneOf(ctx));
+    const convert = await converter(ctx, date, "enter the amount");
+    try {
+      return { from: input.from, to, minor: await convert(input.amountMinor, input.from, to) };
+    } catch (e) {
+      if (e instanceof FinanceError) return { from: input.from, to, minor: null };
+      throw e;
+    }
   },
 });
 

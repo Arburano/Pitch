@@ -10,6 +10,7 @@ export interface DemoTx {
   date: string;
   title?: string;
   account?: "card" | "cash";
+  tag?: string;
 }
 
 /** Детермінований ГПВЧ (mulberry32): демо-дані однакові для того самого місяця. */
@@ -32,11 +33,12 @@ const EXPENSES: {
   p: number;
   title?: string;
   trend?: number;
+  tag?: string;
 }[] = [
   { category: "Продукти", min: 180, max: 1400, p: 0.75, title: "Сільпо", trend: 2 },
   { category: "Кафе", min: 90, max: 520, p: 0.5, title: "Кава", trend: 9 },
   { category: "Транспорт", min: 30, max: 380, p: 0.45, title: "Uklon" },
-  { category: "Розваги", min: 150, max: 900, p: 0.12 },
+  { category: "Розваги", min: 150, max: 900, p: 0.12, tag: "Вихідні" },
   { category: "Здоров'я", min: 200, max: 1600, p: 0.06, title: "Аптека" },
   { category: "Покупки", min: 300, max: 3200, p: 0.1 },
 ];
@@ -87,6 +89,7 @@ export function demoPlan(today: string, months = DEMO_MONTHS): DemoTx[] {
           amountMinor: uah * 100,
           date: day(d),
           ...(e.title ? { title: e.title } : {}),
+          ...(e.tag ? { tag: e.tag } : {}),
           // Готівкою — лише останні два місяці, щоб баланс готівки не пішов у мінус.
           ...(k <= 1 && (e.category === "Транспорт" || e.category === "Кафе")
             ? { account: "cash" as const }

@@ -2,9 +2,10 @@ import { schema } from "@study/db";
 import { and, desc, eq } from "drizzle-orm";
 import { type AccountWithBalance, accountsWithBalances } from "./catalog";
 import { type FinanceCtx, type Holding, readSettings, repos } from "./context";
-import { mulToMinor } from "./decimal";
+import { mulToMinor, parseDec } from "./decimal";
+import { FinanceError } from "./errors";
 import type { MarketAsset, MarketErrorCode, MarketOptions, Quote } from "./market/types";
-import { convertMinor, isRate } from "./money";
+import { convertMinor, divRoundHalfEven, exponentOf, isRate } from "./money";
 
 const { finTx } = schema;
 
@@ -44,6 +45,36 @@ export function rateCache(ctx: FinanceCtx, base: string, today: string) {
       memo.set(currency, p);
     }
     return p;
+  };
+}
+
+/** Сума в `from` → у `to`, коли курс задано навпаки: `rate` одиниць `from` за 1 `to`. */
+export function divideByRate(minor: number, from: string, to: string, rate: string): number {
+  if (!isRate(rate)) throw new FinanceError("invalid", `Bad exchange rate "${rate}"`);
+  const r = parseDec(rate);
+  const num = BigInt(minor) * 10n ** BigInt(r.scale + exponentOf(to));
+  const out = divRoundHalfEven(num, r.int * 10n ** BigInt(exponentOf(from)));
+  if (out > BigInt(Number.MAX_SAFE_INTEGER) || out < -BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new FinanceError("invalid", "Amount is too large");
+  }
+  return Number(out);
+}
+
+/**
+ * Конвертер сум між двома валютами через базову (курси на `date`, `rateToBase`), а якщо котрогось
+ * курсу немає — за прямим курсом пари. Немає жодного — помилка з підказкою `hint`.
+ */
+export async function converter(ctx: FinanceCtx, date: string, hint: string) {
+  const { baseCurrency: base } = await readSettings(ctx);
+  return async (minor: number, from: string, to: string): Promise<number> => {
+    if (from === to) return minor;
+    const a = await rateToBase(ctx, from, base, date);
+    const b = await rateToBase(ctx, to, base, date);
+    // b — базової за 1 `to`, тож на неї ділимо.
+    if (a && b) return divideByRate(convertMinor(minor, from, base, a), base, to, b);
+    const direct = ctx.rates ? await ctx.rates(from, to, date) : null;
+    if (direct && isRate(direct)) return convertMinor(minor, from, to, direct);
+    throw new FinanceError("invalid", `No ${from}→${to} rate: ${hint} in ${to}`);
   };
 }
 

@@ -14,10 +14,18 @@ import {
   settingsSet,
 } from "./catalog";
 import type { FinanceCtx } from "./context";
-import { holdingAdd, holdingBuy, holdingDelete, holdingList, holdingUpdate } from "./holdings";
+import {
+  holdingAdd,
+  holdingBuy,
+  holdingDelete,
+  holdingList,
+  holdingSell,
+  holdingUpdate,
+} from "./holdings";
 import {
   marketCacheClear,
   marketCacheStatus,
+  marketConvert,
   marketFx,
   marketHistory,
   marketQuote,
@@ -39,7 +47,7 @@ import {
   subUpdate,
 } from "./subs";
 import { summaryMonth } from "./summary";
-import { txAdd, txDelete, txGet, txList, txUpdate } from "./tx";
+import { tagList, txAdd, txDelete, txGet, txList, txUpdate } from "./tx";
 
 export * from "./analytics";
 export * from "./backup";
@@ -70,6 +78,7 @@ export const financeCommands: AnyCommand<FinanceCtx>[] = [
   txGet,
   txUpdate,
   txDelete,
+  tagList,
   accountAdd,
   accountList,
   accountUpdate,
@@ -104,11 +113,13 @@ export const financeCommands: AnyCommand<FinanceCtx>[] = [
   holdingList,
   holdingDelete,
   holdingBuy,
+  holdingSell,
   savingsOverview,
   netWorth,
   marketQuote,
   marketHistory,
   marketFx,
+  marketConvert,
   marketRefresh,
   marketCacheStatus,
   marketCacheClear,

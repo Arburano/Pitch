@@ -70,16 +70,22 @@ export function NoticeBar({ text }: { text: string | null }) {
   );
 }
 
-export type TxDraftKind = "expense" | "income";
+export type TxDraftKind = "expense" | "income" | "transfer";
 
 export interface TxActions {
   /** Нова операція (тип — вкладка, з якої відкрили). */
   add(kind: TxDraftKind): void;
+  /** Короткий статус знизу (після дії зі списку чи панелі деталей). */
+  notice(text: string): void;
   /** Змінити наявну. */
   edit(id: string): void;
 }
 
-export const TxActionsContext = createContext<TxActions>({ add: () => {}, edit: () => {} });
+export const TxActionsContext = createContext<TxActions>({
+  add: () => {},
+  edit: () => {},
+  notice: () => {},
+});
 export const useTxActions = () => useContext(TxActionsContext);
 
 /** Плаваюча кнопка «+»: над нижньою панеллю на телефоні, у куті — інакше. */
@@ -127,5 +133,31 @@ export function Section({
       </div>
       {children}
     </section>
+  );
+}
+
+/** Активна умова фільтра з «×»: тап прибирає її. */
+export function FilterTag({ label, onRemove }: { label: string; onRemove(): void }) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={t("filter.remove", { label })}
+      className="inline-flex h-8 touch:h-10 max-w-full min-w-0 items-center gap-1.5 rounded-full bg-accent-container px-3 t-label-lg text-accent transition-state hover:brightness-110"
+    >
+      <span className="truncate">{label}</span>
+      <Icon name="close" size={16} />
+    </button>
+  );
+}
+
+/** Рядок «назва — значення» в панелях деталей. */
+export function DetailRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-2">
+      <dt className="t-body-md shrink-0 text-on-surface-muted">{label}</dt>
+      <dd className="t-body-md min-w-0 break-words text-right text-on-surface">{children}</dd>
+    </div>
   );
 }

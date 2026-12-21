@@ -34,6 +34,10 @@ import {
   formatPrice,
   formatQty,
   invalidBuyFields,
+  invalidSellFields,
+  type SellDraft,
+  sellInput,
+  sellPreview,
   signedPercent,
   stampWhen,
 } from "../../shared/savingsForm";
@@ -43,6 +47,7 @@ export type SavingsTarget =
   | { kind: "transfer"; mode: "deposit" | "withdraw"; accountId?: string }
   | { kind: "buy"; accountId?: string; symbol?: string; asset?: HoldingAsset }
   | { kind: "position"; position: Position }
+  | { kind: "sell"; position: Position }
   | { kind: "account"; id?: string };
 
 const SAVINGS_KINDS = new Set(["deposit", "broker", "crypto"]);
@@ -69,14 +74,16 @@ export function SavingsSheets({
       ? t(target.mode === "deposit" ? "transfer.deposit" : "transfer.withdraw")
       : target?.kind === "buy"
         ? t("buy.title")
-        : target?.kind === "position"
-          ? target.position.symbol
-          : target?.kind === "account"
-            ? t(target.id ? "account.edit" : "account.new")
-            : "";
+        : target?.kind === "sell"
+          ? `${t("sell.title")} · ${target.position.symbol}`
+          : target?.kind === "position"
+            ? target.position.symbol
+            : target?.kind === "account"
+              ? t(target.id ? "account.edit" : "account.new")
+              : "";
   const key =
-    target?.kind === "position"
-      ? target.position.holdingId
+    target?.kind === "position" || target?.kind === "sell"
+      ? `${target.kind}:${target.position.holdingId}`
       : target
         ? `${target.kind}:${JSON.stringify(target)}`
         : "none";
@@ -102,6 +109,7 @@ export function SavingsSheets({
           key={key}
           position={target.position}
           onDone={done}
+          onSell={() => onTarget({ kind: "sell", position: target.position })}
           onBuyMore={() =>
             onTarget({
               kind: "buy",
@@ -112,6 +120,7 @@ export function SavingsSheets({
           }
         />
       )}
+      {target?.kind === "sell" && <SellForm key={key} position={target.position} onDone={done} />}
       {target?.kind === "account" && (
         <AccountForm key={key} id={target.id} kinds={SAVINGS_ACCOUNT_KINDS} onDone={done} />
       )}
@@ -515,6 +524,151 @@ function BuyFields({
   );
 }
 
+// ── Продати: `finance.holding.sell` ───────────────────────────────────────
+
+function SellForm({ position: p, onDone }: { position: Position; onDone(text: string): void }) {
+  const { t, locale } = useI18n();
+  const { mutate } = useFinance();
+  const ids = useId();
+  const today = todayLocal();
+  const accounts = useAccounts();
+  const [d, setD] = useState<SellDraft>({
+    quantity: "",
+    // Ціна ринку — лише якщо вона у валюті позиції (у ній рахуються виручка й собівартість).
+    price: p.price && p.currency === p.costCurrency ? p.price.replace(".", ",") : "",
+    toAccountId: "",
+    toAmount: "",
+    date: today,
+  });
+  const [touched, setTouched] = useState(false);
+  const { busy, error, run } = useSubmit(onDone);
+  const set = (patch: Partial<SellDraft>) => setD((x) => ({ ...x, ...patch }));
+  const invalid = invalidSellFields(d, p.quantity);
+  const tooMuch = invalid.includes("tooMuch");
+  const preview = sellPreview(d, p);
+  const held = formatQty(p.quantity, locale);
+  const target = accounts.data?.find((a) => a.id === d.toAccountId);
+  const own = accounts.data?.find((a) => a.id === p.accountId);
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    setTouched(true);
+    if (invalid.length > 0) return;
+    void run("recording the sale", async () => {
+      const title = t("sell.tx", { symbol: p.symbol, qty: d.quantity.trim() });
+      await mutate("finance.holding.sell", sellInput(d, p.holdingId, today, title));
+      return t("sell.saved");
+    });
+  };
+  return (
+    <form onSubmit={save} className="flex flex-col gap-5 pb-2">
+      <div className="flex flex-col gap-2">
+        <div className="grid grid-cols-2 gap-3">
+          <Field id={`${ids}-qty`} text={t("buy.quantity")}>
+            <Input
+              id={`${ids}-qty`}
+              inputMode="decimal"
+              autoComplete="off"
+              autoFocus
+              placeholder="0"
+              value={d.quantity}
+              onChange={(e) => set({ quantity: e.target.value })}
+              aria-invalid={tooMuch || (touched && invalid.includes("quantity"))}
+              className="tabular-nums"
+            />
+          </Field>
+          <Field id={`${ids}-price`} text={t("buy.price", { currency: p.costCurrency })}>
+            <Input
+              id={`${ids}-price`}
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0"
+              value={d.price}
+              onChange={(e) => set({ price: e.target.value })}
+              aria-invalid={touched && invalid.includes("price")}
+              className="tabular-nums"
+            />
+          </Field>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Chip
+            label={t("sell.all", { qty: held })}
+            onClick={() => set({ quantity: p.quantity.replace(".", ",") })}
+          />
+          {tooMuch && (
+            <span className="t-body-md text-danger">{t("sell.tooMuch", { qty: held })}</span>
+          )}
+        </div>
+      </div>
+      <Field id={`${ids}-to`} text={t("sell.to")}>
+        <select
+          id={`${ids}-to`}
+          value={d.toAccountId}
+          onChange={(e) => set({ toAccountId: e.target.value, toAmount: "" })}
+          className={select}
+        >
+          <option value="">{t("sell.to.cash")}</option>
+          {(accounts.data ?? [])
+            .filter((a) => a.id !== p.accountId)
+            .map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name} · {a.currency}
+              </option>
+            ))}
+        </select>
+      </Field>
+      {target && own && target.currency !== own.currency && (
+        <Field id={`${ids}-toAmount`} text={t("transfer.toAmount", { currency: target.currency })}>
+          <Input
+            id={`${ids}-toAmount`}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder={t("tx.rate.placeholder")}
+            value={d.toAmount}
+            onChange={(e) => set({ toAmount: e.target.value })}
+            className="tabular-nums"
+          />
+        </Field>
+      )}
+      <Field id={`${ids}-date`} text={t("transfer.date")}>
+        <Input
+          id={`${ids}-date`}
+          type="date"
+          value={d.date}
+          max={today}
+          required
+          onChange={(e) => set({ date: e.target.value || today })}
+        />
+      </Field>
+      {preview && (
+        <div className="flex flex-col gap-1">
+          <p className="t-title-md tabular-nums">
+            {t("sell.proceeds", { amount: money(preview.proceedsMinor, p.costCurrency) })}
+          </p>
+          {preview.gainMinor === null ? (
+            <p className="t-body-md text-on-surface-muted">{t("sell.noCost")}</p>
+          ) : preview.gainMinor !== 0 ? (
+            <p
+              className={cn(
+                "t-body-md tabular-nums",
+                preview.gainMinor > 0 ? "text-accent" : "text-danger",
+              )}
+            >
+              {t(preview.gainMinor > 0 ? "sell.gain" : "sell.loss", {
+                amount: money(Math.abs(preview.gainMinor), p.costCurrency),
+              })}
+            </p>
+          ) : null}
+        </div>
+      )}
+      {touched && invalid.length > 0 && !tooMuch && <ErrorLine text={t("sell.invalid")} />}
+      <ErrorLine text={error} />
+      <button type="submit" disabled={busy} className={submit}>
+        {t("sell.title")}
+      </button>
+    </form>
+  );
+}
+
 // ── Деталі позиції: графік ціни, історія, зміна, видалення ─────────────────
 
 const RANGES: HistoryRange[] = ["1m", "3m", "6m", "1y"];
@@ -522,10 +676,12 @@ const RANGES: HistoryRange[] = ["1m", "3m", "6m", "1y"];
 function PositionDetail({
   position: p,
   onDone,
+  onSell,
   onBuyMore,
 }: {
   position: Position;
   onDone(text: string): void;
+  onSell(): void;
   onBuyMore(): void;
 }) {
   const { t, locale } = useI18n();
@@ -702,6 +858,9 @@ function PositionDetail({
           <div className="flex flex-wrap gap-3">
             <Button variant="primary" icon="add" onClick={onBuyMore}>
               {t("position.buyMore")}
+            </Button>
+            <Button variant="secondary" icon="sell" onClick={onSell}>
+              {t("sell.title")}
             </Button>
             <Button variant="secondary" icon="edit" onClick={() => setEditing(true)}>
               {t("position.edit")}

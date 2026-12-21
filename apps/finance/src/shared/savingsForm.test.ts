@@ -5,8 +5,11 @@ import {
   buyTotalMinor,
   formatQty,
   invalidBuyFields,
+  invalidSellFields,
   parseRatePercent,
   ratePercent,
+  sellInput,
+  sellPreview,
   signedPercent,
 } from "./savingsForm";
 
@@ -55,5 +58,30 @@ describe("savings form helpers", () => {
       "quantity",
       "price",
     ]);
+  });
+
+  it("sell: limits the quantity and previews the gain like the command", () => {
+    const p = { quantity: "3", costMinor: 90_000, costCurrency: "USD" };
+    const d = {
+      quantity: "1,5",
+      price: "350.50",
+      toAccountId: "",
+      toAmount: "",
+      date: "2026-12-14",
+    };
+    expect(sellPreview(d, p)).toEqual({ proceedsMinor: 52_575, gainMinor: 7_575 });
+    expect(sellPreview(d, { ...p, costMinor: null })?.gainMinor).toBeNull();
+    expect(invalidSellFields({ ...d, quantity: "3.0001" }, "3")).toEqual(["tooMuch"]);
+    expect(invalidSellFields({ ...d, quantity: "3.0" }, "3")).toEqual([]);
+    expect(invalidSellFields({ ...d, quantity: "", price: "0" }, "3")).toEqual([
+      "quantity",
+      "price",
+    ]);
+    expect(sellInput(d, "h1", "2026-12-14", "Sale")).toEqual({
+      id: "h1",
+      quantity: "1.5",
+      price: "350.5",
+      title: "Sale",
+    });
   });
 });
