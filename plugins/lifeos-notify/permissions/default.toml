@@ -3,7 +3,7 @@
 [default]
 description = """
 Android notification shade: read the notification state, ask for POST_NOTIFICATIONS, open the
-system notification / exact-alarm settings, post the timer, today, agent and quick-capture
+system notification / exact-alarm settings, post the timer, the current task with the morning plan, agent and quick-capture
 notifications, schedule task reminders, read and acknowledge actions taken in the shade, and
 listen for the `action` signal. Outside Android `status` reports unsupported, `drain` returns
 nothing and the other commands fail.
@@ -14,7 +14,7 @@ permissions = [
   "allow-open-settings",
   "allow-configure",
   "allow-timer",
-  "allow-today",
+  "allow-schedule",
   "allow-agent-reply",
   "allow-quick",
   "allow-reminders",

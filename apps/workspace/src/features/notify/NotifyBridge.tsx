@@ -2,10 +2,11 @@ import { AgentError, type Message, type Thread } from "@study/agent-module";
 import { CommandError } from "@study/commands";
 import { NotesError } from "@study/notes-module";
 import {
+  type DayPlanResult,
   deviceTimeZone,
+  type ProjectWithStats,
   type TaskView,
   type TimerView,
-  type TodayResult,
   WorkspaceError,
 } from "@study/workspace-module";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -16,13 +17,7 @@ import { useAgentUi } from "../../shared/agent";
 import { noteTitleFrom, threadTitleFrom } from "../../shared/agentFormat";
 import { useWorkspace } from "../../shared/data";
 import { onAgentReply } from "../../shared/notifyEvents";
-import {
-  agentNote,
-  notifyLabels,
-  reminderNotes,
-  timerNote,
-  todayNote,
-} from "../../shared/notifyPayload";
+import { agentNote, notifyLabels, reminderNotes, timerNote } from "../../shared/notifyPayload";
 import { notifyPrefs } from "../../shared/notifyPrefs";
 import {
   type ApplyDeps,
@@ -30,7 +25,15 @@ import {
   applyAction,
   type OpenTarget,
   planQueue,
+  timerIdStore,
 } from "../../shared/notifyQueue";
+import {
+  buildDayNote,
+  readSentDay,
+  shadeDates,
+  withoutSlotReminders,
+  writeSentDay,
+} from "../../shared/shadePlan";
 import { useTimerActions } from "../../shared/timerActions";
 import { useTaskActions } from "../../shared/ui";
 
@@ -48,8 +51,8 @@ const isFinal = (e: unknown) =>
 const warn = (what: string) => (e: unknown) => console.warn(`workspace: notify ${what}`, e);
 
 /**
- * Міст шторки сповіщень (W7, рішення 11): шле в плагін таймер, підсумок «Сьогодні», розклад
- * нагадувань, швидкий запис і відповіді агента у фоні; застосовує дії зі шторки з черги
+ * Міст шторки сповіщень (W7, рішення 11): шле в плагін таймер, розклад задач по одній (W8f),
+ * нагадування, швидкий запис і відповіді агента у фоні; застосовує дії зі шторки з черги
  * (`drain` → команди як користувач → `ack`) при запуску, поверненні в застосунок і за сигналом.
  * Без хоста (ПК) нічого не робить.
  */
@@ -76,7 +79,7 @@ function Bridge({
   const prefs = useSyncExternalStore(notifyPrefs.subscribe, notifyPrefs.get);
   const view = timer.current;
 
-  // Повернення в застосунок: перерахувати «Сьогодні» й нагадування, застосувати чергу.
+  // Повернення в застосунок: перерахувати розклад задач і нагадування, застосувати чергу.
   const [resumes, setResumes] = useState(0);
   useEffect(() => {
     const on = () => {
@@ -97,10 +100,15 @@ function Bridge({
     host.quick(prefs.quick).catch(warn("quick"));
   }, [host, prefs.quick]);
 
+  // Дії зі шторки, зроблені без застосунку, ще в черзі: доки їх не застосовано, таймер і
+  // розклад з бази стерли б те, що Kotlin уже показує.
+  const [drained, setDrained] = useState(false);
+
   // Таймер: після кожного перечитування `ws.timer.current` (мутації в застосунку й зі шторки).
   useEffect(() => {
+    if (!drained) return;
     host.timer(timerNote(view, Date.now(), t("timer.title"))).catch(warn("timer"));
-  }, [host, view, t]);
+  }, [host, view, t, drained]);
 
   // Перший старт таймера — запит дозволу (далі — лише кнопкою в налаштуваннях).
   const hasTimer = view !== null;
@@ -117,27 +125,42 @@ function Bridge({
       .catch(warn("permission"));
   }, [host, hasTimer]);
 
-  // «Сьогодні» й нагадування — після змін задач і при поверненні в застосунок.
+  // Розклад задач на кілька днів і нагадування — після змін задач, плану й при поверненні.
   // biome-ignore lint/correctness/useExhaustiveDependencies: version і resumes — тригери перерахунку
   useEffect(() => {
+    if (!drained) return;
     let alive = true;
     const id = setTimeout(async () => {
       try {
-        const today = prefs.today ? await invoke<TodayResult>("ws.today", {}) : null;
-        if (!alive) return;
-        await host.today(today ? todayNote(today, t) : null);
+        const now = Date.now();
+        const timeZone = deviceTimeZone();
         const open = await invoke<TaskView[]>("ws.task.list", { open: true });
+        const show = { task: prefs.task, morning: prefs.morning, nudges: prefs.nudges };
+        const plans: DayPlanResult[] = [];
+        let projects: ProjectWithStats[] = [];
+        if (show.task || show.morning) {
+          projects = await invoke<ProjectWithStats[]>("ws.project.list", { all: true });
+          for (const date of shadeDates(now, timeZone)) {
+            plans.push(await invoke<DayPlanResult>("ws.day.plan", { date }));
+          }
+        }
         if (!alive) return;
-        await host.reminders(reminderNotes(open, Date.now(), t, locale, deviceTimeZone()));
+        const storage = globalThis.localStorage ?? null;
+        const prev = readSentDay(storage);
+        const day = buildDayNote({ plans, tasks: open, projects, now, t, locale, show, prev });
+        await host.schedule(day, document.visibilityState === "visible");
+        writeSentDay(storage, day);
+        const reminders = reminderNotes(open, now, t, locale, timeZone);
+        await host.reminders(withoutSlotReminders(reminders, day));
       } catch (e) {
-        warn("today/reminders")(e);
+        warn("schedule/reminders")(e);
       }
     }, 300);
     return () => {
       alive = false;
       clearTimeout(id);
     };
-  }, [host, invoke, version, resumes, prefs.today, t, locale]);
+  }, [host, invoke, version, resumes, drained, prefs.task, prefs.morning, prefs.nudges, t, locale]);
 
   // Відповідь агента, поки застосунок у фоні, — у шторку з полем відповіді.
   useEffect(
@@ -151,6 +174,8 @@ function Bridge({
     [host, invoke, t],
   );
 
+  const timerIds = useMemo(() => timerIdStore(globalThis.localStorage ?? null), []);
+
   // Як застосовувати дії зі шторки — завжди найсвіжіші замикання (ref).
   const deps = useRef<ApplyDeps | null>(null);
   deps.current = {
@@ -158,6 +183,19 @@ function Bridge({
     mutate: (id, input) => mutate(id, input),
     currentTimerId: async () =>
       (await invoke<TimerView | null>("ws.timer.current", {}))?.entry.id ?? null,
+    startTask: async (at, taskId, minutes) => {
+      const current = await invoke<TimerView | null>("ws.timer.current", {});
+      if (current?.entry.taskId === taskId) return current.entry.id;
+      const task = await invoke<TaskView>("ws.task.get", { id: taskId });
+      if (task.status === "done" || task.status === "cancelled") return null;
+      const started = await mutateAt<TimerView>(at, "ws.timer.start", {
+        taskId,
+        kind: "pomodoro",
+        minutes,
+      });
+      return started.entry.id;
+    },
+    timerIds,
     sendAgent: async (threadId, text) => {
       const out = await agent.send({
         threadId,
@@ -177,6 +215,9 @@ function Bridge({
       switch (target.target) {
         case "today":
           go({ tab: "today" });
+          break;
+        case "plan":
+          go({ tab: "today", view: "plan" });
           break;
         case "timer":
           timer.open();
@@ -235,6 +276,7 @@ function Bridge({
       console.error("workspace: notification queue failed", e);
     } finally {
       draining.current = false;
+      setDrained(true);
     }
   }, [host, applied, onNotice, t]);
 

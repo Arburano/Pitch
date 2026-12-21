@@ -142,6 +142,12 @@ async function openMockNotes(): Promise<OpenedNotes> {
   };
 }
 
+const fakeNotify = createFakeNotify();
+// Лише демо в браузері: сценарії e2e дивляться, що йде в плагін, і «натискають» дії шторки.
+if (new URLSearchParams(globalThis.location?.search ?? "").get("notify") === "debug") {
+  Object.assign(globalThis, { __notify: fakeNotify });
+}
+
 export const mockPlatform: WorkspacePlatform = {
   mock: true,
   deviceKind: "web",
@@ -153,5 +159,5 @@ export const mockPlatform: WorkspacePlatform = {
   fetch: null,
   browserNotifications: true,
   // Сповіщень пристрою немає: фейк записує виклики (видно налаштування «Сповіщення» в демо).
-  notify: createFakeNotify(),
+  notify: fakeNotify,
 };

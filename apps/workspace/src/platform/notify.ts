@@ -38,13 +38,47 @@ export interface TimerNote {
   /** Epoch мс, на який пораховано `elapsedMs`. */
   at: number;
   paused: boolean;
+  /** Задача таймера: її сповіщення без «Почати» й без дзвінка про початок. */
+  taskId?: string | null;
 }
 
-export interface TodayNote {
-  /** Відкриті задачі: прострочені + на сьогодні. */
-  count: number;
-  /** До 6 рядків (решта — «ще N»); перший отримує «Виконано». */
-  items: { taskId: string; text: string }[];
+/** Задача на свій час у розкладі шторки (W8f). */
+export interface DaySlot {
+  taskId: string;
+  /** Epoch мс початку; null — задача без часу (немає шаблону дня), час не вигадується. */
+  start: number | null;
+  end: number | null;
+  /** «18:45» — час поставив власник; «≈20:45» — порахував планувальник. */
+  time: string | null;
+  /** Назва задачі. */
+  name: string;
+  /** Другий рядок: «до 19:15 · Проєкт · P1». */
+  text: string;
+  /** З якого моменту дня її видно тихо («Далі о …»). */
+  from: number;
+  /** Кінець місцевого дня: після нього не показується. */
+  until: number;
+  /** До якого моменту доречна підказка «не почав»; null — блок без підказок. */
+  nudgeUntil: number | null;
+}
+
+export interface MorningNote {
+  date: string;
+  at: number;
+  title: string;
+  text: string;
+}
+
+/** Розклад шторки на кілька днів: Kotlin показує з нього рівно одну задачу. */
+export interface DayNote {
+  timeZone: string;
+  /** Показувати поточну задачу (вимкнено — лише ранковий план). */
+  tasks: boolean;
+  /** Пауза перед «не почав» і між підказками; 0 — підказки вимкнено. */
+  nudgeGapMs: number;
+  quiet: { from: number; to: number }[];
+  slots: DaySlot[];
+  mornings: MorningNote[];
 }
 
 export interface AgentNote {
@@ -72,7 +106,8 @@ export interface NotifyHost {
   openSettings(kind: "notifications" | "exactAlarms"): Promise<void>;
   configure(config: NotifyConfig): Promise<void>;
   timer(timer: TimerNote | null): Promise<void>;
-  today(today: TodayNote | null): Promise<void>;
+  /** Замінити розклад дня; `visible` — застосунок на екрані, тож нічого не дзвонить. */
+  schedule(day: DayNote | null, visible: boolean): Promise<void>;
   agentReply(note: AgentNote): Promise<void>;
   quick(enabled: boolean): Promise<void>;
   reminders(items: ReminderNote[]): Promise<void>;
@@ -117,7 +152,7 @@ export async function createTauriNotify(core: NotifyCore): Promise<NotifyHost | 
     openSettings: (kind) => call<void>("open_settings", { kind }),
     configure: (config) => call<void>("configure", { ...config }),
     timer: (timer) => call<void>("timer", { timer }),
-    today: (today) => call<void>("today", { today }),
+    schedule: (day, visible) => call<void>("schedule", { day, visible }),
     agentReply: (note) => call<void>("agent_reply", { ...note }),
     quick: (enabled) => call<void>("quick", { enabled }),
     reminders: (items) => call<void>("reminders", { items }),
@@ -173,7 +208,7 @@ export function createFakeNotify(): FakeNotify {
     openSettings: async (kind) => record("openSettings", kind),
     configure: async (c) => record("configure", c),
     timer: async (t) => record("timer", t),
-    today: async (t) => record("today", t),
+    schedule: async (day, visible) => record("schedule", day, visible),
     agentReply: async (a) => record("agentReply", a),
     quick: async (e) => record("quick", e),
     reminders: async (items) => record("reminders", items),

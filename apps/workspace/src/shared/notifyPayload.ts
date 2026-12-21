@@ -6,20 +6,11 @@ import {
   nextReminders,
   type TaskView,
   type TimerView,
-  type TodayResult,
 } from "@study/workspace-module";
 import type { Locale, TFunction } from "../i18n";
-import type {
-  AgentNote,
-  NotifyLabels,
-  ReminderNote,
-  TimerNote,
-  TodayNote,
-} from "../platform/notify";
+import type { AgentNote, NotifyLabels, ReminderNote, TimerNote } from "../platform/notify";
 import { dayMonth } from "./format";
 
-/** Рядків у розгорнутому сповіщенні «Сьогодні» (решта — «ще N»). */
-export const TODAY_LINES = 6;
 /** На скільки вперед планувати нагадування (AlarmManager; оновлюється при кожному відкритті). */
 export const REMINDER_DAYS = 14;
 /** Найбільше будильників нагадувань за раз. */
@@ -52,6 +43,7 @@ export function timerNote(
     elapsedMs: elapsedMs(e, nowMs),
     at: nowMs,
     paused: view.state === "paused",
+    taskId: e.taskId ?? null,
   };
 }
 
@@ -96,22 +88,6 @@ export function applyTimerAction(
   if (kind === "stop") return null;
   const c = chronometer(note, nowMs);
   return { ...note, elapsedMs: c.elapsedMs, at: nowMs, paused: kind === "pause" };
-}
-
-/** Задачі на сьогодні → підсумок; `null` — нічого відкритого (сповіщення прибирається). */
-export function todayNote(r: TodayResult, t: TFunction): TodayNote | null {
-  const open = [...r.overdue, ...r.today];
-  if (open.length === 0) return null;
-  const line = (x: TaskView, overdue: boolean) => {
-    const title = clip(x.title, 120);
-    if (overdue) return t("notify.todayOverdue", { title });
-    return x.dueLocalTime ? `${x.dueLocalTime} ${title}` : title;
-  };
-  const items = [
-    ...r.overdue.map((x) => ({ taskId: x.id, text: line(x, true) })),
-    ...r.today.map((x) => ({ taskId: x.id, text: line(x, false) })),
-  ].slice(0, TODAY_LINES);
-  return { count: open.length, items };
 }
 
 /** Нагадування на [now, now + REMINDER_DAYS) з назвою задачі й терміном відносно дня спрацювання. */
@@ -186,8 +162,14 @@ export function notifyLabels(t: TFunction): NotifyLabels {
     pause: t("timer.pause"),
     resume: t("timer.resume"),
     stop: t("timer.stop"),
-    todayTitle: t("notify.todayTitle"),
-    todayMore: t("notify.todayMore"),
+    channelTask: t("notify.ch.task"),
+    channelPlan: t("notify.ch.plan"),
+    taskNext: t("notify.taskNext"),
+    taskNotStarted: t("notify.taskNotStarted"),
+    start: t("notify.start"),
+    later: t("notify.later"),
+    planOk: t("notify.planOk"),
+    planOpen: t("notify.planOpen"),
     done: t("notify.done"),
     snooze: t("notify.snooze"),
     agentName: t("notify.agentName"),
@@ -204,7 +186,8 @@ export function notifyLabels(t: TFunction): NotifyLabels {
     quickTaskHint: t("notify.quickTaskHint"),
     quickAgentHint: t("notify.quickAgentHint"),
     privateTimer: t("notify.privateTimer"),
-    privateToday: t("notify.privateToday"),
+    privateTask: t("notify.privateTask"),
+    privatePlan: t("notify.privatePlan"),
     privateAgent: t("notify.privateAgent"),
     privateReminder: t("notify.privateReminder"),
   };

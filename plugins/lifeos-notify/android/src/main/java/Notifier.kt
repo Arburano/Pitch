@@ -28,7 +28,11 @@ internal object Actions {
     const val TIMER_RESUME = "app.lifeos.notify.TIMER_RESUME"
     const val TIMER_STOP = "app.lifeos.notify.TIMER_STOP"
     const val TIMER_END = "app.lifeos.notify.TIMER_END"
-    const val TODAY_DONE = "app.lifeos.notify.TODAY_DONE"
+    const val TASK_DONE = "app.lifeos.notify.TASK_DONE"
+    const val TASK_START = "app.lifeos.notify.TASK_START"
+    const val TASK_LATER = "app.lifeos.notify.TASK_LATER"
+    const val DAY_TICK = "app.lifeos.notify.DAY_TICK"
+    const val PLAN_OK = "app.lifeos.notify.PLAN_OK"
     const val REMINDER_FIRE = "app.lifeos.notify.REMINDER_FIRE"
     const val REMINDER_DONE = "app.lifeos.notify.REMINDER_DONE"
     const val REMINDER_SNOOZE = "app.lifeos.notify.REMINDER_SNOOZE"
@@ -48,18 +52,26 @@ internal object Actions {
 internal object Notifier {
     private const val CH_TIMER = "lifeos_timer"
     private const val CH_TIMER_END = "lifeos_timer_end"
+    private const val CH_TASK = "lifeos_task"
+
+    /** The silent «Next at …» (the channel of the former «today» summary). */
     private const val CH_TODAY = "lifeos_today"
+    private const val CH_PLAN = "lifeos_plan"
     private const val CH_AGENT = "lifeos_agent"
     private const val CH_QUICK = "lifeos_quick"
     private const val CH_REMINDERS = "lifeos_reminders"
 
     private const val ID_TIMER = 7001
     private const val ID_TIMER_END = 7002
+
+    /** The «today» summary of the first version: only cancelled now. */
     private const val ID_TODAY = 7003
     private const val ID_QUICK = 7004
+    private const val ID_TASK = 7005
+    private const val ID_PLAN = 7006
 
-    /** Lines in the expanded «today» notification. */
-    private const val TODAY_LINES = 6
+    /** Key of the single alarm of the task schedule. */
+    private const val DAY_KEY = "day"
 
     /** Messages kept per agent conversation in the shade. */
     const val AGENT_MESSAGES = 8
@@ -99,11 +111,16 @@ internal object Notifier {
                 .setName(Labels.get(s, nameKey))
                 .setShowBadge(badge)
                 .build()
+        // Apps of the plugin without a task schedule (Sport, Finance) do not get these channels.
+        val tasks = if (!s.has("day")) emptyList() else listOf(
+            ch(CH_TASK, "channelTask", NotificationManagerCompat.IMPORTANCE_HIGH, true),
+            ch(CH_TODAY, "channelToday", NotificationManagerCompat.IMPORTANCE_LOW, true),
+            ch(CH_PLAN, "channelPlan", NotificationManagerCompat.IMPORTANCE_HIGH, true),
+        )
         NotificationManagerCompat.from(context).createNotificationChannelsCompat(
-            listOf(
+            tasks + listOf(
                 ch(CH_TIMER, "channelTimer", NotificationManagerCompat.IMPORTANCE_LOW, false),
                 ch(CH_TIMER_END, "channelTimerEnd", NotificationManagerCompat.IMPORTANCE_HIGH, false),
-                ch(CH_TODAY, "channelToday", NotificationManagerCompat.IMPORTANCE_LOW, true),
                 ch(CH_AGENT, "channelAgent", NotificationManagerCompat.IMPORTANCE_HIGH, true),
                 ch(CH_QUICK, "channelQuick", NotificationManagerCompat.IMPORTANCE_MIN, false),
                 ch(CH_REMINDERS, "channelReminders", NotificationManagerCompat.IMPORTANCE_HIGH, true),
@@ -254,45 +271,75 @@ internal object Notifier {
         post(context, ID_TIMER_END, b.build())
     }
 
-    // ---------- today ----------
+    // ---------- the current task (one notification) and the morning plan ----------
 
-    fun showToday(context: Context, s: JSONObject) {
-        val d = s.optJSONObject("today")
-        val items = d?.optJSONArray("items")?.objects().orEmpty()
-        val count = d?.optInt("count") ?: 0
-        if (d == null || count <= 0 || items.isEmpty()) {
-            cancel(context, ID_TODAY)
+    /**
+     * Shows what [DayShade] picks for now and sets the single alarm for the next change. Called by
+     * that alarm, by actions in the shade, by JS with a new schedule and after a reboot.
+     */
+    fun refreshDay(context: Context, silent: Boolean) {
+        val now = System.currentTimeMillis()
+        var tick = DayShade.Tick(null, null, null)
+        val s = NotifyStore.update(context) { s -> tick = DayShade.tick(s, now, silent) }
+        // The «today» summary of the first version may still hang in the shade after an update.
+        cancel(context, ID_TODAY)
+        showTask(context, s, tick.task)
+        tick.morning?.let { showMorning(context, s, it) }
+        val at = tick.nextAt
+        if (at == null) {
+            Alarms.cancel(context, Actions.DAY_TICK, DAY_KEY)
+        } else {
+            Alarms.set(context, receiverIntent(context, Actions.DAY_TICK, DAY_KEY), at)
+        }
+    }
+
+    private fun showTask(context: Context, s: JSONObject, t: DayShade.Task?) {
+        if (t == null) {
+            cancel(context, ID_TASK)
             return
         }
-        val title = Labels.format(Labels.get(s, "todayTitle"), "n" to count)
-        val style = NotificationCompat.InboxStyle().setBigContentTitle(title)
-        val shown = items.take(TODAY_LINES)
-        for (item in shown) style.addLine(item.optString("text"))
-        if (count > shown.size) style.setSummaryText(Labels.format(Labels.get(s, "todayMore"), "n" to count - shown.size))
-        val first = items.first()
-        val b = builder(context, s, CH_TODAY, "privateToday")
-            .setContentTitle(title)
-            .setContentText(first.optString("text"))
-            .setStyle(style)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+        // One task — one notification: an earlier reminder of the same task gives way.
+        if (t.alert) cancelReminder(context, t.taskId)
+        val b = builder(context, s, if (t.next) CH_TODAY else CH_TASK, "privateTask")
+            .setContentTitle(t.title)
+            .setContentText(t.text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(t.text))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(if (t.next) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
+            // The same notification is redrawn many times: it rings only when the task starts.
+            .setOnlyAlertOnce(false)
+            .setSilent(!t.alert)
             .setShowWhen(false)
-            .setContentIntent(openIntent(context, target("today"), ID_TODAY))
-        val taskId = first.optString("taskId")
-        if (taskId.isNotEmpty()) {
-            b.addAction(action(context, Labels.get(s, "done"), receiverIntent(context, Actions.TODAY_DONE, taskId)))
+            .setContentIntent(openIntent(context, target("task", t.taskId), ID_TASK))
+            .addAction(action(context, Labels.get(s, "done"), receiverIntent(context, Actions.TASK_DONE, t.taskId)))
+        if (t.start) {
+            b.addAction(action(context, Labels.get(s, "start"), receiverIntent(context, Actions.TASK_START, t.taskId)))
         }
-        post(context, ID_TODAY, b.build())
+        if (t.later) {
+            b.addAction(action(context, Labels.get(s, "later"), receiverIntent(context, Actions.TASK_LATER, t.taskId)))
+        }
+        post(context, ID_TASK, b.build())
     }
 
-    /** Optimistic: the task leaves the summary before JS confirms. */
-    fun dropFromToday(s: JSONObject, taskId: String) {
-        val d = s.optJSONObject("today") ?: return
-        val items = d.optJSONArray("items")?.objects().orEmpty()
-        val keep = items.filter { it.optString("taskId") != taskId }
-        if (keep.size == items.size) return
-        d.put("items", JSONArray(keep))
-        d.put("count", maxOf(0, d.optInt("count") - 1))
+    private fun showMorning(context: Context, s: JSONObject, m: JSONObject) {
+        val b = builder(context, s, CH_PLAN, "privatePlan")
+            .setContentTitle(m.optString("title"))
+            .setContentText(m.optString("text"))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setOnlyAlertOnce(false)
+            .setAutoCancel(true)
+            .setWhen(m.optLong("at"))
+            .setShowWhen(true)
+            .addAction(action(context, Labels.get(s, "planOk"), receiverIntent(context, Actions.PLAN_OK, m.optString("date"))))
+        openIntent(context, target("plan"), ID_PLAN)?.let { open ->
+            b.setContentIntent(open)
+            b.addAction(NotificationCompat.Action.Builder(0, Labels.get(s, "planOpen"), open).build())
+        }
+        post(context, ID_PLAN, b.build())
     }
+
+    fun cancelMorning(context: Context) = cancel(context, ID_PLAN)
 
     // ---------- agent ----------
 
@@ -475,17 +522,20 @@ internal object Notifier {
         }
         showTimer(context, s)
         scheduleTimerEnd(context, s)
-        showToday(context, s)
+        cancel(context, ID_TODAY)
         showQuick(context, s)
         scheduleReminders(context, s)
         for (m in missed) showReminder(context, s, m)
+        // After the missed reminders: the current task replaces a reminder of the same task.
+        if (s.has("day")) refreshDay(context, silent = false)
     }
 
     /** Redraws what `configure` may change (language, lock-screen privacy). */
     fun redraw(context: Context, s: JSONObject) {
         ensureChannels(context, s)
         showTimer(context, s)
-        showToday(context, s)
+        cancel(context, ID_TODAY)
+        if (s.has("day")) refreshDay(context, silent = true)
         showQuick(context, s)
     }
 }

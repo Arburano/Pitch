@@ -45,7 +45,7 @@ pub fn timer() -> Unsupported {
 }
 
 #[tauri::command]
-pub fn today() -> Unsupported {
+pub fn schedule() -> Unsupported {
     unsupported()
 }
 

@@ -1,5 +1,5 @@
 import type { Message, Thread } from "@study/agent-module";
-import type { TaskView, TimerView, TodayResult } from "@study/workspace-module";
+import type { TaskView, TimerView } from "@study/workspace-module";
 import { describe, expect, it } from "vitest";
 import type { TFunction } from "../i18n";
 import { uk } from "../i18n/uk";
@@ -10,10 +10,8 @@ import {
   chronometer,
   notifyLabels,
   reminderNotes,
-  TODAY_LINES,
   timerNote,
   timerTitle,
-  todayNote,
 } from "./notifyPayload";
 
 const t: TFunction = (key, params) =>
@@ -26,6 +24,7 @@ const view = (over: Partial<TimerView["entry"]> = {}, state: "running" | "paused
   ({
     entry: {
       id: "e1",
+      taskId: "t1",
       kind: "pomodoro",
       plannedMinutes: 25,
       startedAt: new Date(T0 - 10 * MIN).toISOString(),
@@ -55,6 +54,7 @@ describe("timer", () => {
       elapsedMs: 10 * MIN,
       at: T0,
       paused: false,
+      taskId: "t1",
     });
     const sw = timerNote(view({ kind: "stopwatch", plannedMinutes: null }), T0, "Таймер");
     expect(sw?.plannedMs).toBeNull();
@@ -136,34 +136,6 @@ const task = (id: string, over: Partial<TaskView> = {}) =>
     ...over,
   }) as unknown as TaskView;
 
-describe("today", () => {
-  const result = (overdue: TaskView[], today: TaskView[]) =>
-    ({
-      overdue,
-      today,
-      noDate: [],
-      done: [],
-      week: [],
-      date: "2026-12-15",
-      timeZone: "UTC",
-    }) as TodayResult;
-
-  it("is null without open tasks", () => {
-    expect(todayNote(result([], []), t)).toBeNull();
-  });
-
-  it("marks overdue, shows time, caps the lines", () => {
-    const today = Array.from({ length: 7 }, (_, i) =>
-      task(`t${i}`, i === 0 ? { dueLocalTime: "09:30" } : {}),
-    );
-    const n = todayNote(result([task("o", { dueLocalDate: "2026-12-14" })], today), t);
-    expect(n?.count).toBe(8);
-    expect(n?.items).toHaveLength(TODAY_LINES);
-    expect(n?.items[0]).toEqual({ taskId: "o", text: "Прострочено · Task o" });
-    expect(n?.items[1]?.text).toBe("09:30 Task t0");
-  });
-});
-
 describe("reminders", () => {
   it("schedules the next fires with relative day labels", () => {
     const now = Date.parse("2026-12-15T06:00:00Z"); // 08:00 у Києві
@@ -216,7 +188,7 @@ describe("agent", () => {
 describe("labels", () => {
   it("keep the placeholders Kotlin fills in", () => {
     const l = notifyLabels(t);
-    expect(l.todayTitle).toBe("Задачі на сьогодні: {n}");
+    expect(l.taskNext).toBe("Далі о {time} · {title}");
     expect(l.timerPaused).toContain("{time}");
     expect(l.timerEndText).toContain("{title}");
     expect(Object.values(l).every((v) => v.length > 0)).toBe(true);

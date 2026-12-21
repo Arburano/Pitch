@@ -15,7 +15,7 @@ import { type NotifyPrefs, notifyPrefs } from "../../shared/notifyPrefs";
 import { ActionButton } from "../../shared/ui";
 
 /**
- * Налаштування шторки (W7): дозвіл POST_NOTIFICATIONS (явна кнопка), «Сьогодні», швидкий запис,
+ * Налаштування шторки (W7): дозвіл POST_NOTIFICATIONS (явна кнопка), поточна задача, підказки, ранковий план, швидкий запис,
  * приватність на заблокованому екрані, точні будильники для нагадувань. Лише там, де є хост
  * (Android; у браузерному демо — фейк з поясненням).
  */
@@ -90,8 +90,27 @@ export function NotifySection({ host }: { host: NotifyHost }) {
             )}
           </div>
         )}
-        <Toggle checked={prefs.today} onChange={(v) => set({ today: v })}>
-          {t("settings.notifyToday")}
+        <Toggle
+          checked={prefs.task}
+          onChange={(v) => set({ task: v })}
+          note={t("settings.notifyTaskNote")}
+        >
+          {t("settings.notifyTask")}
+        </Toggle>
+        <Toggle
+          checked={prefs.task && prefs.nudges}
+          disabled={!prefs.task}
+          onChange={(v) => set({ nudges: v })}
+          note={t(prefs.task ? "settings.notifyNudgesNote" : "settings.notifyNudgesOff")}
+        >
+          {t("settings.notifyNudges")}
+        </Toggle>
+        <Toggle
+          checked={prefs.morning}
+          onChange={(v) => set({ morning: v })}
+          note={t("settings.notifyMorningNote")}
+        >
+          {t("settings.notifyMorning")}
         </Toggle>
         <Toggle
           checked={prefs.quick}
@@ -132,11 +151,13 @@ export function NotifySection({ host }: { host: NotifyHost }) {
 
 function Toggle({
   checked,
+  disabled = false,
   onChange,
   note,
   children,
 }: {
   checked: boolean;
+  disabled?: boolean;
   onChange(v: boolean): void;
   note?: string;
   children: ReactNode;
@@ -153,6 +174,7 @@ function Toggle({
           id={id}
           type="checkbox"
           checked={checked}
+          disabled={disabled}
           onChange={(e) => onChange(e.target.checked)}
           aria-describedby={note ? `${id}-note` : undefined}
           className="h-5 w-5 shrink-0 accent-accent"

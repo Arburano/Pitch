@@ -1,10 +1,14 @@
 /**
  * Налаштування шторки (W7) — лише цей пристрій, `localStorage` (не секрет).
- * «Сьогодні» — увімкнено, «Швидкий запис» і «Ховати текст на заблокованому екрані» — вимкнено.
+ * Поточна задача, ранковий план і підказки — увімкнено, «Швидкий запис» і «Ховати текст на заблокованому екрані» — вимкнено.
  */
 export interface NotifyPrefs {
-  /** Підсумок «Сьогодні: N задач». */
-  today: boolean;
+  /** Поточна задача — одне сповіщення з її часом (W8f; до того — підсумок `today`). */
+  task: boolean;
+  /** Ранковий план: «План на день: 5 задач». */
+  morning: boolean;
+  /** Підказки «Ще не почато». */
+  nudges: boolean;
   /** Постійне сповіщення «Швидкий запис» (нотатка / задача / агент). */
   quick: boolean;
   /** Ховати текст сповіщень на заблокованому екрані. */
@@ -16,7 +20,9 @@ export interface NotifyPrefs {
 export const NOTIFY_PREFS_KEY = "workspace.notify.prefs";
 
 export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = {
-  today: true,
+  task: true,
+  morning: true,
+  nudges: true,
   quick: false,
   hidePrivate: false,
   askedOnTimer: false,
@@ -33,7 +39,10 @@ export function parsePrefs(raw: string | null): NotifyPrefs {
     const bool = (k: keyof NotifyPrefs) =>
       typeof o[k] === "boolean" ? (o[k] as boolean) : DEFAULT_NOTIFY_PREFS[k];
     return {
-      today: bool("today"),
+      // Хто вимкнув старий підсумок «Сьогодні», не хоче й сповіщення задачі.
+      task: typeof o.task === "boolean" ? o.task : o.today !== false,
+      morning: bool("morning"),
+      nudges: bool("nudges"),
       quick: bool("quick"),
       hidePrivate: bool("hidePrivate"),
       askedOnTimer: bool("askedOnTimer"),

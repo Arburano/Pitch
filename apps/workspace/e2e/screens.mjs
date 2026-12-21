@@ -16,7 +16,7 @@ const viewports = [
   { name: "expanded", width: 1440, height: 900, touch: false },
 ];
 
-// ONLY=models,agent — лише ці частини (screens, a11y, quick, timer, notes, agent, projects, models, mirror, dayplan).
+// ONLY=models,agent — лише ці частини (screens, a11y, quick, timer, notes, agent, projects, models, mirror, dayplan, notify).
 const ONLY = (process.env.ONLY ?? "").split(",").filter(Boolean);
 const want = (name) => ONLY.length === 0 || ONLY.includes(name);
 
@@ -1640,6 +1640,129 @@ if (want("dayplan")) {
   }
 }
 
+// Сповіщення по одній задачі (W8f): що застосунок шле в плагін і як застосовує дії зі шторки.
+// Фейк платформи (`window.__notify` лише з ?notify=debug) записує виклики замість Android.
+const notifyFlow = [];
+if (want("notify")) {
+  const ok = (cond, what) => notifyFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  const NOW = new Date(process.env.WS_NOW ?? "2026-12-21T07:30:00+02:00");
+  for (const vp of viewports) {
+    const context = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+      hasTouch: vp.touch,
+      isMobile: vp.touch,
+      timezoneId: "Europe/Kyiv",
+      locale: "uk-UA",
+    });
+    const page = await context.newPage();
+    await page.clock.setFixedTime(NOW);
+    watch(page, `notify.${vp.name}`);
+    await page.goto(`${BASE_URL}/?notify=debug#/`);
+    await ready(page);
+    const sent = (method) =>
+      page.evaluate((m) => window.__notify.calls.filter((c) => c.method === m), method);
+    const last = async (method) => (await sent(method)).at(-1)?.args;
+    const waitSent = (method, n) =>
+      page.waitForFunction(
+        ([m, k]) => window.__notify.calls.filter((c) => c.method === m).length > k,
+        [method, n],
+        { timeout: 8000 },
+      );
+    await waitSent("schedule", 0);
+
+    if (vp.name === "compact") {
+      const [day, visible] = await last("schedule");
+      ok(visible === true, "the schedule says the app is on screen");
+      ok(day.tasks && day.slots.length > 0, `tasks are scheduled (${day.slots.length})`);
+      ok(
+        day.slots.every((s) => /^≈?\d\d:\d\d$/.test(s.time)),
+        "every slot of the template has a time, «≈» or exact",
+      );
+      ok(day.mornings.length === 4, `morning plans for 4 days (${day.mornings.length})`);
+      ok(
+        /^План на день: \d+ задач/.test(day.mornings[0].title) &&
+          /^Перша — /.test(day.mornings[0].text),
+        `morning text: ${day.mornings[0].title}. ${day.mornings[0].text}`,
+      );
+
+      const [a, b] = [...new Set(day.slots.map((s) => s.taskId))];
+      // «Виконано» зі шторки: задачі більше немає в розкладі.
+      let n = (await sent("schedule")).length;
+      await page.evaluate((id) => window.__notify.push("task.complete", { taskId: id }), a);
+      await waitSent("schedule", n);
+      await page.waitForTimeout(600);
+      ok(
+        !(await last("schedule"))[0].slots.some((s) => s.taskId === a),
+        "«Done» in the shade removes the task from the schedule",
+      );
+      // «Почати»: таймер на задачі, «Стоп» із тієї ж шторки влучає в нього.
+      n = (await sent("timer")).length;
+      const line = await page.evaluate(
+        (id) => window.__notify.push("task.start", { taskId: id, minutes: 25 }),
+        b,
+      );
+      await waitSent("timer", n);
+      await page.waitForFunction(
+        (id) => window.__notify.calls.findLast((c) => c.method === "timer")?.args[0]?.taskId === id,
+        b,
+        { timeout: 8000 },
+      );
+      ok(true, "«Start» in the shade starts a timer on the task");
+      await page.evaluate(
+        (id) => window.__notify.push("timer.stop", { entryId: `shade:${id}` }),
+        line,
+      );
+      await page.waitForFunction(
+        () => window.__notify.calls.findLast((c) => c.method === "timer")?.args[0] === null,
+        null,
+        { timeout: 8000 },
+      );
+      ok(true, "«Stop» with the temporary id stops the same timer");
+      // «Гаразд»: план прийнято, ранкового сповіщення цього дня більше немає.
+      n = (await sent("schedule")).length;
+      await page.evaluate(() => window.__notify.push("plan.accept", { date: "2026-12-21" }));
+      await waitSent("schedule", n);
+      await page.waitForTimeout(600);
+      ok(
+        !(await last("schedule"))[0].mornings.some((m) => m.date === "2026-12-21"),
+        "«OK» accepts the plan of the day",
+      );
+      await page.evaluate(() => window.__notify.push("open", { target: "plan" }));
+      await page.waitForFunction(() => location.hash === "#/plan", null, { timeout: 4000 });
+      ok(true, "«Open» shows the day plan");
+      await page.evaluate((id) => window.__notify.push("open", { target: "task", id }), b);
+      await page.waitForSelector('[role="dialog"] textarea', { timeout: 4000 });
+      ok(true, "a tap on the task notification opens the task");
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(500);
+    }
+
+    // Налаштування → «Сповіщення».
+    await page.goto(`${BASE_URL}/?notify=debug#/`);
+    await ready(page);
+    await page.getByRole("button", { name: "Налаштування агента" }).first().click();
+    const toggle = page.getByRole("checkbox", { name: "Поточна задача" });
+    await toggle.waitFor({ timeout: 5000 });
+    await toggle.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    await shot(page, `settings-notify.${vp.name}`);
+    const nudges = page.getByRole("checkbox", { name: "Підказка, якщо не почато" });
+    const n = (await sent("schedule")).length;
+    await toggle.click();
+    await waitSent("schedule", n);
+    ok(await nudges.isDisabled(), `${vp.name}: nudges are off without the current task`);
+    ok((await last("schedule"))[0]?.tasks === false, `${vp.name}: the toggle reaches the plugin`);
+    await page.getByRole("checkbox", { name: "Ранковий план" }).click();
+    await page.waitForFunction(
+      () => window.__notify.calls.findLast((c) => c.method === "schedule")?.args[0] === null,
+      null,
+      { timeout: 5000 },
+    );
+    ok(true, `${vp.name}: with everything off the schedule is removed`);
+    await context.close();
+  }
+}
+
 await browser.close();
 for (const f of files) console.log(f);
 for (const f of [
@@ -1652,6 +1775,7 @@ for (const f of [
   ...modelsFlow,
   ...mirrorFlow,
   ...dayFlow,
+  ...notifyFlow,
 ]) {
   console.log(f);
 }
@@ -1670,6 +1794,7 @@ if (
     ...modelsFlow,
     ...mirrorFlow,
     ...dayFlow,
+    ...notifyFlow,
   ].some((f) => f.startsWith("FAIL"))
 ) {
   process.exit(1);

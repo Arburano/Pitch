@@ -1,0 +1,239 @@
+package app.lifeos.notify
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * The one task notification: "saved state + now → what to show, whether to ring, when to wake up
+ * next". A line-by-line twin of `apps/workspace/src/shared/shadeDay.ts` (behaviour is tested
+ * there): change both or neither. No Android classes here, only org.json.
+ *
+ * Works on two parts of `state.json` (v2):
+ * - `day` — written by JS (`schedule`): `{timeZone, tasks, nudgeGapMs, quiet: [{from, to}],
+ *   slots: [{taskId, start|null, time|null, name, text, from, until, nudgeUntil|null}],
+ *   mornings: [{date, at, title, text}]}`, times in epoch ms;
+ * - `log` — written only here: `{cursor, alerted: [], snooze: {taskId: until}, nudgeAt,
+ *   nudged: [], morning}`; a new `day` never resets it.
+ */
+internal object DayShade {
+    /** A morning plan missed by more than this (phone was off) is not shown. */
+    const val MORNING_LATE_MS = 2 * 60 * 60_000L
+
+    /** A nudge delayed by more than this (Doze) is pointless. */
+    const val NUDGE_LATE_MS = 15 * 60_000L
+
+    /** «Later» on the task notification. */
+    const val TASK_SNOOZE_MS = 20 * 60_000L
+
+    /** A task snoozed past midnight lives this long after its new time. */
+    const val SNOOZE_LIFE_MS = 60 * 60_000L
+
+    /** How many "already rang / already nudged" keys are kept. */
+    const val LOG_CAP = 40
+
+    class Task(
+        /** "Next at …" (silent, before the start) instead of the current task. */
+        val next: Boolean,
+        val taskId: String,
+        val title: String,
+        val text: String,
+        val alert: Boolean,
+        val nudge: Boolean,
+        /** «Start» is offered unless the timer is already on this task. */
+        val start: Boolean,
+        val later: Boolean,
+    )
+
+    class Tick(val task: Task?, val morning: JSONObject?, val nextAt: Long?)
+
+    private class Slot(val o: JSONObject) {
+        val taskId: String = o.optString("taskId")
+        val start: Long? = o.longOrNull("start")
+        val time: String = if (o.isNull("time")) "" else o.optString("time")
+        val name: String = o.optString("name")
+        val text: String = o.optString("text")
+        val from: Long = o.optLong("from")
+        val until: Long = o.optLong("until")
+        val nudgeUntil: Long? = o.longOrNull("nudgeUntil")
+        val title: String get() = if (time.isNotEmpty()) "$time · $name" else name
+    }
+
+    private class Pick(val s: Slot, val eff: Long)
+
+    fun log(state: JSONObject): JSONObject =
+        state.optJSONObject("log") ?: JSONObject().also { state.put("log", it) }
+
+    /** The planned start, or the end of «Later» when the task was snoozed past it. */
+    private fun effective(s: Slot, snooze: JSONObject?): Long? {
+        val until = snooze?.longOrNull(s.taskId) ?: return s.start
+        if (until < s.from) return s.start
+        return if (s.start == null || s.start < until) until else s.start
+    }
+
+    private fun expiry(s: Slot, eff: Long?): Long =
+        if (eff != null && eff != s.start) maxOf(s.until, eff + SNOOZE_LIFE_MS) else s.until
+
+    private fun strings(o: JSONObject, key: String): List<String> {
+        val a = o.optJSONArray(key) ?: return emptyList()
+        return (0 until a.length()).map { a.optString(it) }
+    }
+
+    private fun remember(o: JSONObject, key: String, value: String) {
+        o.put(key, JSONArray((strings(o, key).filter { it != value } + value).takeLast(LOG_CAP)))
+    }
+
+    private fun wall(at: Long, zone: String): String =
+        SimpleDateFormat("HH:mm", Locale.ROOT)
+            .apply { timeZone = if (zone.isEmpty()) TimeZone.getDefault() else TimeZone.getTimeZone(zone) }
+            .format(Date(at))
+
+    /**
+     * Updates `log` inside [state] and says what to show. [silent]: the user is in the app or has
+     * just pressed an action in the shade — nothing rings, what would have rung counts as seen.
+     */
+    fun tick(state: JSONObject, now: Long, silent: Boolean): Tick {
+        val log = log(state)
+        val snooze = log.optJSONObject("snooze")
+        if (snooze != null) {
+            for (id in snooze.keys().asSequence().toList()) {
+                if (snooze.optLong(id) <= now - 86_400_000L) snooze.remove(id)
+            }
+        }
+        val day = state.optJSONObject("day") ?: return Tick(null, null, null)
+        var nextAt: Long? = null
+        fun wake(at: Long) {
+            val n = nextAt
+            if (at > now && (n == null || at < n)) nextAt = at
+        }
+
+        // ---------- morning plan ----------
+        var morning: JSONObject? = null
+        for (m in day.optJSONArray("mornings")?.objects().orEmpty()) {
+            val date = m.optString("date")
+            val at = m.optLong("at")
+            if (date <= log.optString("morning", "")) continue
+            if (at > now) {
+                wake(at)
+                continue
+            }
+            if (!silent && now - at <= MORNING_LATE_MS) morning = m
+            log.put("morning", date)
+        }
+        if (!day.optBoolean("tasks")) return Tick(null, morning, nextAt)
+
+        // ---------- which task ----------
+        val cursor = log.optLong("cursor")
+        var current: Pick? = null
+        var untimed: Slot? = null
+        var next: Pick? = null
+        for (o in day.optJSONArray("slots")?.objects().orEmpty()) {
+            val s = Slot(o)
+            if (s.taskId.isEmpty()) continue
+            val eff = effective(s, snooze)
+            val until = expiry(s, eff)
+            if (now >= until) continue
+            wake(s.from)
+            wake(until)
+            if (eff != null) wake(eff)
+            val visible = now >= s.from
+            if (eff != null && eff <= now) {
+                if (eff >= cursor) {
+                    val c = current
+                    if (c == null || eff > c.eff || (eff == c.eff && (s.start ?: 0L) > (c.s.start ?: 0L))) {
+                        current = Pick(s, eff)
+                    }
+                    continue
+                }
+            } else if (eff != null) {
+                val n = next
+                if (visible && (n == null || eff < n.eff)) next = Pick(s, eff)
+                continue
+            }
+            if (s.start == null && visible && untimed == null) untimed = s
+        }
+
+        val timer = state.optJSONObject("timer")
+        val timerTask = if (timer == null || timer.isNull("taskId")) null else timer.optString("taskId")
+        val timerRuns = timer != null && !timer.optBoolean("paused")
+        val c = current
+        if (c != null) {
+            val s = c.s
+            if (s.start != null) log.put("cursor", maxOf(cursor, s.start))
+            val startable = timerTask != s.taskId
+            val key = "${s.taskId}@${c.eff}"
+            var alert = false
+            if (key !in strings(log, "alerted")) {
+                alert = !silent && startable
+                remember(log, "alerted", key)
+            }
+            // ---------- «not started» ----------
+            var nudge = false
+            val gap = day.optLong("nudgeGapMs")
+            if (gap > 0 && s.nudgeUntil != null && key !in strings(log, "nudged")) {
+                val at = maxOf(c.eff, log.optLong("nudgeAt")) + gap
+                if (at < s.nudgeUntil) {
+                    if (at > now) {
+                        wake(at)
+                    } else {
+                        val quiet = day.optJSONArray("quiet")?.objects().orEmpty()
+                            .any { now >= it.optLong("from") && now < it.optLong("to") }
+                        nudge = !silent && now < s.nudgeUntil && now - at <= NUDGE_LATE_MS && !timerRuns && !quiet
+                        remember(log, "nudged", key)
+                        if (nudge) log.put("nudgeAt", now)
+                    }
+                }
+            }
+            val text = if (nudge) {
+                listOf(Labels.get(state, "taskNotStarted"), s.text).filter { it.isNotEmpty() }.joinToString(" · ")
+            } else {
+                s.text
+            }
+            return Tick(Task(false, s.taskId, s.title, text, alert || nudge, nudge, startable, true), morning, nextAt)
+        }
+        val u = untimed
+        if (u != null) {
+            return Tick(Task(false, u.taskId, u.title, u.text, false, false, timerTask != u.taskId, true), morning, nextAt)
+        }
+        val n = next
+        if (n != null) {
+            val s = n.s
+            val time = if (n.eff == s.start && s.time.isNotEmpty()) s.time else wall(n.eff, day.optString("timeZone"))
+            val title = Labels.format(Labels.get(state, "taskNext"), "time" to time, "title" to s.name)
+            return Tick(Task(true, s.taskId, title, s.text, false, false, timerTask != s.taskId, false), morning, nextAt)
+        }
+        return Tick(null, morning, nextAt)
+    }
+
+    /** «Done»: the task leaves every day of the schedule before JS confirms. */
+    fun dropTask(state: JSONObject, taskId: String) {
+        val day = state.optJSONObject("day") ?: return
+        val slots = day.optJSONArray("slots")?.objects().orEmpty()
+        day.put("slots", JSONArray(slots.filter { it.optString("taskId") != taskId }))
+    }
+
+    /** «Later»: the same task again in 20 min unless the next one takes over. */
+    fun snooze(state: JSONObject, taskId: String, now: Long) {
+        val log = log(state)
+        val snooze = log.optJSONObject("snooze") ?: JSONObject().also { log.put("snooze", it) }
+        snooze.put(taskId, now + TASK_SNOOZE_MS)
+    }
+
+    /** The slot of the task to start: name for the timer title. */
+    fun nameOf(state: JSONObject, taskId: String): String? =
+        state.optJSONObject("day")?.optJSONArray("slots")?.objects().orEmpty()
+            .firstOrNull { it.optString("taskId") == taskId }?.optString("name")
+
+    /** `state.json` v1 (W7) → v2: the «today» heap goes away, every other field stays. */
+    fun migrate(state: JSONObject): Boolean {
+        if (state.optInt("v") >= 2) return false
+        state.remove("today")
+        state.put("v", 2)
+        return true
+    }
+}
+
+private fun JSONObject.longOrNull(key: String): Long? = if (isNull(key)) null else optLong(key)

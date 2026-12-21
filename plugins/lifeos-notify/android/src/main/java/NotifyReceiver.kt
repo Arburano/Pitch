@@ -16,6 +16,11 @@ import org.json.JSONObject
  * Work is small file I/O under [NotifyStore]'s lock, so it stays in `onReceive`.
  */
 class NotifyReceiver : BroadcastReceiver() {
+    private companion object {
+        /** Pomodoro started by «Start» on a task. */
+        const val START_MINUTES = 25
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         try {
             handle(context.applicationContext, intent)
@@ -47,7 +52,23 @@ class NotifyReceiver : BroadcastReceiver() {
                 Notifier.showTimer(context, s)
             }
 
-            Actions.TODAY_DONE, Actions.REMINDER_DONE -> done(context, key(intent))
+            Actions.TASK_DONE, Actions.REMINDER_DONE -> done(context, key(intent))
+            Actions.TASK_START -> start(context, key(intent))
+            Actions.TASK_LATER -> {
+                val taskId = key(intent)
+                NotifyStore.update(context) { DayShade.snooze(it, taskId, System.currentTimeMillis()) }
+                Notifier.refreshDay(context, silent = true)
+            }
+            Actions.DAY_TICK -> Notifier.refreshDay(context, silent = false)
+            Actions.PLAN_OK -> {
+                val date = key(intent)
+                if (!NotifyStore.isQueued(context, "plan.accept", "date", date)) {
+                    NotifyStore.enqueue(context, "plan.accept", JSONObject().put("date", date))
+                }
+                Notifier.cancelMorning(context)
+                NotifyPlugin.queued()
+            }
+
             Actions.REMINDER_FIRE -> Notifier.fireReminder(context, key(intent))
             Actions.REMINDER_SNOOZE -> Notifier.snooze(context, key(intent))
 
@@ -83,19 +104,59 @@ class NotifyReceiver : BroadcastReceiver() {
         }
         Notifier.showTimer(context, s)
         Notifier.scheduleTimerEnd(context, s)
+        if (s.has("day")) Notifier.refreshDay(context, silent = true)
         NotifyPlugin.queued()
     }
 
-    /** «Виконано» from the today summary or a reminder. */
+    /**
+     * «Start» on the task: JS starts the real pomodoro with the time of the tap; until then the
+     * timer is shown under the temporary id `shade:<queue line>`, which JS maps to its entry
+     * (so pause / stop pressed before the app opens reach the same entry).
+     */
+    private fun start(context: Context, taskId: String) {
+        if (taskId.isEmpty()) return
+        val before = NotifyStore.state(context)
+        // Double tap: the timer is already on this task.
+        if (before.optJSONObject("timer")?.optString("taskId") == taskId) return
+        val line = NotifyStore.enqueue(
+            context,
+            "task.start",
+            JSONObject().put("taskId", taskId).put("minutes", START_MINUTES),
+        )
+        val s = NotifyStore.update(context) { s ->
+            s.put(
+                "timer",
+                JSONObject()
+                    .put("entryId", "shade:$line")
+                    .put("taskId", taskId)
+                    .put("title", DayShade.nameOf(s, taskId) ?: "")
+                    .put("plannedMs", START_MINUTES * 60_000L)
+                    .put("elapsedMs", 0L)
+                    .put("at", System.currentTimeMillis())
+                    .put("paused", false),
+            )
+        }
+        Notifier.showTimer(context, s)
+        Notifier.scheduleTimerEnd(context, s)
+        Notifier.refreshDay(context, silent = true)
+        NotifyPlugin.queued()
+    }
+
+    /** «Виконано» on the task or a reminder; the next task appears right away. */
     private fun done(context: Context, taskId: String) {
         if (taskId.isEmpty()) return
-        NotifyStore.enqueue(context, "task.complete", JSONObject().put("taskId", taskId))
+        // Double tap in Workspace. Finance (no schedule) repeats the same id every month.
+        val repeated = NotifyStore.state(context).has("day") &&
+            NotifyStore.isQueued(context, "task.complete", "taskId", taskId)
+        if (!repeated) {
+            NotifyStore.enqueue(context, "task.complete", JSONObject().put("taskId", taskId))
+        }
         val s = NotifyStore.update(context) { s ->
-            Notifier.dropFromToday(s, taskId)
+            DayShade.dropTask(s, taskId)
             Notifier.dropReminders(context, s, taskId)
         }
         Notifier.cancelReminder(context, taskId)
-        Notifier.showToday(context, s)
+        if (s.has("day")) Notifier.refreshDay(context, silent = true)
         NotifyPlugin.queued()
     }
 

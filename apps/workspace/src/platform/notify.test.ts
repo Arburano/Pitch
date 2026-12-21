@@ -43,6 +43,7 @@ describe("tauri adapter", () => {
     const host = await createTauriNotify(f.core);
     if (!host) throw new Error("host");
     await host.timer(null);
+    await host.schedule(null, true);
     await host.quick(true);
     await host.openSettings("exactAlarms");
     await host.ack(["a"]);
@@ -57,6 +58,7 @@ describe("tauri adapter", () => {
     expect(f.calls.map(([c]) => c)).toEqual([
       "plugin:lifeos-notify|status",
       "plugin:lifeos-notify|timer",
+      "plugin:lifeos-notify|schedule",
       "plugin:lifeos-notify|quick",
       "plugin:lifeos-notify|open_settings",
       "plugin:lifeos-notify|ack",
@@ -65,10 +67,11 @@ describe("tauri adapter", () => {
       "plugin:lifeos-notify|remove_listener",
     ]);
     expect(f.calls[1]?.[1]).toEqual({ timer: null });
-    expect(f.calls[2]?.[1]).toEqual({ enabled: true });
-    expect(f.calls[4]?.[1]).toEqual({ ids: ["a"] });
-    expect(f.calls[6]?.[1]).toMatchObject({ event: "action" });
-    expect(f.calls[7]?.[1]).toEqual({ event: "action", channelId: 7 });
+    expect(f.calls[2]?.[1]).toEqual({ day: null, visible: true });
+    expect(f.calls[3]?.[1]).toEqual({ enabled: true });
+    expect(f.calls[5]?.[1]).toEqual({ ids: ["a"] });
+    expect(f.calls[7]?.[1]).toMatchObject({ event: "action" });
+    expect(f.calls[8]?.[1]).toEqual({ event: "action", channelId: 7 });
   });
 });
 

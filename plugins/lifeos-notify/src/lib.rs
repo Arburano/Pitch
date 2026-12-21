@@ -1,5 +1,5 @@
 //! Android notification shade for LifeOS apps (Workspace W7): an ongoing timer with a system
-//! chronometer, a "today" summary, agent replies with inline reply, a quick-capture notification
+//! chronometer, one current task at a time with a morning plan, agent replies with inline reply, a quick-capture notification
 //! and task reminders on `AlarmManager`.
 //!
 //! On Android every command is the Kotlin class `NotifyPlugin`. Actions taken in the shade are
@@ -52,7 +52,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         desktop::open_settings,
         desktop::configure,
         desktop::timer,
-        desktop::today,
+        desktop::schedule,
         desktop::agent_reply,
         desktop::quick,
         desktop::reminders,

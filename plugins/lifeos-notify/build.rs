@@ -6,7 +6,7 @@ const COMMANDS: &[&str] = &[
     "open_settings",
     "configure",
     "timer",
-    "today",
+    "schedule",
     "agent_reply",
     "quick",
     "reminders",
