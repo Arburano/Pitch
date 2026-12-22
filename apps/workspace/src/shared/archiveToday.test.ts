@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { archiveToday, lastTitle } from "./archiveToday";
+import { archiveCount, archiveToday, lastTitle } from "./archiveToday";
 
 const last = (json: object, text = "") => ({ json: JSON.stringify(json), text });
 
@@ -14,6 +14,17 @@ it("counts today by the local date and the whole week", () => {
     week: 3,
     title: undefined,
   });
+});
+
+it("counts a past period without what was saved later", () => {
+  const times = ["2026-12-22T08:00:00Z", "2026-12-20T21:59:00Z", "2026-12-13T22:00:00Z"].map((s) =>
+    Date.parse(s),
+  );
+  const r = { available: true, times };
+  expect(archiveCount(r, "2026-12-14", "2026-12-20", "Europe/Kyiv")).toBe(2);
+  expect(
+    archiveCount({ available: false, times: [] }, "2026-12-14", "2026-12-20", "UTC"),
+  ).toBeNull();
 });
 
 it("is empty without Archive or without items", () => {

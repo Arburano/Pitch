@@ -1,23 +1,44 @@
-import { cn, ScreenShell, SegmentedControl, Skeleton, useLayoutClass } from "@study/ui";
-import type { ReviewPeriod, ReviewSummary } from "@study/workspace-module";
+import { cn, IconButton, ScreenShell, SegmentedControl, Skeleton, useLayoutClass } from "@study/ui";
+import {
+  addDays,
+  type ReviewApps,
+  type ReviewPeriod,
+  type ReviewSummary,
+  startOfWeek,
+  type TaskView,
+} from "@study/workspace-module";
 import { type ReactNode, useState } from "react";
 import { useI18n } from "../../i18n";
 import { useAgentUi } from "../../shared/agent";
 import { noteTitleFrom } from "../../shared/agentFormat";
+import { useArchiveCount } from "../../shared/archiveToday";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
-import { dayMonth, monthLabel, rangeLabel, weekdayShort } from "../../shared/format";
+import {
+  dayMonth,
+  money,
+  monthLabel,
+  rangeLabel,
+  todayLocal,
+  weekdayShort,
+} from "../../shared/format";
 import { useNotesActions } from "../../shared/notes";
+import { type ReviewText, reviewStore, splitNext } from "../../shared/reviewText";
 import { formatMinutes } from "../../shared/timer";
-import { ActionButton, AgentMark, Empty, ErrorCard } from "../../shared/ui";
+import { ActionButton, AgentMark, Empty, ErrorCard, useTaskActions } from "../../shared/ui";
 import { ReviewSwitch } from "./ReviewSwitch";
 
 export function ReviewScreen() {
   const { t, locale } = useI18n();
   const layout = useLayoutClass();
   const [period, setPeriod] = useState<ReviewPeriod>("week");
-  /** Тексти агента за період (`period:from`) — лишаються при перемиканні періодів. */
-  const [texts, setTexts] = useState<Record<string, string>>({});
-  const q = useCommand<ReviewSummary>("ws.review.summary", { period });
+  /** День усередині минулого періоду; `null` — поточний період. */
+  const [date, setDate] = useState<string | null>(null);
+  /** Огляди агента (`period:from`), змінені з відкриття екрана; решта — у `reviewStore`. */
+  const [texts, setTexts] = useState<Record<string, ReviewText>>({});
+  const agent = useAgentUi();
+  const today = todayLocal();
+  const input = { period, ...(date ? { date } : {}) };
+  const q = useCommand<ReviewSummary>("ws.review.summary", input);
   const expanded = layout === "expanded";
   const r = q.data;
   const meta = r
@@ -31,13 +52,39 @@ export function ReviewScreen() {
       block={!expanded}
       label={t("review.period")}
       value={period}
-      onChange={setPeriod}
+      onChange={(p) => {
+        setPeriod(p);
+        setDate(null);
+      }}
       options={(["day", "week", "month"] as const).map((p) => ({
         value: p,
         label: t(`review.${p}`),
       }))}
     />
   );
+
+  const arrows = (
+    <span className="flex">
+      <IconButton
+        icon="chevron_left"
+        label={t("review.prev")}
+        disabled={!r}
+        onClick={() => r && setDate(r.previous.from)}
+      />
+      <IconButton
+        icon="chevron_right"
+        label={t("review.following")}
+        disabled={!r || r.to >= today}
+        onClick={() => {
+          if (r) setDate(addDays(r.to, 1));
+        }}
+      />
+    </span>
+  );
+  // У вихідні планують уже наступний тиждень.
+  const monday = startOfWeek(addDays(today, 2));
+  const planWeek = () =>
+    void agent.planWeek(monday, addDays(monday, 6), rangeLabel(monday, addDays(monday, 6), locale));
 
   let body: ReactNode;
   if (q.status === "error") {
@@ -52,32 +99,48 @@ export function ReviewScreen() {
     );
   } else if (r.planned === 0 && r.done === 0 && r.focusMinutes === 0) {
     body = (
-      <Empty
-        icon="bar_chart"
-        title={t("review.empty")}
-        action={
-          <ActionButton disabled>
-            {t("review.planWeek")} · {t("common.soon")}
-          </ActionButton>
-        }
-      />
+      <div className="flex flex-col gap-4 pb-6">
+        <Empty
+          icon="bar_chart"
+          title={t("review.empty")}
+          action={
+            <ActionButton icon="auto_fix_high" onClick={planWeek}>
+              {t("review.planWeek")}
+            </ActionButton>
+          }
+        />
+        <OtherApps r={r} />
+      </div>
     );
   } else {
     const key = `${r.period}:${r.from}`;
+    const review = texts[key] ?? reviewStore.get(key);
+    const setReview = (next: ReviewText) => {
+      reviewStore.set(key, next);
+      setTexts((x) => ({ ...x, [key]: next }));
+    };
+    const split = review && splitNext(review.text);
     const hero = (
       <Hero
         r={r}
         range={meta ?? ""}
-        showPlan={expanded}
-        text={texts[key] ?? null}
-        onText={(text) => setTexts((x) => ({ ...x, [key]: text }))}
+        text={review?.text ?? null}
+        body={split?.body ?? null}
+        onText={(text) => setReview({ text, added: [] })}
+        onPlanWeek={planWeek}
       />
     );
     const chart = <DoneChart r={r} />;
     const focus = <Focus r={r} />;
     const streak = <Streak r={r} />;
-    const other = <OtherApps />;
-    const next = <Next />;
+    const other = <OtherApps r={r} />;
+    const next = (
+      <Next
+        steps={split?.steps ?? null}
+        added={review?.added ?? []}
+        onAdded={(title) => review && setReview({ ...review, added: [...review.added, title] })}
+      />
+    );
     if (expanded) {
       body = (
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-5">
@@ -128,6 +191,7 @@ export function ReviewScreen() {
         ),
         actions: expanded ? (
           <>
+            {arrows}
             {segment}
             <ReviewSwitch value="period" />
           </>
@@ -136,7 +200,12 @@ export function ReviewScreen() {
       primary={
         <div className="flex flex-col gap-4">
           {!expanded && <ReviewSwitch value="period" block />}
-          {!expanded && segment}
+          {!expanded && (
+            <div className="flex items-center gap-1">
+              <div className="min-w-0 flex-1">{segment}</div>
+              {arrows}
+            </div>
+          )}
           {body}
         </div>
       }
@@ -175,15 +244,19 @@ function Card({
 function Hero({
   r,
   range,
-  showPlan,
   text,
+  body,
   onText,
+  onPlanWeek,
 }: {
   r: ReviewSummary;
   range: string;
-  showPlan: boolean;
+  /** Повний текст агента — для нотатки. */
   text: string | null;
+  /** Той самий текст без «Що далі» (воно в окремій картці). */
+  body: string | null;
   onText(text: string): void;
+  onPlanWeek(): void;
 }) {
   const { t } = useI18n();
   const agent = useAgentUi();
@@ -195,7 +268,7 @@ function Hero({
   const ask = async () => {
     setAsking(true);
     setError(null);
-    const out = await agent.askReview(r.period, range);
+    const out = await agent.askReview(r, range);
     setAsking(false);
     if (out.ok) onText(out.result.reply.text);
     else if (out.error) setError(out.error.message);
@@ -244,8 +317,8 @@ function Hero({
           <p role="alert" className="t-body text-on-hero">
             {t("review.askFailed", { message: error })}
           </p>
-        ) : text ? (
-          <p className="t-body whitespace-pre-wrap text-on-hero">{text.replace(/\*\*/g, "")}</p>
+        ) : body ? (
+          <p className="t-body whitespace-pre-wrap text-on-hero">{body.replace(/\*\*/g, "")}</p>
         ) : (
           <p className="t-body text-on-hero-muted">{t("review.placeholder")}</p>
         )}
@@ -259,11 +332,6 @@ function Hero({
         >
           {t("review.saveNote")}
         </ActionButton>
-        {showPlan && (
-          <ActionButton tone="dark" disabled title={t("common.soon")}>
-            {t("review.planWeek")}
-          </ActionButton>
-        )}
         <ActionButton
           tone="dark"
           icon={error ? "refresh" : "auto_awesome"}
@@ -271,6 +339,9 @@ function Hero({
           onClick={() => void ask()}
         >
           {t("review.ask")}
+        </ActionButton>
+        <ActionButton tone="dark" icon="auto_fix_high" disabled={readOnly} onClick={onPlanWeek}>
+          {t("review.planWeek")}
         </ActionButton>
       </div>
     </section>
@@ -418,31 +489,106 @@ const APPS = [
   { key: "archive", dot: "dot-archive" },
 ] as const;
 
-function OtherApps() {
+function OtherApps({ r }: { r: ReviewSummary }) {
   const { t } = useI18n();
+  const apps = useCommand<ReviewApps>("ws.review.apps", { period: r.period, date: r.from }).data;
+  const saved = useArchiveCount(r.from, r.to);
+  const values: Record<(typeof APPS)[number]["key"], string | null> = {
+    finance: apps?.finance ? money(apps.finance.spentMinor, apps.finance.currency) : null,
+    sport: apps?.sport ? String(apps.sport.workouts) : null,
+    study: apps?.study ? formatMinutes(apps.study.minutes, t) : null,
+    archive: saved === null ? null : String(saved),
+  };
   return (
     <Card title={t("review.other")}>
       <ul className="mt-3 grid grid-cols-2 gap-3">
-        {APPS.map((a) => (
-          <li key={a.key} className="flex flex-col gap-1 rounded-xl bg-bg p-3">
-            <span className="t-meta flex items-center gap-2">
-              <span aria-hidden="true" className={cn("size-2 rounded-full", a.dot)} />
-              {t(`apps.${a.key}`)}
-            </span>
-            <span className="t-big text-on-surface-muted">—</span>
-            <span className="t-caption text-on-surface-muted">{t("common.soon")}</span>
-          </li>
-        ))}
+        {APPS.map((a) => {
+          const value = values[a.key];
+          return (
+            <li key={a.key} className="flex min-w-0 flex-col gap-1 rounded-xl bg-bg p-3">
+              <span className="t-meta flex items-center gap-2">
+                <span aria-hidden="true" className={cn("size-2 rounded-full", a.dot)} />
+                {t(`apps.${a.key}`)}
+              </span>
+              <span
+                className={cn(
+                  "t-title break-words tabular-nums",
+                  value === null && "text-on-surface-muted",
+                )}
+              >
+                {value ?? "—"}
+              </span>
+              <span className="t-caption text-on-surface-muted">
+                {t(value === null ? "review.noData" : `review.app.${a.key}`)}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </Card>
   );
 }
 
-function Next() {
+/** «Що далі»: кроки з огляду агента; «+ Задача» — дія користувача, задача йде у «Вхідні». */
+function Next({
+  steps,
+  added,
+  onAdded,
+}: {
+  /** `null` — огляду за період ще немає. */
+  steps: string[] | null;
+  added: string[];
+  onAdded(title: string): void;
+}) {
   const { t } = useI18n();
+  const { mutate, readOnly } = useWorkspace();
+  const agent = useAgentUi();
+  const tasks = useTaskActions();
+  const [busy, setBusy] = useState(false);
+  const add = async (title: string) => {
+    setBusy(true);
+    try {
+      const task = await mutate<TaskView>("ws.task.add", { title });
+      onAdded(title);
+      agent.notice(t("review.addedToast"), {
+        label: t("agent.open"),
+        run: () => tasks.open(task.id),
+      });
+    } catch (e) {
+      console.error("workspace: adding a task from the review failed", e);
+      agent.notice(e instanceof ReadOnlyError ? t("readonly.error") : errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Card title={t("review.next")}>
-      <p className="t-body mt-3 text-on-surface-muted">{t("review.nextSoon")}</p>
+      {!steps?.length ? (
+        <p className="t-body mt-3 text-on-surface-muted">
+          {t(steps ? "review.nextNone" : "review.nextHint")}
+        </p>
+      ) : (
+        <ul className="mt-2 flex flex-col">
+          {steps.map((title) => (
+            <li key={title} className="flex min-h-13 items-center gap-3 py-1">
+              <span className="t-body min-w-0 flex-1 break-words">{title}</span>
+              {added.includes(title) ? (
+                <span className="t-meta shrink-0 text-on-surface-muted">{t("review.added")}</span>
+              ) : (
+                <ActionButton
+                  tone="dark"
+                  icon="add"
+                  aria-label={t("review.addTaskLabel", { title })}
+                  disabled={busy || readOnly}
+                  onClick={() => void add(title)}
+                >
+                  {t("review.addTask")}
+                </ActionButton>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }

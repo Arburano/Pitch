@@ -31,7 +31,12 @@ export interface AgentUi {
   /** «Спланувати день» з брифінгу: розмова «План дня» + шаблонний запит. */
   planDay(): Promise<void>;
   /** «Попросити огляд»: текст агента за період (розмова «Огляди»). */
-  askReview(period: ReviewPeriod, range: string): Promise<SendOutcome>;
+  askReview(
+    r: { period: ReviewPeriod; from: string; to: string },
+    range: string,
+  ): Promise<SendOutcome>;
+  /** «Спланувати тиждень» з огляду: розмова «План тижня». */
+  planWeek(from: string, to: string, range: string): Promise<void>;
   /** «Змінити» пропозицію: редактор цілі з заповненими полями. */
   edit(p: ProposalView): void;
   openSettings(): void;
@@ -57,6 +62,7 @@ export const AgentUiContext = createContext<AgentUi>({
   open: noop,
   planDay: async () => {},
   askReview: fail,
+  planWeek: async () => {},
   edit: noop,
   openSettings: noop,
   openModels: noop,

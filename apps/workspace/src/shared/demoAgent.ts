@@ -245,6 +245,40 @@ function planDay(lang: Lang, outputs: ToolOutput[]): ChatReply {
   return say(lines.join("\n"));
 }
 
+/** «Сплануй мій тиждень»: завантаження днів із `ws.review.summary`. */
+function planWeek(text: string, lang: Lang, outputs: ToolOutput[]): ChatReply {
+  const summary = outputs.find((o) => o.name === "ws__review__summary");
+  const date = /\d{4}-\d{2}-\d{2}/.exec(text)?.[0];
+  if (!summary) {
+    return tools(call("ws__review__summary", { period: "week", ...(date ? { date } : {}) }));
+  }
+  const uk = lang === "uk";
+  const num = (v: unknown) => (typeof v === "number" ? v : 0);
+  const days = arr(obj(summary.data).days)
+    .map(obj)
+    .map((d) => ({ date: str(d.date), open: num(d.planned) - num(d.plannedDone) }))
+    .sort((a, b) => b.open - a.open);
+  const left = days.reduce((a, d) => a + d.open, 0);
+  const full = days[0];
+  return say(
+    [
+      uk ? `На цей тиждень лишилося задач: **${left}**.` : `Tasks left for this week: **${left}**.`,
+      ...(full && full.open > 0
+        ? [
+            uk
+              ? `Найбільше — ${full.date} (${full.open}): нових туди краще не ставити.`
+              : `The fullest day is ${full.date} (${full.open}): better keep it as it is.`,
+          ]
+        : []),
+      uk
+        ? "Прострочене розкладіть по вільніших днях."
+        : "Spread the overdue tasks over the freer days.",
+      "",
+      uk ? "_Це демо-модель без ключа Gemini._" : "_Demo model without a Gemini key._",
+    ].join("\n"),
+  );
+}
+
 function findNotes(text: string, lang: Lang, outputs: ToolOutput[]): ChatReply {
   const search = outputs.find((o) => o.name === "notes__search");
   if (!search) {
@@ -289,8 +323,9 @@ const PERIODS: Array<[RegExp, "day" | "week" | "month"]> = [
 function review(text: string, lang: Lang, outputs: ToolOutput[]): ChatReply {
   const lower = text.toLowerCase();
   const period = PERIODS.find(([re]) => re.test(lower))?.[1] ?? "week";
+  const date = /\d{4}-\d{2}-\d{2}/.exec(text)?.[0];
   const summary = outputs.find((o) => o.name === "ws__review__summary");
-  if (!summary) return tools(call("ws__review__summary", { period }));
+  if (!summary) return tools(call("ws__review__summary", { period, ...(date ? { date } : {}) }));
   const s = obj(summary.data);
   const num = (v: unknown) => (typeof v === "number" ? v : 0);
   const planned = num(s.planned);
@@ -313,8 +348,8 @@ function review(text: string, lang: Lang, outputs: ToolOutput[]): ChatReply {
           top.length ? `Найбільше часу пішло на ${top.map((x) => `«${x}»`).join(" і ")}.` : "",
           streak > 0 ? `Серія — ${streak} дн. поспіль із виконаною задачею.` : "",
           planned > done
-            ? "Що далі: перенести незавершене й лишити вечір під одну велику задачу."
-            : "Що далі: тримати темп.",
+            ? "\n\nЩо далі:\n- Перенести незавершене\n- Лишити вечір під одну велику задачу"
+            : "\n\nЩо далі:\n- Спланувати наступний тиждень",
         ]
           .filter(Boolean)
           .join(" ")
@@ -323,8 +358,8 @@ function review(text: string, lang: Lang, outputs: ToolOutput[]): ChatReply {
           top.length ? `Most time went to ${top.join(" and ")}.` : "",
           streak > 0 ? `Streak: ${streak} days in a row with a finished task.` : "",
           planned > done
-            ? "Next: move what is left and keep one evening for a big task."
-            : "Next: keep the pace.",
+            ? "\n\nNext:\n- Move what is left\n- Keep one evening for a big task"
+            : "\n\nNext:\n- Plan the next week",
         ]
           .filter(Boolean)
           .join(" "),
@@ -438,6 +473,7 @@ export function demoReply(req: ChatRequest, now: () => Date = () => new Date()):
     return createTasks(text, lang, outputs);
   }
   if (/(огляд|підсум|review|summary)/.test(lower)) return review(text, lang, outputs);
+  if (/(сплануй мій тиждень|plan my week)/.test(lower)) return planWeek(text, lang, outputs);
   if (/(план|plan)/.test(lower)) return planDay(lang, outputs);
   // «Посунь англійську» — без слова «план» (запит «Спланувати день» каже «перенести»).
   if (/(посун|перенес|зсун|\bmove\b|reschedule)/.test(lower)) return moveAsk(lang, outputs, now);

@@ -15,6 +15,7 @@ import {
   projectUpdate,
 } from "./project";
 import { reviewSummary } from "./review";
+import { reviewApps } from "./reviewApps";
 import { sportToday } from "./sportCommand";
 import { studyToday } from "./studyCommand";
 import {
@@ -64,6 +65,7 @@ export * from "./quick";
 export * from "./reminders";
 export * from "./repeat";
 export * from "./review";
+export * from "./reviewApps";
 export * from "./sortKey";
 export * from "./sport";
 export * from "./sportCommand";
@@ -98,6 +100,7 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   taskQuick,
   today,
   reviewSummary,
+  reviewApps,
   timerStart,
   timerPause,
   timerResume,

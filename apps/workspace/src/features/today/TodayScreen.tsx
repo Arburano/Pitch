@@ -1,4 +1,3 @@
-import { formatMoney } from "@study/finance-module";
 import { cn, Icon, IconButton, ScreenShell, Skeleton, useLayoutClass } from "@study/ui";
 import {
   addDays,
@@ -20,6 +19,7 @@ import { type Query, useCommand, useWorkspace } from "../../shared/data";
 import {
   dayMonth,
   longDate,
+  money,
   percent,
   rangeLabel,
   todayLocal,
@@ -364,11 +364,7 @@ const APPS = [
   { key: "archive", dot: "dot-archive" },
 ] as const;
 
-/** Гроші — завжди в локалі Finance, незалежно від мови інтерфейсу. */
-const money = (minor: number, currency: string) =>
-  formatMoney(minor, currency, { locale: "uk-UA", trimZeroFraction: true });
-
-/** «З інших додатків»: Finance, Sport і Study — із синхронізації; Archive — ще ні. */
+/** «З інших додатків»: Finance, Sport і Study — із синхронізації; Archive — з цього пристрою. */
 function Signals() {
   const { t, locale } = useI18n();
   const finance = useCommand<FinanceToday | null>("ws.finance.today", {}).data;

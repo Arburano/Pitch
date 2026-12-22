@@ -1783,6 +1783,75 @@ if (want("finance")) {
   }
 }
 
+// «Огляд»: плитки інших додатків, минулий тиждень, «Що далі» → задача, «Спланувати тиждень».
+if (want("review")) {
+  const ok = (cond, what) => syncFlow.push(`${cond ? "PASS" : "FAIL"} review ${what}`);
+  await Promise.all(
+    viewports.map(async (vp) => {
+      const context = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        hasTouch: vp.touch,
+        isMobile: vp.touch,
+        timezoneId: "Europe/Kyiv",
+        locale: "uk-UA",
+      });
+      const page = await context.newPage();
+      await page.clock.setFixedTime(new Date("2026-12-22T19:30:00+02:00"));
+      watch(page, `review.${vp.name}`);
+      await page.goto(`${BASE_URL}/#/review`);
+      await ready(page);
+      const tile = (name) =>
+        page
+          .locator("li")
+          .filter({ has: page.getByText(name, { exact: true }) })
+          .last();
+      const has = async (name, text) => {
+        await tile(name).getByText(text).waitFor({ timeout: 5000 });
+        ok(true, `${vp.name}: ${name} ${text}`);
+      };
+      await has("Finance", /^12\s450\s₴$/);
+      await has("Sport", "тренувань");
+      await has("Study", "43 хв");
+      await has("Archive", /^3$/);
+      await page.getByRole("button", { name: "Попросити огляд" }).click();
+      const add = page.getByRole("button", { name: "Додати задачу: Перенести незавершене" });
+      await add.waitFor({ timeout: 8000 });
+      ok((await page.getByText("Що далі:").count()) === 0, `${vp.name}: steps are not repeated`);
+      await add.click();
+      await page.getByText("Додано", { exact: true }).waitFor({ timeout: 4000 });
+      await page.waitForTimeout(400);
+      await shot(page, `review-next.${vp.name}`);
+      await page.getByText("З інших додатків").scrollIntoViewIfNeeded();
+      await shot(page, `review-apps.${vp.name}`);
+      await page.goto(`${BASE_URL}/#/`);
+      await page.getByText("Перенести незавершене", { exact: true }).first().waitFor();
+      await page.goto(`${BASE_URL}/#/review`);
+      await page.getByText("Додано", { exact: true }).waitFor({ timeout: 5000 });
+      ok(true, `${vp.name}: the task is in the list and the review is kept`);
+      await page.getByRole("button", { name: "Попередній період" }).click();
+      await page.getByText("14–20 груд").first().waitFor({ timeout: 4000 });
+      await has("Study", "40 хв");
+      ok(
+        (await page.getByText("Додано", { exact: true }).count()) === 0,
+        `${vp.name}: another week has its own review`,
+      );
+      await page.getByRole("button", { name: "Наступний період" }).click();
+      await page.getByText("21–27 груд").first().waitFor({ timeout: 4000 });
+      ok(
+        await page.getByRole("button", { name: "Наступний період" }).isDisabled(),
+        `${vp.name}: no future periods`,
+      );
+      await page.getByRole("button", { name: "Спланувати тиждень" }).click();
+      await page.getByText(/На цей тиждень лишилося задач/).waitFor({ timeout: 8000 });
+      ok(true, `${vp.name}: the agent plans the week`);
+      await shot(page, `review-plan-week.${vp.name}`);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+      ok(!wide, `${vp.name}: no sideways scroll`);
+      await context.close();
+    }),
+  );
+}
+
 // Сповіщення по одній задачі (W8f): що застосунок шле в плагін і як застосовує дії зі шторки.
 // Фейк платформи (`window.__notify` лише з ?notify=debug) записує виклики замість Android.
 const notifyFlow = [];

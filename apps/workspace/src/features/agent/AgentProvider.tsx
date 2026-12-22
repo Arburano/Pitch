@@ -6,7 +6,7 @@ import {
   type Thread,
 } from "@study/agent-module";
 import { useLayoutClass } from "@study/ui";
-import type { ProjectWithStats, ReviewPeriod } from "@study/workspace-module";
+import type { ProjectWithStats } from "@study/workspace-module";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { go, type Route, type Tab } from "../../app/route";
 import { useI18n } from "../../i18n";
@@ -158,24 +158,39 @@ export function AgentProvider({
     [invoke, mutate],
   );
 
-  const planDay = useCallback(async () => {
-    let id: string;
-    try {
-      id = await threadNamed(t("agent.planThread"));
-    } catch (e) {
-      fail(e, null);
-      return;
-    }
-    open(id);
-    await send({
-      threadId: id,
-      text: t("agent.planPrompt"),
-      context: [{ kind: "today", ref: "", title: t("agent.chip.today") }],
-    });
-  }, [threadNamed, open, send, fail, t]);
+  /** Відкрити розмову з назвою `title` і надіслати шаблонний запит. */
+  const askIn = useCallback(
+    async (title: string, text: string) => {
+      let id: string;
+      try {
+        id = await threadNamed(title);
+      } catch (e) {
+        fail(e, null);
+        return;
+      }
+      open(id);
+      await send({
+        threadId: id,
+        text,
+        context: [{ kind: "today", ref: "", title: t("agent.chip.today") }],
+      });
+    },
+    [threadNamed, open, send, fail, t],
+  );
+
+  const planDay = useCallback(
+    () => askIn(t("agent.planThread"), t("agent.planPrompt")),
+    [askIn, t],
+  );
+
+  const planWeek = useCallback<AgentUi["planWeek"]>(
+    (from, to, range) =>
+      askIn(t("agent.planWeekThread"), t("agent.planWeekPrompt", { from, to, range })),
+    [askIn, t],
+  );
 
   const askReview = useCallback<AgentUi["askReview"]>(
-    async (period: ReviewPeriod, range: string) => {
+    async ({ period, from, to }, range) => {
       let id: string;
       try {
         id = await threadNamed(t("agent.reviewThread"));
@@ -184,7 +199,12 @@ export function AgentProvider({
       }
       return send({
         threadId: id,
-        text: t("agent.reviewPrompt", { period: t(`agent.period.${period}`), range }),
+        text: t("agent.reviewPrompt", {
+          period: t(`agent.period.${period}`),
+          range,
+          from,
+          to,
+        }),
         context: [{ kind: "today", ref: "", title: t("agent.chip.today") }],
       });
     },
@@ -201,6 +221,7 @@ export function AgentProvider({
       retry,
       open,
       planDay,
+      planWeek,
       askReview,
       edit: setEditing,
       openSettings: () => setSettings("main"),
@@ -209,7 +230,19 @@ export function AgentProvider({
       setDockOpen: setDockPref,
       notice: onNotice,
     }),
-    [threadId, pending, routeChips, send, retry, open, planDay, askReview, dockOpen, onNotice],
+    [
+      threadId,
+      pending,
+      routeChips,
+      send,
+      retry,
+      open,
+      planDay,
+      planWeek,
+      askReview,
+      dockOpen,
+      onNotice,
+    ],
   );
 
   return (
