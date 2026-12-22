@@ -2,6 +2,7 @@ import type { SqlExecutor, SqlQuery, SqlResult } from "@study/db";
 import { httpTransport } from "@study/sync";
 import type { VaultFs } from "@study/vault";
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { createTauriArchive } from "./archive";
 import { createTauriFocus } from "./focus";
 import type {
   NotesFolderHost,
@@ -337,5 +338,6 @@ export async function tauriPlatform(): Promise<WorkspacePlatform> {
     notify,
     usage: createTauriUsage((cmd, args) => invoke(cmd, args)),
     focus: createTauriFocus((cmd, args) => invoke(cmd, args)),
+    archive: createTauriArchive((cmd, args) => invoke(cmd, args)),
   };
 }

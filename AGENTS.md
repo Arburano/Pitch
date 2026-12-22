@@ -57,6 +57,7 @@ plugins/lifeos-notify       Android: шторка (таймер, одна пот
 plugins/lifeos-files        Android: спільна тека LifeOS через системний вибір теки (SAF)
 plugins/lifeos-usage        Android: сеанси використання застосунків для звіту дня (лише на пристрої)
 plugins/lifeos-focus        Android: план на сьогодні поверх вибраних застосунків на час задачі (вікно + foreground service); лише Workspace
+plugins/lifeos-archive       лише читання: що нового в Archive (Android — RecentItemsProvider в Archive, ПК — тека Inbox); Workspace
 plugins/lifeos-ytdlp        yt-dlp для Archive: ПК — програми з системи, Android — youtubedl-android (GPL-3.0)
 services/gas-connector      Google Apps Script конектор (TypeScript + clasp)
 ```

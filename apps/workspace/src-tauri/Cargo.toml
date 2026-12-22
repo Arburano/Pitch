@@ -34,6 +34,9 @@ tauri-plugin-lifeos-usage = { path = "../../../plugins/lifeos-usage" }
 # використання» і «Поверх інших застосунків», які власник дозволяє сам); читає поточну задачу зі
 # стану lifeos-notify. На ПК — unsupported.
 tauri-plugin-lifeos-focus = { path = "../../../plugins/lifeos-focus" }
+# Що нового в Archive для «З інших додатків», лише читання: на Android відповідає сам Archive
+# (його ContentProvider), на ПК — тека Inbox.
+tauri-plugin-lifeos-archive = { path = "../../../plugins/lifeos-archive" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Та сама SQLite, що й у apps/app та Finance (bundled — однаково на ПК і Android, з FTS5).

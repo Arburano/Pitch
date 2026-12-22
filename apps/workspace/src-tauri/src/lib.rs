@@ -5,6 +5,7 @@
 //! Спільна тека LifeOS на Android — плагін `plugins/lifeos-files` (W8c2, рішення 15 у PLAN.md).
 //! Блокування застосунків на час задачі — плагін `plugins/lifeos-focus` (W8k).
 //! Використання застосунків на Android — плагін `plugins/lifeos-usage` (W8j, рішення 17).
+//! Нове в Archive — плагін `plugins/lifeos-archive`.
 
 mod db;
 mod notes_dir;
@@ -33,6 +34,8 @@ pub fn run() {
         // Android: екран із поточною задачею замість застосунків, які вибрав власник; типово
         // вимкнено. На ПК status() каже supported: false.
         .plugin(tauri_plugin_lifeos_focus::init())
+        // Що нового в Archive (кількість і останній запис), лише читання, для «З інших додатків».
+        .plugin(tauri_plugin_lifeos_archive::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;

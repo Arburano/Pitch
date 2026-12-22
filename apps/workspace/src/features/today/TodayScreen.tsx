@@ -15,6 +15,7 @@ import { type ReactNode, useState } from "react";
 import { href } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { useAgentUi } from "../../shared/agent";
+import { type ArchiveToday, useArchiveToday } from "../../shared/archiveToday";
 import { type Query, useCommand, useWorkspace } from "../../shared/data";
 import {
   dayMonth,
@@ -415,11 +416,16 @@ function Signals() {
     ].join(" · "),
     ...(s.next ? [t("signals.study.next", { title: s.next.title })] : []),
   ];
+  const archive = useArchiveToday();
+  const archiveLines = (a: ArchiveToday): string[] => [
+    t("signals.archive.counts", { today: a.today, week: a.week }),
+    ...(a.title ? [t("signals.archive.last", { title: a.title })] : []),
+  ];
   const lines = (key: (typeof APPS)[number]["key"]): string[] => {
     if (key === "sport") return [sport ? sportLine(sport) : t("signals.sport.none")];
     if (key === "finance") return finance ? financeLines(finance) : [t("signals.finance.none")];
     if (key === "study") return study ? studyLines(study) : [t("signals.study.none")];
-    return [t("signals.soon")];
+    return archive ? archiveLines(archive) : [t("signals.archive.none")];
   };
   return (
     <section>

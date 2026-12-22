@@ -1739,7 +1739,7 @@ if (want("sport")) {
   }
 }
 
-// Finance і Study у «Сьогодні»: списання, витрати місяця, навчання (демо, ніби із синхронізації).
+// Finance, Study і Archive у «Сьогодні»: списання, витрати місяця, навчання, збережене (демо, ніби із синхронізації).
 if (want("finance")) {
   const ok = (cond, what) => syncFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
   for (const vp of viewports) {
@@ -1769,7 +1769,16 @@ if (want("finance")) {
         (await page.getByText("Продовжити: Present Perfect in 12 minutes").isVisible()),
       `${vp.name}: study time, the streak and the video to continue`,
     );
+    ok(
+      (await page.getByText("Збережено сьогодні 2 · за 7 днів 5").isVisible()) &&
+        (await page.getByText("Останнє: Growth-маркетинг: як утримати користувачів").isVisible()),
+      `${vp.name}: what Archive saved and the latest item`,
+    );
     await shot(page, `finance-signal.${vp.name}`);
+    await page.goto(`${BASE_URL}/?archive=none#/`);
+    await ready(page);
+    await page.getByText(/^немає даних: Archive не встановлено/).waitFor({ timeout: 5000 });
+    ok(true, `${vp.name}: no Archive on this device`);
     await context.close();
   }
 }

@@ -1,0 +1,10 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = """
+Read-only look at the Archive vault on this device: when items were saved since a given time, and
+`item.json` with the beginning of the text of the newest one. No path comes from the page: on
+Android the Archive app answers through its own provider, on desktop the folder is
+`Documents/ShareArchive/Inbox` or `inbox` of the LifeOS config file.
+"""
+permissions = ["allow-recent"]

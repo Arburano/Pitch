@@ -2081,6 +2081,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-fs",
  "tauri-plugin-http",
+ "tauri-plugin-lifeos-archive",
  "tauri-plugin-lifeos-files",
  "tauri-plugin-lifeos-focus",
  "tauri-plugin-lifeos-notify",
@@ -3969,6 +3970,16 @@ dependencies = [
  "tokio",
  "url",
  "urlpattern",
+]
+
+[[package]]
+name = "tauri-plugin-lifeos-archive"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
 ]
 
 [[package]]

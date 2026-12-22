@@ -1,5 +1,6 @@
 import { createDemoConnector } from "@study/sync/demo";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
+import { createFakeArchive } from "./archive";
 import type { OpenedNotes, OpenedSql, WorkspacePlatform } from "./index";
 import { createFakeFocus, type FakeFocusMode } from "./mockFocus";
 import { createFakeUsage, type FakeUsageMode } from "./mockUsage";
@@ -166,6 +167,9 @@ const fakeFocus = createFakeFocus((focusMode ?? "off") as FakeFocusMode, () => (
 }));
 if (focusMode) Object.assign(globalThis, { __focus: fakeFocus });
 
+// `?archive=none` — Archive на пристрої немає; типово — вигадані записи.
+const archiveMode = new URLSearchParams(globalThis.location?.search ?? "").get("archive");
+
 export const mockPlatform: WorkspacePlatform = {
   mock: true,
   deviceKind: "web",
@@ -181,4 +185,5 @@ export const mockPlatform: WorkspacePlatform = {
   notify: fakeNotify,
   usage: fakeUsage,
   focus: fakeFocus,
+  archive: createFakeArchive(archiveMode === "none"),
 };

@@ -1,6 +1,7 @@
 import type { SyncTransport } from "@study/sync";
 import type { VaultFs } from "@study/vault";
 import { isTauri } from "@tauri-apps/api/core";
+import type { ArchiveHost } from "./archive";
 import type { FocusHost } from "./focus";
 import type { MigrationReport } from "./notesMigrate";
 import type { NotifyHost } from "./notify";
@@ -8,6 +9,7 @@ import type { SharedTree } from "./safFs";
 import type { PersistedSql } from "./sqlPersist";
 import type { UsageHost } from "./usage";
 
+export type { ArchiveHost, ArchiveRecent } from "./archive";
 export type { FocusHost } from "./focus";
 export type { MigrationReport } from "./notesMigrate";
 export type { NotifyHost } from "./notify";
@@ -124,6 +126,8 @@ export interface WorkspacePlatform {
   readonly usage: UsageHost;
   /** План поверх застосунків (W8k): Android — плагін `lifeos-focus`, ПК — `supported: false`. */
   readonly focus: FocusHost;
+  /** Нове в Archive: Android — ContentProvider самого Archive, ПК — тека `Inbox/`. Лише читання. */
+  readonly archive: ArchiveHost;
 }
 
 /** Синхронно: чи працюємо в Tauri (для UI, що не чекає на `getPlatform()`). */
