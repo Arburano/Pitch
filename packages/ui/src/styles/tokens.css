@@ -395,6 +395,7 @@
 [data-app="sport"] {
   --ff-ui: "Onest", system-ui, sans-serif;
   --ff-display: "Fira Sans Extra Condensed", "Onest", system-ui, sans-serif;
+  --ff-mono: ui-monospace, monospace; /* лише JSON імпорту й шаблон: системний шрифт */
   --c-ink: #17191c;
   --c-plaster: #edeeef;
   --c-load: #ff6410;

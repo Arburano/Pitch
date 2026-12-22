@@ -9,6 +9,7 @@ const hit = (p: any, s: Set<string>) => s.has(p.group) || [...s].some((x) => x.s
 model.setPalette({
   part: (p) => {
     const bone = p.layer !== "muscle";
+    if (bone && (o.bones ?? []).some((x: string) => p.name.includes(x))) return "#ff6410"; if (o.only && !(o.only as string[]).some((x) => p.name.includes(x))) return null;
     if (bone) return o.xray && p.layer === "tendon" ? null : "#ece8dc";
     const lv = o.lv?.[p.group];
     if (lv !== undefined) return ["#cfcdc8", "#ffd0b0", "#ffa06a", "#ff7f38", "#ff6410"][lv]!;

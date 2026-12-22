@@ -41,7 +41,7 @@
 **Радіуси:** 4 (токени слів, теги) · 8 (кнопки, інпути) · 12 (картки) · 16 (bottom sheet).
 **Відступи:** сітка 4/8; поля сторінки 24px (десктоп) / 16px (телефон).
 **Іконки:** Material Symbols Outlined (вага 400, `FILL 0`; активна вкладка — `FILL 1`). Пакуємо локально (офлайн), не з Google Fonts CDN.
-**Шрифти** теж бандляться локально (`@fontsource/*`), бо додаток має працювати без інтернету.
+**Шрифти** теж бандляться локально (`@fontsource/*`), бо додаток має працювати без інтернету. Кожен додаток підключає лише свої: Study — `@study/ui/fonts-study.css`; Archive, Finance і Workspace — власний Onest і `@study/ui/fonts-mono.css`; Sport — власні Onest і Fira Sans Extra Condensed.
 
 ---
 

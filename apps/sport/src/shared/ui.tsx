@@ -1,5 +1,5 @@
 import { fromGrams, type SportSettings, type WeightUnit } from "@study/sport-module";
-import { Button, type ButtonProps, cn, Icon, MetaLabel } from "@study/ui";
+import { Button, type ButtonProps, cn, Icon } from "@study/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { useI18n } from "../i18n";
 import { useCommand } from "./data";
@@ -104,46 +104,6 @@ export function Section({
   );
 }
 
-/** Плитка числа: «ПІДХОДІВ 21», «ОБСЯГ 7,9 т +5 %». */
-export function Tile({
-  label,
-  value,
-  unit,
-  caption,
-  accent,
-}: {
-  label: string;
-  value: ReactNode;
-  unit?: string;
-  caption?: ReactNode;
-  accent?: boolean;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-lg bg-surface p-4">
-      <MetaLabel className="truncate">{label}</MetaLabel>
-      <p className={cn("t-headline-lg tabular-nums", accent && "text-accent")}>
-        {value}
-        {unit && <span className="t-body-md ml-0.5 text-on-surface-variant">{unit}</span>}
-      </p>
-      {caption && <p className="t-body-md text-on-surface-variant">{caption}</p>}
-    </div>
-  );
-}
-
-/** Іконка в квадратній плитці (історія, рекорди). */
-export function IconTile({ icon, accent }: { icon: string; accent?: boolean }) {
-  return (
-    <span
-      className={cn(
-        "flex size-11 shrink-0 items-center justify-center rounded-md",
-        accent ? "bg-load text-ink" : "bg-surface-high text-on-surface-variant",
-      )}
-    >
-      <Icon name={icon} filled={accent} />
-    </span>
-  );
-}
-
 /** Степер ± із великим числом (вага, повтори, RIR). */
 export function Stepper({
   value,
@@ -201,32 +161,6 @@ export function Stepper({
       </div>
       <span className="t-body-md text-center text-on-surface-variant">{caption}</span>
     </div>
-  );
-}
-
-/** Маленька пігулка-бейдж: «4 × 6–8», «RIR 2», «подвійна +2,5». */
-export function Pill({
-  children,
-  accent,
-  outline,
-}: {
-  children: ReactNode;
-  accent?: boolean;
-  outline?: boolean;
-}) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-6 items-center rounded-full px-2.5 t-body-md tabular-nums",
-        accent
-          ? "bg-load text-ink"
-          : outline
-            ? "border border-outline text-on-surface-variant"
-            : "bg-surface-high text-on-surface-variant",
-      )}
-    >
-      {children}
-    </span>
   );
 }
 

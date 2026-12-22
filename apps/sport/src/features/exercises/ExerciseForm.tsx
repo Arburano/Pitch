@@ -6,7 +6,7 @@ import {
   type MuscleGroup,
   toGrams,
 } from "@study/sport-module";
-import { Button, Input, MetaLabel, Sheet } from "@study/ui";
+import { Button, Input, Sheet } from "@study/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { type MessageKey, useI18n } from "../../i18n";
 import { errorMessage, useSport } from "../../shared/data";
@@ -45,7 +45,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: контрол — дочірній елемент (Input обгортає input)
     <label className="flex flex-col gap-1.5">
-      <MetaLabel>{label}</MetaLabel>
+      <span className="t-label-lg">{label}</span>
       {children}
     </label>
   );
@@ -176,15 +176,15 @@ export function ExerciseForm({
         {!library && (
           <>
             <div className="flex flex-col gap-1.5">
-              <MetaLabel>{t("form.primary")}</MetaLabel>
+              <span className="t-label-lg">{t("form.primary")}</span>
               {muscleChips("primary")}
             </div>
             <div className="flex flex-col gap-1.5">
-              <MetaLabel>{t("form.secondary")}</MetaLabel>
+              <span className="t-label-lg">{t("form.secondary")}</span>
               {muscleChips("secondary")}
             </div>
             <div className="flex flex-col gap-1.5">
-              <MetaLabel>{t("form.equipment")}</MetaLabel>
+              <span className="t-label-lg">{t("form.equipment")}</span>
               <div className="flex flex-wrap gap-2">
                 {["", ...EQUIPMENT].map((eq) => (
                   <ChoiceChip
@@ -197,7 +197,7 @@ export function ExerciseForm({
               </div>
             </div>
             <div className="flex flex-col gap-1.5">
-              <MetaLabel>{t("form.mechanic")}</MetaLabel>
+              <span className="t-label-lg">{t("form.mechanic")}</span>
               <div className="flex flex-wrap gap-2">
                 {(["", "compound", "isolation"] as const).map((m) => (
                   <ChoiceChip

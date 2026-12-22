@@ -1,0 +1,8 @@
+/* Шрифти Study (OFL): Cormorant Garamond — заголовки, PT Sans — текст, PT Mono — метадані. */
+@import "@fontsource/cormorant-garamond/cyrillic-600.css";
+@import "@fontsource/cormorant-garamond/latin-600.css";
+@import "@fontsource/pt-sans/cyrillic-400.css";
+@import "@fontsource/pt-sans/latin-400.css";
+@import "@fontsource/pt-sans/cyrillic-700.css";
+@import "@fontsource/pt-sans/latin-700.css";
+@import "./fonts-mono.css";
