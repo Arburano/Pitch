@@ -249,9 +249,18 @@ export function tickDay(
   return { log, task: null, morning, nextAt };
 }
 
-/** «Виконано»: задача зникає з усіх днів розкладу, не чекаючи застосунку. */
+/** «Виконано»: задача зникає з усіх днів розкладу (і йде в `done`), не чекаючи застосунку. */
 export function dropTask(day: DayNote | null, taskId: string): DayNote | null {
-  return day && { ...day, slots: day.slots.filter((s) => s.taskId !== taskId) };
+  if (!day) return null;
+  const gone = day.slots
+    .filter((s) => s.taskId === taskId)
+    .reduce<DaySlot | null>((a, s) => (a && a.until <= s.until ? a : s), null);
+  if (!gone) return day;
+  return {
+    ...day,
+    slots: day.slots.filter((s) => s.taskId !== taskId),
+    done: [...(day.done ?? []), { taskId, name: gone.name, until: gone.until }],
+  };
 }
 
 /** «Пізніше»: та сама задача знову о `now + 20 хв`, якщо її не змінить наступна. */

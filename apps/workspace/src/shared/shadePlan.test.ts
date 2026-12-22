@@ -153,6 +153,21 @@ describe("slots from the day plan", () => {
     expect(day?.mornings).toEqual([]);
   });
 
+  it("carries what is done today, until the end of the day", () => {
+    const now = at("09:00");
+    const day = buildDayNote({
+      plans: [plan([task("a")], now)],
+      tasks: [],
+      projects: [],
+      now,
+      t,
+      locale: "uk",
+      show: { task: true, morning: true, nudges: true },
+      done: [{ id: "z", title: "Done z" }],
+    });
+    expect(day?.done).toEqual([{ taskId: "z", name: "Done z", until: at("00:00", "2026-12-22") }]);
+  });
+
   it("plans at least three days ahead", () => {
     const dates = shadeDates(at("23:30"), TZ);
     expect(SHADE_DAYS).toBeGreaterThanOrEqual(4);
@@ -199,7 +214,7 @@ describe("toggles", () => {
   it("everything off — no schedule; nudges only together with the current task", () => {
     const now = at("07:00");
     expect(build([task("a")], now, { show: { task: false, morning: false } })).toBeNull();
-    // Блокування застосунків потребує розкладу й без сповіщень (W8k).
+    // Вікно з планом потребує розкладу й без сповіщень (W8k).
     const silent = build([task("a")], now, { show: { task: false, morning: false }, focus: true });
     expect(silent).toMatchObject({ tasks: false, nudgeGapMs: 0, mornings: [] });
     expect(silent?.slots).toHaveLength(1);

@@ -1,4 +1,4 @@
-//! Desktop: nothing is blocked. Every command answers with "nothing", none fails, so the JS API is
+//! Desktop: no window over apps. Every command answers with "nothing", none fails, so the JS API is
 //! the same everywhere.
 
 use serde::Serialize;
@@ -17,17 +17,20 @@ pub struct Apps {
     pub apps: Vec<()>,
 }
 
-/// `stats`: stopped attempts of a day.
+/// `stats`: how often the window came up on a day and when it was closed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Stats {
-    pub items: Vec<()>,
+    pub shows: Vec<()>,
+    pub closes: Vec<()>,
 }
 
 #[tauri::command]
 pub fn status() -> Status {
     Status {
         supported: false,
-        enabled: false,
+        usage: false,
+        overlay: false,
+        exact: false,
         running: false,
         active: None,
     }
@@ -48,7 +51,10 @@ pub fn open_settings() -> Opened {
 
 #[tauri::command]
 pub fn stats() -> Stats {
-    Stats { items: vec![] }
+    Stats {
+        shows: vec![],
+        closes: vec![],
+    }
 }
 
 #[cfg(test)]
@@ -58,11 +64,12 @@ mod tests {
         assert_eq!(
             serde_json::to_value(super::status()).unwrap(),
             serde_json::json!({
-                "supported": false, "enabled": false, "running": false, "active": null
+                "supported": false, "usage": false, "overlay": false, "exact": false,
+                "running": false, "active": null
             })
         );
         assert!(!super::open_settings().opened);
         assert!(super::apps().apps.is_empty());
-        assert!(super::stats().items.is_empty());
+        assert!(super::stats().closes.is_empty());
     }
 }

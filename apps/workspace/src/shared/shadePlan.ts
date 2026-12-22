@@ -41,8 +41,10 @@ export interface ShadePlanInput {
   t: TFunction;
   locale: Locale;
   show: { task: boolean; morning: boolean; nudges: boolean };
-  /** Розклад потрібен і без сповіщень: за ним блокуються застосунки (W8k). */
+  /** Розклад потрібен і без сповіщень: за ним показується вікно з планом (W8k). */
   focus?: boolean;
+  /** Виконане сьогодні, у порядку виконання. */
+  done?: readonly { id: string; title: string }[];
   /** Попередній надісланий розклад: задача, що вже почалась, не «починається» знову. */
   prev?: DayNote | null;
 }
@@ -200,6 +202,11 @@ export function buildDayNote(input: ShadePlanInput): DayNote | null {
     ),
     slots,
     mornings,
+    done: (input.done ?? []).map((x) => ({
+      taskId: x.id,
+      name: clip(x.title),
+      until: zonedToUtc(addDays(today.date, 1), null, tz),
+    })),
   };
 }
 

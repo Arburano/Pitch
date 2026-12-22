@@ -1,14 +1,14 @@
 /**
- * Блокування застосунків, що відволікають, на час задачі (W8k, docs/workspace/PROACTIVE.md
- * «Реалізація W8k»): режими й список того, що не блокується ніколи. Саме блокування — на Android,
- * у плагіні `lifeos-focus`.
+ * План поверх застосунків, що відволікають, на час задачі (W8k, docs/workspace/PROACTIVE.md
+ * «Реалізація W8k»): режими й список того, поверх чого вікно не показується ніколи. Саме вікно —
+ * на Android, у плагіні `lifeos-focus`.
  */
 
-export const FOCUS_MODES = ["off", "remind", "block"] as const;
+export const FOCUS_MODES = ["off", "remind", "plan"] as const;
 export type FocusMode = (typeof FOCUS_MODES)[number];
 
 /**
- * Не блокується за жодних налаштувань. Двійник `FocusGate.NEVER` у Kotlin (звіряється через
+ * Вікна не буде за жодних налаштувань. Двійник `FocusGate.NEVER` у Kotlin (звіряється через
  * `fixtures/never-block.json` плагіна); головний екран, телефон, SMS і клавіатури саме цього
  * телефона плагін додає сам.
  */

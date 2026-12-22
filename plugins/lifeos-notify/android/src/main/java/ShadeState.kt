@@ -1,5 +1,6 @@
 package app.lifeos.notify
 
+import android.app.Notification
 import android.content.Context
 import android.content.Intent
 import org.json.JSONArray
@@ -9,7 +10,8 @@ import java.util.concurrent.CopyOnWriteArraySet
 
 /**
  * What other plugins of the same app may read from the shade: the one truth about the current task
- * (plugins/lifeos-focus blocks apps by it). Read-only; nothing here is exported outside the app.
+ * (plugins/lifeos-focus shows the plan over chosen apps by it), and the same actions the shade has.
+ * Nothing here is exported outside the app.
  */
 object ShadeState {
     private val listeners = CopyOnWriteArraySet<Runnable>()
@@ -48,6 +50,30 @@ object ShadeState {
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         return launch.putExtra(Actions.EXTRA_OPEN, JSONObject().put("target", "task").put("id", taskId).toString())
     }
+
+    /** A notification of the shade as it looks now; [id] is the one the shade posts it under. */
+    class Card(val id: Int, val notification: Notification)
+
+    /**
+     * The card about the current task (else the timer, else null), for a foreground service to
+     * hang on instead of adding one more notification. Silent, and changes nothing in the state:
+     * the shade's own alarm still rings when a task starts.
+     */
+    fun card(context: Context): Card? = Notifier.card(context)
+
+    /**
+     * Puts the task and timer cards in line with the state. Needed after a foreground service let
+     * go of a card: while it held it, the shade could neither remove nor move it.
+     */
+    fun redraw(context: Context) = Notifier.restoreCards(context)
+
+    /** The same as «Done» in the shade. */
+    fun completeTask(context: Context, taskId: String) =
+        context.sendBroadcast(Notifier.receiverIntent(context, Actions.TASK_DONE, taskId))
+
+    /** The same as «Start» in the shade: a pomodoro on the task (nothing if it already runs). */
+    fun startTask(context: Context, taskId: String) =
+        context.sendBroadcast(Notifier.receiverIntent(context, Actions.TASK_START, taskId))
 
     /**
      * The time zone, or null when this phone does not know it (`TimeZone.getTimeZone` would

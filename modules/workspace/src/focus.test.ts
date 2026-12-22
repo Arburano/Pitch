@@ -23,12 +23,12 @@ describe("ws.focus.*", () => {
     const h = await harness();
     const before = await pendingCount(h.store);
     expect(await h.run("ws.focus.get")).toEqual({ mode: "off", apps: null });
-    expect(await h.run("ws.focus.set", { mode: "block" })).toEqual({ mode: "block", apps: null });
+    expect(await h.run("ws.focus.set", { mode: "plan" })).toEqual({ mode: "plan", apps: null });
     expect(await h.run("ws.focus.set", { apps: ["a.b", "a.b", "c.d"] })).toEqual({
-      mode: "block",
+      mode: "plan",
       apps: ["a.b", "c.d"],
     });
-    expect(await h.run("ws.focus.get")).toEqual({ mode: "block", apps: ["a.b", "c.d"] });
+    expect(await h.run("ws.focus.get")).toEqual({ mode: "plan", apps: ["a.b", "c.d"] });
     expect(await pendingCount(h.store)).toBe(before);
   });
 

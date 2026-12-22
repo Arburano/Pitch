@@ -2,12 +2,14 @@ import { isNeverBlocked } from "@study/workspace-module";
 import { type FocusState, focusAt } from "../shared/focusRule";
 import type { FocusApp, FocusConfig, FocusHost } from "./focus";
 
-/** `on` — служба працює; `off` — не ввімкнена; `stuck` — увімкнена, але система її не запустила. */
+/** `on` — усе дозволено; `off` — дозволів немає; `stuck` — дозволено, але служба не запустилась. */
 export type FakeFocusMode = "on" | "off" | "stuck" | "unsupported" | "error";
 
 export interface FakeFocus extends FocusHost {
   /** Сценарії e2e міняють стан на льоту. */
   mode: FakeFocusMode;
+  /** Що вже дозволив «власник». */
+  allowed: { usage: boolean; overlay: boolean };
   /** Що пішло б у плагін. */
   config: FocusConfig | null;
 }
@@ -35,17 +37,22 @@ const APPS: readonly FocusApp[] = [
   app("com.google.android.dialer", "Телефон"),
 ];
 
-/** Служба блокування для браузерного демо: рішення — `focusAt` за тим, що пішло в шторку. */
+/** План поверх застосунків для браузерного демо: рішення — `focusAt` за тим, що пішло в шторку. */
 export function createFakeFocus(mode: FakeFocusMode, shade: () => FocusState): FakeFocus {
   const fake: FakeFocus = {
     mode,
+    allowed: { usage: mode !== "off", overlay: mode !== "off" },
     config: null,
-    status: async () => ({
-      supported: fake.mode !== "unsupported",
-      enabled: fake.mode === "on" || fake.mode === "stuck" || fake.mode === "error",
-      running: fake.mode === "on" || fake.mode === "error",
-      active: activeOf(shade()),
-    }),
+    async status() {
+      const active = activeOf(shade());
+      return {
+        supported: fake.mode !== "unsupported",
+        ...fake.allowed,
+        exact: true,
+        running: active !== null && (fake.mode === "on" || fake.mode === "error"),
+        active,
+      };
+    },
     async configure(config) {
       fake.config = config;
     },
@@ -55,17 +62,28 @@ export function createFakeFocus(mode: FakeFocusMode, shade: () => FocusState): F
     },
     async openSettings(kind) {
       if (fake.mode === "unsupported") return false;
-      // «Власник» увімкнув службу й повернувся.
-      if (kind === "accessibility") fake.mode = "on";
+      // «Власник» дозволив і повернувся.
+      if (kind === "usage" || kind === "overlay") fake.allowed[kind] = true;
+      if (fake.allowed.usage && fake.allowed.overlay && fake.mode === "off") fake.mode = "on";
       return true;
     },
-    attempts: async () =>
-      fake.mode === "on"
-        ? [
-            { pkg: "com.google.android.youtube", label: "YouTube", count: 4 },
-            { pkg: "com.instagram.android", label: "Instagram", count: 2 },
-          ]
-        : [],
+    stats: async (date) => {
+      if (fake.mode !== "on") return { shows: [], closes: [] };
+      const at = (time: string) => new Date(`${date}T${time}:00`).getTime();
+      const yt = { pkg: "com.google.android.youtube", label: "YouTube" };
+      const ig = { pkg: "com.instagram.android", label: "Instagram" };
+      return {
+        shows: [
+          { ...yt, count: 4 },
+          { ...ig, count: 2 },
+        ],
+        closes: [
+          { ...yt, at: at("10:42"), title: "Урок: Present Perfect" },
+          { ...yt, at: at("10:55"), title: "Урок: Present Perfect" },
+          { ...ig, at: at("17:20"), title: "Оплатити інтернет" },
+        ].filter((c) => c.at <= Date.now()),
+      };
+    },
   };
   return fake;
 }

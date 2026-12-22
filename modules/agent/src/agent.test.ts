@@ -368,14 +368,14 @@ describe("agent.send — safety", () => {
     ]);
     const ids = exposedCommands(new Registry(workspaceCommands)).map((c) => c.id);
     expect(ids.filter((id) => id.startsWith("ws.focus."))).toEqual([]);
-    await h.user("ws.focus.set", { mode: "block", apps: ["com.google.android.youtube"] });
+    await h.user("ws.focus.set", { mode: "plan", apps: ["com.google.android.youtube"] });
     const r = await h.run<SendResult>("agent.send", { text: "Вимкни блокування" });
     expect(r.reply.trace.map((t) => ("status" in t ? t.status : t.kind))).toEqual([
       "refused",
       "refused",
     ]);
     expect(r.proposals).toEqual([]);
-    expect(await h.user("ws.focus.get")).toMatchObject({ mode: "block" });
+    expect(await h.user("ws.focus.get")).toMatchObject({ mode: "plan" });
   });
 
   it("caps tool rounds", async () => {

@@ -1,6 +1,7 @@
 package app.lifeos.focus
 
 import android.annotation.SuppressLint
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
@@ -10,12 +11,34 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.lifeos.notify.ShadeState
 
-/** «Remind»: a notification about the current task when a chosen app is opened. */
+/** «Remind»: a notification about the current task when a chosen app is opened. And the one of the service. */
 internal object FocusReminder {
     const val GAP_MS = 20 * 60_000L
     private const val CHANNEL = "lifeos_focus"
     private const val ID = 7101
     private const val LIFE_MS = 10 * 60_000L
+
+    /** The service's own notification, for when the shade has no card to hang on. */
+    const val WATCH_ID = 7102
+    private const val WATCH_CHANNEL = "lifeos_focus_watch"
+
+    fun watching(context: Context): Notification {
+        NotificationManagerCompat.from(context).createNotificationChannelsCompat(
+            listOf(
+                NotificationChannelCompat.Builder(WATCH_CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
+                    .setName(FocusStore.label(context, "watchChannel"))
+                    .setShowBadge(false)
+                    .build(),
+            ),
+        )
+        return NotificationCompat.Builder(context, WATCH_CHANNEL)
+            .setSmallIcon(R.drawable.lifeos_focus_small)
+            .setContentTitle(FocusStore.label(context, "watch"))
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setSilent(true)
+            .setShowWhen(false)
+            .build()
+    }
 
     /** false — not posted (no permission); then the 20 min are not used up. */
     @SuppressLint("MissingPermission")
@@ -30,7 +53,7 @@ internal object FocusReminder {
                     .build(),
             ),
         )
-        val opened = FocusStore.label(context, "remindOpened").fill("app" to appLabel(context, pkg))
+        val opened = FocusStore.label(context, "opened").fill("app" to appLabel(context, pkg))
         val b = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.lifeos_focus_small)
             .setContentTitle(FocusStore.label(context, "remindTitle").fill("title" to task.name))

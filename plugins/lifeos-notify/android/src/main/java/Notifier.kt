@@ -208,10 +208,10 @@ internal object Notifier {
 
     fun showTimer(context: Context, s: JSONObject) {
         val t = s.optJSONObject("timer")
-        if (t == null) {
-            cancel(context, ID_TIMER)
-            return
-        }
+        if (t == null) cancel(context, ID_TIMER) else post(context, ID_TIMER, timerNote(context, s, t))
+    }
+
+    private fun timerNote(context: Context, s: JSONObject, t: JSONObject): Notification {
         val now = System.currentTimeMillis()
         val clock = Clock.of(t, now)
         val entryId = t.optString("entryId")
@@ -241,7 +241,7 @@ internal object Notifier {
             b.addAction(action(context, Labels.get(s, "pause"), receiverIntent(context, Actions.TIMER_PAUSE, entryId)))
         }
         b.addAction(action(context, Labels.get(s, "stop"), receiverIntent(context, Actions.TIMER_STOP, entryId)))
-        post(context, ID_TIMER, b.build())
+        return b.build()
     }
 
     /** One alarm for the end of a running pomodoro; cancelled when paused, stopped or replaced. */
@@ -300,6 +300,10 @@ internal object Notifier {
         }
         // One task — one notification: an earlier reminder of the same task gives way.
         if (t.alert) cancelReminder(context, t.taskId)
+        post(context, ID_TASK, taskNote(context, s, t))
+    }
+
+    private fun taskNote(context: Context, s: JSONObject, t: DayShade.Task): Notification {
         val b = builder(context, s, if (t.next) CH_TODAY else CH_TASK, "privateTask")
             .setContentTitle(t.title)
             .setContentText(t.text)
@@ -318,7 +322,27 @@ internal object Notifier {
         if (t.later) {
             b.addAction(action(context, Labels.get(s, "later"), receiverIntent(context, Actions.TASK_LATER, t.taskId)))
         }
-        post(context, ID_TASK, b.build())
+        return b.build()
+    }
+
+    /** What the shade shows now, without marking anything as seen: [s] is a copy, never saved. */
+    private fun peekTask(s: JSONObject): DayShade.Task? =
+        if (s.has("day")) DayShade.tick(s, System.currentTimeMillis(), silent = true).task else null
+
+    /** See [ShadeState.card]. */
+    fun card(context: Context): ShadeState.Card? {
+        val s = NotifyStore.state(context)
+        val task = peekTask(s)
+        if (task != null) return ShadeState.Card(ID_TASK, taskNote(context, s, task))
+        val timer = s.optJSONObject("timer") ?: return null
+        return ShadeState.Card(ID_TIMER, timerNote(context, s, timer))
+    }
+
+    /** See [ShadeState.redraw]. */
+    fun restoreCards(context: Context) {
+        val s = NotifyStore.state(context)
+        showTimer(context, s)
+        showTask(context, s, peekTask(s))
     }
 
     private fun showMorning(context: Context, s: JSONObject, m: JSONObject) {

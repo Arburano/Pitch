@@ -2,9 +2,9 @@ package app.lifeos.focus
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
-import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import app.lifeos.notify.ShadeState
@@ -19,20 +19,17 @@ import org.json.JSONObject
 import kotlin.concurrent.thread
 
 /**
- * Settings of app blocking (docs/workspace/PROACTIVE.md, «W8k»). Works through [FocusService],
- * which the owner turns on in system settings; the plugin itself blocks nothing.
+ * Settings of the window with the plan (docs/workspace/PROACTIVE.md, «W8k»). The window itself is
+ * the work of [FocusService], which runs without the WebView.
  */
 @TauriPlugin
 class FocusPlugin(private val activity: Activity) : Plugin(activity) {
     private val context get() = activity.applicationContext
 
-    private fun enabled(): Boolean {
-        val own = ComponentName(context, FocusService::class.java)
-        val list = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
-        return list.split(':').any { ComponentName.unflattenFromString(it) == own }
-    }
-
-    /** `{supported, enabled, running, active: {taskId, title, byTimer, until|null} | null}`. */
+    /**
+     * `{supported, usage, overlay, exact, running, active: {taskId, title, byTimer, until|null} | null}`:
+     * what the owner has allowed (`exact` — alarms on time), whether the service runs, and the task.
+     */
     @Command
     fun status(invoke: Invoke) {
         val task = try {
@@ -43,7 +40,9 @@ class FocusPlugin(private val activity: Activity) : Plugin(activity) {
         }
         val o = JSObject()
         o.put("supported", true)
-        o.put("enabled", enabled())
+        o.put("usage", Access.usage(context))
+        o.put("overlay", Access.overlay(context))
+        o.put("exact", Access.exactAlarms(context))
         o.put("running", FocusService.running)
         o.put(
             "active",
@@ -60,7 +59,7 @@ class FocusPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(o)
     }
 
-    /** `{mode: "off"|"remind"|"block", apps: string[], labels}` — replaces the settings. */
+    /** `{mode: "off"|"remind"|"plan", apps: string[], labels}` — replaces the settings. */
     @Command
     fun configure(invoke: Invoke) {
         val args = invoke.getArgs()
@@ -75,11 +74,11 @@ class FocusPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.reject("The settings were not saved: ${e.javaClass.simpleName}")
             return
         }
-        FocusService.recheck()
+        FocusControl.sync(context)
         invoke.resolve()
     }
 
-    /** `{apps: [{pkg, label, locked, browser}]}` — apps with a launcher icon; `locked` — never blocked. */
+    /** `{apps: [{pkg, label, locked, browser}]}` — apps with a launcher icon; `locked` — never covered. */
     @Command
     fun apps(invoke: Invoke) {
         thread(name = "lifeos-focus") {
@@ -107,40 +106,56 @@ class FocusPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    /** `{kind: "accessibility" | "app"}` → `{opened}`: the list of services or «App info» of Workspace. */
+    /** `{kind: "usage" | "overlay" | "alarms" | "app"}` → `{opened}`: a page of system settings. */
     @Command
     fun openSettings(invoke: Invoke) {
-        val intent = if (invoke.getArgs().optString("kind") == "app") {
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-        } else {
-            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-        }
-        val opened = try {
-            activity.startActivity(intent)
-            true
-        } catch (e: ActivityNotFoundException) {
-            false
-        } catch (e: SecurityException) {
-            false
+        val own = Uri.fromParts("package", context.packageName, null)
+        val pages = when (invoke.getArgs().optString("kind")) {
+            // For this app where the system has such a page, otherwise the list.
+            "usage" -> listOf(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, own), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            "overlay" -> listOf(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, own), Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+            "alarms" -> if (Build.VERSION.SDK_INT < 31) emptyList() else listOf(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, own))
+            else -> listOf(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, own))
         }
         val o = JSObject()
-        o.put("opened", opened)
+        o.put("opened", pages.any { open(it) })
         invoke.resolve(o)
     }
 
-    /** `{date: "YYYY-MM-DD"}` → `{items: [{pkg, label, count}]}`, most often first. */
+    private fun open(intent: Intent): Boolean = try {
+        activity.startActivity(intent)
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    } catch (e: SecurityException) {
+        false
+    }
+
+    /**
+     * `{date: "YYYY-MM-DD"}` → `{shows: [{pkg, label, count}], closes: [{at, pkg, label, title}]}`:
+     * how often the window came up (most often first) and every press of «Close» (oldest first).
+     */
     @Command
     fun stats(invoke: Invoke) {
-        val list = JSArray()
-        for ((pkg, n) in FocusStore.attempts(context, invoke.getArgs().optString("date")).entries.sortedByDescending { it.value }) {
-            val item = JSObject()
-            item.put("pkg", pkg)
-            item.put("label", appLabel(context, pkg))
-            item.put("count", n)
-            list.put(item)
+        val date = invoke.getArgs().optString("date")
+        val shows = JSArray()
+        for ((pkg, n) in FocusStore.shows(context, date).entries.sortedByDescending { it.value }) {
+            shows.put(JSObject().apply { put("pkg", pkg); put("label", appLabel(context, pkg)); put("count", n) })
+        }
+        val closes = JSArray()
+        for (c in FocusStore.closes(context, date)) {
+            closes.put(
+                JSObject().apply {
+                    put("at", c.at)
+                    put("pkg", c.pkg)
+                    put("label", appLabel(context, c.pkg))
+                    put("title", c.title)
+                },
+            )
         }
         val o = JSObject()
-        o.put("items", list)
+        o.put("shows", shows)
+        o.put("closes", closes)
         invoke.resolve(o)
     }
 }

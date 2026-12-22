@@ -7,6 +7,7 @@ import {
   type ProjectWithStats,
   type TaskView,
   type TimerView,
+  type TodayResult,
   WorkspaceError,
 } from "@study/workspace-module";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -73,8 +74,8 @@ function Bridge({
 }) {
   const { t, locale } = useI18n();
   const { invoke, mutate, mutateAt, version, focus } = useWorkspace();
-  // Блокування застосунків працює за тим самим розкладом, навіть коли сповіщення вимкнено (W8k).
-  const blocking = useSyncExternalStore(focus.subscribe, () => focus.get().settings.mode !== "off");
+  // Вікно з планом працює за тим самим розкладом, навіть коли сповіщення вимкнено (W8k).
+  const watching = useSyncExternalStore(focus.subscribe, () => focus.get().settings.mode !== "off");
   const timer = useTimerActions();
   const tasks = useTaskActions();
   const agent = useAgentUi();
@@ -157,11 +158,13 @@ function Bridge({
         const show = { task: prefs.task, morning: prefs.morning, nudges: prefs.nudges };
         const plans: DayPlanResult[] = [];
         let projects: ProjectWithStats[] = [];
-        if (show.task || show.morning || blocking) {
+        let done: TaskView[] = [];
+        if (show.task || show.morning || watching) {
           projects = await invoke<ProjectWithStats[]>("ws.project.list", { all: true });
           for (const date of shadeDates(now, timeZone)) {
             plans.push(await invoke<DayPlanResult>("ws.day.plan", { date }));
           }
+          done = (await invoke<TodayResult>("ws.today")).done;
         }
         if (!alive) return;
         const storage = globalThis.localStorage ?? null;
@@ -174,7 +177,8 @@ function Bridge({
           t,
           locale,
           show,
-          focus: blocking,
+          focus: watching,
+          done,
           prev,
         });
         await host.schedule(day, document.visibilityState === "visible");
@@ -198,7 +202,7 @@ function Bridge({
     prefs.task,
     prefs.morning,
     prefs.nudges,
-    blocking,
+    watching,
     t,
     locale,
   ]);

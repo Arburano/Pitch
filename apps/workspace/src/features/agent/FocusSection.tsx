@@ -6,9 +6,9 @@ import {
   isNeverBlocked,
   type UsageSettingsView,
 } from "@study/workspace-module";
-import { type ReactNode, useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useI18n } from "../../i18n";
-import type { FocusApp } from "../../platform/focus";
+import type { FocusApp, FocusSettingsPage } from "../../platform/focus";
 import { errorMessage, ReadOnlyError, useWorkspace } from "../../shared/data";
 import { useFocusState } from "../../shared/focusUi";
 import { ActionButton } from "../../shared/ui";
@@ -18,8 +18,8 @@ import { CategoryMark } from "../../shared/usageUi";
 const SHOWN = 6;
 
 /**
- * Налаштування «Блокування» (W8k): режим, стан служби з покроковим увімкненням для Android 13+
- * і список застосунків, який діє лише після підтвердження. Усе — лише на цьому пристрої.
+ * Налаштування «План поверх застосунків» (W8k): режим, дозволи Android крок за кроком і список
+ * застосунків, який діє лише після підтвердження. Усе — лише на цьому пристрої.
  */
 export function FocusSection() {
   const { t } = useI18n();
@@ -38,7 +38,7 @@ export function FocusSection() {
       await focus.save(patch);
       return true;
     } catch (e) {
-      console.error("workspace: saving app blocking failed", e);
+      console.error("workspace: saving the plan window settings failed", e);
       setMessage(
         e instanceof ReadOnlyError
           ? t("readonly.error")
@@ -134,28 +134,13 @@ function NotifyPermission() {
   );
 }
 
-function Step({ n, children }: { n: number; children: ReactNode }) {
-  return (
-    <li className="flex gap-3">
-      <span
-        aria-hidden="true"
-        className="t-label flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-high text-on-surface-variant"
-      >
-        {n}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-2 pt-0.5">{children}</div>
-    </li>
-  );
-}
-
-/** Стан служби й кроки ввімкнення. Стан перевіряє `FocusBridge` при поверненні в застосунок. */
+/** Дозволи й стан. Перевіряє `FocusBridge` при поверненні з налаштувань Android. */
 function Service() {
   const { t } = useI18n();
   const { focus } = useWorkspace();
-  const { service } = useFocusState();
+  const { service, access, settings } = useFocusState();
   const [failed, setFailed] = useState(false);
-  if (service === "unsupported") return null;
-  const open = async (kind: "accessibility" | "app") => {
+  const open = async (kind: FocusSettingsPage) => {
     setFailed(false);
     try {
       setFailed(!(await focus.openSettings(kind)));
@@ -165,44 +150,66 @@ function Service() {
     }
     await focus.refresh();
   };
-  const works = service === "running";
-  const guide = service === "disabled" || service === "stuck";
+  const bad = service === "denied" || service === "stuck";
+  const good = service === "running" || service === "idle";
+  const pages = [
+    { kind: "usage", ok: access.usage },
+    // «Нагадувати» шле лише сповіщення, вікна немає.
+    ...(settings.mode === "plan" ? [{ kind: "overlay", ok: access.overlay } as const] : []),
+    // Не обов'язковий: видно лише, поки не дозволений.
+    ...(access.exact ? [] : [{ kind: "alarms", ok: false } as const]),
+  ] as const;
   return (
     <div className="flex flex-col gap-3">
       <p role="status" className="t-body flex items-start gap-2">
         <Icon
-          name={works ? "check_circle" : guide ? "warning" : "hourglass_empty"}
+          name={good ? "check_circle" : bad ? "warning" : "hourglass_empty"}
           size={20}
           className={cn(
             "mt-0.5 shrink-0",
-            works ? "text-accent" : guide ? "text-danger" : "text-on-surface-muted",
+            good ? "text-accent" : bad ? "text-danger" : "text-on-surface-muted",
           )}
         />
         {t(`block.service.${service}`)}
       </p>
-      {guide && (
-        <ol aria-label={t("block.guide")} className="flex flex-col gap-4">
-          <Step n={1}>
-            <p className="t-body text-on-surface-variant">{t("block.step1")}</p>
-            <ActionButton
-              tone="accent"
-              icon="open_in_new"
-              onClick={() => void open("accessibility")}
-            >
-              {t("block.step1Open")}
-            </ActionButton>
-          </Step>
-          <Step n={2}>
-            <p className="t-body text-on-surface-variant">{t("block.step2")}</p>
-            <p className="t-meta text-on-surface-muted">{t("block.step2Note")}</p>
-            <ActionButton tone="outline" icon="open_in_new" onClick={() => void open("app")}>
-              {t("block.step2Open")}
-            </ActionButton>
-          </Step>
-          <Step n={3}>
-            <p className="t-body text-on-surface-variant">{t("block.step3")}</p>
-          </Step>
-        </ol>
+      {service !== "unknown" && (
+        <ul aria-label={t("block.access")} className="flex flex-col gap-4">
+          {pages.map(({ kind, ok }) => (
+            <li key={kind} className="flex gap-3">
+              <Icon
+                name={ok ? "check_circle" : "radio_button_unchecked"}
+                size={20}
+                className={cn("mt-0.5 shrink-0", ok ? "text-accent" : "text-on-surface-muted")}
+              />
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                <p className="t-body">
+                  {t(`block.access.${kind}`)}
+                  {ok && <span className="sr-only"> — {t("block.allowed")}</span>}
+                </p>
+                {!ok && (
+                  <>
+                    <p className="t-meta text-on-surface-variant">{t(`block.why.${kind}`)}</p>
+                    <ActionButton
+                      tone={kind === "alarms" ? "outline" : "accent"}
+                      icon="open_in_new"
+                      onClick={() => void open(kind)}
+                    >
+                      {t("block.allow")}
+                    </ActionButton>
+                  </>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {service === "denied" && (
+        <div className="flex flex-col items-start gap-2">
+          <p className="t-meta text-on-surface-muted">{t("block.restricted")}</p>
+          <ActionButton tone="outline" icon="open_in_new" onClick={() => void open("app")}>
+            {t("block.appInfo")}
+          </ActionButton>
+        </div>
       )}
       {failed && (
         <p role="alert" className="t-meta">

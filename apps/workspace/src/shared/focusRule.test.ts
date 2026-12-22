@@ -1,21 +1,19 @@
 import { NEVER_BLOCK } from "@study/workspace-module";
 import { describe, expect, it } from "vitest";
-import { focusAt, takeExtra, turnOffTask } from "./focusRule";
+import { focusAt, takeExtra } from "./focusRule";
 import { FOCUS_CASES, LOCAL_CASES } from "./focusRule.cases";
 
 /** Приклади двійника Kotlin; після навмисної зміни — `pnpm vitest run focusRule -u` і тест на JVM. */
 const FIXTURES = "../../../../plugins/lifeos-focus/android/src/test/resources/fixtures";
 const json = (v: unknown) => `${JSON.stringify(v, null, 1)}\n`;
 
-describe("is there a task to protect", () => {
+describe("is there a task to show the plan for", () => {
   it.each(FOCUS_CASES)("$name", ({ state, local, now, want }) => {
     expect(focusAt(state, local ?? {}, now)).toEqual(want);
   });
 
-  it.each(LOCAL_CASES)("exceptions: $name", ({ op, local, taskId, date, now, want }) => {
-    const got =
-      op === "extra" ? takeExtra(local, taskId, date, now) : turnOffTask(local, taskId, date);
-    expect(got).toEqual(want);
+  it.each(LOCAL_CASES)("«5 more min»: $name", ({ local, taskId, date, now, want }) => {
+    expect(takeExtra(local, taskId, date, now)).toEqual(want);
   });
 
   it("the answer never changes before nextAt", () => {

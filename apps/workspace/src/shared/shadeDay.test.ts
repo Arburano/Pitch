@@ -346,4 +346,13 @@ describe("state.json", () => {
       nextAt: null,
     });
   });
+
+  it("keeps what is completed in the shade for the plan window, under its own day", () => {
+    const day = note([slot("a", "09:00"), slot("a", "09:00", {}, 1), slot("b", "10:00")]);
+    const after = dropTask(day, "a");
+    expect(after?.slots.map((s) => s.taskId)).toEqual(["b"]);
+    expect(after?.done).toEqual([{ taskId: "a", name: "Task a", until: at("00:00", 1) }]);
+    // Повторне натискання нічого не додає.
+    expect(dropTask(after, "a")).toEqual(after);
+  });
 });

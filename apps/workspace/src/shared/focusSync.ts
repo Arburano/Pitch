@@ -1,15 +1,23 @@
 import type { FocusMode, FocusSettings } from "@study/workspace-module";
 import type { TFunction } from "../i18n";
-import type { FocusApp, FocusAttempt, FocusHost, FocusStatus } from "../platform/focus";
+import type {
+  FocusApp,
+  FocusHost,
+  FocusSettingsPage,
+  FocusStats,
+  FocusStatus,
+} from "../platform/focus";
 
 /**
- * `unknown` — ще не питали; `unsupported` — ПК; `disabled` — службу не ввімкнено (або її вимкнула
- * система); `starting` — увімкнено, але ще не запущено; `stuck` — так і не запустилась.
+ * `unknown` — ще не питали; `unsupported` — ПК; `denied` — бракує дозволів; `idle` — усе готово,
+ * але задачі зараз немає; `starting` — задача є, служба ще не запущена; `stuck` — так і не
+ * запустилась.
  */
 export type FocusService =
   | "unknown"
   | "unsupported"
-  | "disabled"
+  | "denied"
+  | "idle"
   | "starting"
   | "stuck"
   | "running";
@@ -17,7 +25,8 @@ export type FocusService =
 export interface FocusSyncState {
   settings: FocusSettings;
   service: FocusService;
-  /** Через яку задачу застосунки заблоковані зараз. */
+  access: { usage: boolean; overlay: boolean; exact: boolean };
+  /** Заради якої задачі показується план зараз. */
   active: FocusStatus["active"];
   /** Остання перевірка чи передача налаштувань не вдалася. */
   error: string | null;
@@ -29,26 +38,27 @@ export interface FocusSyncDeps {
   now?(): number;
 }
 
-/** Скільки система може запускати ввімкнену службу, перш ніж це проблема. */
+/** Скільки служба може запускатися, перш ніж це проблема. */
 export const START_MS = 3_000;
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
- * Налаштування блокування (`ws.focus.*`, лише цей пристрій) → плагін, стан служби → екрани.
- * Хто й коли блокує, вирішує Kotlin; тут — лише те, що власник вибрав.
+ * Налаштування вікна з планом (`ws.focus.*`, лише цей пристрій) → плагін, стан служби → екрани.
+ * Коли показати вікно, вирішує Kotlin; тут — лише те, що власник вибрав.
  */
 export class FocusSync {
   private state: FocusSyncState = {
     settings: { mode: "off", apps: null },
     service: "unknown",
+    access: { usage: false, overlay: false, exact: false },
     active: null,
     error: null,
   };
   private listeners = new Set<() => void>();
   private labels: Record<string, string> = {};
   private loaded = false;
-  /** Відколи служба ввімкнена, але не працює. */
+  /** Відколи служба мала б працювати, але не працює. */
   private waitingSince: number | null = null;
 
   constructor(private readonly deps: FocusSyncDeps) {}
@@ -77,7 +87,7 @@ export class FocusSync {
       this.set({ settings });
       await this.push();
     } catch (e) {
-      console.warn("workspace: app blocking settings were not applied", e);
+      console.warn("workspace: plan window settings were not applied", e);
       this.set({ error: message(e) });
     }
     await this.refresh();
@@ -87,18 +97,22 @@ export class FocusSync {
   refresh = async (): Promise<void> => {
     try {
       const s = await this.deps.host.status();
-      this.set({ service: this.serviceOf(s), active: s.active, error: null });
+      const access = { usage: s.usage, overlay: s.overlay, exact: s.exact };
+      this.set({ service: this.serviceOf(s), access, active: s.active, error: null });
     } catch (e) {
-      console.warn("workspace: app blocking status failed", e);
+      console.warn("workspace: plan window status failed", e);
       this.set({ error: message(e) });
     }
   };
 
   private serviceOf(s: FocusStatus): FocusService {
     if (!s.supported) return "unsupported";
-    if (!s.enabled || s.running) {
+    const { settings } = this.state;
+    const ready = s.usage && (s.overlay || settings.mode === "remind");
+    if (!ready || !s.active || !isOn(settings) || s.running) {
       this.waitingSince = null;
-      return s.enabled ? "running" : "disabled";
+      if (!ready) return "denied";
+      return s.active && isOn(settings) ? "running" : "idle";
     }
     const now = this.deps.now?.() ?? Date.now();
     this.waitingSince ??= now;
@@ -121,31 +135,30 @@ export class FocusSync {
   }
 
   apps = (): Promise<FocusApp[]> => this.deps.host.apps();
-  openSettings = (kind: "accessibility" | "app"): Promise<boolean> =>
-    this.deps.host.openSettings(kind);
-  attempts = (date: string): Promise<FocusAttempt[]> => this.deps.host.attempts(date);
+  openSettings = (kind: FocusSettingsPage): Promise<boolean> => this.deps.host.openSettings(kind);
+  stats = (date: string): Promise<FocusStats> => this.deps.host.stats(date);
 }
 
-/** Чи справді щось блокується чи нагадується (режим увімкнено й список підтверджено). */
-export const isBlocking = (s: FocusSettings): boolean =>
-  s.mode !== "off" && (s.apps?.length ?? 0) > 0;
+/** Режим увімкнено й список підтверджено. */
+export const isOn = (s: FocusSettings): boolean => s.mode !== "off" && (s.apps?.length ?? 0) > 0;
 
-/** Тексти екрана-заглушки мовою UI. */
+/** Тексти вікна з планом мовою UI. */
 export function focusLabels(t: TFunction): Record<string, string> {
   return {
-    blocked: t("block.stub.blocked"),
-    now: t("block.stub.now"),
-    nowTimer: t("block.stub.nowTimer"),
-    openTask: t("block.stub.openTask"),
-    home: t("block.stub.home"),
-    extra: t("block.stub.extra"),
-    off: t("block.stub.off"),
-    offAsk: t("block.stub.offAsk"),
-    offYes: t("block.stub.offYes"),
-    offNo: t("block.stub.offNo"),
-    channel: t("block.stub.channel"),
-    remindTitle: t("block.stub.remindTitle"),
-    remindOpened: t("block.stub.remindOpened"),
-    privateText: t("block.stub.private"),
+    opened: t("block.win.opened"),
+    now: t("block.win.now"),
+    nowTimer: t("block.win.nowTimer"),
+    plan: t("block.win.plan"),
+    done: t("block.win.done"),
+    start: t("block.win.start"),
+    openTask: t("block.win.openTask"),
+    complete: t("block.win.complete"),
+    extra: t("block.win.extra"),
+    close: t("block.win.close"),
+    channel: t("block.win.channel"),
+    remindTitle: t("block.win.remindTitle"),
+    privateText: t("block.win.private"),
+    watchChannel: t("block.win.watchChannel"),
+    watch: t("block.win.watch"),
   };
 }

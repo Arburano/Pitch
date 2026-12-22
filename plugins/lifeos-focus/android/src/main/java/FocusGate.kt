@@ -2,11 +2,11 @@ package app.lifeos.focus
 
 /**
  * Decisions of the service that need no Android classes (tested on the JVM): which app is in
- * front, what must never be blocked, and how not to fall into a loop with the blocked app.
+ * front, what must never get the window, and how long «Close» holds.
  */
 internal object FocusGate {
     /**
-     * Never blocked, whatever the settings say. Twin of `NEVER_BLOCK` in
+     * Never covered by the window, whatever the settings say. Twin of `NEVER_BLOCK` in
      * modules/workspace/src/focus.ts (checked against `fixtures/never-block.json`); the current
      * home screen, dialer, SMS app and keyboards are added on the phone (`NeverBlock.packages`).
      */
@@ -56,7 +56,7 @@ internal object FocusGate {
         "com.touchtype.swiftkey",
     )
 
-    /** Windows drawn over an app: the shade, dialogs of the system. The app below is still in front. */
+    /** Screens over an app (permission prompts, «share with»): the app below is still in front. */
     val OVER_APPS = setOf(
         "android",
         "com.android.systemui",
@@ -65,75 +65,21 @@ internal object FocusGate {
         "com.android.intentresolver",
     )
 
-    /**
-     * The app in front after a window of [pkg] appeared. A window of a chosen app that is not an
-     * activity (a chat bubble over another app) does not mean the app was opened; any other
-     * unknown window is taken as "some other app": in doubt nothing is blocked.
-     */
-    fun foreground(
-        current: String?,
-        pkg: String,
-        isActivity: Boolean,
-        chosen: Set<String>,
-        overApps: Set<String>,
-    ): String? = when {
-        pkg in overApps -> current
-        isActivity -> pkg
-        pkg in chosen -> current
-        else -> pkg
-    }
-}
+    /** «Close»: the window comes back after this long, if the app is still (or again) open. */
+    const val CLOSE_MS = 10 * 60_000L
 
-internal enum class StubAct { NONE, SHOW, HOME }
-
-/**
- * Keeps the screen over a blocked app from blinking: while a launch is on its way nothing is
- * launched again; an app that fights back, or a phone that refuses to show the screen, is left
- * for the home screen instead.
- */
-internal class StubGate {
-    private var launchedAt = Long.MIN_VALUE / 2
-    private val launches = ArrayDeque<Long>()
-
-    /** Launches since the screen was really seen. */
-    private var unseen = 0
-
-    fun seen() {
-        unseen = 0
-    }
+    /** The app in front after [resumed] activities (oldest first); [current] when nothing changed. */
+    fun front(current: String?, resumed: List<String>): String? =
+        resumed.lastOrNull { it !in OVER_APPS } ?: current
 
     /**
-     * @param visible the screen is shown for this app now
-     * @param split it is shown in split screen
-     * @param opened a window of the blocked app has just come to the front
+     * Whether the window stays closed. «Close» holds for that app and that task only: another
+     * chosen app or the next task shows it at once. A press "in the future" means that the clock
+     * was moved back, and does not count.
      */
-    fun decide(now: Long, visible: Boolean, split: Boolean, opened: Boolean): StubAct {
-        val age = now - launchedAt
-        if (visible) {
-            // The other half of the split screen is the blocked app, and the owner went on using it.
-            return if (split && opened && age > SETTLE_MS) home() else StubAct.NONE
-        }
-        // The clock may have been moved back: then the launch is not "on its way".
-        if (age in 0 until SETTLE_MS) return StubAct.NONE
-        launches.removeAll { now - it !in 0 until WINDOW_MS }
-        if (unseen >= MAX_UNSEEN || launches.size >= MAX_LAUNCHES) return home()
-        launchedAt = now
-        launches.addLast(now)
-        unseen++
-        return StubAct.SHOW
-    }
-
-    private fun home(): StubAct {
-        launches.clear()
-        unseen = 0
-        return StubAct.HOME
-    }
-
-    companion object {
-        /** How long a launch may take before it counts as refused. */
-        const val SETTLE_MS = 1_500L
-        private const val WINDOW_MS = 10_000L
-        private const val MAX_LAUNCHES = 4
-        private const val MAX_UNSEEN = 2
-    }
+    fun closed(presses: List<Press>, pkg: String, taskId: String, now: Long): Boolean =
+        presses.any { it.pkg == pkg && it.taskId == taskId && now - it.at in 0 until CLOSE_MS }
 }
+
+/** One press of «Close» in the window. */
+internal class Press(val at: Long, val pkg: String, val taskId: String, val title: String)

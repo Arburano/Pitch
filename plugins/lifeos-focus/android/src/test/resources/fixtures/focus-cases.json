@@ -2126,116 +2126,6 @@
    }
   },
   {
-   "name": "turned off for this task",
-   "state": {
-    "day": {
-     "timeZone": "Europe/Kyiv",
-     "until": 1798149600000,
-     "tasks": true,
-     "nudgeGapMs": 0,
-     "quiet": [
-      {
-       "from": 1797804000000,
-       "to": 1797832800000
-      },
-      {
-       "from": 1797888600000,
-       "to": 1797919200000
-      }
-     ],
-     "slots": [
-      {
-       "taskId": "a",
-       "start": 1797871500000,
-       "end": 1797873300000,
-       "time": "18:45",
-       "name": "Task a",
-       "text": "",
-       "from": 1797833400000,
-       "until": 1797890400000,
-       "nudgeUntil": null
-      }
-     ],
-     "mornings": []
-    },
-    "log": {
-     "snooze": {}
-    },
-    "timer": null,
-    "done": []
-   },
-   "local": {
-    "date": "2026-12-21",
-    "off": [
-     "a"
-    ]
-   },
-   "now": 1797872400000,
-   "want": {
-    "task": null,
-    "nextAt": 1797873300000
-   }
-  },
-  {
-   "name": "turned off for the timer's task: the plan does not take over",
-   "state": {
-    "day": {
-     "timeZone": "Europe/Kyiv",
-     "until": 1798149600000,
-     "tasks": true,
-     "nudgeGapMs": 0,
-     "quiet": [
-      {
-       "from": 1797804000000,
-       "to": 1797832800000
-      },
-      {
-       "from": 1797888600000,
-       "to": 1797919200000
-      }
-     ],
-     "slots": [
-      {
-       "taskId": "a",
-       "start": 1797871500000,
-       "end": 1797873300000,
-       "time": "18:45",
-       "name": "Task a",
-       "text": "",
-       "from": 1797833400000,
-       "until": 1797890400000,
-       "nudgeUntil": null
-      }
-     ],
-     "mornings": []
-    },
-    "log": {
-     "snooze": {}
-    },
-    "timer": {
-     "entryId": "e",
-     "title": "Timer z · Project",
-     "plannedMs": 1500000,
-     "elapsedMs": 0,
-     "at": 1797871800000,
-     "paused": false,
-     "taskId": "z"
-    },
-    "done": []
-   },
-   "local": {
-    "date": "2026-12-21",
-    "off": [
-     "z"
-    ]
-   },
-   "now": 1797872400000,
-   "want": {
-    "task": null,
-    "nextAt": 1797873300000
-   }
-  },
-  {
    "name": "exceptions of yesterday do not count",
    "state": {
     "day": {
@@ -2276,9 +2166,6 @@
    },
    "local": {
     "date": "2026-12-20",
-    "off": [
-     "a"
-    ],
     "extra": {
      "a": 3
     },
@@ -2649,7 +2536,6 @@
  "local": [
   {
    "name": "first 5 minutes",
-   "op": "extra",
    "local": {},
    "taskId": "a",
    "date": "2026-12-21",
@@ -2666,7 +2552,6 @@
   },
   {
    "name": "third 5 minutes",
-   "op": "extra",
    "local": {
     "date": "2026-12-21",
     "extra": {
@@ -2675,10 +2560,7 @@
     },
     "pause": {
      "a": 1797872100000
-    },
-    "off": [
-     "c"
-    ]
+    }
    },
    "taskId": "a",
    "date": "2026-12-21",
@@ -2691,15 +2573,11 @@
     },
     "pause": {
      "a": 1797872700000
-    },
-    "off": [
-     "c"
-    ]
+    }
    }
   },
   {
    "name": "a fourth is not given",
-   "op": "extra",
    "local": {
     "date": "2026-12-21",
     "extra": {
@@ -2724,15 +2602,11 @@
   },
   {
    "name": "a new day starts from zero",
-   "op": "extra",
    "local": {
     "date": "2026-12-20",
     "extra": {
      "a": 3
-    },
-    "off": [
-     "b"
-    ]
+    }
    },
    "taskId": "a",
    "date": "2026-12-21",
@@ -2745,53 +2619,6 @@
     "pause": {
      "a": 1797836700000
     }
-   }
-  },
-  {
-   "name": "turn off",
-   "op": "off",
-   "local": {
-    "date": "2026-12-21",
-    "extra": {
-     "a": 1
-    },
-    "off": [
-     "b"
-    ]
-   },
-   "taskId": "a",
-   "date": "2026-12-21",
-   "now": 1797872400000,
-   "want": {
-    "date": "2026-12-21",
-    "extra": {
-     "a": 1
-    },
-    "off": [
-     "b",
-     "a"
-    ]
-   }
-  },
-  {
-   "name": "turn off twice",
-   "op": "off",
-   "local": {
-    "date": "2026-12-21",
-    "off": [
-     "a",
-     "b"
-    ]
-   },
-   "taskId": "a",
-   "date": "2026-12-21",
-   "now": 1797872400000,
-   "want": {
-    "date": "2026-12-21",
-    "off": [
-     "b",
-     "a"
-    ]
    }
   }
  ]

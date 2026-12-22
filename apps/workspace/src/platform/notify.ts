@@ -40,7 +40,7 @@ export interface TimerNote {
   paused: boolean;
   /** Задача таймера: її сповіщення без «Почати» й без дзвінка про початок. */
   taskId?: string | null;
-  /** Задачу вже закрито, а таймер іде далі: на час такого таймера застосунки не блокуються (W8k). */
+  /** Задачу вже закрито, а таймер іде далі: такий таймер не показує вікно з планом (W8k). */
   taskDone?: boolean;
 }
 
@@ -74,7 +74,7 @@ export interface MorningNote {
 /** Розклад шторки на кілька днів: Kotlin показує з нього рівно одну задачу. */
 export interface DayNote {
   timeZone: string;
-  /** Кінець останнього дня розкладу; далі він застарілий, і нічого не блокується (W8k). */
+  /** Кінець останнього дня розкладу; далі він застарілий, і вікно з планом не з'являється (W8k). */
   until: number;
   /** Показувати поточну задачу (вимкнено — лише ранковий план). */
   tasks: boolean;
@@ -83,6 +83,8 @@ export interface DayNote {
   quiet: { from: number; to: number }[];
   slots: DaySlot[];
   mornings: MorningNote[];
+  /** Виконане за день, що закінчується в `until`: рядки «✓» у вікні з планом (W8k). */
+  done?: { taskId: string; name: string; until: number }[];
 }
 
 export interface AgentNote {

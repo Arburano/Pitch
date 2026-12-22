@@ -9,21 +9,21 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * "Shade state + exceptions + now → is there a task to protect". A twin of
+ * "Shade state + «5 more min» + now → is there a task to show the plan for". A twin of
  * `apps/workspace/src/shared/focusRule.ts`: change both or neither; both are checked against
  * `src/test/resources/fixtures/focus-cases.json`. No Android classes here, only org.json.
  *
  * The state is the one the notification shade works by (`ShadeState.read`): `day` (planned slots),
- * `log.snooze` («Later»), `timer`, `done`. [local] is kept by [FocusStore]: exceptions made on the
- * screen over a blocked app, `{date, extra: {taskId: n}, off: [taskId], pause: {taskId: until}}`.
+ * `log.snooze` («Later»), `timer`, `done`. [local] is kept by [FocusStore]: «5 more min» pressed in
+ * the window with the plan, `{date, extra: {taskId: n}, pause: {taskId: until}}`.
  *
- * Anything missing, stale or unreadable means "no task": nothing is blocked.
+ * Anything missing, stale or unreadable means "no task": no window.
  */
 internal object FocusRule {
     /** «Later» in the shade (`DayShade.TASK_SNOOZE_MS`): tells when it was pressed. */
     const val SNOOZE_MS = 20 * 60_000L
 
-    /** A timer running longer was most likely forgotten: it does not block. */
+    /** A timer running longer was most likely forgotten: it does not count. */
     const val TIMER_MAX_MS = 12 * 60 * 60_000L
 
     /** «5 more min». */
@@ -128,7 +128,6 @@ internal object FocusRule {
         }
 
         val mine = today(local, dateOf(now, zone))
-        if (task.taskId in strings(mine.optJSONArray("off"))) return Tick(null, nextAt)
         val pause = mine.optJSONObject("pause")?.num(task.taskId)
         if (pause != null && now < pause) {
             wake(pause)
@@ -149,13 +148,39 @@ internal object FocusRule {
         return o.put("extra", extra.put(taskId, used + 1)).put("pause", pause.put(taskId, now + EXTRA_MS))
     }
 
-    /** «Turn off for this task»: until the end of the day. */
-    fun turnOff(local: JSONObject, taskId: String, date: String): JSONObject {
-        val o = today(local, date)
-        return o.put("off", JSONArray(strings(o.optJSONArray("off")).filter { it != taskId } + taskId))
+    class Row(val time: String, val name: String, val done: Boolean, val current: Boolean)
+
+    /**
+     * Rows of the window: the plan of the local day [now] is in. What is done comes first (without
+     * a time), then the rest by time, tasks without a time last.
+     */
+    fun plan(state: JSONObject, currentId: String, now: Long): List<Row> {
+        val day = state.optJSONObject("day") ?: return emptyList()
+        val done = strings(state.optJSONArray("done"))
+        val slots = objects(day.optJSONArray("slots")).filter { (it.num("until") ?: 0L) > now }
+        val past = objects(day.optJSONArray("done")).filter { (it.num("until") ?: 0L) > now }
+        // Slots and completed tasks carry the end of their local day: the nearest one is today.
+        val end = (slots + past).mapNotNull { it.num("until") }.minOrNull() ?: return emptyList()
+        if (end - now > DAY_MAX_MS) return emptyList()
+        val today = slots.filter { it.num("until") == end }.sortedBy { it.num("start") ?: Long.MAX_VALUE }
+        val (gone, open) = today.partition { it.optString("taskId") in done }
+        return (past.filter { it.num("until") == end } + gone)
+            .distinctBy { it.optString("taskId") }
+            .map { Row("", it.opt("name") as? String ?: "", done = true, current = false) } +
+            open.map {
+                Row(
+                    it.opt("time") as? String ?: "",
+                    it.opt("name") as? String ?: "",
+                    done = false,
+                    current = it.optString("taskId") == currentId,
+                )
+            }
     }
 
-    /** Exceptions of an earlier day do not count (a repeated task keeps its id). */
+    /** The longest local day (clocks go back). */
+    private const val DAY_MAX_MS = 25 * 60 * 60_000L
+
+    /** «5 more min» of an earlier day do not count (a repeated task keeps its id). */
     private fun today(local: JSONObject, date: String): JSONObject =
         if (local.opt("date") == date) JSONObject(local.toString()) else JSONObject().put("date", date)
 

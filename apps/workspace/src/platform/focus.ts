@@ -3,11 +3,15 @@ import type { FocusMode } from "@study/workspace-module";
 /** `status` плагіна `lifeos-focus`. */
 export interface FocusStatus {
   supported: boolean;
-  /** Служба ввімкнена в налаштуваннях «Спеціальні можливості». */
-  enabled: boolean;
-  /** Система її справді запустила. */
+  /** «Доступ до історії використання». */
+  usage: boolean;
+  /** «Поверх інших застосунків». */
+  overlay: boolean;
+  /** Точні будильники: без них стеження може не початися вчасно із закритим Workspace. */
+  exact: boolean;
+  /** Служба працює — лише поки йде задача. */
   running: boolean;
-  /** Через яку задачу застосунки заблоковані зараз (режим не враховується). */
+  /** Задача, заради якої показується план зараз (режим не враховується). */
   active: FocusActive | null;
 }
 
@@ -22,7 +26,7 @@ export interface FocusActive {
 export interface FocusApp {
   pkg: string;
   label: string;
-  /** Не блокується ніколи: телефон, SMS, налаштування, головний екран, клавіатура, Workspace. */
+  /** Вікно не показується ніколи: телефон, SMS, налаштування, головний екран, клавіатура, Workspace. */
   locked: boolean;
   browser: boolean;
 }
@@ -30,25 +34,37 @@ export interface FocusApp {
 export interface FocusConfig {
   mode: FocusMode;
   apps: string[];
-  /** Тексти екрана-заглушки мовою UI (ключі — `FocusStore.DEFAULTS` у Kotlin). */
+  /** Тексти вікна з планом мовою UI (ключі — `FocusStore.DEFAULTS` у Kotlin). */
   labels: Record<string, string>;
 }
 
-export interface FocusAttempt {
+/** Одне натискання «Закрити» у вікні з планом. */
+export interface FocusClose {
+  /** Epoch мс. */
+  at: number;
   pkg: string;
   label: string;
-  count: number;
+  /** Задача, яка тоді йшла. */
+  title: string;
 }
 
-/** Блокування застосунків (Android, W8k). На ПК `status` каже `supported: false`. */
+export interface FocusStats {
+  /** Скільки разів вікно з'явилося над кожним застосунком. */
+  shows: { pkg: string; label: string; count: number }[];
+  /** За часом, старші першими. */
+  closes: FocusClose[];
+}
+
+export type FocusSettingsPage = "usage" | "overlay" | "alarms" | "app";
+
+/** План поверх застосунків, що відволікають (Android, W8k). На ПК `status` каже `supported: false`. */
 export interface FocusHost {
   status(): Promise<FocusStatus>;
   configure(config: FocusConfig): Promise<void>;
   apps(): Promise<FocusApp[]>;
-  /** «Спеціальні можливості» або «Про застосунок» (там «Дозволити обмежені налаштування»). */
-  openSettings(kind: "accessibility" | "app"): Promise<boolean>;
-  /** Скільки спроб зупинено за місцевий день; лише на цьому пристрої. */
-  attempts(date: string): Promise<FocusAttempt[]>;
+  openSettings(kind: FocusSettingsPage): Promise<boolean>;
+  /** За місцевий день; лише на цьому пристрої. */
+  stats(date: string): Promise<FocusStats>;
 }
 
 const PLUGIN = "plugin:lifeos-focus";
@@ -74,6 +90,6 @@ export function createTauriFocus(
     apps: async () => (await call<{ apps: FocusApp[] }>("apps")).apps,
     openSettings: async (kind) =>
       (await call<{ opened: boolean }>("open_settings", { kind })).opened,
-    attempts: async (date) => (await call<{ items: FocusAttempt[] }>("stats", { date })).items,
+    stats: (date) => call<FocusStats>("stats", { date }),
   };
 }

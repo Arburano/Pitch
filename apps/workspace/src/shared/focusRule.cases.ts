@@ -343,27 +343,13 @@ export const FOCUS_CASES: FocusCase[] = [
     want: { task: plan("b", "19:00–19:30", "19:30"), nextAt: at("19:15") },
   },
   {
-    name: "turned off for this task",
-    state: one,
-    local: { date: "2026-12-21", off: ["a"] },
-    now: at("19:00"),
-    want: { task: null, nextAt: at("19:15") },
-  },
-  {
-    name: "turned off for the timer's task: the plan does not take over",
-    state: { ...one, timer: timer("z", "18:50") },
-    local: { date: "2026-12-21", off: ["z"] },
-    now: at("19:00"),
-    want: { task: null, nextAt: at("19:15") },
-  },
-  {
     name: "exceptions of yesterday do not count",
     state: one,
-    local: { date: "2026-12-20", off: ["a"], extra: { a: 3 }, pause: { a: at("19:10") } },
+    local: { date: "2026-12-20", extra: { a: 3 }, pause: { a: at("19:10") } },
     now: at("19:00"),
     want: { task: plan("a", "18:45–19:15", "19:15"), nextAt: at("19:15") },
   },
-  // ── Не впевнені — не блокуємо ──
+  // ── Не впевнені — без вікна ──
   {
     name: "empty state",
     state: {},
@@ -431,7 +417,6 @@ export const FOCUS_CASES: FocusCase[] = [
 
 export interface FocusLocalCase {
   name: string;
-  op: "extra" | "off";
   local: FocusLocal;
   taskId: string;
   date: string;
@@ -443,7 +428,6 @@ const D = "2026-12-21";
 export const LOCAL_CASES: FocusLocalCase[] = [
   {
     name: "first 5 minutes",
-    op: "extra",
     local: {},
     taskId: "a",
     date: D,
@@ -452,16 +436,14 @@ export const LOCAL_CASES: FocusLocalCase[] = [
   },
   {
     name: "third 5 minutes",
-    op: "extra",
-    local: { date: D, extra: { a: 2, b: 1 }, pause: { a: at("18:55") }, off: ["c"] },
+    local: { date: D, extra: { a: 2, b: 1 }, pause: { a: at("18:55") } },
     taskId: "a",
     date: D,
     now: at("19:00"),
-    want: { date: D, extra: { a: 3, b: 1 }, pause: { a: at("19:05") }, off: ["c"] },
+    want: { date: D, extra: { a: 3, b: 1 }, pause: { a: at("19:05") } },
   },
   {
     name: "a fourth is not given",
-    op: "extra",
     local: { date: D, extra: { a: 3 }, pause: { a: at("18:55") } },
     taskId: "a",
     date: D,
@@ -470,29 +452,10 @@ export const LOCAL_CASES: FocusLocalCase[] = [
   },
   {
     name: "a new day starts from zero",
-    op: "extra",
-    local: { date: "2026-12-20", extra: { a: 3 }, off: ["b"] },
+    local: { date: "2026-12-20", extra: { a: 3 } },
     taskId: "a",
     date: D,
     now: at("09:00"),
     want: { date: D, extra: { a: 1 }, pause: { a: at("09:05") } },
-  },
-  {
-    name: "turn off",
-    op: "off",
-    local: { date: D, extra: { a: 1 }, off: ["b"] },
-    taskId: "a",
-    date: D,
-    now: at("19:00"),
-    want: { date: D, extra: { a: 1 }, off: ["b", "a"] },
-  },
-  {
-    name: "turn off twice",
-    op: "off",
-    local: { date: D, off: ["a", "b"] },
-    taskId: "a",
-    date: D,
-    now: at("19:00"),
-    want: { date: D, off: ["b", "a"] },
   },
 ];

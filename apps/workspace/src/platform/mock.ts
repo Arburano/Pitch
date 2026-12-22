@@ -155,7 +155,7 @@ const usageMode = new URLSearchParams(globalThis.location?.search ?? "").get("us
 const fakeUsage = createFakeUsage((usageMode ?? "granted") as FakeUsageMode);
 if (usageMode) Object.assign(globalThis, { __usage: fakeUsage });
 
-// `?focus=on|off|stuck|unsupported|error` — стани служби блокування (типово вона вимкнена).
+// `?focus=on|off|stuck|unsupported|error` — стани вікна з планом (типово дозволів немає).
 const focusMode = new URLSearchParams(globalThis.location?.search ?? "").get("focus");
 const fakeFocus = createFakeFocus((focusMode ?? "off") as FakeFocusMode, () => ({
   day: (fakeNotify.calls.findLast((c) => c.method === "schedule")?.args[0] ??

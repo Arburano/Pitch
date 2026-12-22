@@ -3,29 +3,27 @@ import type { DayNote, TimerNote } from "../platform/notify";
 import { TASK_SNOOZE_MS } from "./shadeDay";
 
 /**
- * Блокування застосунків на час задачі (W8k, docs/workspace/PROACTIVE.md «Реалізація W8k»):
- * чиста функція «стан шторки + винятки + зараз → чи є задача, яку треба берегти».
+ * Вікно з планом поверх застосунків на час задачі (W8k, docs/workspace/PROACTIVE.md «Реалізація
+ * W8k»): чиста функція «стан шторки + «Ще 5 хв» + зараз → чи є задача, заради якої показувати план».
  *
  * На телефоні вирішує Kotlin без WebView — `FocusRule.kt` у plugins/lifeos-focus є двійником цього
  * файлу: змінюєш одне — зміни й друге. Обидва перевіряються на тих самих прикладах
  * (`focusRule.cases.ts` → `fixtures/focus-cases.json` плагіна). Тут функція працює лише в демо.
  *
- * Чогось бракує, застаріло чи не читається — «задачі немає»: нічого не блокується.
+ * Чогось бракує, застаріло чи не читається — «задачі немає»: вікна не буде.
  */
 
-/** Таймер, що йде довше, найімовірніше забули: він не блокує. */
+/** Таймер, що йде довше, найімовірніше забули: він не рахується. */
 export const TIMER_MAX_MS = 12 * 60 * 60_000;
 /** «Ще 5 хв». */
 export const EXTRA_MS = 5 * 60_000;
 export const EXTRA_MAX = 3;
 
-/** Винятки з екрана-заглушки; веде Kotlin, діють лише в день `date`. */
+/** «Ще 5 хв» з вікна плану; веде Kotlin, діє лише в день `date`. */
 export interface FocusLocal {
   date?: string;
   /** Скільки разів узято «Ще 5 хв». */
   extra?: Record<string, number>;
-  /** «Вимкнути на цю задачу». */
-  off?: string[];
   /** До якого часу діє «Ще 5 хв». */
   pause?: Record<string, number>;
 }
@@ -70,7 +68,7 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const list = <T>(v: readonly T[] | null | undefined): readonly T[] => (Array.isArray(v) ? v : []);
 
-/** Пояс, якого пристрій не знає, — невідомий час: краще не блокувати. */
+/** Пояс, якого пристрій не знає, — невідомий час: краще без вікна. */
 function knownZone(id: unknown): id is string {
   if (typeof id !== "string" || !id) return false;
   try {
@@ -177,7 +175,6 @@ export function focusAt(state: FocusState, local: FocusLocal, now: number): Focu
   }
 
   const mine = todayOf(local, localDateOf(now, zone));
-  if (list(mine.off).includes(task.taskId)) return none();
   const pause = num(mine.pause?.[task.taskId]);
   if (pause !== null && now < pause) {
     wake(pause);
@@ -202,10 +199,4 @@ export function takeExtra(
     extra: { ...o.extra, [taskId]: used + 1 },
     pause: { ...o.pause, [taskId]: now + EXTRA_MS },
   };
-}
-
-/** «Вимкнути на цю задачу» — до кінця дня. */
-export function turnOffTask(local: FocusLocal, taskId: string, date: string): FocusLocal {
-  const o = todayOf(local, date);
-  return { ...o, off: [...list(o.off).filter((x) => x !== taskId), taskId] };
 }

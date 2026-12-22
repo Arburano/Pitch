@@ -119,7 +119,7 @@ export interface WorkspacePlatform {
   readonly notify: NotifyHost | null;
   /** Використання застосунків (W8j): Android — плагін `lifeos-usage`, ПК — `supported: false`. */
   readonly usage: UsageHost;
-  /** Блокування застосунків (W8k): Android — плагін `lifeos-focus`, ПК — `supported: false`. */
+  /** План поверх застосунків (W8k): Android — плагін `lifeos-focus`, ПК — `supported: false`. */
   readonly focus: FocusHost;
 }
 

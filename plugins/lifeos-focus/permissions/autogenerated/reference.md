@@ -1,9 +1,9 @@
 ## Default Permission
 
-Blocking of apps the owner chose, for the time of a task (Android): whether the accessibility
-service is on and what blocks now; the mode, the list of apps and texts of the native screen; the
-apps that can be chosen; the system screens where the owner turns the service on; how many attempts
-were stopped on a day. Nothing leaves the device through this plugin. Outside Android `status`
+Today's plan over apps the owner chose, for the time of a task (Android): what the owner has allowed
+and which task is on; the mode, the list of apps and texts of the native window; the apps that can
+be chosen; the system screens where the owner allows it; how often the window came up on a day and
+when it was closed. Nothing leaves the device through this plugin. Outside Android `status`
 reports unsupported and the other commands do nothing.
 
 #### This default permission set includes the following:

@@ -15,8 +15,9 @@ import java.util.TimeZone
  * Works on two parts of `state.json` (v2):
  * - `day` — written by JS (`schedule`): `{timeZone, until, tasks, nudgeGapMs, quiet: [{from, to}],
  *   slots: [{taskId, start|null, end|null, time|null, name, text, from, until, nudgeUntil|null}],
- *   mornings: [{date, at, title, text}]}`, times in epoch ms; `day.until` (end of the last planned
- *   day) and `end` (planned end) are read only by plugins/lifeos-focus through [ShadeState];
+ *   mornings: [{date, at, title, text}], done: [{taskId, name, until}]}`, times in epoch ms;
+ *   `day.until` (end of the last planned day), `end` (planned end) and `done` (completed tasks of
+ *   the day that ends at `until`) are read only by plugins/lifeos-focus through [ShadeState];
  * - `log` — written only here: `{cursor, alerted: [], snooze: {taskId: until}, nudgeAt,
  *   nudged: [], morning}`; a new `day` never resets it.
  */
@@ -209,11 +210,15 @@ internal object DayShade {
         return Tick(null, morning, nextAt)
     }
 
-    /** «Done»: the task leaves every day of the schedule before JS confirms. */
+    /** «Done»: the task leaves every day of the schedule (to `done`) before JS confirms. */
     fun dropTask(state: JSONObject, taskId: String) {
         val day = state.optJSONObject("day") ?: return
         val slots = day.optJSONArray("slots")?.objects().orEmpty()
+        val gone = slots.filter { it.optString("taskId") == taskId }.minByOrNull { it.optLong("until") }
         day.put("slots", JSONArray(slots.filter { it.optString("taskId") != taskId }))
+        if (gone == null) return
+        val done = day.optJSONArray("done") ?: JSONArray().also { day.put("done", it) }
+        done.put(JSONObject().put("taskId", taskId).put("name", gone.optString("name")).put("until", gone.optLong("until")))
     }
 
     /** «Later»: the same task again in 20 min unless the next one takes over. */

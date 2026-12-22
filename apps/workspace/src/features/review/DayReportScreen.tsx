@@ -3,6 +3,7 @@ import { addDays, type DayReport, wallOf } from "@study/workspace-module";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { go } from "../../app/route";
 import { type TFunction, useI18n } from "../../i18n";
+import type { FocusClose } from "../../platform/focus";
 import { useCommand, useWorkspace } from "../../shared/data";
 import {
   type AppEntry,
@@ -14,7 +15,7 @@ import {
   type Span,
   type TaskEntry,
 } from "../../shared/dayReportView";
-import { BlockedAttempts } from "../../shared/focusUi";
+import { PlanWindowStats, useFocusStats } from "../../shared/focusUi";
 import { dateFieldLabel, longDate, todayLocal } from "../../shared/format";
 import { formatDuration, formatMinutes } from "../../shared/timer";
 import { ActionButton, Empty, ErrorCard, useTaskActions } from "../../shared/ui";
@@ -40,6 +41,7 @@ export function DayReportScreen({ date: chosen }: { date?: string }) {
   const date = chosen && chosen < today ? chosen : today;
   const q = useCommand<DayReport>("ws.day.report", { date });
   const [detail, setDetail] = useState<DetailTarget | null>(null);
+  const stats = useFocusStats(date, q.data);
   const { retry } = q;
 
   useEffect(() => {
@@ -77,10 +79,10 @@ export function DayReportScreen({ date: chosen }: { date?: string }) {
     const hours = isEmptyDay(r) ? (
       <Empty icon="view_timeline" title={t("dayrep.empty")} text={t("dayrep.emptyText")} />
     ) : (
-      <Hours r={r} withApps={withApps} onOpen={setDetail} />
+      <Hours r={r} withApps={withApps} closes={stats.closes} onOpen={setDetail} />
     );
     const top = withApps && <TopApps r={r} onOpen={setDetail} />;
-    const blocked = <BlockedAttempts date={date} />;
+    const blocked = <PlanWindowStats stats={stats} timeZone={r.timeZone} />;
     if (expanded) {
       body = (
         <div className="flex flex-col gap-5">
@@ -332,10 +334,12 @@ const entryMeta = (e: LaneEntry, r: DayReport, t: TFunction) => {
 function Hours({
   r,
   withApps,
+  closes,
   onOpen,
 }: {
   r: DayReport;
   withApps: boolean;
+  closes: readonly FocusClose[];
   onOpen(target: DetailTarget): void;
 }) {
   const { t } = useI18n();
@@ -390,7 +394,14 @@ function Hours({
                 <Icon name="unfold_more" size={16} className="mt-0.5 text-on-surface-muted" />
               </button>
               <TaskLane row={row} r={r} onOpen={onOpen} />
-              {withApps && <AppLane row={row} r={r} onOpen={onOpen} />}
+              {withApps && (
+                <AppLane
+                  row={row}
+                  r={r}
+                  closes={closes.filter((c) => c.at >= row.startMs && c.at < row.endMs)}
+                  onOpen={onOpen}
+                />
+              )}
             </li>
           ),
         )}
@@ -512,10 +523,13 @@ function TaskLane({
 function AppLane({
   row,
   r,
+  closes,
   onOpen,
 }: {
   row: HourView;
   r: DayReport;
+  /** Натискання «Закрити» у вікні з планом за цю годину. */
+  closes: readonly FocusClose[];
   onOpen(target: DetailTarget): void;
 }) {
   const { t } = useI18n();
@@ -545,6 +559,12 @@ function AppLane({
         n={row.apps.length - LANE_MAX}
         onClick={() => onOpen({ kind: "hour", startMs: row.startMs, endMs: row.endMs })}
       />
+      {closes.length > 0 && (
+        <p className="t-caption flex items-start gap-1 py-1 text-danger tabular-nums">
+          <Icon name="close" size={16} className="shrink-0" />
+          {t("block.closedAt", { times: closes.map((c) => clock(c.at, r)).join(", ") })}
+        </p>
+      )}
       {row.apps.length === 0 && (
         <p className="t-caption py-2 text-on-surface-muted">
           {t(r.usage === "full" && row.startMs < Date.now() ? "dayrep.noApps" : "dayrep.noData")}

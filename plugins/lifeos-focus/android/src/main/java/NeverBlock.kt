@@ -10,7 +10,7 @@ import android.telecom.TelecomManager
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
 
-/** What this very phone uses for calls, SMS, typing and its home screen: never blocked. */
+/** What this very phone uses for calls, SMS, typing and its home screen: never covered. */
 internal object NeverBlock {
     fun packages(context: Context): Set<String> {
         val pm = context.packageManager
@@ -20,14 +20,13 @@ internal object NeverBlock {
         attempt { out.addAll(resolvers(pm, Intent(Settings.ACTION_SETTINGS))) }
         attempt { context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage?.let { out.add(it) } }
         attempt { Telephony.Sms.getDefaultSmsPackage(context)?.let { out.add(it) } }
-        attempt { out.addAll(keyboards(context)) }
+        attempt {
+            context.getSystemService(InputMethodManager::class.java)?.inputMethodList?.forEach { out.add(it.packageName) }
+        }
         return out
     }
 
-    fun keyboards(context: Context): Set<String> =
-        context.getSystemService(InputMethodManager::class.java)?.inputMethodList.orEmpty().map { it.packageName }.toSet()
-
-    /** Apps that open any web page: blocking one blocks the whole browser. */
+    /** Apps that open any web page: the choice is the whole browser, not a site. */
     fun browsers(pm: PackageManager): Set<String> = resolvers(
         pm,
         Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE),

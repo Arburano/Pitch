@@ -1,7 +1,7 @@
-//! App blocking for the time of a task (Workspace W8k): self-control on the owner's own phone.
+//! Today's plan over distracting apps (Workspace W8k): self-control on the owner's own phone.
 //! While a planned task is on (or its timer runs), opening an app the owner chose shows a native
-//! screen with the task instead. Off by default; the owner turns the accessibility service on in
-//! system settings and can turn it off at any time.
+//! window with the plan over it. Off by default; needs «Usage access» and «Display over other
+//! apps», which the owner allows in system settings and can take back at any time.
 //!
 //! The Kotlin side (`android/`) works without the WebView. It reads the current task from the state
 //! of `lifeos-notify` (`ShadeState`), so the app must include that plugin too. On Android every
@@ -18,15 +18,19 @@ mod desktop;
 #[cfg(target_os = "android")]
 mod mobile;
 
-/// `status` where blocking does not exist. On Android Kotlin also reports the current task.
+/// `status` where the window does not exist. On Android Kotlin also reports the current task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Status {
     pub supported: bool,
-    /// The accessibility service is turned on in system settings.
-    pub enabled: bool,
-    /// The system has started the service.
+    /// «Usage access» is allowed.
+    pub usage: bool,
+    /// «Display over other apps» is allowed.
+    pub overlay: bool,
+    /// Alarms may ring on time: the service starts together with the task.
+    pub exact: bool,
+    /// The service runs (only while a task is on).
     pub running: bool,
-    /// What blocks now; always `None` here.
+    /// The task it runs for; always `None` here.
     pub active: Option<()>,
 }
 

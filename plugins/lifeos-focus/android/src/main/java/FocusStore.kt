@@ -7,9 +7,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 
-internal enum class Mode { OFF, REMIND, BLOCK }
+internal enum class Mode { OFF, REMIND, PLAN }
 
-/** What JS configured; the service checks it on every window event, so it is kept in memory. */
+/** What JS configured; asked for on every poll, so it is kept in memory. */
 internal class Config(val mode: Mode, val apps: Set<String>) {
     val on: Boolean get() = mode != Mode.OFF && apps.isNotEmpty()
 }
@@ -17,12 +17,14 @@ internal class Config(val mode: Mode, val apps: Set<String>) {
 /**
  * App-private `noBackupFilesDir/lifeos-focus/state.json`, only on this device:
  *
- * - `config` — `{mode: "off"|"remind"|"block", apps: [pkg], labels}` from JS (`configure`);
- * - `local` — exceptions made on the screen over a blocked app (see [FocusRule]);
+ * - `config` — `{mode: "off"|"remind"|"plan", apps: [pkg], labels}` from JS (`configure`);
+ * - `local` — «5 more min» (see [FocusRule]);
  * - `remindedAt` — when «Remind» last posted a notification;
- * - `attempts` — `{date: {pkg: n}}`, how many times each app was stopped, last [KEEP_DAYS] days.
+ * - `shows` — `{date: {pkg: n}}`, how many times the window came up over each app;
+ * - `closes` — `{date: [{at, pkg, taskId, title}]}`, every press of «Close».
  *
- * An unreadable file is an empty one: blocking is off until JS configures it again.
+ * The last two are kept for [KEEP_DAYS] days, for the day report. An unreadable file is an empty
+ * one: nothing is watched until JS configures it again.
  */
 internal object FocusStore {
     private const val KEEP_DAYS = 90
@@ -54,7 +56,7 @@ internal object FocusStore {
         val c = state(context).optJSONObject("config")
         val mode = when (c?.optString("mode")) {
             "remind" -> Mode.REMIND
-            "block" -> Mode.BLOCK
+            "plan" -> Mode.PLAN
             else -> Mode.OFF
         }
         val list = c?.optJSONArray("apps") ?: JSONArray()
@@ -74,25 +76,45 @@ internal object FocusStore {
     fun extra(context: Context, taskId: String, date: String, now: Long) =
         update(context) { it.put("local", FocusRule.extra(it.optJSONObject("local") ?: JSONObject(), taskId, date, now)) }
 
-    fun turnOff(context: Context, taskId: String, date: String) =
-        update(context) { it.put("local", FocusRule.turnOff(it.optJSONObject("local") ?: JSONObject(), taskId, date)) }
-
     fun remindedAt(context: Context): Long = state(context).optLong("remindedAt")
 
     fun reminded(context: Context, now: Long) = update(context) { it.put("remindedAt", now) }
 
-    fun countAttempt(context: Context, pkg: String, date: String) = update(context) { s ->
-        val all = s.optJSONObject("attempts") ?: JSONObject()
-        val day = all.optJSONObject(date) ?: JSONObject()
-        all.put(date, day.put(pkg, day.optInt(pkg) + 1))
-        // ISO dates sort as text.
-        all.keys().asSequence().toList().sorted().dropLast(KEEP_DAYS).forEach { all.remove(it) }
-        s.put("attempts", all)
+    fun countShow(context: Context, pkg: String, date: String) = daily(context, "shows", date) { day ->
+        val o = day as? JSONObject ?: JSONObject()
+        o.put(pkg, o.optInt(pkg) + 1)
     }
 
-    fun attempts(context: Context, date: String): Map<String, Int> {
-        val day = state(context).optJSONObject("attempts")?.optJSONObject(date) ?: return emptyMap()
+    fun shows(context: Context, date: String): Map<String, Int> {
+        val day = state(context).optJSONObject("shows")?.optJSONObject(date) ?: return emptyMap()
         return day.keys().asSequence().associateWith { day.optInt(it) }
+    }
+
+    fun countClose(context: Context, press: Press, date: String) = daily(context, "closes", date) { day ->
+        (day as? JSONArray ?: JSONArray()).put(
+            JSONObject().put("at", press.at).put("pkg", press.pkg).put("taskId", press.taskId).put("title", press.title),
+        )
+    }
+
+    fun closes(context: Context, date: String): List<Press> = presses(state(context).optJSONObject("closes")?.optJSONArray(date))
+
+    /** Of the last two days: «Close» pressed before midnight still holds after it. */
+    fun recentCloses(context: Context): List<Press> {
+        val all = state(context).optJSONObject("closes") ?: return emptyList()
+        return all.keys().asSequence().toList().sorted().takeLast(2).flatMap { presses(all.optJSONArray(it)) }
+    }
+
+    private fun presses(a: JSONArray?): List<Press> =
+        (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it) }
+            .map { Press(it.optLong("at"), it.optString("pkg"), it.optString("taskId"), it.optString("title")) }
+
+    /** Replaces the entry of [date] in the per-day object [key] and forgets days beyond [KEEP_DAYS]. */
+    private fun daily(context: Context, key: String, date: String, change: (Any?) -> Any) = update(context) { s ->
+        val all = s.optJSONObject(key) ?: JSONObject()
+        all.put(date, change(all.opt(date)))
+        // ISO dates sort as text.
+        all.keys().asSequence().toList().sorted().dropLast(KEEP_DAYS).forEach { all.remove(it) }
+        s.put(key, all)
     }
 
     fun label(context: Context, key: String): String {
@@ -102,20 +124,21 @@ internal object FocusStore {
 
     /** UI strings come from JS (`configure`, language of the app); these are the fallbacks. */
     private val DEFAULTS = mapOf(
-        "blocked" to "{app} заблоковано на час задачі",
+        "opened" to "Відкрито {app}",
         "now" to "Зараз: {time}",
         "nowTimer" to "Зараз: іде таймер",
+        "plan" to "План на сьогодні",
+        "done" to "виконано",
+        "start" to "Почати задачу",
         "openTask" to "До задачі",
-        "home" to "На головний екран",
-        "extra" to "Ще 5 хв (лишилось: {n})",
-        "off" to "Вимкнути на цю задачу",
-        "offAsk" to "Не блокувати застосунки до кінця дня на час цієї задачі?",
-        "offYes" to "Так, вимкнути",
-        "offNo" to "Назад",
+        "complete" to "Виконано",
+        "extra" to "Ще 5 хв ({n})",
+        "close" to "Закрити",
         "channel" to "Нагадування під час задачі",
         "remindTitle" to "Зараз задача: {title}",
-        "remindOpened" to "Відкрито {app}",
         "privateText" to "Зараз є задача",
+        "watchChannel" to "Показ плану під час задачі",
+        "watch" to "Показую план поверх вибраних застосунків",
     )
 }
 

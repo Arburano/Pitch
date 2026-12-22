@@ -46,16 +46,13 @@ class FocusRuleTest {
     }
 
     @Test
-    fun exceptions() {
+    fun fiveMoreMinutes() {
         val cases = JSONObject(fixture("focus-cases.json")).getJSONArray("local")
         for (i in 0 until cases.length()) {
             val c = cases.getJSONObject(i)
             val local = c.getJSONObject("local")
             val before = local.toString()
-            val got = when (c.getString("op")) {
-                "extra" -> FocusRule.extra(local, c.getString("taskId"), c.getString("date"), c.getLong("now"))
-                else -> FocusRule.turnOff(local, c.getString("taskId"), c.getString("date"))
-            }
+            val got = FocusRule.extra(local, c.getString("taskId"), c.getString("date"), c.getLong("now"))
             assertEquals(c.getString("name"), plain(c.getJSONObject("want")), plain(got))
             assertEquals("the input is not changed", before, local.toString())
         }
