@@ -5,8 +5,7 @@ const isOwn = (t: string) => t.startsWith("ws_") || t.startsWith("agent_");
 
 /**
  * Із Sport — лише читання (рішення 31): план тренувань і сесії. Жодна команда Workspace їх не
- * пише, тож у чергу вони не потрапляють. У фільтрі з першого дня: курсор сервера спільний, і
- * пропущених рядків база вже не отримала б.
+ * пише, тож у чергу вони не потрапляють.
  */
 export const SPORT_READ_TABLES = [
   "sp_plan",
@@ -14,8 +13,18 @@ export const SPORT_READ_TABLES = [
   "sp_workout",
 ] as const satisfies readonly SyncedTableName[];
 
+/** Із Finance — лише читання: найближчі списання й витрати місяця. Рахунки й активи не беремо. */
+export const FINANCE_READ_TABLES = [
+  "fin_subscription",
+  "fin_budget",
+  "fin_tx",
+  "fin_category",
+  "fin_setting",
+] as const satisfies readonly SyncedTableName[];
+
 /** Фільтр `syncOnce` для Workspace. */
 export const WORKSPACE_SYNC_TABLES: readonly SyncedTableName[] = [
   ...(Object.keys(SYNCED_TABLES) as SyncedTableName[]).filter(isOwn),
   ...SPORT_READ_TABLES,
+  ...FINANCE_READ_TABLES,
 ];

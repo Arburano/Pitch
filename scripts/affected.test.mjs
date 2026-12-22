@@ -12,7 +12,7 @@ const all = Object.keys(APPS);
 
 const cases = [
   ["a feature of one app", ["apps/workspace/src/app/App.tsx"], ["workspace"]],
-  ["a module", ["modules/finance/src/index.ts"], ["finance"]],
+  ["a module", ["modules/finance/src/index.ts"], ["finance", "workspace"]],
   ["a module used through another one", ["modules/notes/src/index.ts"], ["workspace"]],
   ["a plugin of one app", ["plugins/lifeos-focus/src/lib.rs"], ["workspace"]],
   [

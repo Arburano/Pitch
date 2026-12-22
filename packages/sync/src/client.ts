@@ -6,6 +6,7 @@ import {
   type LocalStore,
   META,
   type OutboxBatch,
+  SYNCED_TABLES,
   type SyncedTableName,
   setMeta,
   type WireChange,
@@ -71,8 +72,8 @@ export interface SyncOptions {
   /**
    * Синхронізувати лише ці таблиці (Finance — лише `fin_*`, рішення 7 у docs/finance/PLAN.md).
    * Відправляються лише їхні зміни з черги (зміни інших таблиць лишаються в черзі), а чужі
-   * таблиці з відповіді сервера не застосовуються. Курсор сервера спільний, тож пропущені рядки
-   * інших таблиць ця база вже не отримає — фільтр для бази, що інших таблиць не веде.
+   * таблиці з відповіді сервера не застосовуються. Коли у фільтрі з'являється нова таблиця, усе
+   * читається з початку: курсор сервера спільний і вже минув її рядки.
    * Без фільтра — як раніше (Study).
    */
   tables?: readonly SyncedTableName[] | ((table: string) => boolean);
@@ -84,6 +85,28 @@ export interface SyncReport {
   rounds: number;
   cursor: number;
   at: number;
+}
+
+/**
+ * Курсор для читання. Нова таблиця у фільтрі — з нуля: її старі рядки сервер віддавав раніше, і
+ * база їх пропустила. Повторне читання безпечне (LWW за rev).
+ */
+async function startCursor(store: LocalStore, filter: TableFilter): Promise<number> {
+  const tables = Object.keys(SYNCED_TABLES).filter(filter).sort();
+  const saved = await getMeta(store.db, META.syncTables);
+  let known: unknown = null;
+  try {
+    known = saved ? JSON.parse(saved) : null;
+  } catch {
+    // Битий запис — як невідомий.
+  }
+  const cursor = Number((await getMeta(store.db, META.syncCursor)) ?? 0);
+  const seen: unknown[] = Array.isArray(known) ? known : [];
+  const grown = tables.some((t) => !seen.includes(t));
+  if (grown) await setMeta(store.db, META.syncCursor, "0");
+  const next = JSON.stringify(tables);
+  if (next !== saved) await setMeta(store.db, META.syncTables, next);
+  return grown ? 0 : cursor;
 }
 
 /**
@@ -101,7 +124,9 @@ export async function syncOnce(
   const filter: TableFilter | null = opts.tables ? outboxFilter(opts.tables) : null;
   const collect = (limit: number): Promise<OutboxBatch & { seqs?: number[] }> =>
     filter ? collectOutboxFor(store, filter, limit) : collectOutbox(store, limit);
-  let cursor = Number((await getMeta(store.db, META.syncCursor)) ?? 0);
+  let cursor = filter
+    ? await startCursor(store, filter)
+    : Number((await getMeta(store.db, META.syncCursor)) ?? 0);
   let pushed = 0;
   let pulled = 0;
   let rounds = 0;

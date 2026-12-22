@@ -333,6 +333,8 @@ describe("agent.send — safety", () => {
     const ids = exposedCommands(new Registry(workspaceCommands)).map((c) => c.id);
     expect(ids).toContain("ws.day.report");
     expect(ids.filter((id) => id.startsWith("ws.usage."))).toEqual([]);
+    // Гроші з Finance теж не для моделі.
+    expect(ids.filter((id) => id.startsWith("ws.finance."))).toEqual([]);
 
     const endMs = h.ctx.now().getTime();
     const sessions = [

@@ -376,6 +376,9 @@ importers:
       '@study/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@study/finance-module':
+        specifier: workspace:*
+        version: link:../../modules/finance
       '@study/notes-module':
         specifier: workspace:*
         version: link:../../modules/notes
@@ -587,6 +590,9 @@ importers:
       '@study/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@study/finance-module':
+        specifier: workspace:*
+        version: link:../finance
       '@study/sport-module':
         specifier: workspace:*
         version: link:../sport

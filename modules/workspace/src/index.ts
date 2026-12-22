@@ -2,6 +2,7 @@ import type { AnyCommand } from "@study/commands";
 import type { WorkspaceCtx } from "./context";
 import { dayCommands } from "./day";
 import { dayReport } from "./dayReportCommand";
+import { financeToday } from "./financeCommand";
 import { focusCommands } from "./focusCommands";
 import { presenceCommands } from "./presenceCommands";
 import {
@@ -49,6 +50,7 @@ export * from "./dayReport";
 export * from "./dayReportCommand";
 export * from "./dayTemplate";
 export * from "./errors";
+export * from "./financeCommand";
 export * from "./focus";
 export * from "./focusCommands";
 export * from "./mirror";
@@ -108,4 +110,5 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   ...presenceCommands,
   ...focusCommands,
   sportToday,
+  financeToday,
 ];

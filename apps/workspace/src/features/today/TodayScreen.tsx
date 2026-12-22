@@ -1,18 +1,28 @@
+import { formatMoney } from "@study/finance-module";
 import { cn, Icon, IconButton, ScreenShell, Skeleton, useLayoutClass } from "@study/ui";
-import type {
-  ProjectWithStats,
-  ReviewSummary,
-  SportToday,
-  TaskView,
-  TodayResult,
-  WeekDay,
+import {
+  addDays,
+  type FinanceToday,
+  type ProjectWithStats,
+  type ReviewSummary,
+  type SportToday,
+  type TaskView,
+  type TodayResult,
+  type WeekDay,
 } from "@study/workspace-module";
 import { type ReactNode, useState } from "react";
 import { href } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { useAgentUi } from "../../shared/agent";
 import { type Query, useCommand, useWorkspace } from "../../shared/data";
-import { longDate, percent, rangeLabel, todayLocal, weekdayShort } from "../../shared/format";
+import {
+  dayMonth,
+  longDate,
+  percent,
+  rangeLabel,
+  todayLocal,
+  weekdayShort,
+} from "../../shared/format";
 import { LanguageToggle } from "../../shared/LanguageToggle";
 import { formatMinutes } from "../../shared/timer";
 import {
@@ -352,9 +362,41 @@ const APPS = [
   { key: "archive", dot: "dot-archive" },
 ] as const;
 
-/** «З інших додатків»: Sport — тренування на сьогодні (із синхронізації); решта — ще ні. */
+/** Гроші — завжди в локалі Finance, незалежно від мови інтерфейсу. */
+const money = (minor: number, currency: string) =>
+  formatMoney(minor, currency, { locale: "uk-UA", trimZeroFraction: true });
+
+/** «З інших додатків»: Finance і Sport — із синхронізації; решта — ще ні. */
 function Signals() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const finance = useCommand<FinanceToday | null>("ws.finance.today", {}).data;
+  const financeLines = (f: FinanceToday): string[] => {
+    const next = f.charges[0];
+    const more = f.charges.length - 1;
+    const when = (date: string) =>
+      date === f.today
+        ? t("signals.finance.today")
+        : date === addDays(f.today, 1)
+          ? t("signals.finance.tomorrow")
+          : dayMonth(date, locale);
+    const spent = money(f.spentMinor, f.baseCurrency);
+    return [
+      next
+        ? [
+            when(next.date),
+            next.title,
+            money(next.amountMinor, next.currency),
+            ...(more > 0 ? [t("signals.finance.more", { n: more })] : []),
+          ].join(" · ")
+        : t("signals.finance.noCharges"),
+      f.limitMinor === null
+        ? t("signals.finance.spent", { spent })
+        : t(f.over ? "signals.finance.over" : "signals.finance.spentOf", {
+            spent,
+            limit: money(f.limitMinor, f.baseCurrency),
+          }),
+    ];
+  };
   const sport = useCommand<SportToday | null>("ws.sport.today", {}).data;
   const sportLine = (s: SportToday) =>
     [
@@ -362,25 +404,28 @@ function Signals() {
       ...(s.label ? [s.label] : []),
       ...(s.start && s.end ? [`${s.start}–${s.end}`] : []),
     ].join(" · ");
+  const lines = (key: (typeof APPS)[number]["key"]): string[] => {
+    if (key === "sport") return [sport ? sportLine(sport) : t("signals.sport.none")];
+    if (key === "finance") return finance ? financeLines(finance) : [t("signals.finance.none")];
+    return [t("signals.soon")];
+  };
   return (
     <section>
       <SectionTitle title={t("signals.title")} />
       <ul className="flex flex-col">
         {APPS.map((a) => (
-          <li key={a.key} className="flex min-h-13 items-center gap-3.5">
+          <li key={a.key} className="flex min-h-13 items-center gap-3.5 py-1">
             <span
               aria-hidden="true"
               className={cn("mx-1.5 size-2.5 shrink-0 rounded-full", a.dot)}
             />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="t-label truncate">{t(`apps.${a.key}`)}</span>
-              <span className="t-meta text-on-surface-muted">
-                {a.key === "sport"
-                  ? sport
-                    ? sportLine(sport)
-                    : t("signals.sport.none")
-                  : t("signals.soon")}
-              </span>
+              {lines(a.key).map((line) => (
+                <span key={line} className="t-meta text-on-surface-muted">
+                  {line}
+                </span>
+              ))}
             </span>
           </li>
         ))}

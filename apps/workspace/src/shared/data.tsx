@@ -232,6 +232,43 @@ async function seedSport(store: LocalStore) {
   }
 }
 
+/** Демо: підписки й бюджет Finance, ніби прийшли синхронізацією (сам Workspace `fin_*` не пише). */
+async function seedFinance(store: LocalStore) {
+  const today = todayLocal();
+  const uah = { currency: "UAH", accountId: "demo-card" };
+  await createRepository(store, schema.finSetting).insert({
+    key: "baseCurrency",
+    value: JSON.stringify("UAH"),
+  });
+  const subs = createRepository(store, schema.finSubscription);
+  for (const [title, amountMinor, day] of [
+    ["Музика", 18_900, 1],
+    ["Хмарне сховище", 4_900, 4],
+    ["Інтернет", 35_000, 12],
+  ] as const) {
+    await subs.insert({
+      ...uah,
+      title,
+      amountMinor,
+      period: "month",
+      nextChargeOn: demoDate(today, day),
+    });
+  }
+  await createRepository(store, schema.finBudget).insert({
+    month: today.slice(0, 7),
+    limitMinor: 3_000_000,
+  });
+  await createRepository(store, schema.finTx).insert({
+    ...uah,
+    kind: "expense",
+    title: "Продукти",
+    amountMinor: 1_245_000,
+    baseAmountMinor: 1_245_000,
+    occurredAt: Date.now(),
+    localDate: today,
+  });
+}
+
 /** Демо-записи часу за два тижні через `ws.timer.add`; ще не закінчені сьогоднішні — пропускаються. */
 async function seedTime(invoke: Invoke, projects: Map<string, string>, tasks: Map<string, string>) {
   const today = todayLocal();
@@ -508,6 +545,7 @@ async function boot(): Promise<Ready> {
           fixedNow = ms;
         });
         await seedSport(store);
+        await seedFinance(store);
       }
       await setMeta(store.db, DEMO_SEEDED, new Date().toISOString());
       await setMeta(store.db, DEMO_TIME_SEEDED, new Date().toISOString());

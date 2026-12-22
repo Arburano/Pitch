@@ -100,6 +100,44 @@ describe("syncOnce", () => {
     expect((await fin.accounts.list()).map((x) => x.name)).toEqual(["Cash"]);
   });
 
+  it("a table added to the filter is read from the start, once", async () => {
+    const srv = server();
+    const fin = await device("pc");
+    await fin.accounts.insert({ name: "Card", kind: "card", currency: "UAH" });
+    await fin.words.insert({ lemma: "old" });
+    await syncOnce(fin.store, srv.transport, { apiKey: KEY });
+
+    const ws = await device("android");
+    const first = await syncOnce(ws.store, srv.transport, { apiKey: KEY, tables: ["vocab_word"] });
+    expect(first.pulled).toBe(1);
+    const [word] = await ws.words.list();
+    await ws.words.update(word?.id as string, { lemma: "newer here" });
+    // Оновлення застосунку: у фільтрі з'явилась fin_account, рядок якої вже минув курсор.
+    const tables = ["vocab_word", "fin_account"] as const;
+    await syncOnce(ws.store, srv.transport, { apiKey: KEY, tables });
+    expect((await ws.accounts.list()).map((x) => x.name)).toEqual(["Card"]);
+    // Повторне читання не затирає новішого локального.
+    expect((await ws.words.list()).map((x) => x.lemma)).toEqual(["newer here"]);
+    expect(await syncOnce(ws.store, srv.transport, { apiKey: KEY, tables })).toMatchObject({
+      pulled: 0,
+      pushed: 0,
+    });
+  });
+
+  it("a table removed from the filter and added back is read again", async () => {
+    const srv = server();
+    const ws = await device("android");
+    const both = { apiKey: KEY, tables: ["vocab_word", "fin_account"] as const };
+    await syncOnce(ws.store, srv.transport, both);
+    const fin = await device("pc");
+    await fin.accounts.insert({ name: "Card", kind: "card", currency: "UAH" });
+    await syncOnce(fin.store, srv.transport, { apiKey: KEY });
+    await syncOnce(ws.store, srv.transport, { apiKey: KEY, tables: ["vocab_word"] });
+    expect(await ws.accounts.list()).toHaveLength(0);
+    await syncOnce(ws.store, srv.transport, both);
+    expect(await ws.accounts.list()).toHaveLength(1);
+  });
+
   it("a predicate cannot pick tables outside SYNCED_TABLES", async () => {
     const srv = server();
     const fin = await device("pc");

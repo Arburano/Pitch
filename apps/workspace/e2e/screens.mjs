@@ -1739,6 +1739,36 @@ if (want("sport")) {
   }
 }
 
+// Finance у «Сьогодні»: найближче списання й витрати місяця (демо, ніби із синхронізації).
+if (want("finance")) {
+  const ok = (cond, what) => syncFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  for (const vp of viewports) {
+    const context = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+      hasTouch: vp.touch,
+      isMobile: vp.touch,
+      timezoneId: "Europe/Kyiv",
+      locale: "uk-UA",
+    });
+    const page = await context.newPage();
+    await page.clock.setFixedTime(new Date("2026-12-21T07:30:00+02:00"));
+    watch(page, `finance.${vp.name}`);
+    await page.goto(`${BASE_URL}/#/`);
+    await ready(page);
+    const charge = page.getByText(/^Завтра · Музика · 189\s₴ · ще 1$/);
+    await charge.waitFor({ timeout: 5000 });
+    await charge.scrollIntoViewIfNeeded();
+    ok(true, `${vp.name}: the nearest charge`);
+    ok(
+      await page.getByText(/^Витрачено 12\s450\s₴ з 30\s000\s₴$/).isVisible(),
+      `${vp.name}: spending against the budget`,
+    );
+    await page.waitForTimeout(300);
+    await shot(page, `finance-signal.${vp.name}`);
+    await context.close();
+  }
+}
+
 // Сповіщення по одній задачі (W8f): що застосунок шле в плагін і як застосовує дії зі шторки.
 // Фейк платформи (`window.__notify` лише з ?notify=debug) записує виклики замість Android.
 const notifyFlow = [];
