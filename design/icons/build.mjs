@@ -24,7 +24,7 @@ const shot = async (body, path) => {
   await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
   await page.screenshot({ path, omitBackground: true });
 };
-for (const app of only.length ? only : Object.keys(APPS).filter((a) => !a.endsWith("2"))) {
+for (const app of only.length ? only : Object.keys(APPS).filter((a) => !/\d$/.test(a))) {
   const out = join(renders, "icons", app);
   mkdirSync(out, { recursive: true });
   for (const [name, body] of Object.entries(layers(app, renders, acc))) await shot(body, join(out, `${name}.png`));

@@ -1,5 +1,6 @@
 // Електронні ваги рівно згори: скло, чотири електроди й табло. tile(...) повертає HTML квадрата 1024×1024.
 import { digits } from "./digits.mjs";
+import { svg } from "./simple.mjs";
 
 const GLASS = {
   white: { top: "#ffffff", low: "#dfe2e5", edge: "#ffffff", shade: "#b9bec4", ink: "#17191c", metal: ["#f6f7f8", "#a9afb6"] },
@@ -51,16 +52,17 @@ export const variants = (g) => ({
 });
 
 
-/** Іконки додатків: сцена gear.ts, напис на табло, токен акценту, висота табло. Перша в парі — встановлена, друга — запасна. */
+/** Іконки додатків: сцена gear.ts, напис на табло, токен акценту, висота табло. simple — знак із simple.mjs. Назва без цифри — встановлена, з цифрою — запасна. */
 export const APPS = {
   sport: { scene: "topwhite", text: "61.50", accent: "orange" },
   finance: { scene: "finance", text: "+1250", accent: "cyan" },
   workspace: { scene: "workspace", text: "09:30", accent: "green" },
   app: { scene: "study", text: "C1", accent: "purple" },
-  archive: { scene: "archive", text: "128", accent: "blue" },
+  archive: { simple: "archive" },
   finance2: { scene: "finance2", text: "1250", accent: "cyan", y: 205 },
   workspace2: { scene: "workspace2", text: "25:00", accent: "green" },
   app2: { scene: "study2", text: "C1", accent: "purple" },
+  archive3: { scene: "archive", text: "128", accent: "blue" },
   archive2: { scene: "archive2", text: "128", accent: "blue" },
 };
 
@@ -74,11 +76,13 @@ const rim = (r) => `background:radial-gradient(circle at 50% 50%,#0000 ${r * 0.8
 
 /** Іконка, як її видно: circle — кругла маска лаунчера, інакше — заокруглений квадрат. */
 export const preview = (app, g, acc, circle = false) =>
-  `<div style="position:relative;width:1024px;height:1024px;overflow:hidden;background:${glassBg(GLASS.dark)}">${layer(circle ? rim(50) : "border-radius:230px;box-shadow:inset 0 0 90px 10px #000c,inset 0 3px 4px #ffffff30")}${things(APPS[app], g, acc)}</div>`;
+  APPS[app].simple
+    ? `<div style="position:relative;width:1024px;height:1024px">${svg(APPS[app].simple)}${layer(circle ? "" : "border-radius:230px;box-shadow:inset 0 0 0 3px #ffffff1c")}</div>`
+    : `<div style="position:relative;width:1024px;height:1024px;overflow:hidden;background:${glassBg(GLASS.dark)}">${layer(circle ? rim(50) : "border-radius:230px;box-shadow:inset 0 0 90px 10px #000c,inset 0 3px 4px #ffffff30")}${things(APPS[app], g, acc)}</div>`;
 
 /** Файли для tauri icon: desktop (з тінню довкола), шари адаптивної іконки Android (видно центральні 72 з 108 dp). */
 export const layers = (app, g, acc) => ({
   desktop: `<div style="position:absolute;left:62px;top:50px;width:900px;height:900px;border-radius:202px;filter:drop-shadow(0 14px 22px #0009) drop-shadow(0 0 10px #0007)"><div style="position:relative;width:1024px;height:1024px;transform-origin:0 0;transform:scale(${900 / 1024});border-radius:230px;overflow:hidden">${preview(app, g, acc)}</div></div>`,
-  bg: layer(`background:${GLASS.dark.low}`) + layer(`transform:scale(.68);background:${glassBg(GLASS.dark)}`) + layer(rim(100 / 3)),
-  fg: layer("transform:scale(.64)", things(APPS[app], g, acc)),
+  bg: APPS[app].simple ? layer("transform:scale(1.02)", svg(APPS[app].simple, "bg")) : layer(`background:${GLASS.dark.low}`) + layer(`transform:scale(.68);background:${glassBg(GLASS.dark)}`) + layer(rim(100 / 3)),
+  fg: layer(`transform:scale(${APPS[app].simple ? 0.72 : 0.64})`, APPS[app].simple ? svg(APPS[app].simple, "art") : things(APPS[app], g, acc)),
 });
