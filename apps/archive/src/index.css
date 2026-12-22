@@ -17,6 +17,16 @@ body {
   font-family: var(--ff-ui);
 }
 
+/*
+ * Текст підлаштовується під екран: довге посилання чи шлях переноситься, а не розсуває сторінку.
+ * `anywhere` (а не `break-word`) — щоб і в flex-рядку такий текст міг стиснутися.
+ */
+@layer base {
+  :is(p, h1, h2, h3, li, blockquote, pre, code, dd, article span) {
+    overflow-wrap: anywhere;
+  }
+}
+
 /* Типографіка Archive (токени — tokens.css, [data-app="archive"]). */
 @utility t-day {
   font: var(--t-day);
@@ -47,6 +57,15 @@ body {
 }
 @utility px-page {
   padding-inline: var(--page-margin);
+}
+@utility pl-page {
+  padding-left: var(--page-margin);
+}
+@utility pr-page {
+  padding-right: var(--page-margin);
+}
+@utility mx-page {
+  margin-inline: var(--page-margin);
 }
 @utility -mx-page {
   margin-inline: calc(var(--page-margin) * -1);
