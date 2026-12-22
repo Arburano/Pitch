@@ -258,10 +258,7 @@ const fieldClass =
 
 function FieldLabel({ htmlFor, children }: { htmlFor: string; children: ReactNode }) {
   return (
-    <label
-      htmlFor={htmlFor}
-      className="t-caption block pt-2 pb-2 tracking-wide text-on-surface-muted uppercase"
-    >
+    <label htmlFor={htmlFor} className="t-meta block pt-2 pb-2 font-normal text-on-surface-muted">
       {children}
     </label>
   );

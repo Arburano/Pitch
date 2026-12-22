@@ -51,7 +51,7 @@ export function FocusSection() {
   const on = settings.mode !== "off";
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="t-section text-on-surface-muted">{t("block.title")}</h3>
+      <h3 className="t-section text-on-surface">{t("block.title")}</h3>
       <div className="flex flex-col gap-4 rounded-2xl bg-surface p-4">
         {service === "unsupported" ? (
           <p className="t-body text-on-surface-variant">{t("block.pc")}</p>

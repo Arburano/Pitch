@@ -101,7 +101,7 @@ const fieldClass =
   "t-task h-12 w-full rounded-xl bg-bg px-4 font-normal outline-none placeholder:text-on-surface-muted focus:ring-accent";
 
 function Label({ htmlFor, children }: { htmlFor?: string; children: ReactNode }) {
-  const cls = "t-caption block pt-4 pb-2 tracking-wide text-on-surface-muted uppercase";
+  const cls = "t-meta block pt-4 pb-2 font-normal text-on-surface-muted";
   return htmlFor ? (
     <label htmlFor={htmlFor} className={cls}>
       {children}

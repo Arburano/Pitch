@@ -35,19 +35,16 @@ import {
   WorkspaceProvider,
 } from "../shared/data";
 import { activeElement, returnFocus } from "../shared/focus";
-import { todayLocal } from "../shared/format";
-import { LanguageToggle } from "../shared/LanguageToggle";
-import { useNotesActions } from "../shared/notes";
 import {
   type ProjectActions,
   ProjectActionsContext,
   type ProjectSheetState,
 } from "../shared/projectActions";
+import { SparkProvider, useSpark } from "../shared/Spark";
 import { formatDuration } from "../shared/timer";
 import { type TimerActions, TimerActionsContext, type TimerTarget } from "../shared/timerActions";
 import {
   Empty,
-  Fab,
   type NoticeAction,
   NoticeBar,
   type TaskActions,
@@ -61,6 +58,7 @@ function Shell() {
   const { mock, readOnly, mutate, invoke } = useWorkspace();
   const route = useRoute();
   const layout = useLayoutClass();
+  const { celebrate } = useSpark();
   const [taskId, setTaskId] = useState<string | null>(null);
   const [quick, setQuick] = useState<{ projectId?: string; planDate?: string } | null>(null);
   const [notice, setNotice] = useState<{ text: string; action?: NoticeAction } | null>(null);
@@ -173,14 +171,15 @@ function Shell() {
               setSubsAsk({ task, open: subs.length });
               return;
             }
-            return mutate<CompleteResult>("ws.task.complete", { id: task.id }).then(() =>
-              showNotice(t("task.completed"), 0),
-            );
+            return mutate<CompleteResult>("ws.task.complete", { id: task.id }).then(() => {
+              celebrate();
+              showNotice(t("task.completed"), 0);
+            });
           }, fail)
           .catch(fail);
       },
     }),
-    [mutate, invoke, showNotice, t],
+    [mutate, invoke, showNotice, celebrate, t],
   );
   const answerSubs = useCallback(
     (withSubtasks: boolean) => {
@@ -188,7 +187,10 @@ function Shell() {
       setSubsAsk(null);
       if (!ask) return;
       mutate<CompleteResult>("ws.task.complete", { id: ask.task.id, withSubtasks }).then(
-        () => showNotice(t("task.completed")),
+        () => {
+          celebrate();
+          showNotice(t("task.completed"));
+        },
         (e: unknown) => {
           console.error("workspace: completing the task failed", e);
           showNotice(
@@ -199,7 +201,7 @@ function Shell() {
         },
       );
     },
-    [subsAsk, mutate, showNotice, t],
+    [subsAsk, mutate, showNotice, celebrate, t],
   );
   const projectActions = useMemo<ProjectActions>(() => {
     const open = (s: ProjectSheetState) => {
@@ -267,15 +269,14 @@ function Shell() {
     };
   }, [view, mutate, showNotice, t, timerFail]);
 
-  const phone = layout === "compact" || layout === "compact-landscape";
-  const notesFab =
-    route.tab === "notes" && (route.notes === undefined || route.notes.view === "folder");
-  const projectsList = route.tab === "projects" && !route.projectId;
-  // Список проєктів: FAB «Новий проєкт» лише на телефоні вертикально; landscape — кнопка в шапці.
-  const fabTab =
-    (route.tab === "today" && route.view !== "template") ||
-    (route.tab === "projects" && !(projectsList && layout !== "compact")) ||
-    notesFab;
+  /** Екран агента займає рівно висоту вікна: прокручуються лише повідомлення. */
+  const chat = route.tab === "agent" && route.view !== "proposals";
+  // Нова вкладка чи екран — з початку: інакше лишалася прокрутка попередньої.
+  const screenKey = `${route.tab}:${"view" in route ? (route.view ?? "") : ""}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: саме зміна екрана
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screenKey]);
   let screen: ReactNode;
   switch (route.tab) {
     case "projects":
@@ -331,7 +332,6 @@ function Shell() {
                     <AgentDock />
                   ) : undefined
                 }
-                footer={<LanguageToggle />}
                 miniBar={
                   view
                     ? (variant: "bar" | "top" | "rail") => <MiniBar view={view} variant={variant} />
@@ -339,8 +339,8 @@ function Shell() {
                 }
               >
                 {/* Чат агента займає рівно екран — банер демо там зайвий (шапка каже «Демо-модель»). */}
-                {mock && !(route.tab === "agent" && route.view !== "proposals") && (
-                  <p className="t-caption border-b border-outline-variant px-4 py-1.5 pt-[calc(var(--s-2)+var(--safe-top))] text-center text-on-surface-muted">
+                {mock && !chat && (
+                  <p className="t-caption px-4 py-1.5 pt-[calc(var(--s-2)+var(--safe-top))] text-center text-on-surface-muted">
                     {t("mock.banner")}
                   </p>
                 )}
@@ -352,45 +352,8 @@ function Shell() {
                     {t("readonly.banner")}
                   </p>
                 )}
-                {/* Landscape: FAB стоїть у власному правому «жолобі» й не лягає на рядки. */}
-                {layout === "compact-landscape" && fabTab ? (
-                  <div className="pr-fab">{screen}</div>
-                ) : (
-                  screen
-                )}
+                {screen}
               </WsShell>
-              {phone && fabTab && projectsList && (
-                <Fab
-                  icon="create_new_folder"
-                  label={t("projects.add")}
-                  onClick={() => projectActions.create()}
-                  raised={layout === "compact"}
-                  lifted={layout === "compact" && view !== null}
-                />
-              )}
-              {phone && fabTab && !notesFab && !projectsList && (
-                <Fab
-                  label={t("today.newTask")}
-                  onClick={() =>
-                    route.tab === "today" && route.view === "plan"
-                      ? actions.quick(undefined, { planDate: todayLocal() })
-                      : actions.quick(route.tab === "projects" ? route.projectId : undefined)
-                  }
-                  raised={layout === "compact"}
-                  lifted={layout === "compact" && view !== null}
-                />
-              )}
-              {phone && notesFab && (
-                <NotesFab
-                  folder={
-                    route.tab === "notes" && route.notes?.view === "folder"
-                      ? route.notes.folder
-                      : undefined
-                  }
-                  raised={layout === "compact"}
-                  lifted={layout === "compact" && view !== null}
-                />
-              )}
               <TaskSheet taskId={taskId} onClose={closeTask} onNotice={showNotice} />
               <QuickAddSheet target={quick} onClose={closeQuick} onNotice={showNotice} />
               <TimerStartSheet
@@ -430,29 +393,6 @@ function Shell() {
   );
 }
 
-/** FAB «Нова нотатка» (домівка — у «Вхідні», папка — у неї). */
-function NotesFab({
-  folder,
-  raised,
-  lifted,
-}: {
-  folder: string | undefined;
-  raised: boolean;
-  lifted: boolean;
-}) {
-  const { t } = useI18n();
-  const notes = useNotesActions();
-  return (
-    <Fab
-      icon="edit"
-      label={t("notes.new")}
-      onClick={() => notes.newNote(folder ?? INBOX_FOLDER)}
-      raised={raised}
-      lifted={lifted}
-    />
-  );
-}
-
 function Boot({ state }: { state: { status: "loading" } | { status: "error"; message: string } }) {
   const { t } = useI18n();
   if (state.status === "error") {
@@ -488,7 +428,9 @@ export function App() {
     <I18nProvider>
       <LayoutProvider>
         <WorkspaceProvider fallback={(state) => <Boot state={state} />}>
-          <Shell />
+          <SparkProvider>
+            <Shell />
+          </SparkProvider>
         </WorkspaceProvider>
       </LayoutProvider>
     </I18nProvider>

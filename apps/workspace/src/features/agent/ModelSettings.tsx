@@ -140,7 +140,7 @@ function Radio({ on }: { on: boolean }) {
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="t-section px-1 text-on-surface-muted">{title}</h3>
+      <h3 className="t-section px-1 text-on-surface">{title}</h3>
       <div
         role="presentation"
         className="flex flex-col divide-y divide-outline-variant overflow-hidden rounded-2xl bg-surface-high"
@@ -529,7 +529,7 @@ export function ModelStatus({
         onClick={() => (threadId ? setOpen(true) : agent.openModels())}
         aria-label={t("agent.model.chipLabel", { model: demo ? label : name })}
         className={cn(
-          "t-caption inline-flex max-w-full items-center gap-1.5 self-start rounded-full py-0.5 text-on-surface-muted transition-state hover:text-on-surface touch:min-h-11",
+          "t-label inline-flex min-h-9 max-w-full items-center justify-center gap-1.5 rounded-full px-2 font-normal text-on-surface-variant transition-state hover:text-on-surface touch:min-h-11",
           className,
         )}
       >

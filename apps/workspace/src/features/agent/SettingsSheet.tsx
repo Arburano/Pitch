@@ -104,7 +104,7 @@ function SettingsBody({ onModels, onClose }: { onModels(): void; onClose(): void
   return (
     <div className="flex flex-col gap-5 px-1 pb-6">
       <section className="flex flex-col gap-3">
-        <h3 className="t-section text-on-surface-muted">{t("settings.agent")}</h3>
+        <h3 className="t-section text-on-surface">{t("settings.agent")}</h3>
         <ModelsRow onOpen={onModels} />
         <form onSubmit={save} className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
           <label htmlFor={`${ids}-key`} className="t-label">
@@ -169,7 +169,7 @@ function SettingsBody({ onModels, onClose }: { onModels(): void; onClose(): void
       <UsageSection />
       <FocusSection />
       <section className="flex flex-col gap-3">
-        <h3 className="t-section text-on-surface-muted">{t("settings.language")}</h3>
+        <h3 className="t-section text-on-surface">{t("settings.language")}</h3>
         <LanguageToggle />
       </section>
     </div>
@@ -186,7 +186,7 @@ function DayPlanSection({ onClose }: { onClose(): void }) {
   const nudge = q.data?.nudge;
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="t-section text-on-surface-muted">{t("settings.dayPlan")}</h3>
+      <h3 className="t-section text-on-surface">{t("settings.dayPlan")}</h3>
       <button
         type="button"
         onClick={() => {
@@ -264,7 +264,7 @@ function NotesFolderSection({ folder }: { folder: NotesFolder }) {
   };
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="t-section text-on-surface-muted">{t("settings.notes")}</h3>
+      <h3 className="t-section text-on-surface">{t("settings.notes")}</h3>
       <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
         <p className="t-label">{t("settings.notesFolder")}</p>
         <p className="t-meta flex items-center gap-2 text-on-surface-variant">

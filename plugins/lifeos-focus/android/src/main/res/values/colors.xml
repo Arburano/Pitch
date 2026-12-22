@@ -2,10 +2,12 @@
 <!-- Twin of [data-app="workspace"] in packages/ui/src/styles/tokens.css (native views cannot read CSS). -->
 <resources>
     <color name="lifeos_focus_scrim">#CC000000</color>
-    <color name="lifeos_focus_bg">#141414</color>
-    <color name="lifeos_focus_surface">#292929</color>
-    <color name="lifeos_focus_text">#EDEDED</color>
-    <color name="lifeos_focus_text_variant">#A6A6A6</color>
-    <color name="lifeos_focus_accent">#2FD66B</color>
-    <color name="lifeos_focus_on_accent">#0D0D0E</color>
+    <color name="lifeos_focus_bg">#0D1122</color>
+    <color name="lifeos_focus_surface">#222A4A</color>
+    <color name="lifeos_focus_text">#FFFFFF</color>
+    <color name="lifeos_focus_text_variant">#B4BBD2</color>
+    <color name="lifeos_focus_accent">#3D66FF</color>
+    <!-- Accent as text on the dark card (--c-accent-text). -->
+    <color name="lifeos_focus_accent_text">#8FABFF</color>
+    <color name="lifeos_focus_on_accent">#FFFFFF</color>
 </resources>

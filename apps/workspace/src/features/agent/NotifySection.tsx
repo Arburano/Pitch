@@ -54,7 +54,7 @@ export function NotifySection({ host }: { host: NotifyHost }) {
 
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="t-section text-on-surface-muted">{t("settings.notify")}</h3>
+      <h3 className="t-section text-on-surface">{t("settings.notify")}</h3>
       <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
         <p className="t-meta flex items-center gap-2 text-on-surface-variant">
           <Icon

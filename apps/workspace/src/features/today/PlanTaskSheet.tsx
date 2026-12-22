@@ -246,7 +246,7 @@ function Menu({
         />
       </ul>
       <section className="flex flex-col gap-2">
-        <h3 className="t-section text-on-surface-muted">{t("plan.menu.estimate")}</h3>
+        <h3 className="t-section text-on-surface">{t("plan.menu.estimate")}</h3>
         <div className="flex flex-wrap gap-2">
           {ESTIMATES.map((m) => {
             const on = estimate === m;

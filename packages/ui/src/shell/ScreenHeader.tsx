@@ -4,7 +4,11 @@ import { useLayoutClass } from "../layout/LayoutProvider";
 import { MetaLabel } from "../primitives/Text";
 
 export interface ScreenHeaderProps {
-  title: ReactNode;
+  title?: ReactNode;
+  /** Власний заголовок замість `<h1>` (наприклад, два вигляди одного розділу поруч). */
+  heading?: ReactNode;
+  /** Без лінії знизу, метадані — під назвою в усіх режимах. */
+  plain?: boolean;
   meta?: ReactNode;
   /** Кнопка «назад» (IconButton), рендериться зліва на телефоні та планшеті. */
   back?: ReactNode;
@@ -17,7 +21,7 @@ export interface ScreenHeaderProps {
 }
 
 export function ScreenHeader({ tabs, ...props }: ScreenHeaderProps) {
-  if (!tabs) return <HeaderBar {...props} bordered />;
+  if (!tabs) return <HeaderBar {...props} bordered={!props.plain} />;
   return (
     <div className="shrink-0 border-b border-outline-variant bg-bg">
       <HeaderBar {...props} bordered={false} />
@@ -28,6 +32,8 @@ export function ScreenHeader({ tabs, ...props }: ScreenHeaderProps) {
 
 function HeaderBar({
   title,
+  heading,
+  plain,
   meta,
   back,
   actions,
@@ -45,8 +51,13 @@ function HeaderBar({
         )}
       >
         {back}
-        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="truncate t-headline-lg">{title}</h1>
+        <div
+          className={cn(
+            "flex min-w-0 flex-1",
+            plain ? "flex-col" : "flex-wrap items-baseline gap-x-4 gap-y-1",
+          )}
+        >
+          {heading ?? <h1 className="truncate t-headline-lg">{title}</h1>}
           {meta && <MetaLabel>{meta}</MetaLabel>}
         </div>
         {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
@@ -70,7 +81,16 @@ function HeaderBar({
     >
       {back && <div className="-ml-2">{back}</div>}
       <div className="flex min-w-0 flex-1 flex-col">
-        <h1 className={cn("truncate", compactLarge ? "t-display-lg-m" : "t-title-md")}>{title}</h1>
+        {heading ?? (
+          <h1
+            className={cn(
+              "truncate",
+              compactLarge || (large && plain) ? "t-display-lg-m" : "t-title-md",
+            )}
+          >
+            {title}
+          </h1>
+        )}
         {meta && <MetaLabel className="truncate">{meta}</MetaLabel>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

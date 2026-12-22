@@ -1,6 +1,7 @@
 import type { AgentError, ContextChip, ProposalView, SendResult } from "@study/agent-module";
 import type { ReviewPeriod } from "@study/workspace-module";
 import { createContext, useContext } from "react";
+import { useCommand } from "./data";
 
 /** Результат надсилання: відповідь або типізована помилка агента (вона ж — у розмові). */
 export type SendOutcome =
@@ -13,6 +14,8 @@ export interface AgentUi {
   setThreadId(id: string | null): void;
   /** Розмови, де зараз чекаємо відповідь → текст надісланого повідомлення. */
   pending: Readonly<Record<string, string>>;
+  /** Остання відповідь не вийшла через мережу чи ліміт моделі: Іскра спить до наступної вдалої. */
+  asleep: boolean;
   /** Чипи контексту поточного екрана (Сьогодні, проєкт, нотатка). */
   routeChips: ContextChip[];
   /** Надіслати повідомлення; без `threadId` — нова розмова (`title` — її назва). */
@@ -56,6 +59,7 @@ export const AgentUiContext = createContext<AgentUi>({
   threadId: null,
   setThreadId: noop,
   pending: {},
+  asleep: false,
   routeChips: [],
   send: fail,
   retry: fail,
@@ -72,3 +76,9 @@ export const AgentUiContext = createContext<AgentUi>({
 });
 
 export const useAgentUi = () => useContext(AgentUiContext);
+
+/** Пропозиції, що чекають рішення (бейдж «Агент», «вхідні», настрій Іскри). */
+export function usePendingProposals(): number {
+  const q = useCommand<ProposalView[]>("agent.proposal.list", { status: "pending" });
+  return q.data?.length ?? 0;
+}

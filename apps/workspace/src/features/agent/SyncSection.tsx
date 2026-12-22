@@ -60,7 +60,7 @@ export function SyncSection() {
   const failed = configured && state.error !== null && !state.syncing;
   return (
     <section className="flex flex-col gap-3" aria-labelledby={`${ids}-h`}>
-      <h3 id={`${ids}-h`} className="t-section text-on-surface-muted">
+      <h3 id={`${ids}-h`} className="t-section text-on-surface">
         {t("sync.title")}
       </h3>
       <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">

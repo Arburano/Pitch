@@ -185,7 +185,7 @@ if (want("a11y")) {
   await page.waitForTimeout(600);
   ok((await page.locator('[role="dialog"]').count()) === 0, "quick add: Esc closes");
   a = await active();
-  ok(a.label === "Нова задача", `quick add: focus returns to the FAB (${a.label})`);
+  ok(a.label === "Нова задача", `quick add: focus returns to «+» (${a.label})`);
   const unlabeled = await page.evaluate(
     () =>
       [...document.querySelectorAll("button")].filter(
@@ -242,6 +242,21 @@ if (want("quick")) {
   await context.close();
 }
 
+/** Таймер задачі: на ПК — кнопка в рядку, на дотик — у шторці задачі. */
+async function startTimer(page, task, touch) {
+  if (!touch) {
+    await page
+      .getByRole("button", { name: `Таймер для задачі: ${task}` })
+      .first()
+      .click();
+    return;
+  }
+  await page.locator("main li button:not([role])", { hasText: task }).first().click();
+  await page.waitForSelector('[role="dialog"]');
+  await page.waitForTimeout(500);
+  await page.locator('[role="dialog"]').getByRole("button", { name: "Таймер" }).click();
+}
+
 // Таймер: старт 25 хв із задачі → міні-панель і шторка таймера в 3 в'юпортах; пауза /
 // продовження; reload лишає таймер (він з бази); заміна активного з підтвердженням;
 // стоп із нотаткою → запис у «Журналі» проєкту.
@@ -260,10 +275,7 @@ if (want("timer")) {
     watch(page, `timer.${vp.name}`);
     await page.goto(`${BASE_URL}/#/`);
     await ready(page);
-    await page
-      .getByRole("button", { name: `Таймер для задачі: ${task}` })
-      .first()
-      .click();
+    await startTimer(page, task, vp.touch);
     await page.waitForSelector('[role="dialog"] [role="radiogroup"]');
     await page.waitForTimeout(600);
     await shot(page, `timer-start.${vp.name}`);
@@ -281,10 +293,14 @@ if (want("timer")) {
     ok((await mini(page).textContent()).includes(task), `${vp.name}: mini bar shows the task`);
     await shot(page, `timer-mini.${vp.name}`);
     if (vp.name === "compact") {
-      // FAB не налазить на міні-панель.
-      const fab = await page.getByRole("button", { name: "Нова задача" }).boundingBox();
+      // Панель таймера — над меню з Іскрою, порада Іскри на цей час зникає.
       const bar = await mini(page).boundingBox();
-      ok(fab && bar && fab.y + fab.height <= bar.y, "compact: the FAB sits above the mini bar");
+      const spark = await page.locator('nav [data-spark="nav"]').boundingBox();
+      ok(bar && spark && bar.y + bar.height <= spark.y, "compact: the timer bar clears Iskra");
+      ok(
+        (await page.getByRole("region", { name: "Іскра каже" }).count()) === 0,
+        "compact: Iskra is silent while the timer runs",
+      );
     }
     await page
       .getByRole("button", { name: /Відкрити таймер/ })
@@ -383,10 +399,7 @@ if (want("timer")) {
     await page.clock.install();
     await page.goto(`${BASE_URL}/#/`);
     await ready(page);
-    await page
-      .getByRole("button", { name: `Таймер для задачі: ${task}` })
-      .first()
-      .click();
+    await startTimer(page, task, true);
     await page.waitForSelector('[role="dialog"] [role="radiogroup"]');
     await page.waitForTimeout(500);
     await page.getByRole("button", { name: "Почати" }).click();
@@ -556,7 +569,7 @@ if (want("notes")) {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(700);
   a = await active();
-  ok(a.label === "Нова нотатка", `new note sheet: Esc returns focus to the FAB (${a.label})`);
+  ok(a.label === "Нова нотатка", `new note sheet: Esc returns focus to «+» (${a.label})`);
   await fab.click();
   await page.waitForSelector('[role="dialog"] input');
   ok(
@@ -753,7 +766,7 @@ if (want("agent")) {
   const active = await page.evaluate(() => document.activeElement?.tagName ?? "");
   ok(active !== "TEXTAREA", `phone: the agent input is not autofocused (${active})`);
   await sendToAgent(page, "створи 3 задачі для чанків у Minecraft Rust");
-  await page.getByText("Агент думає…").waitFor({ timeout: 3000 });
+  await page.getByText("Думаю над відповіддю…").waitFor({ timeout: 3000 });
   await shot(page, "agent-flow-typing.compact");
   await card().waitFor({ timeout: 8000 });
   ok((await card().getByText("Задачі · 3").count()) === 1, "proposal card lists 3 tasks");
@@ -999,7 +1012,7 @@ if (want("projects")) {
     await page.waitForTimeout(700);
   };
 
-  // 1. Новий проєкт із FAB.
+  // 1. Новий проєкт з «+».
   await page.goto(`${BASE_URL}/#/projects`);
   await ready(page);
   await page.getByRole("button", { name: "Новий проєкт" }).click();
@@ -1034,10 +1047,11 @@ if (want("projects")) {
   await page.goto(`${BASE_URL}/#/projects`);
   await ready(page);
   ok((await page.locator("main a", { hasText: name }).count()) === 1, "new project is in the list");
+  await page.getByRole("button", { name: "Знайти проєкт" }).click();
   await page.getByLabel("Пошук проєктів").fill("друга спроба");
   await page.waitForTimeout(300);
   ok((await page.locator("main li a").count()) === 1, "search by goal finds only the new project");
-  await page.getByLabel("Пошук проєктів").fill("");
+  await page.getByRole("button", { name: "Закрити пошук" }).click();
 
   // 2. Задача з підзадачами.
   await page.locator("main a", { hasText: name }).click();
@@ -1286,7 +1300,7 @@ if (want("projects")) {
   await shot(page, "project-board.landscape");
   await page.goto(`${BASE_URL}/#/projects`);
   await ready(page);
-  await page.getByRole("button", { name: "Проєкт", exact: true }).click();
+  await page.getByRole("button", { name: "Новий проєкт" }).click();
   await page.waitForSelector('[role="dialog"] input');
   await page.waitForTimeout(500);
   await shot(page, "project-new.landscape");
@@ -1717,12 +1731,7 @@ if (want("sport")) {
     await line.scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
     await shot(page, `sport-signal.${vp.name}`);
-    await page
-      .getByRole("radio", { name: "План дня" })
-      .or(page.getByRole("tab", { name: "План дня" }))
-      .or(page.getByRole("link", { name: "План дня" }))
-      .first()
-      .click();
+    await page.getByRole("link", { name: "План дня", exact: true }).click();
     const block = page.getByRole("region", { name: "Верх А" });
     await block.waitFor({ timeout: 5000 });
     ok(/18:45–20:00/.test(await block.textContent()), `${vp.name}: the workout is in the day plan`);
@@ -2074,7 +2083,7 @@ if (want("dayreport")) {
 
     {
       const { context, page } = await open("review");
-      await page.getByRole("radio", { name: "Звіт дня" }).click();
+      await page.getByRole("link", { name: "Звіт дня", exact: true }).click();
       await hours(page).waitFor({ timeout: 8000 });
       await page.waitForTimeout(500);
       ok(page.url().endsWith("#/review/day"), `${vp.name}: the switch opens the day report`);

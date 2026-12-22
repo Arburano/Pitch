@@ -681,7 +681,7 @@ function BlockEditor({
       }}
     >
       <fieldset className="flex flex-col gap-2">
-        <legend className="t-section pb-2 text-on-surface-muted">{t("template.kind")}</legend>
+        <legend className="t-section pb-2 text-on-surface">{t("template.kind")}</legend>
         <div className="flex flex-wrap gap-2">
           {KIND_ORDER.map((k) => (
             <button
@@ -698,7 +698,7 @@ function BlockEditor({
         </div>
       </fieldset>
       <fieldset className="flex flex-col gap-2">
-        <legend className="t-section pb-2 text-on-surface-muted">{t("template.time")}</legend>
+        <legend className="t-section pb-2 text-on-surface">{t("template.time")}</legend>
         <div className="grid grid-cols-2 gap-2">
           <input
             type="time"
@@ -733,7 +733,7 @@ function BlockEditor({
         )}
       </fieldset>
       <label htmlFor={`${ids}-label`} className="flex flex-col gap-2">
-        <span className="t-section text-on-surface-muted">{t("template.label")}</span>
+        <span className="t-section text-on-surface">{t("template.label")}</span>
         <input
           id={`${ids}-label`}
           value={label}
@@ -745,7 +745,7 @@ function BlockEditor({
       </label>
       {taskKind && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="t-section pb-2 text-on-surface-muted">{t("template.projects")}</legend>
+          <legend className="t-section pb-2 text-on-surface">{t("template.projects")}</legend>
           <div className="flex flex-wrap gap-2">
             {(projects.data ?? [])
               .filter((p) => p.status === "active" || projectIds.includes(p.id))
@@ -793,7 +793,7 @@ function BlockEditor({
       )}
       {scope === "template" && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="t-section pb-2 text-on-surface-muted">{t("template.days")}</legend>
+          <legend className="t-section pb-2 text-on-surface">{t("template.days")}</legend>
           <div className="flex flex-wrap gap-1.5">
             {template.weekdays.map((d) => {
               const on = days.length === 0 || days.includes(d);
@@ -820,7 +820,7 @@ function BlockEditor({
       )}
       {canToday && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="t-section pb-2 text-on-surface-muted">{t("template.apply")}</legend>
+          <legend className="t-section pb-2 text-on-surface">{t("template.apply")}</legend>
           <div
             role="radiogroup"
             aria-label={t("template.apply")}
@@ -948,7 +948,7 @@ function TemplateEditor({
       }}
     >
       <label htmlFor={`${ids}-name`} className="flex flex-col gap-2">
-        <span className="t-section text-on-surface-muted">{t("template.name")}</span>
+        <span className="t-section text-on-surface">{t("template.name")}</span>
         <input
           id={`${ids}-name`}
           value={name}
@@ -958,7 +958,7 @@ function TemplateEditor({
         />
       </label>
       <fieldset className="flex flex-col gap-2">
-        <legend className="t-section pb-2 text-on-surface-muted">{t("template.weekdays")}</legend>
+        <legend className="t-section pb-2 text-on-surface">{t("template.weekdays")}</legend>
         <div className="flex flex-wrap gap-1.5">
           {WEEK.map((d) => {
             const on = weekdays.includes(d);

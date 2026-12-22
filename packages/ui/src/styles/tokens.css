@@ -67,7 +67,7 @@
 :root {
   --c-accent-blue: #3aa6ff;
   --c-accent-purple: #9b6bff;
-  --c-accent-green: #2fd66b;
+  --c-accent-iskra: #3d66ff; /* Workspace: синій Іскри; білий текст на ньому 4.6:1 */
   --c-accent-pink: #f062c0;
   --c-accent-orange: #ff9a3c;
   --c-accent-cyan: #3ad6ee; /* Finance: яскравий блакитний із референсу власника */
@@ -101,7 +101,8 @@
   --c-accent: var(--c-accent-cyan);
 }
 [data-app="workspace"] {
-  --c-accent: var(--c-accent-green); /* Agent — частина Workspace, окремого акценту немає */
+  --c-accent: var(--c-accent-iskra); /* Agent — частина Workspace, окремого акценту немає */
+  --c-on-accent: #ffffff;
 }
 [data-app="sport"] {
   --c-accent: var(--c-accent-orange);
@@ -129,18 +130,6 @@
     var(--c-bg) 100%
   );
   --c-on-hero: var(--c-on-surface);
-}
-
-/* Workspace (темна тема): hero зелений → глибокий зелений → чорний, як у Finance (див. design/workspace). */
-[data-app="workspace"]:not([data-theme="light"]) {
-  --g-hero: linear-gradient(
-    180deg,
-    var(--c-accent) 0%,
-    color-mix(in srgb, var(--c-accent) 55%, var(--c-bg)) 26%,
-    color-mix(in srgb, var(--c-accent) 24%, var(--c-bg)) 56%,
-    var(--c-bg) 100%
-  );
-  --c-on-hero: #ffffff;
 }
 
 [data-theme="light"] {
@@ -321,23 +310,67 @@
 }
 
 /*
- * ── Workspace: родина Archive/Finance (design/workspace/workspace.css) ──
- * Чорне OLED-полотно, сходи сірого, Onest, шкала типографіки й розміри з макета.
+ * ── Workspace: світ Іскри (design/workspace/iskra) ──
+ * Чорне OLED-полотно й нічно-сині поверхні. Синій — головна дія й виконане; світле сяйво
+ * (--c-accent-text) — активні іконки, посилання; червоне — лише прострочене й небезпечне.
  * Світла тема лишає спільні поверхні з [data-theme="light"]; темні — лише під :not(light).
  */
 [data-app="workspace"] {
   --ff-ui: "Onest", system-ui, sans-serif;
   --ff-display: "Onest", system-ui, sans-serif;
-  /* М'який hero картки-брифінгу (пропозиція макета --g-hero-ws): білий текст лишається читабельним. */
-  --g-hero-ws: linear-gradient(
-    165deg,
-    color-mix(in srgb, var(--c-accent) 44%, var(--c-bg)) 0%,
-    color-mix(in srgb, var(--c-accent) 20%, var(--c-bg)) 46%,
-    var(--c-surface) 100%
+  --shell-bottomnav-h: 76px; /* вище за спільну: посередині стоїть Іскра */
+  --shell-rail-w: 84px;
+
+  /* Іскра (design/icons/workspace): однакова в обох темах. */
+  --c-spark-core: #ffffff;
+  --c-spark-mid: #e3ebff;
+  --c-spark-edge: #86a5ff;
+  --c-spark-eye: #0d1540;
+  --c-spark-orb: #cfdcff;
+  --g-spark-glow: radial-gradient(
+    closest-side,
+    rgba(120, 156, 255, 0.62),
+    rgba(70, 108, 255, 0.24) 48%,
+    transparent
   );
+  --ws-spark-nav: 64px;
+  --ws-spark-rail: 54px;
+  --ws-spark-reply: 56px;
+  --ws-spark-stage: clamp(96px, 21dvh, 180px);
+  --ws-spark-dock: 128px;
+  --ws-spark-strip: 40px;
+  --ws-spark-rise: 20px; /* на скільки Іскра виступає над нижнім меню */
+  --ws-say-h: 196px; /* місце під бульбашку Іскри в кінці сторінки */
+  --ws-say-w: 320px;
+  --ws-seg-h: 5px;
+  --ws-square-h: 19px;
+
+  /* Кольори ролей; темна тема перекриває їх нижче. */
+  --c-accent-text: #2a4fe0; /* текст, іконки й посилання акценту */
+  --c-on-danger: #0d0d0e;
+  --c-say: #dfe6ff; /* бульбашка Іскри */
+  --c-say-quiet: color-mix(in srgb, var(--c-accent) 14%, transparent);
+  --c-proposal: #e8edff; /* картка пропозиції */
+  --c-spark-hole: #c3d0ff; /* силует на місці Іскри, поки вона на екрані «Агент» */
+  --c-segment: #d9dcea; /* невиконана поділка */
+  --g-brief: linear-gradient(165deg, #d3dcff 0%, #e8edff 60%, var(--c-surface) 100%);
+  --g-nav:
+    radial-gradient(130px 84px at 50% 24px, #cdd8ff, rgba(223, 230, 255, 0.6) 55%, transparent),
+    var(--c-surface-low);
+  --g-rail: radial-gradient(76px 90px at 50% 50%, #cdd8ff, var(--c-surface-low));
+  --g-stage: radial-gradient(
+    420px 430px at 50% 238px,
+    #c3d0ff 0,
+    #dfe6ff 42%,
+    #f2f4ff 74%,
+    var(--c-bg) 100%
+  );
+  --g-dock: radial-gradient(420px 380px at 50% 190px, #c3d0ff 0, #dfe6ff 45%, var(--c-bg) 100%);
+  --g-chat: linear-gradient(#e8edff, var(--c-bg) 40%);
 
   /* Типографіка Workspace (розміри з макета). */
   --t-ws-screen: 600 28px / 34px var(--ff-ui);
+  --t-headline-lg: var(--t-ws-screen); /* назва екрана на ПК — та сама, що на телефоні */
   --t-ws-headline: 600 20px / 26px var(--ff-ui);
   --t-ws-title: 600 18px / 24px var(--ff-ui);
   --t-ws-task: 500 16px / 24px var(--ff-ui);
@@ -348,6 +381,10 @@
   --t-ws-nav: 500 11px / 14px var(--ff-ui);
   --t-ws-big: 600 24px / 28px var(--ff-ui);
   --t-ws-hero: 600 40px / 44px var(--ff-ui);
+  --t-ws-count: 600 64px / 64px var(--ff-ui); /* «4 з 18» в огляді */
+  --t-ws-stage: 600 30px / 36px var(--ff-ui); /* «Чим допомогти?» */
+  --t-ws-section: 600 17px / 24px var(--ff-ui);
+  --t-ws-pair: 600 20px / 26px var(--ff-ui); /* друга назва в шапці: «План дня» */
   --t-ws-quick: 500 20px / 28px var(--ff-ui);
   --t-ws-pk: 700 12px / 16px var(--ff-ui);
   --r-ws-card: 20px;
@@ -358,32 +395,54 @@
   --ws-agent-strip: 56px;
   --ws-rail: 232px;
   --ws-panel: 400px;
-  --ws-fab: 56px;
   --ws-line: 1px;
   --ws-line-strong: 1.5px;
   --tracking-ws-tight: -0.6px;
   --tracking-ws-title: -0.3px;
   --tracking-ws-quick: -0.2px;
   --tracking-ws-hero: -1px;
+  --tracking-ws-count: -2.5px;
   --tracking-ws-caps: 0.6px;
   --tracking-ws-pk: 0.2px;
 }
 [data-app="workspace"]:not([data-theme="light"]) {
   --c-bg: #000000;
   --c-surface-lowest: #000000;
-  --c-surface-low: #0a0a0a;
-  --c-surface: #141414;
-  --c-surface-high: #1f1f1f;
-  --c-surface-highest: #2b2b2b;
-  --c-surface-bright: #3a3a3a;
-  --c-on-surface: #ededed;
-  --c-on-surface-variant: #a6a6a6;
-  --c-on-surface-muted: #6f6f6f;
-  --c-outline: #6f6f6f;
-  --c-outline-variant: #2b2b2b;
+  --c-surface-low: #04060f;
+  --c-surface: #0d1122;
+  --c-surface-high: #171d36;
+  --c-surface-highest: #222a4a;
+  --c-surface-bright: #333c62;
+  --c-on-surface: #ffffff;
+  --c-on-surface-variant: #b4bbd2;
+  --c-on-surface-muted: #8088a6;
+  --c-outline: #4a5478;
+  --c-outline-variant: #1c2340;
   --c-primary: #ffffff;
   --c-on-primary: #000000;
-  --c-primary-container: #1f1f1f;
+  --c-primary-container: #171d36;
+  --c-danger: #ff7268;
+
+  --c-accent-text: #8fabff;
+  --c-say: #15235f;
+  --c-say-quiet: rgba(143, 171, 255, 0.14);
+  --c-proposal: #101a45;
+  --c-spark-hole: #1b2c7c;
+  --c-segment: #202849;
+  --g-brief: linear-gradient(165deg, #122062 0%, #0b1440 55%, var(--c-surface) 100%);
+  --g-nav:
+    radial-gradient(130px 84px at 50% 24px, #16266f, rgba(11, 20, 64, 0.75) 55%, transparent),
+    #04060f;
+  --g-rail: radial-gradient(76px 90px at 50% 50%, #16266f, #04060f);
+  --g-stage: radial-gradient(
+    420px 430px at 50% 238px,
+    #152672 0,
+    #0b1440 42%,
+    #04071a 74%,
+    #000000 100%
+  );
+  --g-dock: radial-gradient(420px 380px at 50% 190px, #152672 0, #0b1440 45%, #04071a 80%, #02030c);
+  --g-chat: linear-gradient(#070c26, #000000 40%);
 }
 
 /*

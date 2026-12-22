@@ -3,6 +3,7 @@ import type { TaskView } from "@study/workspace-module";
 import { type ButtonHTMLAttributes, createContext, type ReactNode, useContext } from "react";
 import { useI18n } from "../i18n";
 import { dueLabel } from "./format";
+import { SparkGlyph } from "./Spark";
 import { isOverdue } from "./taskList";
 import { useTimerActions } from "./timerActions";
 
@@ -33,7 +34,9 @@ const ACTION_TONES = {
   secondary: "bg-surface-high text-on-surface hover:bg-surface-highest",
   dark: "bg-bg text-on-surface hover:bg-surface-high",
   outline: "border border-outline-variant text-on-surface hover:bg-surface-high",
-  danger: "bg-danger text-on-accent font-semibold hover:brightness-110",
+  /** На бульбашці й картці Іскри. */
+  quiet: "bg-say-quiet text-on-surface font-semibold hover:brightness-125",
+  danger: "bg-danger text-(--c-on-danger) font-semibold hover:brightness-110",
 } as const;
 
 /** Кнопка-«пігулка» макета: акцентна (головна дія), сіра, темна або контурна. */
@@ -119,8 +122,8 @@ export function NoticeBar({
         action ? "justify-between" : "justify-center px-4 py-3 text-center",
         raised
           ? lifted
-            ? "bottom-[calc(var(--shell-bottomnav-h)+var(--ws-minibar)+var(--s-12)+var(--s-8)+var(--safe-bottom))]"
-            : "bottom-[calc(var(--shell-bottomnav-h)+var(--s-12)+var(--s-8)+var(--safe-bottom))]"
+            ? "bottom-[calc(var(--shell-bottomnav-h)+var(--ws-minibar)+var(--s-3)+var(--safe-bottom))]"
+            : "bottom-[calc(var(--shell-bottomnav-h)+var(--ws-float)+var(--safe-bottom))]"
           : "bottom-[calc(var(--s-6)+var(--safe-bottom))]",
       )}
     >
@@ -138,19 +141,15 @@ export function NoticeBar({
   );
 }
 
-/** Плаваюча кнопка «+» (зелений квадрат із заокругленням, як у макеті). `lifted` — над міні-панеллю таймера. */
-export function Fab({
+/** Кругла «+» у шапці телефона: головна дія екрана без плаваючої кнопки. */
+export function HeaderAdd({
   label,
   onClick,
-  raised,
-  lifted,
   icon = "add",
 }: {
-  icon?: string;
   label: string;
   onClick(): void;
-  raised: boolean;
-  lifted?: boolean;
+  icon?: string;
 }) {
   return (
     <button
@@ -158,34 +157,96 @@ export function Fab({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={cn(
-        "fixed right-5 z-30 flex size-14 items-center justify-center rounded-xl bg-accent text-on-accent transition-state hover:brightness-110",
-        raised
-          ? lifted
-            ? "bottom-[calc(var(--shell-bottomnav-h)+var(--ws-minibar)+var(--s-4)+var(--safe-bottom))]"
-            : "bottom-[calc(var(--shell-bottomnav-h)+var(--s-6)+var(--safe-bottom))]"
-          : "bottom-[calc(var(--s-6)+var(--safe-bottom))]",
-      )}
+      className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-high text-on-surface transition-state hover:bg-surface-highest"
     >
       <Icon name={icon} size={24} />
     </button>
   );
 }
 
-/** Знак агента: ромб у ромбі на акцентному колі. */
-export function AgentMark({ ghost, small }: { ghost?: boolean; small?: boolean }) {
+/** Фільтр-«пігулки»: один вибраний із кількох. */
+export function Pills<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  className,
+}: {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange(v: T): void;
+  className?: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className={cn("flex flex-wrap gap-2", className)}>
+      {options.map((o) => (
+        // biome-ignore lint/a11y/useSemanticElements: стилізована радіогрупа, стан через aria-checked
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "t-label h-10 rounded-full px-4 transition-state touch:h-11",
+            o.value === value
+              ? "bg-surface-high text-on-surface"
+              : "bg-surface text-on-surface-variant hover:text-on-surface",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Більше поділок — суцільна смуга: окремі вже не порахувати оком. */
+const MAX_SEGMENTS = 30;
+
+/** Прогрес поділками: одна поділка — одна задача. */
+export function Segments({
+  done,
+  total,
+  label,
+  className,
+}: {
+  done: number;
+  total: number;
+  label: string;
+  className?: string;
+}) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
   return (
     <span
-      aria-hidden="true"
-      className={cn(
-        "flex shrink-0 items-center justify-center rounded-full",
-        small ? "size-6" : "size-7",
-        ghost ? "bg-accent-container text-accent" : "bg-accent text-on-accent",
-      )}
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={pct}
+      className={cn("flex h-(--ws-seg-h) gap-0.75", className)}
     >
-      <Icon name="diamond" size={small ? 16 : 18} />
+      {total > MAX_SEGMENTS ? (
+        <span className="h-full flex-1 overflow-hidden rounded-full bg-segment">
+          <span className="block h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+        </span>
+      ) : (
+        Array.from({ length: Math.max(1, total) }, (_, i) => (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: однакові поділки
+            key={i}
+            className={cn("h-full flex-1 rounded-full", i < done ? "bg-accent" : "bg-segment")}
+          />
+        ))
+      )}
     </span>
   );
+}
+
+/** Знак агента в рядку: силует Іскри (жива Іскра — `LiveSpark`, вона на екрані одна). */
+export function AgentMark({ size = 20 }: { size?: number }) {
+  return <SparkGlyph size={size} className="text-accent" />;
 }
 
 /** Позначка пріоритету P1–P4 (монохромна). */
@@ -247,15 +308,6 @@ export function TaskCheck({
   );
 }
 
-/** Чип проєкту під назвою задачі. */
-export function ProjectChip({ name }: { name: string }) {
-  return (
-    <span className="t-caption inline-flex h-5 max-w-40 items-center truncate rounded-full bg-surface-high px-2 text-on-surface-variant">
-      {name}
-    </span>
-  );
-}
-
 export function SectionTitle({
   title,
   count,
@@ -270,10 +322,12 @@ export function SectionTitle({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-baseline justify-between gap-3 pt-5 pb-1.5", className)}>
-      <h2 className={cn("t-section", danger ? "text-danger" : "text-on-surface-muted")}>{title}</h2>
+    <div className={cn("flex items-baseline justify-between gap-3 pt-5 pb-0.5", className)}>
+      <h2 className={cn("t-section", danger ? "text-danger" : "text-on-surface")}>{title}</h2>
       {action ??
-        (count !== undefined && <span className="t-meta text-on-surface-muted">{count}</span>)}
+        (count !== undefined && (
+          <span className="t-body text-on-surface-muted tabular-nums">{count}</span>
+        ))}
     </div>
   );
 }
@@ -298,7 +352,7 @@ export const TaskActionsContext = createContext<TaskActions>({
 export const useTaskActions = () => useContext(TaskActionsContext);
 
 /**
- * Рядок задачі. `variant="today"`: чип проєкту, справа P і час/дата.
+ * Рядок задачі. `variant="today"`: проєкт під назвою, справа час/дата і P.
  * `variant="project"`: під назвою дата, дзвінок, повтор, чекліст; справа P.
  */
 export function TaskRow({
@@ -360,7 +414,7 @@ export function TaskRow({
       {...rowProps}
       className={cn(
         "group flex min-h-14 items-start gap-3.5 rounded-xl py-2.5 pl-3 transition-state hover:bg-surface",
-        timing || !done || order ? "pr-1" : "pr-3",
+        order ? "pr-1" : timing ? "pr-1" : "pr-1 touch:pr-3",
         selected && "ring-accent bg-surface",
         dimmed && "opacity-50",
       )}
@@ -390,8 +444,8 @@ export function TaskRow({
           </span>
           {variant === "today" ? (
             (projectName || icons) && (
-              <span className="flex items-center gap-2 text-on-surface-muted">
-                {projectName && <ProjectChip name={projectName} />}
+              <span className="t-label flex items-center gap-2 font-normal text-on-surface-muted">
+                {projectName && <span className="truncate">{projectName}</span>}
                 {icons}
               </span>
             )
@@ -423,22 +477,33 @@ export function TaskRow({
             </span>
           )}
         </span>
-        <span className="flex shrink-0 flex-col items-end gap-0.5 pt-0.5">
-          {(task.priority < 4 || variant === "project") && (
-            <PriorityMark priority={task.priority} />
-          )}
+        <span className="flex shrink-0 flex-col items-end pt-0.5">
           {variant === "today" && due && (
             <span
               className={cn(
-                "t-meta tabular-nums",
+                "t-label font-normal tabular-nums",
                 overdue ? "text-danger" : "text-on-surface-variant",
               )}
             >
               {due}
             </span>
           )}
+          {(task.priority < 4 || variant === "project") && (
+            <span
+              title={t(`prio.hint.${Math.min(4, Math.max(1, task.priority))}` as "prio.hint.1")}
+              className={cn(
+                "t-meta tabular-nums",
+                task.priority <= 1 && !done
+                  ? "font-semibold text-on-surface"
+                  : "font-normal text-on-surface-muted",
+              )}
+            >
+              P{task.priority}
+            </span>
+          )}
         </span>
       </button>
+      {done && !timing && !order && <span className="w-9 shrink-0 touch:hidden" />}
       {(timing || !done) && !order && (
         <button
           type="button"
@@ -449,7 +514,8 @@ export function TaskRow({
             "-my-1.5 flex size-9 shrink-0 items-center justify-center rounded-full transition-state touch:size-11",
             timing
               ? "bg-accent-container text-accent"
-              : "text-on-surface-muted opacity-0 group-hover:opacity-100 hover:bg-surface-high hover:text-on-surface focus-visible:opacity-100 touch:opacity-100",
+              : // На дотик таймер — у шторці задачі: іконка в кожному рядку лише шумить.
+                "text-on-surface-muted opacity-0 group-hover:opacity-100 hover:bg-surface-high hover:text-on-surface focus-visible:opacity-100 touch:hidden",
           )}
         >
           <Icon name="timer" size={18} filled={timing} />

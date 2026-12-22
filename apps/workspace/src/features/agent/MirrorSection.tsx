@@ -101,7 +101,7 @@ export function MirrorSection() {
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby={`${toggleId}-h`}>
-      <h3 id={`${toggleId}-h`} className="t-section text-on-surface-muted">
+      <h3 id={`${toggleId}-h`} className="t-section text-on-surface">
         {t("mirror.title")}
       </h3>
       <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">

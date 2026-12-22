@@ -7,7 +7,8 @@ import { useAgentUi } from "../../shared/agent";
 import { describeProposal, groupKind, isEditable } from "../../shared/agentFormat";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
 import { noteDate } from "../../shared/notesFormat";
-import { ActionButton, TaskCheck } from "../../shared/ui";
+import { useSpark } from "../../shared/Spark";
+import { ActionButton, AgentMark, TaskCheck } from "../../shared/ui";
 
 const KIND_ICON = { task: "task_alt", note: "description", project: "folder", change: "edit" };
 
@@ -27,6 +28,7 @@ export function ProposalCard({
   const { t, locale } = useI18n();
   const { mutate, readOnly } = useWorkspace();
   const agent = useAgentUi();
+  const { celebrate } = useSpark();
   const projects = useCommand<ProjectWithStats[]>("ws.project.list", { all: true });
   const names = useMemo(
     () => new Map(projects.data?.map((p) => [p.id, p.name]) ?? []),
@@ -63,6 +65,7 @@ export function ProposalCard({
     }
     setBusy(false);
     if (ok > 0) {
+      if (command === "agent.proposal.apply") celebrate();
       agent.notice(
         t(command === "agent.proposal.apply" ? "proposal.appliedN" : "proposal.rejectedN", {
           n: ok,
@@ -91,36 +94,32 @@ export function ProposalCard({
     <section
       aria-label={`${t("proposal.label")}: ${title}`}
       className={cn(
-        "flex flex-col gap-3 rounded-2xl p-4",
-        pending.length ? "ring-accent-soft bg-surface" : "bg-surface-low",
+        "flex flex-col gap-2 rounded-3xl p-4.5",
+        pending.length ? "bg-proposal" : "bg-surface",
       )}
     >
       <div className="flex items-center justify-between gap-3">
-        <p
-          className={cn(
-            "t-section flex items-center gap-2",
-            pending.length ? "text-accent" : "text-on-surface-muted",
-          )}
-        >
-          <Icon name="diamond" size={16} />
-          {t("proposal.label")}
-        </p>
+        {multi ? (
+          <h3 className={cn("t-title break-words", !pending.length && "text-on-surface-variant")}>
+            {title}
+          </h3>
+        ) : (
+          <p className="t-meta flex items-center gap-2 font-normal text-on-surface-variant">
+            <AgentMark size={16} />
+            {t("proposal.label")}
+          </p>
+        )}
         {source && (
-          <span className="t-caption text-on-surface-muted">
+          <span className="t-caption shrink-0 text-on-surface-muted">
             {noteDate(proposals[0]?.createdAt ?? null, locale, t)}
           </span>
         )}
       </div>
-      {multi && (
-        <h3 className={cn("t-title break-words", !pending.length && "text-on-surface-variant")}>
-          {title}
-        </h3>
-      )}
       {source?.title && (
         <button
           type="button"
           onClick={source.onOpen}
-          className="t-meta -mt-2 self-start text-left text-on-surface-muted underline-offset-2 hover:text-on-surface hover:underline touch:min-h-11"
+          className="t-meta -mt-1 self-start font-normal text-left text-on-surface-muted underline-offset-2 hover:text-on-surface hover:underline touch:min-h-11"
         >
           {t("proposal.fromThread", { title: source.title })}
         </button>
@@ -186,9 +185,10 @@ export function ProposalCard({
         })}
       </ul>
       {pending.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
           <ActionButton
             tone="accent"
+            className="px-3.5"
             disabled={busy || readOnly || checked.length === 0}
             onClick={() => run("agent.proposal.apply")}
           >
@@ -197,6 +197,8 @@ export function ProposalCard({
               : t("proposal.apply")}
           </ActionButton>
           <ActionButton
+            tone="quiet"
+            className="px-3.5"
             disabled={busy || readOnly || !canEdit}
             title={editHint}
             onClick={() => one && agent.edit(one)}
@@ -207,7 +209,7 @@ export function ProposalCard({
             type="button"
             disabled={busy || readOnly || checked.length === 0}
             onClick={() => run("agent.proposal.reject")}
-            className="t-label h-10 rounded-full px-3 text-on-surface-variant transition-state hover:text-on-surface disabled:opacity-50 touch:h-11"
+            className="t-label h-10 rounded-full px-2 text-on-surface-variant transition-state hover:text-on-surface disabled:opacity-50 touch:h-11"
           >
             {t("proposal.reject")}
           </button>

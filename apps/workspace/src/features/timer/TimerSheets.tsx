@@ -9,7 +9,7 @@ import { ActionButton, Empty, ErrorCard } from "../../shared/ui";
 import { LargeClock } from "./Clock";
 
 function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
-  const cls = "t-caption block pt-5 pb-2 tracking-wide text-on-surface-muted uppercase";
+  const cls = "t-meta block pt-5 pb-2 font-normal text-on-surface-muted";
   return htmlFor ? (
     <label htmlFor={htmlFor} className={cls}>
       {children}
@@ -422,7 +422,7 @@ function TimerPanel({ view, onClose }: { view: TimerView; onClose(): void }) {
         <div className="w-full">
           <label
             htmlFor={`${ids}-note`}
-            className="t-caption block pt-2 pb-2 tracking-wide text-on-surface-muted uppercase"
+            className="t-meta block pt-2 pb-2 font-normal text-on-surface-muted"
           >
             {t("timer.note")}
           </label>

@@ -80,7 +80,7 @@ export function SharedFolderSection({
 
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="t-section text-on-surface-muted">{t("shared.title")}</h3>
+      <h3 className="t-section text-on-surface">{t("shared.title")}</h3>
       <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
         <p className="t-meta flex items-start gap-2 text-on-surface-variant">
           <Icon

@@ -34,13 +34,14 @@ import {
   AgentMark,
   Empty,
   ErrorCard,
+  HeaderAdd,
   PriorityMark,
   SectionTitle,
   TaskCheck,
   useTaskActions,
 } from "../../shared/ui";
 import { type PlanEntry, PlanTaskSheet } from "./PlanTaskSheet";
-import { ViewSwitch } from "./ViewSwitch";
+import { TodayTitle } from "./TodayTitle";
 
 /** «Зараз», що оновлюється раз на `ms` (лінія «зараз», минулі блоки). */
 export function useNow(ms = 30_000): number {
@@ -100,17 +101,17 @@ export function DayPlanScreen() {
 
   const p = plan.data;
   const header = {
-    title: t("plan.title"),
+    heading: <TodayTitle value="plan" />,
+    plain: true,
     large: true,
     meta: (
-      <span className="t-label font-normal text-on-surface-variant normal-case tracking-normal">
+      <span className="t-body tracking-normal text-on-surface-muted normal-case">
         {longDate(today, locale)}
         {p?.templateName ? ` · ${p.templateName}` : ""}
       </span>
     ),
     actions: expanded ? (
       <>
-        <ViewSwitch value="plan" />
         <ActionButton
           icon="tune"
           tone="outline"
@@ -127,11 +128,18 @@ export function DayPlanScreen() {
         </ActionButton>
       </>
     ) : (
-      <IconButton
-        icon="tune"
-        label={t("template.title")}
-        onClick={() => go({ tab: "today", view: "template" })}
-      />
+      <>
+        <IconButton
+          icon="tune"
+          label={t("template.title")}
+          onClick={() => go({ tab: "today", view: "template" })}
+          className="rounded-full"
+        />
+        <HeaderAdd
+          label={t("today.newTask")}
+          onClick={() => actions.quick(undefined, { planDate: today })}
+        />
+      </>
     ),
   };
 
@@ -191,9 +199,8 @@ export function DayPlanScreen() {
       );
     } else if (layout === "compact-landscape" || layout === "medium") {
       body = (
-        <div className="grid grid-cols-2 items-start gap-6 pb-fab">
+        <div className="grid grid-cols-2 items-start gap-6">
           <div className="flex flex-col gap-3">
-            <ViewSwitch value="plan" block />
             <FocusSign />
             {hero}
             <PresenceCard />
@@ -209,8 +216,7 @@ export function DayPlanScreen() {
       );
     } else {
       body = (
-        <div className="flex flex-col gap-3 pb-fab">
-          <ViewSwitch value="plan" block />
+        <div className="flex flex-col gap-3">
           <FocusSign />
           {hero}
           <PresenceCard />
@@ -273,12 +279,11 @@ function Hero({ plan }: { plan: DayPlanResult }) {
   const text = plan.summary ?? heroText(plan, t, locale);
   return (
     <section aria-label={t("plan.hero")} className="bg-brief rounded-3xl p-4 pr-5">
-      <div className="t-meta flex items-center gap-2.5 text-on-hero-muted uppercase tracking-wide">
-        <AgentMark ghost small />
-        {t("plan.hero")}
+      <div className="flex gap-3">
+        <AgentMark size={24} />
+        <p className="t-say min-w-0 flex-1">{text}</p>
       </div>
-      <p className="t-task mt-2.5 text-on-hero">{text}</p>
-      <p className="t-meta mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-on-hero-muted">
+      <p className="t-meta mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-on-surface-variant">
         <span>{t("plan.tasks", { n: taskCount(plan) })}</span>
         <span>{t("plan.focus", { time: formatMinutes(plannedMinutes(plan), t) })}</span>
         {plan.status === "accepted" && plan.acceptedAt ? (
@@ -392,7 +397,7 @@ function Overflow({
       aria-label={t("plan.overflow", { n: list.length })}
       className="flex flex-col gap-2 rounded-2xl border border-outline-variant bg-surface-low p-4"
     >
-      <h2 className="t-section text-on-surface-muted">{t("plan.overflow", { n: list.length })}</h2>
+      <h2 className="t-section text-on-surface">{t("plan.overflow", { n: list.length })}</h2>
       <ul className="flex flex-col">
         {shown.map((o) => (
           <li key={o.taskId}>
@@ -668,7 +673,7 @@ export function BlockCard({
       aria-label={title}
       className={cn(
         "flex flex-col gap-1 rounded-2xl p-2.5",
-        focus ? "ring-accent-soft bg-surface" : "bg-surface",
+        focus ? "bg-proposal" : "bg-surface",
         block.kind === "sleep" && "bg-hatch",
       )}
     >
@@ -701,9 +706,7 @@ export function BlockCard({
           </span>
         </span>
         {gym && block.source === "sport" && (
-          <span className="t-caption shrink-0 font-semibold tracking-wide text-sport uppercase">
-            Sport
-          </span>
+          <span className="t-caption shrink-0 font-semibold text-sport">Sport</span>
         )}
         {focus && block.nudge && (
           <Icon name="notifications" size={18} className="shrink-0 text-accent" />
@@ -829,7 +832,7 @@ function Summary({ plan }: { plan: DayPlanResult }) {
       aria-label={t("plan.summary")}
       className="flex flex-col gap-3 rounded-2xl bg-surface p-4"
     >
-      <h2 className="t-section text-on-surface-muted">{t("plan.summary")}</h2>
+      <h2 className="t-section text-on-surface">{t("plan.summary")}</h2>
       <dl className="grid grid-cols-3 gap-3">
         {[
           [String(taskCount(plan)), t("plan.stat.tasks")],
@@ -887,7 +890,7 @@ function NotifyCard({ plan, names }: { plan: DayPlanResult; names: Map<string, T
       aria-label={t("plan.notify")}
       className="flex flex-col gap-2 rounded-2xl bg-surface p-4"
     >
-      <h2 className="t-section text-on-surface-muted">{t("plan.notify")}</h2>
+      <h2 className="t-section text-on-surface">{t("plan.notify")}</h2>
       <ul className="flex flex-col gap-1.5">
         {rows.map((r) => (
           <li key={`${r.time}-${r.label}`} className="flex items-baseline gap-3">

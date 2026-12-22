@@ -90,14 +90,14 @@ export function QuestionCard({
       onSubmit={submit}
       aria-label={`${t("question.label")}: ${q.question}`}
       className={cn(
-        "ml-9 flex flex-col gap-3 rounded-2xl p-4 landscape:max-w-[var(--ws-question-w)]",
-        open ? "ring-accent-soft bg-surface" : "bg-surface-low",
+        "flex flex-col gap-3 rounded-3xl p-4.5 landscape:max-w-[var(--ws-question-w)]",
+        open ? "bg-proposal" : "bg-surface",
       )}
     >
       <p
         className={cn(
-          "t-section flex items-center gap-2",
-          open ? "text-accent" : "text-on-surface-muted",
+          "t-meta flex items-center gap-2 font-normal",
+          open ? "text-on-surface-variant" : "text-on-surface-muted",
         )}
       >
         <Icon name="help" size={16} />

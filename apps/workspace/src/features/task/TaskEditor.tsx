@@ -174,7 +174,7 @@ export function addInputOf(d: TaskDraft): Record<string, unknown> {
 }
 
 function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
-  const cls = "t-caption block pt-5 pb-2 tracking-wide text-on-surface-muted uppercase";
+  const cls = "t-meta block pt-5 pb-2 font-normal text-on-surface-muted";
   return htmlFor ? (
     <label htmlFor={htmlFor} className={cls}>
       {children}
@@ -872,7 +872,7 @@ function TaskForm({
         </div>
         {!isDraft && task.source === "agent" && (
           <p className="t-meta -mt-1 flex items-center gap-2 pb-3 text-on-surface-muted">
-            <AgentMark ghost small />
+            <AgentMark />
             {t("task.fromAgent")}
           </p>
         )}

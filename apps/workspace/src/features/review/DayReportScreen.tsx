@@ -21,7 +21,7 @@ import { formatDuration, formatMinutes } from "../../shared/timer";
 import { ActionButton, Empty, ErrorCard, useTaskActions } from "../../shared/ui";
 import { CategoryMark, UsageAccess, useUsageState } from "../../shared/usageUi";
 import { DayReportSheet, type DetailTarget } from "./DayReportSheet";
-import { ReviewSwitch } from "./ReviewSwitch";
+import { ReviewTitle } from "./ReviewTitle";
 
 /** Сьогоднішній звіт перечитується, поки відкритий (таймер іде). */
 const REFRESH_MS = 60_000;
@@ -126,33 +126,19 @@ export function DayReportScreen({ date: chosen }: { date?: string }) {
     <>
       <ScreenShell
         header={{
-          title: t("review.title"),
+          heading: <ReviewTitle value="day" />,
+          plain: true,
           large: true,
           meta: (
-            <span className="t-label font-normal tracking-normal text-on-surface-variant normal-case">
+            <span className="t-body tracking-normal text-on-surface-muted normal-case">
               {longDate(date, locale)}
             </span>
           ),
-          actions: expanded ? (
-            <>
-              {nav}
-              <ReviewSwitch value="day" />
-            </>
-          ) : undefined,
+          actions: expanded ? nav : undefined,
         }}
         primary={
           <div className="flex flex-col gap-4">
-            {!expanded && (
-              <div
-                className={cn(
-                  "flex gap-3",
-                  layout === "compact" ? "flex-col" : "items-center justify-between",
-                )}
-              >
-                <ReviewSwitch value="day" block={layout === "compact"} />
-                {nav}
-              </div>
-            )}
+            {!expanded && nav}
             {body}
           </div>
         }
@@ -239,7 +225,7 @@ function UsageNotice({ r }: { r: DayReport }) {
   if (access === "denied") {
     return (
       <section className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
-        <h2 className="t-task font-semibold">{t("usage.accessTitle")}</h2>
+        <h2 className="t-section">{t("usage.accessTitle")}</h2>
         <UsageAccess />
       </section>
     );
@@ -348,7 +334,7 @@ function Hours({
   return (
     <section aria-label={t("dayrep.hours")} className="rounded-2xl bg-surface px-3 py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-1">
-        <h2 className="t-task font-semibold">{t("dayrep.hours")}</h2>
+        <h2 className="t-section">{t("dayrep.hours")}</h2>
         <span className="t-caption text-on-surface-muted">{t("dayrep.minutesOf")}</span>
       </div>
       <div className={cn(grid, "t-meta mt-3 items-center px-1 pb-2 text-on-surface-variant")}>
@@ -580,7 +566,7 @@ function TopApps({ r, onOpen }: { r: DayReport; onOpen(target: DetailTarget): vo
   const max = Math.max(1, ...apps.map((a) => a.ms));
   return (
     <section className="rounded-2xl bg-surface p-4">
-      <h2 className="t-task font-semibold">{t("dayrep.top")}</h2>
+      <h2 className="t-section">{t("dayrep.top")}</h2>
       {apps.length === 0 ? (
         <p className="t-body mt-2 text-on-surface-muted">
           {t(r.usage === "none" ? "dayrep.notCollected" : "dayrep.topEmpty")}

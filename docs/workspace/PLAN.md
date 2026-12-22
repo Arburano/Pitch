@@ -35,7 +35,7 @@
 
 ## Рішення
 
-1. Один додаток Workspace = проєкти й задачі + нотатки + агент + огляд (замість окремих Workspace і Agent). Акцент — `green`; рожевий звільнено.
+1. Один додаток Workspace = проєкти й задачі + нотатки + агент + огляд (замість окремих Workspace і Agent). Акцент — `green` (з 22 груд 2026 — синій `iskra`); рожевий звільнено.
 2. Схема W1 (`packages/db`, міграція 0005, обидві таблиці LWW): `ws_project` — name, goal?, status (active|paused|done), sort_key, notes_folder?, icon?, due_date?; `ws_task` — project_id? (null = Вхідні), parent_id?, title, note_md?, status (todo|doing|done|cancelled), priority 1–4 (4), due_at?, due_local_date?, due_local_time? (null = весь день), time_zone?, reminders_json, repeat_rule?, checklist_json, links_json, sort_key, completed_at?, source (user|agent|quick). Деталі — ARCHITECTURE §4.
 3. Модуль W2 (`modules/workspace`, `@study/workspace-module`, `workspaceCommands`, контекст `WorkspaceCtx { store, now, timeZone?, caller? }`):
    - **Термін.** Ввід — `dueDate` (YYYY-MM-DD) + необов'язковий `dueTime` (HH:MM) у поясі `ctx.timeZone` (типово — пояс пристрою). Зберігаються `due_local_date`, `due_local_time`, `time_zone` і `due_at` (UTC ISO): для задачі з часом — сам момент, для «весь день» — початок дня (00:00 місцевого). Зміна лише часу лишає пояс задачі; нова дата бере пояс пристрою. Повторювана задача без дати отримує «сьогодні».

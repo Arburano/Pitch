@@ -46,6 +46,7 @@ export function AgentProvider({
   const layout = useLayoutClass();
   const [threadId, setThreadId] = useState<string | null>(null);
   const [pending, setPending] = useState<Record<string, string>>({});
+  const [asleep, setAsleep] = useState(false);
   /** Вибір користувача (розгорнув / згорнув) діє на всіх вкладках; до нього — за вкладкою. */
   const [dockPref, setDockPref] = useState<boolean | null>(null);
   const dockOpen = dockPref ?? DOCK_DEFAULT[route.tab];
@@ -84,6 +85,7 @@ export function AgentProvider({
       if (e instanceof AgentError) {
         // Відповідь-помилка вже в розмові — перечитати, картка помилки покаже «Повторити».
         refresh();
+        setAsleep(e.code === "quota" || e.code === "network");
         // Лише код: текст може містити введене користувачем; ключів у ньому немає (cleanText).
         if (e.code === "internal" || e.code === "bad_response") {
           console.warn(`workspace: agent reply failed (${e.code})`);
@@ -119,6 +121,7 @@ export function AgentProvider({
       setPending((p) => ({ ...p, [tid]: text }));
       try {
         const result = await mutate<SendResult>("agent.send", { threadId: tid, text, context });
+        setAsleep(false);
         // Застосунок у фоні — відповідь покаже шторка (W7).
         emitAgentReply(tid);
         return { ok: true, threadId: tid, result };
@@ -136,6 +139,7 @@ export function AgentProvider({
       setPending((p) => ({ ...p, [id]: "" }));
       try {
         const result = await mutate<SendResult>("agent.send", { threadId: id, retry: true });
+        setAsleep(false);
         emitAgentReply(id);
         return { ok: true, threadId: id, result };
       } catch (e) {
@@ -216,6 +220,7 @@ export function AgentProvider({
       threadId,
       setThreadId,
       pending,
+      asleep,
       routeChips,
       send,
       retry,
@@ -233,6 +238,7 @@ export function AgentProvider({
     [
       threadId,
       pending,
+      asleep,
       routeChips,
       send,
       retry,

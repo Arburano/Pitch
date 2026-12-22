@@ -38,6 +38,7 @@ import {
   ActionButton,
   Empty,
   ErrorCard,
+  HeaderAdd,
   PriorityMark,
   TaskList,
   TaskRow,
@@ -162,7 +163,7 @@ export function ProjectScreen({
 
   const stat = (label: string, value: ReactNode, danger?: boolean) => (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="t-caption tracking-wide text-on-surface-muted uppercase">{label}</dt>
+      <dt className="t-meta font-normal text-on-surface-muted">{label}</dt>
       <dd className={cn("t-label truncate tabular-nums", danger && "text-danger")}>{value}</dd>
     </div>
   );
@@ -410,12 +411,12 @@ export function ProjectScreen({
 
   const primary =
     layout === "compact-landscape" ? (
-      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-6 pb-fab">
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-6">
         <div className="sticky top-4">{head}</div>
         <div>{content}</div>
       </div>
     ) : (
-      <div className={cn("flex flex-col gap-4", !expanded && "pb-fab")}>
+      <div className="flex flex-col gap-4 pb-4">
         {head}
         {content}
       </div>
@@ -467,8 +468,10 @@ export function ProjectScreen({
               icon="timer"
               label={t("timer.startTitle")}
               onClick={() => timer.start({ projectId })}
+              className="rounded-full"
             />
             {menu}
+            <HeaderAdd label={t("today.newTask")} onClick={() => actions.quick(projectId)} />
           </>
         ),
       }}

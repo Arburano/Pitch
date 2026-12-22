@@ -16,28 +16,22 @@ import { useI18n } from "../../i18n";
 import { useAgentUi } from "../../shared/agent";
 import { type ArchiveToday, useArchiveToday } from "../../shared/archiveToday";
 import { type Query, useCommand, useWorkspace } from "../../shared/data";
-import {
-  dayMonth,
-  longDate,
-  money,
-  percent,
-  rangeLabel,
-  todayLocal,
-  weekdayShort,
-} from "../../shared/format";
-import { LanguageToggle } from "../../shared/LanguageToggle";
+import { dayMonth, longDate, money, todayLocal, weekdayShort } from "../../shared/format";
+import { Say, useSay } from "../../shared/Say";
+import { todaySay } from "../../shared/sayText";
 import { formatDuration, formatMinutes } from "../../shared/timer";
 import {
   ActionButton,
-  AgentMark,
   Empty,
   ErrorCard,
+  HeaderAdd,
   SectionTitle,
+  Segments,
   TaskList,
   TaskRow,
   useTaskActions,
 } from "../../shared/ui";
-import { ViewSwitch } from "./ViewSwitch";
+import { TodayTitle } from "./TodayTitle";
 
 export function TodayScreen() {
   const { t, locale } = useI18n();
@@ -53,45 +47,48 @@ export function TodayScreen() {
   const expanded = layout === "expanded";
 
   const header = {
-    title: t("today.title"),
+    heading: <TodayTitle value="list" />,
+    plain: true,
     large: true,
     meta: (
-      <span className="t-label font-normal text-on-surface-variant normal-case tracking-normal">
+      <span className="t-body tracking-normal text-on-surface-muted normal-case">
         {longDate(today, locale)}
       </span>
     ),
-    actions: expanded ? (
+    actions: (
       <>
-        <ViewSwitch value="list" />
-        <ActionButton tone="accent" icon="add" onClick={() => actions.quick()}>
-          {t("today.newTask")}
-        </ActionButton>
-        <IconButton icon="settings" label={t("brief.settings")} onClick={agent.openSettings} />
-      </>
-    ) : (
-      <>
-        <LanguageToggle compact />
-        <IconButton icon="settings" label={t("brief.settings")} onClick={agent.openSettings} />
+        <IconButton
+          icon="settings"
+          label={t("brief.settings")}
+          onClick={agent.openSettings}
+          className="rounded-full"
+        />
+        {expanded ? (
+          <ActionButton tone="accent" icon="add" onClick={() => actions.quick()}>
+            {t("today.newTask")}
+          </ActionButton>
+        ) : (
+          <HeaderAdd label={t("today.newTask")} onClick={() => actions.quick()} />
+        )}
       </>
     ),
   };
 
-  const brief = <Brief data={data} />;
+  const say = <TodaySay data={data.data} today={today} />;
   const strip = <WeekStrip days={data.data?.week} today={today} />;
-  const weekCard = <WeekCard week={week} focusMinutes={day.data?.focusMinutes} />;
+  const weekCard = <WeekProgress week={week} focusMinutes={day.data?.focusMinutes} />;
   const signals = <Signals />;
   const groups = <Groups data={data} today={today} names={names} />;
 
   let body: ReactNode;
   if (expanded) {
     body = (
-      <div className="flex flex-col gap-4">
-        {brief}
+      <div className="flex flex-col gap-1">
+        {say}
         {strip}
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] items-start gap-6">
+        <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start gap-12">
           <div>{groups}</div>
           <div className="flex flex-col">
-            <SectionTitle title={t("review.week")} />
             {weekCard}
             {signals}
           </div>
@@ -100,39 +97,39 @@ export function TodayScreen() {
     );
   } else if (layout === "compact-landscape" || layout === "medium") {
     body = (
-      <div className="grid grid-cols-2 items-start gap-6 pb-fab">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-start gap-7">
         <div className="flex flex-col gap-3">
-          <ViewSwitch value="list" block />
-          {brief}
+          {say}
           {strip}
           {weekCard}
-        </div>
-        <div>
-          {groups}
           {signals}
         </div>
+        <div className="-mt-5">{groups}</div>
       </div>
     );
   } else {
+    // Телефон: спершу задачі, потім підсумок тижня й інші додатки.
     body = (
-      <div className="flex flex-col gap-3 pb-fab">
-        <ViewSwitch value="list" block />
-        {brief}
+      <div className="flex flex-col pb-4">
         {strip}
-        {weekCard}
         {groups}
+        {weekCard}
         {signals}
+        {say}
       </div>
     );
   }
   return <ScreenShell header={header} primary={body} />;
 }
 
-function Brief({ data }: { data: Query<TodayResult> }) {
-  const { t } = useI18n();
+/** Слова Іскри про день: скільки задач, з чого почати, «Спланувати день». */
+function TodaySay({ data, today }: { data: TodayResult | undefined; today: string }) {
+  const { t, locale } = useI18n();
   const agent = useAgentUi();
   const { readOnly } = useWorkspace();
   const [planning, setPlanning] = useState(false);
+  const text = data ? todaySay(data, locale, t) : null;
+  const state = useSay("today", text ? today : null);
   const plan = async () => {
     setPlanning(true);
     try {
@@ -142,35 +139,17 @@ function Brief({ data }: { data: Query<TodayResult> }) {
     }
   };
   return (
-    <section aria-label={t("brief.label")} className="bg-brief rounded-3xl p-4 pr-5">
-      <div className="t-meta flex items-center gap-2.5 text-on-hero-muted uppercase tracking-wide">
-        <AgentMark ghost small />
-        {t("brief.label")}
-      </div>
-      {data.data ? (
-        <p className="t-task mt-2.5 text-on-hero">
-          {t("brief.counts", {
-            today: data.data.today.length,
-            overdue: data.data.overdue.length,
-            noDate: data.data.noDate.length,
-          })}{" "}
-          <span className="text-on-hero-muted">{t("brief.placeholder")}</span>
-        </p>
-      ) : (
-        <Skeleton className="mt-3 h-12" />
-      )}
-      <div className="mt-3.5 flex items-center gap-2.5">
-        <ActionButton
-          tone="accent"
-          icon="auto_fix_high"
-          disabled={planning || readOnly}
-          aria-busy={planning}
-          onClick={() => void plan()}
-        >
-          {planning ? t("brief.planning") : t("brief.plan")}
-        </ActionButton>
-      </div>
-    </section>
+    <Say
+      state={state}
+      text={text ?? ""}
+      action={{
+        label: planning ? t("brief.planning") : t("brief.plan"),
+        busy: planning,
+        disabled: readOnly,
+        run: () => void plan(),
+      }}
+      later={t("say.later")}
+    />
   );
 }
 
@@ -178,10 +157,7 @@ function WeekStrip({ days, today }: { days: WeekDay[] | undefined; today: string
   const { t, locale } = useI18n();
   if (!days) return <Skeleton className="h-20 rounded-2xl" />;
   return (
-    <ol
-      aria-label={t("week.strip")}
-      className="grid grid-cols-7 rounded-2xl bg-surface px-1.5 pt-2.5 pb-3"
-    >
+    <ol aria-label={t("week.strip")} className="-mx-1.5 grid grid-cols-7 pt-1 pb-1">
       {days.map((d) => {
         const isToday = d.date === today;
         const load = Math.min(3, d.total);
@@ -191,26 +167,26 @@ function WeekStrip({ days, today }: { days: WeekDay[] | undefined; today: string
             aria-label={t("week.dayLoad", { day: weekdayShort(d.date, locale), n: d.total })}
             aria-current={isToday ? "date" : undefined}
             className={cn(
-              "t-caption flex flex-col items-center gap-1",
+              "t-meta flex flex-col items-center gap-1 font-normal",
               isToday ? "text-on-surface" : "text-on-surface-muted",
             )}
           >
             <span>{weekdayShort(d.date, locale)}</span>
             <span
               className={cn(
-                "t-label flex size-8.5 items-center justify-center rounded-full tabular-nums",
-                isToday ? "bg-on-surface font-semibold text-bg" : "text-on-surface-variant",
+                "t-task flex size-9.5 items-center justify-center rounded-full tabular-nums",
+                isToday ? "bg-accent font-semibold text-on-accent" : "text-on-surface-variant",
               )}
             >
               {Number(d.date.slice(8))}
             </span>
-            <span aria-hidden="true" className="flex h-1.5 gap-0.5">
+            <span aria-hidden="true" className="flex h-1 gap-0.75">
               {[0, 1, 2].map((i) => (
                 <i
                   key={i}
                   className={cn(
-                    "size-1.25 rounded-full",
-                    i < load ? "bg-accent" : "bg-surface-bright",
+                    "size-1 rounded-full",
+                    i < load ? "bg-(--c-accent-text)" : "bg-surface-bright",
                   )}
                 />
               ))}
@@ -222,61 +198,42 @@ function WeekStrip({ days, today }: { days: WeekDay[] | undefined; today: string
   );
 }
 
-function WeekCard({
+/** Тиждень поділками: одна поділка — одна задача; назва веде в «Огляд». */
+function WeekProgress({
   week,
   focusMinutes,
 }: {
   week: Query<ReviewSummary>;
   focusMinutes: number | undefined;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   if (week.status === "error") {
     return <ErrorCard title={t("review.error")} message={week.message} onRetry={week.retry} />;
   }
-  if (!week.data) return <Skeleton className="h-20 rounded-2xl" />;
+  if (!week.data) return <Skeleton className="mt-5 h-16 rounded-2xl" />;
   const w = week.data;
-  const pct = percent(w.plannedDone, w.planned);
   return (
-    <section className="rounded-2xl bg-surface px-4 pt-3 pb-3.5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="t-caption tracking-wide text-on-surface-muted uppercase">
-          {t("week.card", { range: rangeLabel(w.from, w.to, locale) })}
-        </h2>
-        <a
-          href={href({ tab: "review" })}
-          className="t-label inline-flex items-center gap-0.5 text-accent touch:min-h-11"
-        >
-          {t("week.link")}
-          <Icon name="chevron_right" size={18} />
-        </a>
-      </div>
-      {w.planned === 0 ? (
-        <p className="t-body mt-2 text-on-surface-variant">{t("week.empty")}</p>
-      ) : (
-        <div className="mt-2 flex items-center gap-2.5">
-          <span className="t-big">
-            {w.plannedDone}/{w.planned}
-          </span>
-          <span className="t-label font-normal text-on-surface-variant">{t("week.done")}</span>
-          <span
-            role="progressbar"
-            aria-label={t("week.done")}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={pct ?? 0}
-            className="ml-1 h-2 flex-1 overflow-hidden rounded-full bg-surface-high"
+    <section>
+      <SectionTitle
+        title={t("review.week")}
+        action={
+          <a
+            href={href({ tab: "review" })}
+            aria-label={t("week.link")}
+            className="t-body inline-flex items-center gap-0.5 text-on-surface-muted tabular-nums transition-state hover:text-on-surface touch:-my-3 touch:min-h-11"
           >
-            <span
-              className="block h-full rounded-full bg-accent"
-              style={{ width: `${pct ?? 0}%` }}
-            />
-          </span>
-          <b className="t-label text-accent tabular-nums">{pct} %</b>
-        </div>
+            {w.planned > 0 ? t("count.of", { done: w.plannedDone, total: w.planned }) : null}
+            <Icon name="chevron_right" size={18} />
+          </a>
+        }
+      />
+      {w.planned === 0 ? (
+        <p className="t-body text-on-surface-muted">{t("week.empty")}</p>
+      ) : (
+        <Segments done={w.plannedDone} total={w.planned} label={t("week.done")} className="my-3" />
       )}
       {focusMinutes !== undefined && (
-        <p className="t-meta mt-2 flex items-center gap-1.5 text-on-surface-variant">
-          <Icon name="timer" size={16} className="text-on-surface-muted" />
+        <p className="t-body text-on-surface-muted">
           {t("today.focus", { time: formatMinutes(focusMinutes, t) })}
         </p>
       )}
@@ -357,12 +314,7 @@ function Groups({
   );
 }
 
-const APPS = [
-  { key: "finance", dot: "dot-finance" },
-  { key: "sport", dot: "dot-sport" },
-  { key: "study", dot: "dot-study" },
-  { key: "archive", dot: "dot-archive" },
-] as const;
+const APPS = ["finance", "sport", "study", "archive"] as const;
 
 /** «З інших додатків»: Finance, Sport і Study — із синхронізації; Archive — з цього пристрою. */
 function Signals() {
@@ -417,7 +369,7 @@ function Signals() {
     t("signals.archive.counts", { today: a.today, week: a.week }),
     ...(a.title ? [t("signals.archive.last", { title: a.title })] : []),
   ];
-  const lines = (key: (typeof APPS)[number]["key"]): string[] => {
+  const lines = (key: (typeof APPS)[number]): string[] => {
     if (key === "sport") return [sport ? sportLine(sport) : t("signals.sport.none")];
     if (key === "finance") return finance ? financeLines(finance) : [t("signals.finance.none")];
     if (key === "study") return study ? studyLines(study) : [t("signals.study.none")];
@@ -427,16 +379,12 @@ function Signals() {
     <section>
       <SectionTitle title={t("signals.title")} />
       <ul className="flex flex-col">
-        {APPS.map((a) => (
-          <li key={a.key} className="flex min-h-13 items-center gap-3.5 py-1">
-            <span
-              aria-hidden="true"
-              className={cn("mx-1.5 size-2.5 shrink-0 rounded-full", a.dot)}
-            />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="t-label truncate">{t(`apps.${a.key}`)}</span>
-              {lines(a.key).map((line) => (
-                <span key={line} className="t-meta text-on-surface-muted">
+        {APPS.map((key) => (
+          <li key={key} className="flex items-baseline justify-between gap-6 py-2">
+            <span className="t-task shrink-0">{t(`apps.${key}`)}</span>
+            <span className="flex min-w-0 flex-col text-right">
+              {lines(key).map((line) => (
+                <span key={line} className="t-label font-normal text-on-surface-muted">
                   {line}
                 </span>
               ))}

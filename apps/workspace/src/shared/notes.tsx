@@ -155,9 +155,6 @@ export function NoteRow({
           selected && "bg-surface-high hover:bg-surface-high",
         )}
       >
-        <span className={cn("inline-flex text-on-surface-muted", !compact && "pt-0.5")}>
-          <Icon name="description" size={20} />
-        </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="t-task truncate">{note.title}</span>
@@ -364,7 +361,16 @@ export function FolderTree({
 }
 
 /** Поле-кнопка «Пошук у нотатках» (відкриває екран пошуку). */
-export function SearchField({ onOpen, hotkey }: { onOpen(): void; hotkey?: boolean }) {
+export function SearchField({
+  onOpen,
+  hotkey,
+  total,
+}: {
+  onOpen(): void;
+  hotkey?: boolean;
+  /** Скільки нотаток у сховищі: «Пошук у 26 нотатках». */
+  total?: number | undefined;
+}) {
   const { t } = useI18n();
   return (
     <button
@@ -373,7 +379,9 @@ export function SearchField({ onOpen, hotkey }: { onOpen(): void; hotkey?: boole
       className="t-task flex h-12 w-full items-center gap-3 rounded-full bg-surface px-4 text-left font-normal text-on-surface-muted transition-state hover:bg-surface-high"
     >
       <Icon name="search" size={20} />
-      <span className="flex-1 truncate">{t("notes.searchPlaceholder")}</span>
+      <span className="flex-1 truncate">
+        {total === undefined ? t("notes.searchPlaceholder") : t("notes.searchIn", { n: total })}
+      </span>
       {hotkey && (
         <kbd className="t-caption rounded-md bg-surface-high px-1.5 py-0.5 font-mono text-on-surface-muted">
           Ctrl K
@@ -447,7 +455,7 @@ export function MenuButton({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-on-surface-variant transition-state hover:bg-surface-high hover:text-on-surface touch:size-11"
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-state hover:bg-surface-high hover:text-on-surface touch:size-11"
       >
         <Icon name={icon} />
       </button>

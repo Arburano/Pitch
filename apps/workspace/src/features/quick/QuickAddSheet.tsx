@@ -197,9 +197,7 @@ function QuickForm({ target, onDone }: { target: QuickTarget; onDone(text: strin
       </div>
 
       <section aria-live="polite" className="flex flex-col gap-2">
-        <h3 className="t-caption tracking-wide text-on-surface-muted uppercase">
-          {t("quick.recognized")}
-        </h3>
+        <h3 className="t-meta font-normal text-on-surface-muted">{t("quick.recognized")}</h3>
         <div className="flex min-w-0 flex-wrap gap-2">
           <Chip icon="calendar_today">
             {d?.dueDate ? dueLabel(d.dueDate, d.dueTime, today, locale, t) : t("date.none")}

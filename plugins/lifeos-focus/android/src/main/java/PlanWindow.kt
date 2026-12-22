@@ -142,7 +142,7 @@ internal class PlanWindow(private val service: FocusService) {
         }
         val list = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL }
         val now = c.task.time?.let { label("now").fill("time" to it) } ?: label("nowTimer")
-        list.addView(text(now, 15f, R.color.lifeos_focus_accent, bold = true))
+        list.addView(text(now, 15f, R.color.lifeos_focus_accent_text, bold = true))
         list.addView(text(c.task.name, 24f, R.color.lifeos_focus_text, bold = true), margins(top = 4))
         list.addView(text(label("opened").fill("app" to appLabel(service, c.pkg)), 14f, R.color.lifeos_focus_text_variant), margins(top = 4))
         if (c.rows.isNotEmpty()) {
@@ -166,7 +166,7 @@ internal class PlanWindow(private val service: FocusService) {
 
     private fun row(r: FocusRule.Row): View {
         val color = when {
-            r.current -> R.color.lifeos_focus_accent
+            r.current -> R.color.lifeos_focus_accent_text
             r.done -> R.color.lifeos_focus_text_variant
             else -> R.color.lifeos_focus_text
         }
