@@ -17,6 +17,7 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -93,6 +94,12 @@ class FocusService : Service() {
 
     private var never: Set<String> = FocusGate.NEVER
     private var neverAt = 0L
+
+    /**
+     * No window until then (uptime): a button has just been pressed, and what it changed asks for
+     * a new check at once, while the old app is still in front.
+     */
+    private var holdUntil = 0L
 
     private var cardId = 0
     private var startId = 0
@@ -286,7 +293,7 @@ class FocusService : Service() {
         val now = System.currentTimeMillis()
         val t = task
         val pkg = front?.takeIf { it in config.apps }
-        if (t == null || pkg == null || !calm() || pkg in never()) {
+        if (t == null || pkg == null || SystemClock.uptimeMillis() < holdUntil || !calm() || pkg in never()) {
             window.hide()
             if (pkg == null) reminded = null
             return
@@ -369,6 +376,7 @@ class FocusService : Service() {
     }
 
     private fun act(delayMs: Long = POLL_MS, block: () -> Unit) {
+        holdUntil = SystemClock.uptimeMillis() + delayMs
         try {
             block()
         } catch (e: Exception) {
