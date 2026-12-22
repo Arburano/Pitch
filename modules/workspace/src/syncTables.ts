@@ -22,9 +22,18 @@ export const FINANCE_READ_TABLES = [
   "fin_setting",
 ] as const satisfies readonly SyncedTableName[];
 
+/** Зі Study — лише читання: хвилини навчання й де зупинилися у відео. Словник не беремо. */
+export const STUDY_READ_TABLES = [
+  "activity_log",
+  "media",
+  "media_episode",
+  "media_progress",
+] as const satisfies readonly SyncedTableName[];
+
 /** Фільтр `syncOnce` для Workspace. */
 export const WORKSPACE_SYNC_TABLES: readonly SyncedTableName[] = [
   ...(Object.keys(SYNCED_TABLES) as SyncedTableName[]).filter(isOwn),
   ...SPORT_READ_TABLES,
   ...FINANCE_READ_TABLES,
+  ...STUDY_READ_TABLES,
 ];

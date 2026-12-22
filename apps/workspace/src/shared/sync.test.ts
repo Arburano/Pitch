@@ -62,7 +62,7 @@ const weekdays = (list: DayTemplateView[]) => list.find((t) => t.weekdays.includ
 
 describe("two devices", () => {
   it("tasks, the timer and «What I'm doing» reach the other one", async () => {
-    const server = createDemoConnector();
+    const server = createDemoConnector({ delayMs: 0 });
     const pc = await device("pc", server);
     const phone = await device("android", server);
     const task = await pc.run<TaskView>("ws.task.add", { title: "Звіт" });
@@ -90,7 +90,7 @@ describe("two devices", () => {
   });
 
   it("a fresh install does not overwrite the edited day template", async () => {
-    const server = createDemoConnector();
+    const server = createDemoConnector({ delayMs: 0 });
     const pc = await device("pc", server);
     await pc.run("ws.day.setup");
     const mine = weekdays(await pc.run<DayTemplateView[]>("ws.day.template.list"));
@@ -110,7 +110,7 @@ describe("two devices", () => {
   });
 
   it("the same for defaults created before sync existed; edited ones keep their version", async () => {
-    const server = createDemoConnector();
+    const server = createDemoConnector({ delayMs: 0 });
     const pc = await device("pc", server);
     await pc.run("ws.day.setup");
     const [a, b] = await pc.run<DayTemplateView[]>("ws.day.template.list");
@@ -128,7 +128,7 @@ describe("two devices", () => {
   });
 
   it("agent conversations sync; Sport is only read", async () => {
-    const server = createDemoConnector();
+    const server = createDemoConnector({ delayMs: 0 });
     const pc = await device("pc", server);
     const phone = await device("android", server);
     await createRepository(pc.store, schema.agentThread).insert({ title: "План" });

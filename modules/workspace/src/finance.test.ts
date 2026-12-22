@@ -20,7 +20,7 @@ import {
 const NOW = Date.parse("2026-12-21T08:00:00+02:00");
 
 async function both() {
-  const connector = createDemoConnector();
+  const connector = createDemoConnector({ delayMs: 0 });
   const app = async (commands: readonly unknown[], tables: typeof WORKSPACE_SYNC_TABLES) => {
     const store = await openStore(createNodeExecutor(), { deviceKind: "pc", now: () => NOW });
     const ctx = { store, now: () => new Date(NOW), timeZone: "Europe/Kyiv" };

@@ -1,9 +1,16 @@
-import { SYNC_INTERVAL_MS, type SyncController } from "./controller";
+import { SYNC_INTERVAL_MS } from "./controller";
 
 /** Після останньої зміни — стільки тиші, і зміни йдуть на сервер. */
 export const PUSH_DELAY_MS = 60_000;
 /** Повернення в застосунок синхронізує не частіше, ніж раз на стільки. */
 export const RESUME_GAP_MS = 5 * 60_000;
+
+/** Що розкладу треба від синхронізації (`SyncController` або власний стан додатка). */
+export interface AutoSyncTarget {
+  syncNow(): Promise<unknown>;
+  refreshPending(): Promise<void>;
+  getState(): { syncing: boolean; pending: number };
+}
 
 export interface AutoSync {
   /** Локальна зміна: синхронізувати за хвилину тиші, якщо справді є що відправити. */
@@ -20,10 +27,7 @@ export interface AutoSync {
  * після останньої зміни, поява мережі й щогодини. Помилка не повторюється по колу — чекає
  * наступної нагоди.
  */
-export function startAutoSync(
-  sync: Pick<SyncController, "syncNow" | "getState" | "refreshPending">,
-  now: () => number = Date.now,
-): AutoSync {
+export function startAutoSync(sync: AutoSyncTarget, now: () => number = Date.now): AutoSync {
   let last = now();
   let push: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;

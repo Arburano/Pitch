@@ -269,6 +269,35 @@ async function seedFinance(store: LocalStore) {
   });
 }
 
+/** Демо: навчання у Study за кілька днів і недодивлене відео (сам Workspace їх не пише). */
+async function seedStudy(store: LocalStore) {
+  const now = Date.now();
+  const activity = createRepository(store, schema.activityLog);
+  for (const [daysAgo, minutes] of [
+    [0, 18],
+    [1, 25],
+    [2, 40],
+  ] as const) {
+    await activity.insert({ kind: "watch", minutes, at: now - daysAgo * 86_400_000 });
+  }
+  const title = "Present Perfect in 12 minutes";
+  const media = await createRepository(store, schema.media).insert({
+    kind: "youtube",
+    title,
+    youtubeId: "demo",
+  });
+  const episode = await createRepository(store, schema.mediaEpisode).insert({
+    mediaId: media.id,
+    title,
+    durationMs: 720_000,
+  });
+  await createRepository(store, schema.mediaProgress).insert({
+    episodeId: episode.id,
+    positionMs: 300_000,
+    lastWatchedAt: now,
+  });
+}
+
 /** Демо-записи часу за два тижні через `ws.timer.add`; ще не закінчені сьогоднішні — пропускаються. */
 async function seedTime(invoke: Invoke, projects: Map<string, string>, tasks: Map<string, string>) {
   const today = todayLocal();
@@ -546,6 +575,7 @@ async function boot(): Promise<Ready> {
         });
         await seedSport(store);
         await seedFinance(store);
+        await seedStudy(store);
       }
       await setMeta(store.db, DEMO_SEEDED, new Date().toISOString());
       await setMeta(store.db, DEMO_TIME_SEEDED, new Date().toISOString());

@@ -17,7 +17,11 @@ async function executor() {
   return createPersistedSql(new SQL.Database(), none, { delayMs: 60_000 }).executor;
 }
 
-async function device(kind: string, transport = createDemoConnector(), secrets = memorySecrets()) {
+async function device(
+  kind: string,
+  transport = createDemoConnector({ delayMs: 0 }),
+  secrets = memorySecrets(),
+) {
   const store = await openStore(await executor(), { deviceKind: kind });
   const sync = createSyncController({ store, secrets, transport });
   await sync.load();
@@ -85,7 +89,7 @@ describe("sync controller", () => {
       },
     };
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const a = await device("pc", createDemoConnector(), broken);
+    const a = await device("pc", createDemoConnector({ delayMs: 0 }), broken);
     await a.sync.configure(URL, DEMO_SYNC_KEY);
     expect(a.sync.getState()).toMatchObject({ hasKey: true, keyInMemory: true });
     expect(await a.sync.syncNow()).not.toBeNull();
@@ -100,7 +104,7 @@ describe("sync controller", () => {
     const sync = createSyncController({
       store,
       secrets,
-      transport: createDemoConnector(),
+      transport: createDemoConnector({ delayMs: 0 }),
       readOnly: true,
     });
     await expect(sync.configure("https://example.com", "k")).rejects.toThrow();

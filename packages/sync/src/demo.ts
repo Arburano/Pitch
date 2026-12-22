@@ -8,13 +8,17 @@ export const DEMO_SYNC_KEY = "demo-key";
  * Конектор GAS у пам'яті для браузерного демо: той самий протокол (`@study/sync`), LWW за rev,
  * курсор = порядковий номер; мережі немає, справжній аркуш не чіпається. Живе до перезавантаження.
  */
-export function createDemoConnector(): (url: string) => SyncTransport {
+export function createDemoConnector({
+  delayMs = 300,
+}: {
+  delayMs?: number;
+} = {}): (url: string) => SyncTransport {
   let seq = 0;
   const rows = new Map<string, { seq: number; device: string; change: WireChangeDto }>();
   return () => ({
     async send(raw: SyncRequest) {
       // Затримка мережі — видно стан «Синхронізую…».
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise((r) => setTimeout(r, delayMs));
       if (raw.apiKey !== DEMO_SYNC_KEY) {
         return { ok: false, error: "unauthorized", message: "Wrong API key" };
       }

@@ -1739,7 +1739,7 @@ if (want("sport")) {
   }
 }
 
-// Finance у «Сьогодні»: найближче списання й витрати місяця (демо, ніби із синхронізації).
+// Finance і Study у «Сьогодні»: списання, витрати місяця, навчання (демо, ніби із синхронізації).
 if (want("finance")) {
   const ok = (cond, what) => syncFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
   for (const vp of viewports) {
@@ -1764,6 +1764,11 @@ if (want("finance")) {
       `${vp.name}: spending against the budget`,
     );
     await page.waitForTimeout(300);
+    ok(
+      (await page.getByText("Сьогодні 18 хв · серія 3 дн.").isVisible()) &&
+        (await page.getByText("Продовжити: Present Perfect in 12 minutes").isVisible()),
+      `${vp.name}: study time, the streak and the video to continue`,
+    );
     await shot(page, `finance-signal.${vp.name}`);
     await context.close();
   }

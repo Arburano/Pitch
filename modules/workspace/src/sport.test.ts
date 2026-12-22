@@ -65,7 +65,7 @@ async function app(kind: "sport" | "workspace", server: Server) {
 /** Sport із планом «пн — Верх, вт — Низ, сб — Верх» і Workspace, синхронізовані. */
 async function both(weekdays: (number | null)[] = [1, 2, 6], startDate = "2026-12-14") {
   at("2026-12-20T12:00");
-  const server = createDemoConnector();
+  const server = createDemoConnector({ delayMs: 0 });
   const sport = await app("sport", server);
   const ws = await app("workspace", server);
   await sport.run("sport.setup");
@@ -193,7 +193,7 @@ describe("Sport → sync → day plan", () => {
   it("without data, or before the plan starts, the template stays", async () => {
     const { ws, gym } = await both([1, 2, 6], "2026-12-28");
     expect(await gym("2026-12-21")).toEqual([["Спортзал", "18:45", "20:00", undefined]]);
-    const empty = await app("workspace", createDemoConnector());
+    const empty = await app("workspace", createDemoConnector({ delayMs: 0 }));
     expect(await readSportDay(empty.ctx, "2026-12-21")).toBeNull();
     expect(await empty.run("ws.sport.today")).toBeNull();
     // Workspace даних Sport не пише.
@@ -206,7 +206,7 @@ describe("Sport → sync → day plan", () => {
 describe("two Sport devices", () => {
   it("a later fresh install gets plans, sets and changed settings, and overwrites nothing", async () => {
     at("2026-12-20T12:00");
-    const server = createDemoConnector();
+    const server = createDemoConnector({ delayMs: 0 });
     const pc = await app("sport", server);
     await pc.run("sport.setup");
     const rest = { compoundS: 200, isolationS: 60 };

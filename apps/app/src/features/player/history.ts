@@ -1,6 +1,7 @@
 import { isFinished, resumePosition } from "@study/core";
 import { createRepository, schema } from "@study/db";
 import { getLocalStore } from "../../shared/data/localStore";
+import { activityLogged } from "../../shared/sync/useAutoSync";
 import { mediaRef, type VideoSource } from "./sourceStore";
 
 /**
@@ -86,6 +87,7 @@ export async function logWatchTime(episodeId: string, ms: number) {
     refId: episodeId,
     at: Date.now(),
   });
+  activityLogged();
 }
 
 export interface RecentItem {

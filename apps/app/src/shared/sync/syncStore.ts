@@ -7,7 +7,6 @@ import { getLocalStore } from "../data/localStore";
 const URL_KEY = "sync.url";
 /** Ключ конектора — у системному сховищі секретів, не в налаштуваннях і не в БД. */
 const API_KEY_SECRET = "gas_api_key";
-export const SYNC_INTERVAL_MS = 60 * 60 * 1000;
 
 export type SyncErrorKind =
   | "unauthorized"

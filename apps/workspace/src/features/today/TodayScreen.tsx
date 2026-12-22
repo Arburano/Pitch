@@ -6,6 +6,7 @@ import {
   type ProjectWithStats,
   type ReviewSummary,
   type SportToday,
+  type StudyToday,
   type TaskView,
   type TodayResult,
   type WeekDay,
@@ -24,7 +25,7 @@ import {
   weekdayShort,
 } from "../../shared/format";
 import { LanguageToggle } from "../../shared/LanguageToggle";
-import { formatMinutes } from "../../shared/timer";
+import { formatDuration, formatMinutes } from "../../shared/timer";
 import {
   ActionButton,
   AgentMark,
@@ -366,7 +367,7 @@ const APPS = [
 const money = (minor: number, currency: string) =>
   formatMoney(minor, currency, { locale: "uk-UA", trimZeroFraction: true });
 
-/** «З інших додатків»: Finance і Sport — із синхронізації; решта — ще ні. */
+/** «З інших додатків»: Finance, Sport і Study — із синхронізації; Archive — ще ні. */
 function Signals() {
   const { t, locale } = useI18n();
   const finance = useCommand<FinanceToday | null>("ws.finance.today", {}).data;
@@ -404,9 +405,20 @@ function Signals() {
       ...(s.label ? [s.label] : []),
       ...(s.start && s.end ? [`${s.start}–${s.end}`] : []),
     ].join(" · ");
+  const study = useCommand<StudyToday | null>("ws.study.today", {}).data;
+  const studyLines = (s: StudyToday): string[] => [
+    [
+      s.minutes > 0
+        ? t("signals.study.today", { time: formatDuration(s.minutes * 60_000, t) })
+        : t("signals.study.notYet"),
+      ...(s.streak > 0 ? [t("signals.study.streak", { n: s.streak })] : []),
+    ].join(" · "),
+    ...(s.next ? [t("signals.study.next", { title: s.next.title })] : []),
+  ];
   const lines = (key: (typeof APPS)[number]["key"]): string[] => {
     if (key === "sport") return [sport ? sportLine(sport) : t("signals.sport.none")];
     if (key === "finance") return finance ? financeLines(finance) : [t("signals.finance.none")];
+    if (key === "study") return study ? studyLines(study) : [t("signals.study.none")];
     return [t("signals.soon")];
   };
   return (

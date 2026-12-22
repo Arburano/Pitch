@@ -16,6 +16,7 @@ import {
 } from "./project";
 import { reviewSummary } from "./review";
 import { sportToday } from "./sportCommand";
+import { studyToday } from "./studyCommand";
 import {
   taskAdd,
   taskComplete,
@@ -66,6 +67,7 @@ export * from "./review";
 export * from "./sortKey";
 export * from "./sport";
 export * from "./sportCommand";
+export * from "./studyCommand";
 export * from "./syncTables";
 export * from "./task";
 export * from "./timer";
@@ -111,4 +113,5 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   ...focusCommands,
   sportToday,
   financeToday,
+  studyToday,
 ];

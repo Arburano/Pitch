@@ -9,6 +9,7 @@ import {
 } from "@study/core";
 import { createRepository, schema } from "@study/db";
 import { getLocalStore } from "../../shared/data/localStore";
+import { activityLogged } from "../../shared/sync/useAutoSync";
 
 export interface GameResult {
   score: number;
@@ -77,5 +78,6 @@ export async function saveResult(exercise: ExerciseId, result: GameResult): Prom
     refId: exercise,
     at,
   });
+  activityLogged();
   return isRecord(info, result.score, previous);
 }
