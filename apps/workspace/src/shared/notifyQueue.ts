@@ -5,7 +5,7 @@
  * «прибрано з черги» не застосує дію двічі.
  */
 
-import { DATE_RE } from "@study/workspace-module";
+import { CHECKIN_KINDS, CHECKIN_MAX_MIN, type CheckinKind, DATE_RE } from "@study/workspace-module";
 
 export type OpenTarget =
   | { target: "today" }
@@ -21,6 +21,23 @@ export type NotifyAction =
   | { id: string; at: number; kind: "task.start"; taskId: string; minutes: number }
   | { id: string; at: number; kind: "plan.accept"; date: string }
   | { id: string; at: number; kind: "agent.reply"; threadId: string; text: string }
+  | {
+      id: string;
+      at: number;
+      kind: "ask.answer";
+      questionId: string;
+      optionId: string | null;
+      other: string | null;
+    }
+  | {
+      id: string;
+      at: number;
+      kind: "checkin.add";
+      checkin: CheckinKind;
+      minutes: number;
+      text: string | null;
+    }
+  | { id: string; at: number; kind: "checkin.clear" }
   | { id: string; at: number; kind: "quick.note" | "quick.task" | "quick.agent"; text: string }
   | { id: string; at: number; kind: "open"; open: OpenTarget };
 
@@ -69,6 +86,28 @@ export function parseQueueLine(line: string): NotifyAction | null {
       const text = str(typeof p.text === "string" ? p.text.trim() : null);
       return threadId && text ? { id, at, kind, threadId, text } : null;
     }
+    case "ask.answer": {
+      const questionId = str(p.questionId);
+      const optionId = str(p.optionId);
+      const other = str(typeof p.text === "string" ? p.text.trim() : null);
+      return questionId && (optionId || other)
+        ? { id, at, kind, questionId, optionId, other }
+        : null;
+    }
+    case "checkin.add": {
+      const checkin = CHECKIN_KINDS.find((k) => k === p.kind);
+      const minutes = p.minutes;
+      const text = str(typeof p.text === "string" ? p.text.trim() : null);
+      return checkin &&
+        typeof minutes === "number" &&
+        Number.isInteger(minutes) &&
+        minutes > 0 &&
+        minutes <= CHECKIN_MAX_MIN
+        ? { id, at, kind, checkin, minutes, text }
+        : null;
+    }
+    case "checkin.clear":
+      return { id, at, kind };
     case "quick.note":
     case "quick.task":
     case "quick.agent": {
@@ -213,10 +252,19 @@ export interface ApplyDeps {
   timerIds: { get(id: string): string | null; set(id: string, entryId: string): void };
   /** Повідомлення агенту; `threadId: null` — нова розмова. */
   sendAgent(threadId: string | null, text: string): Promise<void>;
+  /** Відповідь на питання агента з «зараз» = `at` (термін питання — на момент натискання). */
+  answer(
+    at: number,
+    input: { questionId: string; optionIds: string[]; other?: string },
+  ): Promise<void>;
   /** Нова нотатка у «Вхідні» з тексту. */
   noteInput(text: string): unknown;
   open(target: OpenTarget): void;
 }
+
+/** Межі команд: довший текст зі шторки обрізається, а не губиться. */
+const OTHER_MAX = 2000;
+const CHECKIN_TEXT_MAX = 200;
 
 export type ApplyResult = "applied" | "skipped";
 
@@ -250,6 +298,24 @@ export async function applyAction(a: NotifyAction, deps: ApplyDeps): Promise<App
       return "applied";
     case "agent.reply":
       await deps.sendAgent(a.threadId, a.text);
+      return "applied";
+    case "ask.answer":
+      await deps.answer(a.at, {
+        questionId: a.questionId,
+        optionIds: a.optionId ? [a.optionId] : [],
+        ...(a.other ? { other: a.other.slice(0, OTHER_MAX) } : {}),
+      });
+      return "applied";
+    case "checkin.add":
+      await deps.mutateAt(a.at, "ws.checkin.add", {
+        kind: a.checkin,
+        minutes: a.minutes,
+        ...(a.text ? { text: a.text.slice(0, CHECKIN_TEXT_MAX) } : {}),
+        source: "notification",
+      });
+      return "applied";
+    case "checkin.clear":
+      await deps.mutateAt(a.at, "ws.checkin.clear", { source: "notification" });
       return "applied";
     case "quick.agent":
       await deps.sendAgent(null, a.text);

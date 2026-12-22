@@ -11,6 +11,8 @@ export interface NotifyPrefs {
   nudges: boolean;
   /** Постійне сповіщення «Швидкий запис» (нотатка / задача / агент). */
   quick: boolean;
+  /** Кнопки «Чим я зайнятий» у шторці постійно (активний стан видно завжди). */
+  checkin: boolean;
   /** Ховати текст сповіщень на заблокованому екрані. */
   hidePrivate: boolean;
   /** Дозвіл уже питали при першому старті таймера (вдруге — лише кнопкою в налаштуваннях). */
@@ -24,6 +26,7 @@ export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = {
   morning: true,
   nudges: true,
   quick: false,
+  checkin: false,
   hidePrivate: false,
   askedOnTimer: false,
 };
@@ -44,6 +47,7 @@ export function parsePrefs(raw: string | null): NotifyPrefs {
       morning: bool("morning"),
       nudges: bool("nudges"),
       quick: bool("quick"),
+      checkin: bool("checkin"),
       hidePrivate: bool("hidePrivate"),
       askedOnTimer: bool("askedOnTimer"),
     };

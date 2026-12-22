@@ -53,6 +53,13 @@ const timer = (id: string | null, from: string, p: Record<string, unknown> = {})
   ...p,
 });
 
+const checkin = (kind: "working" | "rest" | "dnd", from: string, until: string) => ({
+  kind,
+  text: null,
+  at: at(from),
+  until: at(until),
+});
+
 const A = slot("a", "18:45", "19:15");
 const B = slot("b", "19:00", "19:30");
 const one = day([A]);
@@ -412,6 +419,55 @@ export const FOCUS_CASES: FocusCase[] = [
     state: day([slot("a", "18:45", "19:15", { time: null })], { timeZone: "America/New_York" }),
     now: at("19:00"),
     want: { task: plan("a", "11:45–12:15", "19:15"), nextAt: at("19:15") },
+  },
+  // ── «Чим я зайнятий» ──
+  {
+    name: "resting: no plan until the end",
+    state: { ...one, checkin: checkin("rest", "18:50", "19:05") },
+    now: at("19:00"),
+    want: { task: null, nextAt: at("19:05") },
+  },
+  {
+    name: "the rest is over",
+    state: { ...one, checkin: checkin("rest", "18:50", "19:05") },
+    now: at("19:05"),
+    want: { task: plan("a", "18:45–19:15", "19:15"), nextAt: at("19:15") },
+  },
+  {
+    name: "do not disturb: no plan",
+    state: { ...one, checkin: checkin("dnd", "18:50", "19:05") },
+    now: at("19:00"),
+    want: { task: null, nextAt: at("19:05") },
+  },
+  {
+    name: "working on something else: the plan stays",
+    state: { ...one, checkin: checkin("working", "18:50", "19:50") },
+    now: at("19:00"),
+    want: { task: plan("a", "18:45–19:15", "19:15"), nextAt: at("19:15") },
+  },
+  {
+    name: "a rest pressed while the timer runs",
+    state: { ...one, timer: timer("a", "18:45"), checkin: checkin("rest", "18:50", "19:05") },
+    now: at("19:00"),
+    want: { task: null, nextAt: at("19:05") },
+  },
+  {
+    name: "a timer started during the rest",
+    state: { ...one, timer: timer("a", "18:55"), checkin: checkin("rest", "18:50", "19:05") },
+    now: at("19:00"),
+    want: { task: running("a", "18:45–19:15"), nextAt: at("19:15") },
+  },
+  {
+    name: "do not disturb while the timer runs: the plan stays",
+    state: { ...one, timer: timer("a", "18:45"), checkin: checkin("dnd", "18:50", "19:05") },
+    now: at("19:00"),
+    want: { task: running("a", "18:45–19:15"), nextAt: at("19:15") },
+  },
+  {
+    name: "a damaged state does not hide the plan",
+    state: { ...one, checkin: { kind: "rest", at: at("18:50") } },
+    now: at("19:00"),
+    want: { task: plan("a", "18:45–19:15", "19:15"), nextAt: at("19:15") },
   },
 ];
 

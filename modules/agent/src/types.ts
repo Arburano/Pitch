@@ -103,6 +103,8 @@ export const DEFAULT_POLICY: ToolPolicy = {
     "ws.usage.",
     // Що блокувати на власному телефоні, вирішує лише власник (W8k).
     "ws.focus.",
+    // «Чим я зайнятий» каже лише власник; агент читає ws.day.presence.
+    "ws.checkin.",
   ],
 };
 

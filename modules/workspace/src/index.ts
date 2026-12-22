@@ -3,6 +3,7 @@ import type { WorkspaceCtx } from "./context";
 import { dayCommands } from "./day";
 import { dayReport } from "./dayReportCommand";
 import { focusCommands } from "./focusCommands";
+import { presenceCommands } from "./presenceCommands";
 import {
   projectAdd,
   projectArchive,
@@ -52,6 +53,8 @@ export * from "./focusCommands";
 export * from "./mirror";
 export * from "./mirrorFormat";
 export * from "./planner";
+export * from "./presence";
+export * from "./presenceCommands";
 export * from "./project";
 export * from "./quick";
 export * from "./reminders";
@@ -98,5 +101,6 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   ...dayCommands,
   dayReport,
   ...usageCommands,
+  ...presenceCommands,
   ...focusCommands,
 ];

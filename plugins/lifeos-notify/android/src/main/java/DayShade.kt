@@ -12,12 +12,13 @@ import java.util.TimeZone
  * next". A line-by-line twin of `apps/workspace/src/shared/shadeDay.ts` (behaviour is tested
  * there): change both or neither. No Android classes here, only org.json.
  *
- * Works on two parts of `state.json` (v2):
+ * Works on these parts of `state.json` (v2):
  * - `day` — written by JS (`schedule`): `{timeZone, until, tasks, nudgeGapMs, quiet: [{from, to}],
  *   slots: [{taskId, start|null, end|null, time|null, name, text, from, until, nudgeUntil|null}],
  *   mornings: [{date, at, title, text}], done: [{taskId, name, until}]}`, times in epoch ms;
  *   `day.until` (end of the last planned day), `end` (planned end) and `done` (completed tasks of
  *   the day that ends at `until`) are read only by plugins/lifeos-focus through [ShadeState];
+ * - `checkin` — «What I'm doing» `{kind: working|rest|dnd, text|null, at, until}`, also a past one;
  * - `log` — written only here: `{cursor, alerted: [], snooze: {taskId: until}, nudgeAt,
  *   nudged: [], morning}`; a new `day` never resets it.
  */
@@ -105,12 +106,19 @@ internal object DayShade {
                 if (snooze.optLong(id) <= now - 86_400_000L) snooze.remove(id)
             }
         }
-        val day = state.optJSONObject("day") ?: return Tick(null, null, null)
         var nextAt: Long? = null
         fun wake(at: Long) {
             val n = nextAt
             if (at > now && (n == null || at < n)) nextAt = at
         }
+
+        // ---------- «What I'm doing» ----------
+        val checkin = state.optJSONObject("checkin")
+        val checkinEnd = checkin?.optLong("until") ?: 0L
+        val rest = checkin?.optString("kind") == "rest"
+        val hush = checkin != null && checkin.optString("kind") != "working" && now < checkinEnd
+        if (checkin != null) wake(checkinEnd)
+        val day = state.optJSONObject("day") ?: return Tick(null, null, nextAt)
 
         // ---------- morning plan ----------
         var morning: JSONObject? = null
@@ -168,7 +176,10 @@ internal object DayShade {
             val startable = timerTask != s.taskId
             val key = "${s.taskId}@${c.eff}"
             var alert = false
-            if (key !in strings(log, "alerted")) {
+            if (hush) {
+                // The current task rings when the state ends; after a rest — even a second time.
+                if (rest) log.put("alerted", JSONArray(strings(log, "alerted").filter { it != key }))
+            } else if (key !in strings(log, "alerted")) {
                 alert = !silent && startable
                 remember(log, "alerted", key)
             }
@@ -176,7 +187,7 @@ internal object DayShade {
             var nudge = false
             val gap = day.optLong("nudgeGapMs")
             if (gap > 0 && s.nudgeUntil != null && key !in strings(log, "nudged")) {
-                val at = maxOf(c.eff, log.optLong("nudgeAt")) + gap
+                val at = maxOf(c.eff, log.optLong("nudgeAt"), checkinEnd) + gap
                 if (at < s.nudgeUntil) {
                     if (at > now) {
                         wake(at)
@@ -226,6 +237,15 @@ internal object DayShade {
         val log = log(state)
         val snooze = log.optJSONObject("snooze") ?: JSONObject().also { log.put("snooze", it) }
         snooze.put(taskId, now + TASK_SNOOZE_MS)
+    }
+
+    /** The state «What I'm doing» if it lasts at [now]. */
+    fun checkin(state: JSONObject, now: Long): JSONObject? =
+        state.optJSONObject("checkin")?.takeIf { now < it.optLong("until") }
+
+    /** «End»: a past state stays, it still delays «not started». */
+    fun endCheckin(state: JSONObject, now: Long) {
+        checkin(state, now)?.put("until", now)
     }
 
     /** The slot of the task to start: name for the timer title. */

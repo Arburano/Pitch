@@ -8,6 +8,7 @@ import type {
   TaskView,
 } from "@study/workspace-module";
 import { minutesOf, spanMin, uuidv5, wallOf } from "@study/workspace-module";
+import type { TFunction } from "../i18n";
 
 /**
  * Чиста логіка екранів «План дня» і «Шаблон дня» (W8e, docs/workspace/SCREENS.md §20–22):
@@ -271,4 +272,11 @@ export function earlierSlots(now: number, timeZone: string, before: string, n = 
     out.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
   }
   return out;
+}
+
+/** Назва блоку: власний підпис або вид («Фокус · Англійська»). */
+export function blockTitle(b: Pick<PlanBlock, "kind" | "label">, t: TFunction): string {
+  const kind = t(`kind.${b.kind}`);
+  if (!b.label || b.label === kind) return kind;
+  return b.kind === "focus" ? `${kind} · ${b.label}` : b.label;
 }

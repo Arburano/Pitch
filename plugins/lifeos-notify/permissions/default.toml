@@ -17,6 +17,7 @@ permissions = [
   "allow-schedule",
   "allow-agent-reply",
   "allow-quick",
+  "allow-checkin",
   "allow-reminders",
   "allow-drain",
   "allow-ack",

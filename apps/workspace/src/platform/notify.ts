@@ -87,10 +87,33 @@ export interface DayNote {
   done?: { taskId: string; name: string; until: number }[];
 }
 
+/** «Чим я зайнятий» у шторці: стан до `until` (epoch мс); минулий теж лишається. */
+export interface CheckinNote {
+  kind: "working" | "rest" | "dnd";
+  /** «Працюю над…» */
+  text: string | null;
+  /** Коли почався. */
+  at: number;
+  until: number;
+}
+
+/** Відкрите питання агента з кнопками-відповідями. */
+export interface QuestionNote {
+  id: string;
+  text: string;
+  /** Порожньо — відповісти можна лише в застосунку (кілька варіантів чи їх більше трьох). */
+  options: { id: string; label: string }[];
+  /** Чи є місце для «Інше…» з полем вводу. */
+  other: boolean;
+  /** Epoch мс; після цього сповіщення зникає. */
+  expiresAt: number | null;
+}
+
 export interface AgentNote {
   threadId: string;
   title: string;
   messages: { text: string; user: boolean; at: number }[];
+  question: QuestionNote | null;
 }
 
 export interface ReminderNote {
@@ -116,6 +139,8 @@ export interface NotifyHost {
   schedule(day: DayNote | null, visible: boolean): Promise<void>;
   agentReply(note: AgentNote): Promise<void>;
   quick(enabled: boolean): Promise<void>;
+  /** Стан «Чим я зайнятий»; `buttons` — постійне сповіщення з кнопками, коли стану немає. */
+  checkin(checkin: CheckinNote | null, buttons: boolean): Promise<void>;
   reminders(items: ReminderNote[]): Promise<void>;
   /** Сирі рядки черги дій зі шторки (JSON `{id, kind, payload, at}`), старші першими. */
   drain(): Promise<string[]>;
@@ -161,6 +186,7 @@ export async function createTauriNotify(core: NotifyCore): Promise<NotifyHost | 
     schedule: (day, visible) => call<void>("schedule", { day, visible }),
     agentReply: (note) => call<void>("agent_reply", { ...note }),
     quick: (enabled) => call<void>("quick", { enabled }),
+    checkin: (checkin, buttons) => call<void>("checkin", { checkin, buttons }),
     reminders: (items) => call<void>("reminders", { items }),
     drain: async () => (await call<{ lines: string[] }>("drain")).lines ?? [],
     ack: (ids) => call<void>("ack", { ids }),
@@ -217,6 +243,7 @@ export function createFakeNotify(): FakeNotify {
     schedule: async (day, visible) => record("schedule", day, visible),
     agentReply: async (a) => record("agentReply", a),
     quick: async (e) => record("quick", e),
+    checkin: async (c, b) => record("checkin", c, b),
     reminders: async (items) => record("reminders", items),
     drain: async () => {
       record("drain");

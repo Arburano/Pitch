@@ -1,6 +1,7 @@
-import type { Message, Thread } from "@study/agent-module";
+import type { Message, QuestionView, Thread } from "@study/agent-module";
 import {
   addDays,
+  type Checkin,
   elapsedMs,
   localDateOf,
   nextReminders,
@@ -8,7 +9,14 @@ import {
   type TimerView,
 } from "@study/workspace-module";
 import type { Locale, TFunction } from "../i18n";
-import type { AgentNote, NotifyLabels, ReminderNote, TimerNote } from "../platform/notify";
+import type {
+  AgentNote,
+  CheckinNote,
+  NotifyLabels,
+  QuestionNote,
+  ReminderNote,
+  TimerNote,
+} from "../platform/notify";
 import { dayMonth } from "./format";
 
 /** На скільки вперед планувати нагадування (AlarmManager; оновлюється при кожному відкритті). */
@@ -127,19 +135,58 @@ export function reminderNotes(
   return out;
 }
 
+/** Кнопок у сповіщенні Android — не більше трьох. */
+export const MAX_ACTIONS = 3;
+
+/**
+ * Відкрите питання розмови → кнопки. Частину варіантів не показуємо: якщо всі не вміщаються
+ * (або можна вибрати кілька), відповідь — у застосунку.
+ */
+export function questionNote(
+  questions: readonly QuestionView[],
+  nowMs: number,
+): QuestionNote | null {
+  const q = questions.findLast((x) => x.status === "open");
+  if (!q) return null;
+  const expiresAt = q.expiresAt ? Date.parse(q.expiresAt) : null;
+  if (expiresAt !== null && expiresAt <= nowMs) return null;
+  const fits = !q.multi && q.options.length <= MAX_ACTIONS;
+  return {
+    id: q.id,
+    text: clip(q.question),
+    options: fits ? q.options.map((o) => ({ id: o.id, label: o.label })) : [],
+    other: q.allowOther && fits && q.options.length < MAX_ACTIONS,
+    expiresAt,
+  };
+}
+
+export const checkinNote = (c: Checkin | null | undefined): CheckinNote | null =>
+  c
+    ? {
+        kind: c.kind,
+        text: c.text ? clip(c.text, 120) : null,
+        at: Date.parse(c.startedAt),
+        until: Date.parse(c.until),
+      }
+    : null;
+
 /** Останні повідомлення розмови для MessagingStyle (без службових `tool`). */
 export function agentNote(
   thread: Thread,
   messages: readonly Message[],
   fallbackTitle: string,
+  question: QuestionNote | null = null,
 ): AgentNote {
+  const list = messages
+    .filter((m) => (m.role === "user" || m.role === "assistant") && m.text.trim())
+    .map((m) => ({ text: clip(m.text.trim()), user: m.role === "user", at: m.createdAt }));
+  // У розмові питання — окрема картка; у шторці — останнє повідомлення агента.
+  if (question) list.push({ text: question.text, user: false, at: list.at(-1)?.at ?? 0 });
   return {
     threadId: thread.id,
     title: thread.title || fallbackTitle,
-    messages: messages
-      .filter((m) => (m.role === "user" || m.role === "assistant") && m.text.trim())
-      .slice(-AGENT_MESSAGES)
-      .map((m) => ({ text: clip(m.text.trim()), user: m.role === "user", at: m.createdAt })),
+    messages: list.slice(-AGENT_MESSAGES),
+    question,
   };
 }
 
@@ -185,6 +232,19 @@ export function notifyLabels(t: TFunction): NotifyLabels {
     quickNoteHint: t("notify.quickNoteHint"),
     quickTaskHint: t("notify.quickTaskHint"),
     quickAgentHint: t("notify.quickAgentHint"),
+    channelCheckin: t("notify.ch.checkin"),
+    checkinTitle: t("checkin.title"),
+    checkinText: t("notify.checkinText"),
+    checkinWorking: t("checkin.working"),
+    checkinWorkingHint: t("checkin.workingHint"),
+    checkinRest: t("notify.checkinRest"),
+    checkinDnd: t("notify.checkinDnd"),
+    checkinEnd: t("checkin.end"),
+    checkinOnWorking: t("checkin.on.working"),
+    checkinOnRest: t("checkin.on.rest"),
+    checkinOnDnd: t("checkin.on.dnd"),
+    askOther: t("notify.askOther"),
+    privateCheckin: t("checkin.title"),
     privateTimer: t("notify.privateTimer"),
     privateTask: t("notify.privateTask"),
     privatePlan: t("notify.privatePlan"),

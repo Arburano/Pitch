@@ -55,6 +55,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         desktop::schedule,
         desktop::agent_reply,
         desktop::quick,
+        desktop::checkin,
         desktop::reminders,
         desktop::drain,
         desktop::ack,

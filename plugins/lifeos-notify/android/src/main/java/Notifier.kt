@@ -19,6 +19,9 @@ import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 internal const val TAG = "LifeosNotify"
 
@@ -41,6 +44,17 @@ internal object Actions {
     const val QUICK_TASK = "app.lifeos.notify.QUICK_TASK"
     const val QUICK_AGENT = "app.lifeos.notify.QUICK_AGENT"
 
+    const val CHECKIN_WORKING = "app.lifeos.notify.CHECKIN_WORKING"
+    const val CHECKIN_REST = "app.lifeos.notify.CHECKIN_REST"
+    const val CHECKIN_DND = "app.lifeos.notify.CHECKIN_DND"
+    const val CHECKIN_END = "app.lifeos.notify.CHECKIN_END"
+    const val ASK_ANSWER = "app.lifeos.notify.ASK_ANSWER"
+
+    /** Extras of [ASK_ANSWER]; no option — the typed text is the answer. */
+    const val EXTRA_THREAD = "app.lifeos.notify.THREAD"
+    const val EXTRA_OPTION = "app.lifeos.notify.OPTION"
+    const val EXTRA_LABEL = "app.lifeos.notify.LABEL"
+
     /** RemoteInput result key. */
     const val TEXT = "text"
 
@@ -61,6 +75,8 @@ internal object Notifier {
     private const val CH_QUICK = "lifeos_quick"
     private const val CH_REMINDERS = "lifeos_reminders"
 
+    private const val CH_CHECKIN = "lifeos_checkin"
+
     private const val ID_TIMER = 7001
     private const val ID_TIMER_END = 7002
 
@@ -69,6 +85,7 @@ internal object Notifier {
     private const val ID_QUICK = 7004
     private const val ID_TASK = 7005
     private const val ID_PLAN = 7006
+    private const val ID_CHECKIN = 7007
 
     /** Key of the single alarm of the task schedule. */
     private const val DAY_KEY = "day"
@@ -117,8 +134,11 @@ internal object Notifier {
             ch(CH_TODAY, "channelToday", NotificationManagerCompat.IMPORTANCE_LOW, true),
             ch(CH_PLAN, "channelPlan", NotificationManagerCompat.IMPORTANCE_HIGH, true),
         )
+        val checkin = if (!s.has("checkin") && !s.optBoolean("checkinButtons")) emptyList() else listOf(
+            ch(CH_CHECKIN, "channelCheckin", NotificationManagerCompat.IMPORTANCE_LOW, false),
+        )
         NotificationManagerCompat.from(context).createNotificationChannelsCompat(
-            tasks + listOf(
+            tasks + checkin + listOf(
                 ch(CH_TIMER, "channelTimer", NotificationManagerCompat.IMPORTANCE_LOW, false),
                 ch(CH_TIMER_END, "channelTimerEnd", NotificationManagerCompat.IMPORTANCE_HIGH, false),
                 ch(CH_AGENT, "channelAgent", NotificationManagerCompat.IMPORTANCE_HIGH, true),
@@ -146,6 +166,10 @@ internal object Notifier {
         val b = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.lifeos_notify_small)
             .setOnlyAlertOnce(true)
+        // «Do not disturb»: only the end of a pomodoro the owner started himself still rings.
+        if (channel != CH_TIMER_END && DayShade.checkin(s, System.currentTimeMillis())?.optString("kind") == "dnd") {
+            b.setSilent(true)
+        }
         if (s.optJSONObject("config")?.optBoolean("hidePrivate") == true) {
             val redacted = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.lifeos_notify_small)
@@ -285,6 +309,7 @@ internal object Notifier {
         cancel(context, ID_TODAY)
         showTask(context, s, tick.task)
         tick.morning?.let { showMorning(context, s, it) }
+        showCheckin(context, s)
         val at = tick.nextAt
         if (at == null) {
             Alarms.cancel(context, Actions.DAY_TICK, DAY_KEY)
@@ -365,6 +390,47 @@ internal object Notifier {
 
     fun cancelMorning(context: Context) = cancel(context, ID_PLAN)
 
+    // ---------- «What I'm doing» ----------
+
+    /** The state while it lasts (with «End»); otherwise the buttons, if turned on in settings. */
+    private fun showCheckin(context: Context, s: JSONObject) {
+        val c = DayShade.checkin(s, System.currentTimeMillis())
+        if (c == null && !s.optBoolean("checkinButtons")) {
+            cancel(context, ID_CHECKIN)
+            return
+        }
+        val b = builder(context, s, CH_CHECKIN, "privateCheckin")
+            .setOngoing(true)
+            .setShowWhen(false)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(openIntent(context, target("plan"), ID_CHECKIN))
+        if (c != null) {
+            val key = when (c.optString("kind")) {
+                "rest" -> "checkinOnRest"
+                "dnd" -> "checkinOnDnd"
+                else -> "checkinOnWorking"
+            }
+            val until = SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(c.optLong("until")))
+            b.setContentTitle(Labels.format(Labels.get(s, key), "time" to until))
+            if (!c.isNull("text")) b.setContentText(c.optString("text"))
+            b.addAction(action(context, Labels.get(s, "checkinEnd"), receiverIntent(context, Actions.CHECKIN_END, "checkin")))
+        } else {
+            b.setContentTitle(Labels.get(s, "checkinTitle"))
+                .setContentText(Labels.get(s, "checkinText"))
+                .addAction(
+                    replyAction(
+                        context,
+                        Labels.get(s, "checkinWorking"),
+                        Labels.get(s, "checkinWorkingHint"),
+                        receiverIntent(context, Actions.CHECKIN_WORKING, "checkin"),
+                    ),
+                )
+                .addAction(action(context, Labels.get(s, "checkinRest"), receiverIntent(context, Actions.CHECKIN_REST, "checkin")))
+                .addAction(action(context, Labels.get(s, "checkinDnd"), receiverIntent(context, Actions.CHECKIN_DND, "checkin")))
+        }
+        post(context, ID_CHECKIN, b.build())
+    }
+
     // ---------- agent ----------
 
     fun showAgent(context: Context, s: JSONObject, threadId: String) {
@@ -389,7 +455,11 @@ internal object Notifier {
             // A reply typed in the shade must not ring again.
             .setOnlyAlertOnce(messages.last().optBoolean("user"))
             .setContentIntent(openIntent(context, target("agent", threadId), id))
-            .addAction(
+        val now = System.currentTimeMillis()
+        val question = th.optJSONObject("question")?.takeIf { it.isNull("expiresAt") || it.optLong("expiresAt") > now }
+        val options = question?.optJSONArray("options")?.objects().orEmpty()
+        if (question == null || options.isEmpty()) {
+            b.addAction(
                 replyAction(
                     context,
                     Labels.get(s, "reply"),
@@ -397,6 +467,26 @@ internal object Notifier {
                     receiverIntent(context, Actions.AGENT_REPLY, threadId),
                 ),
             )
+        } else {
+            val questionId = question.optString("id")
+            // The path of the intent keeps the buttons apart, the extras carry the answer.
+            fun answer(key: String) = receiverIntent(context, Actions.ASK_ANSWER, questionId)
+                .setData(Uri.parse("lifeos-notify://answer/${Uri.encode(key)}/${Uri.encode(questionId)}"))
+                .putExtra(Actions.EXTRA_THREAD, threadId)
+            options.forEachIndexed { i, o ->
+                val label = o.optString("label")
+                val intent = answer("option$i")
+                    .putExtra(Actions.EXTRA_OPTION, o.optString("id"))
+                    .putExtra(Actions.EXTRA_LABEL, label)
+                b.addAction(action(context, label, intent))
+            }
+            if (question.optBoolean("other")) {
+                val other = Labels.get(s, "askOther")
+                b.addAction(replyAction(context, other, other, answer("other")))
+            }
+        }
+        // An unanswered question leaves the shade when it closes.
+        if (question != null && !question.isNull("expiresAt")) b.setTimeoutAfter(question.optLong("expiresAt") - now)
         post(context, id, b.build())
     }
 
@@ -551,15 +641,18 @@ internal object Notifier {
         scheduleReminders(context, s)
         for (m in missed) showReminder(context, s, m)
         // After the missed reminders: the current task replaces a reminder of the same task.
-        if (s.has("day")) refreshDay(context, silent = false)
+        if (hasSchedule(s)) refreshDay(context, silent = false)
     }
+
+    /** Workspace only: Sport and Finance have neither. */
+    private fun hasSchedule(s: JSONObject) = s.has("day") || s.has("checkin") || s.optBoolean("checkinButtons")
 
     /** Redraws what `configure` may change (language, lock-screen privacy). */
     fun redraw(context: Context, s: JSONObject) {
         ensureChannels(context, s)
         showTimer(context, s)
         cancel(context, ID_TODAY)
-        if (s.has("day")) refreshDay(context, silent = true)
+        if (hasSchedule(s)) refreshDay(context, silent = true)
         showQuick(context, s)
     }
 }

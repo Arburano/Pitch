@@ -292,6 +292,68 @@ describe("«not started»", () => {
   });
 });
 
+describe("«What I'm doing»", () => {
+  const checkin = (kind: "working" | "rest" | "dnd", from: string, until: string) => ({
+    kind,
+    text: null,
+    at: at(from),
+    until: at(until),
+  });
+  const day = () => note([slot("a", "09:00", { nudgeUntil: at("11:00"), end: at("11:00") })]);
+
+  it("a task that starts during a rest rings when the rest ends", () => {
+    const s = shade(day());
+    s.st.checkin = checkin("rest", "08:50", "09:20");
+    const r = s.run(at("09:00"));
+    expect(r.task).toMatchObject({ taskId: "a", alert: false });
+    expect(r.nextAt).toBe(at("09:20"));
+    expect(s.run(at("09:20")).task?.alert).toBe(true);
+    // «Не почав» — за 20 хв після відпочинку, а не одразу.
+    expect(s.run(at("09:21")).nextAt).toBe(at("09:40"));
+    expect(s.run(at("09:40")).task?.nudge).toBe(true);
+  });
+
+  it("after a rest the task that already rang rings again; after «do not disturb» it does not", () => {
+    for (const kind of ["rest", "dnd"] as const) {
+      const s = shade(day());
+      expect(s.run(at("09:00")).task?.alert).toBe(true);
+      s.st.checkin = checkin(kind, "09:05", "09:35");
+      expect(s.run(at("09:05"), true).task?.alert).toBe(false);
+      expect(s.run(at("09:25")).task?.nudge).toBe(false);
+      expect(s.run(at("09:35")).task?.alert).toBe(kind === "rest");
+    }
+  });
+
+  it("ended in the shade: nothing rings right away", () => {
+    const s = shade(day());
+    s.st.checkin = checkin("rest", "08:50", "09:20");
+    s.run(at("09:00"));
+    s.st.checkin.until = at("09:10");
+    expect(s.run(at("09:10"), true).task?.alert).toBe(false);
+    expect(s.run(at("09:20")).task?.alert).toBe(false);
+  });
+
+  it("working on something else: the start rings, «not started» waits", () => {
+    const s = shade(day());
+    s.st.checkin = checkin("working", "08:50", "09:50");
+    expect(s.run(at("09:00")).task?.alert).toBe(true);
+    expect(s.run(at("09:20")).task?.nudge).toBe(false);
+    expect(s.run(at("09:50")).nextAt).toBe(at("10:10"));
+    expect(s.run(at("10:10")).task?.nudge).toBe(true);
+  });
+
+  it("the end of the state wakes the shade even without a schedule", () => {
+    const st = {
+      day: null,
+      log: EMPTY_LOG,
+      timer: null,
+      checkin: checkin("dnd", "09:00", "10:00"),
+    };
+    expect(tickDay(st, at("09:30"), false, labels).nextAt).toBe(at("10:00"));
+    expect(tickDay(st, at("10:00"), false, labels).nextAt).toBeNull();
+  });
+});
+
 describe("timer on the task", () => {
   it("drops «Start» and does not ring about a task already being done", () => {
     const s = shade(note([slot("a", "09:00")]));

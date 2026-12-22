@@ -60,6 +60,11 @@ pub fn quick() -> Unsupported {
 }
 
 #[tauri::command]
+pub fn checkin() -> Unsupported {
+    unsupported()
+}
+
+#[tauri::command]
 pub fn reminders() -> Unsupported {
     unsupported()
 }

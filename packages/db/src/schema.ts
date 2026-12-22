@@ -357,6 +357,27 @@ export const wsTimeEntry = sqliteTable(
 );
 
 /**
+ * «Чим я зайнятий» (W8f, docs/workspace/PROACTIVE.md, сигнал T3) — журнал: діє найновіший за
+ * `started_at` рядок, поки не минув `until`; `clear` — «завершити раніше» (`until` = `started_at`).
+ */
+export const wsCheckin = sqliteTable(
+  "ws_checkin",
+  {
+    ...syncColumns(),
+    kind: text("kind", { enum: ["working", "rest", "dnd", "clear"] }).notNull(),
+    /** «Працюю над…» — лише для `working`. */
+    text: text("text"),
+    /** UTC ISO 8601. */
+    startedAt: text("started_at").notNull(),
+    until: text("until").notNull(),
+    source: text("source", { enum: ["app", "notification"] })
+      .notNull()
+      .default("app"),
+  },
+  (t) => [index("ws_checkin_started_idx").on(t.startedAt)],
+);
+
+/**
  * Шаблон дня (W8d, docs/workspace/PROACTIVE.md рішення 1–2): блоки дня для планувальника й
  * підказок. JSON-колонки — рядки; формат перевіряє `modules/workspace` (dayTemplate.ts).
  */

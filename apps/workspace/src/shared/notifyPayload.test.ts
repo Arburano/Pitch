@@ -1,4 +1,4 @@
-import type { Message, Thread } from "@study/agent-module";
+import type { Message, QuestionView, Thread } from "@study/agent-module";
 import type { TaskView, TimerView } from "@study/workspace-module";
 import { describe, expect, it } from "vitest";
 import type { TFunction } from "../i18n";
@@ -9,6 +9,7 @@ import {
   applyTimerAction,
   chronometer,
   notifyLabels,
+  questionNote,
   reminderNotes,
   timerNote,
   timerTitle,
@@ -161,9 +162,10 @@ describe("reminders", () => {
 });
 
 describe("agent", () => {
+  const msg = (role: string, text: string, createdAt: number) =>
+    ({ role, text, createdAt }) as unknown as Message;
+
   it("keeps the last user and assistant messages", () => {
-    const msg = (role: string, text: string, createdAt: number) =>
-      ({ role, text, createdAt }) as unknown as Message;
     const n = agentNote(
       { id: "th", title: "" } as Thread,
       [
@@ -181,7 +183,49 @@ describe("agent", () => {
         { text: "hi", user: true, at: 1 },
         { text: "hello", user: false, at: 3 },
       ],
+      question: null,
     });
+  });
+
+  const q = (n: number, over: Partial<QuestionView> = {}) =>
+    ({
+      id: "q",
+      question: "Що далі?",
+      status: "open",
+      multi: false,
+      allowOther: true,
+      expiresAt: new Date(T0).toISOString(),
+      options: Array.from({ length: n }, (_, i) => ({ id: `o${i}`, label: `L${i}` })),
+      ...over,
+    }) as QuestionView;
+
+  it("shows all options as buttons or none; «Other…» only when there is room", () => {
+    const note = (x: QuestionView) => questionNote([x], T0 - 1);
+    expect(note(q(2))).toEqual({
+      id: "q",
+      text: "Що далі?",
+      options: [
+        { id: "o0", label: "L0" },
+        { id: "o1", label: "L1" },
+      ],
+      other: true,
+      expiresAt: T0,
+    });
+    expect(note(q(3))).toMatchObject({ options: { length: 3 }, other: false });
+    expect(note(q(4))).toMatchObject({ options: [], other: false });
+    expect(note(q(2, { multi: true }))).toMatchObject({ options: [], other: false });
+    expect(note(q(2, { status: "answered" }))).toBeNull();
+    expect(questionNote([q(2)], T0)).toBeNull();
+  });
+
+  it("the open question is the last message of the agent", () => {
+    const n = agentNote(
+      { id: "th", title: "T" } as Thread,
+      [msg("user", "hi", 1)],
+      "",
+      questionNote([q(2)], T0 - 1),
+    );
+    expect(n.messages.at(-1)).toEqual({ text: "Що далі?", user: false, at: 1 });
   });
 });
 

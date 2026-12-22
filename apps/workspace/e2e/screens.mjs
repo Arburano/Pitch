@@ -1563,8 +1563,15 @@ if (want("dayplan")) {
       await dialog().getByRole("button", { name: "90 хв" }).click();
       await page.getByText("Оцінка: 90 хв").waitFor({ timeout: 4000 });
       ok(
-        (await page.getByRole("button", { name: new RegExp(`^${TASK}.*~1 год 30 хв`) }).count()) >
-          0,
+        // План перераховується після тосту.
+        await page
+          .getByRole("button", { name: new RegExp(`^${TASK}.*~1 год 30 хв`) })
+          .first()
+          .waitFor({ timeout: 4000 })
+          .then(
+            () => true,
+            () => false,
+          ),
         "the estimate of 90 min is used by the plan",
       );
     } else {
@@ -1737,6 +1744,39 @@ if (want("notify")) {
       await page.waitForTimeout(500);
     }
 
+    // «Чим я зайнятий»: картка на «Плані дня», шторка вибору, стан іде в плагін.
+    await page.goto(`${BASE_URL}/?notify=debug#/plan`);
+    await ready(page);
+    const card = page.getByRole("region", { name: "Зараз" });
+    await card.getByRole("button", { name: "Чим я зайнятий" }).click();
+    const sheet = page.getByRole("dialog", { name: "Чим я зайнятий" });
+    await sheet.getByRole("radio", { name: /Працюю над/ }).click();
+    await sheet.getByRole("textbox", { name: "Над чим працюю" }).fill("Звіт для клієнта");
+    await page.waitForTimeout(400);
+    await shot(page, `checkin-sheet.${vp.name}`);
+    await sheet.getByRole("button", { name: "Почати" }).click();
+    await card.getByText("Звіт для клієнта · до 08:30").waitFor({ timeout: 5000 });
+    await sheet.waitFor({ state: "detached", timeout: 5000 });
+    await card.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await shot(page, `checkin-card.${vp.name}`);
+    const state = async () => (await last("checkin"))?.[0];
+    ok(
+      (await state())?.kind === "working" && (await state()).text === "Звіт для клієнта",
+      `${vp.name}: the state reaches the plugin`,
+    );
+    await card.getByRole("button", { name: "Завершити" }).click();
+    await card.getByRole("button", { name: "Чим я зайнятий" }).waitFor({ timeout: 5000 });
+    ok((await state()).until === NOW.getTime(), `${vp.name}: «End» ends it now`);
+    // Зі шторки: «Відпочиваю 30 хв» і «Завершити».
+    await page.evaluate(() => window.__notify.push("checkin.add", { kind: "rest", minutes: 30 }));
+    // Рядок черги має час справжнього годинника сторінки — закріплений.
+    await card.getByText("Відпочиваю до 08:00").waitFor({ timeout: 5000 });
+    ok(true, `${vp.name}: a rest pressed in the shade is shown on the plan`);
+    await page.evaluate(() => window.__notify.push("checkin.clear", {}));
+    await card.getByRole("button", { name: "Чим я зайнятий" }).waitFor({ timeout: 5000 });
+    ok(true, `${vp.name}: «End» in the shade ends it`);
+
     // Налаштування → «Сповіщення».
     await page.goto(`${BASE_URL}/?notify=debug#/`);
     await ready(page);
@@ -1746,6 +1786,13 @@ if (want("notify")) {
     await toggle.scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
     await shot(page, `settings-notify.${vp.name}`);
+    await page.getByRole("checkbox", { name: "«Чим я зайнятий» у шторці" }).click();
+    await page.waitForFunction(
+      () => window.__notify.calls.findLast((c) => c.method === "checkin")?.args[1] === true,
+      null,
+      { timeout: 5000 },
+    );
+    ok(true, `${vp.name}: the shade buttons are turned on in settings`);
     const nudges = page.getByRole("checkbox", { name: "Підказка, якщо не почато" });
     const n = (await sent("schedule")).length;
     await toggle.click();

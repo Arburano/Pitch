@@ -1,9 +1,16 @@
-import { AgentError, type Message, type Thread } from "@study/agent-module";
+import {
+  AgentError,
+  type AnswerResult,
+  type Message,
+  type QuestionView,
+  type Thread,
+} from "@study/agent-module";
 import { CommandError } from "@study/commands";
 import { NotesError } from "@study/notes-module";
 import {
   type DayPlanResult,
   deviceTimeZone,
+  type PresenceResult,
   type ProjectWithStats,
   type TaskView,
   type TimerView,
@@ -16,9 +23,16 @@ import { useI18n } from "../../i18n";
 import type { NotifyHost } from "../../platform";
 import { useAgentUi } from "../../shared/agent";
 import { noteTitleFrom, threadTitleFrom } from "../../shared/agentFormat";
-import { useWorkspace } from "../../shared/data";
+import { errorMessage, useWorkspace } from "../../shared/data";
 import { onAgentReply } from "../../shared/notifyEvents";
-import { agentNote, notifyLabels, reminderNotes, timerNote } from "../../shared/notifyPayload";
+import {
+  agentNote,
+  checkinNote,
+  notifyLabels,
+  questionNote,
+  reminderNotes,
+  timerNote,
+} from "../../shared/notifyPayload";
 import { notifyPrefs } from "../../shared/notifyPrefs";
 import {
   type ApplyDeps,
@@ -130,6 +144,21 @@ function Bridge({
     };
   }, [host, view, t, drained, invoke]);
 
+  // «Чим я зайнятий»: із бази після кожної зміни (і з іншого пристрою), до розкладу задач.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version і resumes — тригери
+  useEffect(() => {
+    if (!drained) return;
+    let alive = true;
+    invoke<PresenceResult>("ws.day.presence")
+      .then(async (p) => {
+        if (alive) await host.checkin(checkinNote(p.checkin), prefs.checkin);
+      })
+      .catch(warn("checkin"));
+    return () => {
+      alive = false;
+    };
+  }, [host, invoke, version, resumes, drained, prefs.checkin]);
+
   // Перший старт таймера — запит дозволу (далі — лише кнопкою в налаштуваннях).
   const hasTimer = view !== null;
   useEffect(() => {
@@ -212,8 +241,20 @@ function Bridge({
     () =>
       onAgentReply((threadId) => {
         if (document.visibilityState === "visible") return;
-        invoke<{ thread: Thread; messages: Message[] }>("agent.thread.get", { id: threadId })
-          .then((r) => host.agentReply(agentNote(r.thread, r.messages, t("agent.title"))))
+        invoke<{ thread: Thread; messages: Message[]; questions: QuestionView[] }>(
+          "agent.thread.get",
+          { id: threadId },
+        )
+          .then((r) =>
+            host.agentReply(
+              agentNote(
+                r.thread,
+                r.messages,
+                t("agent.title"),
+                questionNote(r.questions, Date.now()),
+              ),
+            ),
+          )
           .catch(warn("agent"));
       }),
     [host, invoke, t],
@@ -250,6 +291,23 @@ function Bridge({
       });
       // Помилка агента вже в розмові (картка «Повторити»); інша — лишити в черзі.
       if (!out.ok && !out.error) throw new Error("agent message was not sent");
+    },
+    answer: async (at, input) => {
+      let r: AnswerResult;
+      try {
+        // Хід агента — окремо: мережа не повинна тримати «зараз» і чергу.
+        r = await mutateAt<AnswerResult>(at, "agent.answer", {
+          ...input,
+          via: "notification",
+          continue: false,
+        });
+      } catch (e) {
+        // Натиснута кнопка не повинна зникнути мовчки (питання вже закрили чи змінили).
+        if (isFinal(e)) onNotice(t("notify.askFailed", { message: errorMessage(e) }));
+        throw e;
+      }
+      if (r.failed.length) onNotice(t("question.failed", { n: r.failed.length }));
+      if (r.question.origin === "agent" && !r.already) void agent.retry(r.question.threadId);
     },
     noteInput: (text) => ({
       folder: inboxFolder,

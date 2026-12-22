@@ -9,6 +9,7 @@ const COMMANDS: &[&str] = &[
     "schedule",
     "agent_reply",
     "quick",
+    "checkin",
     "reminders",
     "drain",
     "ack",

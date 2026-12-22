@@ -142,6 +142,7 @@ function fakeDeps(timerId: string | null = "e1") {
     },
     timerIds: timerIdStore(null),
     sendAgent: async (threadId, text) => void calls.push(["send", threadId, text]),
+    answer: async (at, input) => void calls.push(["answer", at, input]),
     noteInput: (text) => ({ folder: "Вхідні", title: "T", body: text }),
     open: (target) => void calls.push(["open", target]),
   };
@@ -198,5 +199,47 @@ describe("applyAction", () => {
       ["send", "th", "yes"],
       ["open", { target: "agent", id: "th" }],
     ]);
+  });
+});
+
+describe("«What I'm doing» and answers from the shade", () => {
+  const line = (kind: string, payload: unknown) =>
+    parseQueueLine(JSON.stringify({ id: "q", at: 5, kind, payload }));
+  const apply = async (kind: string, payload: unknown) => {
+    const { deps, calls } = fakeDeps();
+    const a = line(kind, payload);
+    if (!a) throw new Error("not parsed");
+    await applyAction(a, deps);
+    return calls;
+  };
+
+  it("applies with the time of the tap", async () => {
+    expect(
+      await apply("checkin.add", { kind: "working", minutes: 60, text: "x".repeat(300) }),
+    ).toEqual([
+      [
+        "mutateAt",
+        5,
+        "ws.checkin.add",
+        { kind: "working", minutes: 60, text: "x".repeat(200), source: "notification" },
+      ],
+    ]);
+    expect(await apply("checkin.clear", {})).toEqual([
+      ["mutateAt", 5, "ws.checkin.clear", { source: "notification" }],
+    ]);
+    expect(await apply("ask.answer", { questionId: "a", optionId: "yes" })).toEqual([
+      ["answer", 5, { questionId: "a", optionIds: ["yes"] }],
+    ]);
+    expect(await apply("ask.answer", { questionId: "a", text: " later " })).toEqual([
+      ["answer", 5, { questionId: "a", optionIds: [], other: "later" }],
+    ]);
+  });
+
+  it("drops what cannot be a command", () => {
+    expect(line("checkin.add", { kind: "sleep", minutes: 30 })).toBeNull();
+    expect(line("checkin.add", { kind: "rest", minutes: 0 })).toBeNull();
+    expect(line("checkin.add", { kind: "rest", minutes: 100_000 })).toBeNull();
+    expect(line("ask.answer", { questionId: "a" })).toBeNull();
+    expect(line("ask.answer", { optionId: "a" })).toBeNull();
   });
 });

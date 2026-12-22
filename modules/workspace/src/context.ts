@@ -57,6 +57,7 @@ export const repos = (ctx: WorkspaceCtx) => ({
   projects: createRepository(ctx.store, schema.wsProject),
   tasks: createRepository(ctx.store, schema.wsTask),
   timeEntries: createRepository(ctx.store, schema.wsTimeEntry),
+  checkins: createRepository(ctx.store, schema.wsCheckin),
   dayTemplates: createRepository(ctx.store, schema.wsDayTemplate),
   dayPlans: createRepository(ctx.store, schema.wsDayPlan),
 });

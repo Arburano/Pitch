@@ -119,6 +119,13 @@ export function NotifySection({ host }: { host: NotifyHost }) {
         >
           {t("settings.notifyQuick")}
         </Toggle>
+        <Toggle
+          checked={prefs.checkin}
+          onChange={(v) => set({ checkin: v })}
+          note={t("settings.notifyCheckinNote")}
+        >
+          {t("settings.notifyCheckin")}
+        </Toggle>
         <Toggle checked={prefs.hidePrivate} onChange={(v) => set({ hidePrivate: v })}>
           {t("settings.notifyHide")}
         </Toggle>

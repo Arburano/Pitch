@@ -15,6 +15,7 @@ import { useI18n } from "../../i18n";
 import { useAgentUi } from "../../shared/agent";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
 import {
+  blockTitle,
   buildTimeline,
   KIND_ICON,
   overflowQuestion,
@@ -25,6 +26,7 @@ import {
 } from "../../shared/dayPlan";
 import { FocusSign } from "../../shared/focusUi";
 import { longDate, todayLocal } from "../../shared/format";
+import { PresenceCard } from "../../shared/presenceUi";
 import { formatMinutes } from "../../shared/timer";
 import { useTimerActions } from "../../shared/timerActions";
 import {
@@ -182,7 +184,7 @@ export function DayPlanScreen() {
             <FocusSign />
             <Summary plan={p} />
             {overflow}
-            <NowCard plan={p} now={now} />
+            <PresenceCard />
             <NotifyCard plan={p} names={byId} />
           </div>
         </div>
@@ -194,6 +196,7 @@ export function DayPlanScreen() {
             <ViewSwitch value="plan" block />
             <FocusSign />
             {hero}
+            <PresenceCard />
             {overflow}
             {noTemplate}
           </div>
@@ -210,6 +213,7 @@ export function DayPlanScreen() {
           <ViewSwitch value="plan" block />
           <FocusSign />
           {hero}
+          <PresenceCard />
           {noTemplate}
           {overflow}
           {empty}
@@ -596,12 +600,6 @@ function DoneList({ plan, byId }: { plan: DayPlanResult; byId: Map<string, TaskV
   );
 }
 
-function blockTitle(b: PlanBlock, t: ReturnType<typeof useI18n>["t"]): string {
-  const kind = t(`kind.${b.kind}`);
-  if (!b.label || b.label === kind) return kind;
-  return b.kind === "focus" ? `${kind} · ${b.label}` : b.label;
-}
-
 function TimelineEntry({
   row,
   byId,
@@ -847,52 +845,6 @@ function Summary({ plan }: { plan: DayPlanResult }) {
           ? t("plan.acceptedAt", { time: clockAt(plan.acceptedAt) })
           : t("plan.draft")}
       </p>
-    </section>
-  );
-}
-
-/** ПК: «Зараз» — блок, що йде, і таймер (сигнали T1/T6; решта — W8f/W8j). */
-function NowCard({ plan, now }: { plan: DayPlanResult; now: number }) {
-  const { t } = useI18n();
-  const timer = useTimerActions();
-  const block = plan.blocks.find((b) => Date.parse(b.startAt) <= now && now < Date.parse(b.endAt));
-  const busy = Boolean(timer.current) || block?.kind === "gym" || block?.kind === "sleep";
-  return (
-    <section
-      aria-label={t("plan.nowTitle")}
-      className="flex flex-col gap-2 rounded-2xl bg-surface p-4"
-    >
-      <h2 className="t-section text-on-surface-muted">
-        {t("plan.nowTitle")} · {busy ? t("plan.nowBusy") : t("plan.nowFree")}
-      </h2>
-      <ul className="flex flex-col gap-2">
-        <li className="flex items-center gap-3">
-          <span className="t-caption flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-high font-mono">
-            T1
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="t-label">{t("plan.signal.timer")}</span>
-            <span className="t-caption truncate text-on-surface-muted">
-              {timer.current
-                ? (timer.current.taskTitle ?? t("plan.signal.timerOn"))
-                : t("plan.signal.timerOff")}
-            </span>
-          </span>
-        </li>
-        <li className="flex items-center gap-3">
-          <span className="t-caption flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-high font-mono">
-            T6
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="t-label">{t("plan.signal.template")}</span>
-            <span className="t-caption truncate text-on-surface-muted">
-              {block
-                ? `${blockTitle(block, t)} ${block.start}–${block.end}`
-                : t("plan.signal.noBlock")}
-            </span>
-          </span>
-        </li>
-      </ul>
     </section>
   );
 }

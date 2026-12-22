@@ -1,5 +1,5 @@
 import { wallOf } from "@study/workspace-module";
-import type { DayNote, DaySlot, MorningNote } from "../platform/notify";
+import type { CheckinNote, DayNote, DaySlot, MorningNote } from "../platform/notify";
 
 /**
  * Одне сповіщення про задачу в шторці (W8f, docs/workspace/PROACTIVE.md «Реалізація W8f»):
@@ -54,6 +54,8 @@ export interface ShadeState {
   day: DayNote | null;
   log: ShadeLog;
   timer: ShadeTimer | null;
+  /** «Чим я зайнятий», зокрема вже завершений; null — ще не було. */
+  checkin?: CheckinNote | null;
 }
 
 export interface ShadeLabels {
@@ -86,6 +88,10 @@ export interface ShadeTick {
   nextAt: number | null;
 }
 
+/** Відпочинок і «Не турбувати» — без звуку; «Працюю над…» лише відкладає «не почав». */
+export const isQuietCheckin = (c: CheckinNote | null | undefined, now: number): c is CheckinNote =>
+  Boolean(c) && c?.kind !== "working" && now < (c?.until ?? 0);
+
 /** Ефективний початок: плановий або кінець «Пізніше», якщо відкладено після нього. */
 function effective(s: DaySlot, log: ShadeLog): number | null {
   const until = log.snooze[s.taskId];
@@ -116,11 +122,16 @@ export function tickDay(
       Object.entries(state.log.snooze).filter(([, until]) => until > now - 86_400_000),
     ),
   };
-  if (!day) return { log, task: null, morning: null, nextAt: null };
   let nextAt: number | null = null;
   const wake = (at: number) => {
     if (at > now && (nextAt === null || at < nextAt)) nextAt = at;
   };
+
+  // ── «Чим я зайнятий» ──
+  const checkin = state.checkin ?? null;
+  const hush = isQuietCheckin(checkin, now);
+  if (checkin) wake(checkin.until);
+  if (!day) return { log, task: null, morning: null, nextAt };
 
   // ── Ранковий план ──
   let morning: MorningNote | null = null;
@@ -171,14 +182,17 @@ export function tickDay(
     if (s.start !== null) log.cursor = Math.max(log.cursor, s.start);
     const key = `${s.taskId}@${eff}`;
     let alert = false;
-    if (!log.alerted.includes(key)) {
+    if (hush) {
+      // Поточна задача подзвонить, коли стан закінчиться; після відпочинку — навіть удруге.
+      if (checkin?.kind === "rest") log.alerted = log.alerted.filter((k) => k !== key);
+    } else if (!log.alerted.includes(key)) {
       alert = !silent && startable(s);
       log.alerted = cap(log.alerted, key);
     }
     // ── «Не почав» ──
     let nudge = false;
     if (day.nudgeGapMs > 0 && s.nudgeUntil !== null && !log.nudged.includes(key)) {
-      const at = Math.max(eff, log.nudgeAt) + day.nudgeGapMs;
+      const at = Math.max(eff, log.nudgeAt, checkin?.until ?? 0) + day.nudgeGapMs;
       if (at < s.nudgeUntil) {
         if (at > now) wake(at);
         else {

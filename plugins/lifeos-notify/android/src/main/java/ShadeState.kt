@@ -17,13 +17,13 @@ object ShadeState {
     private val listeners = CopyOnWriteArraySet<Runnable>()
 
     /**
-     * A fresh copy: `{day, log, timer}` of `state.json` (see [DayShade]) and `done` — ids of tasks
+     * A fresh copy: `{day, log, timer, checkin}` of `state.json` (see [DayShade]) and `done` — ids of tasks
      * completed in the shade that JS has not applied yet. Unreadable state → no `day`.
      */
     fun read(context: Context): JSONObject {
         val s = NotifyStore.state(context)
         val o = JSONObject()
-        for (key in listOf("day", "log", "timer")) s.opt(key)?.let { o.put(key, it) }
+        for (key in listOf("day", "log", "timer", "checkin")) s.opt(key)?.let { o.put(key, it) }
         return o.put("done", JSONArray(NotifyStore.pendingDone(context)))
     }
 

@@ -14,7 +14,7 @@ import java.util.TimeZone
  * `src/test/resources/fixtures/focus-cases.json`. No Android classes here, only org.json.
  *
  * The state is the one the notification shade works by (`ShadeState.read`): `day` (planned slots),
- * `log.snooze` («Later»), `timer`, `done`. [local] is kept by [FocusStore]: «5 more min» pressed in
+ * `log.snooze` («Later»), `timer`, `checkin`, `done`. [local] is kept by [FocusStore]: «5 more min» pressed in
  * the window with the plan, `{date, extra: {taskId: n}, pause: {taskId: until}}`.
  *
  * Anything missing, stale or unreadable means "no task": no window.
@@ -98,12 +98,23 @@ internal object FocusRule {
             }
         }
 
+        // Rest and «do not disturb»: no window. The timer is stronger: «do not disturb» while working
+        // is about notifications, and a rest counts only if it began after the timer.
+        val checkin = state.optJSONObject("checkin")
+        val rests = checkin?.opt("kind") == "rest"
+        val quietUntil = (if (rests || checkin?.opt("kind") == "dnd") checkin?.num("until") else null)
+            ?.takeIf { now < it }
+
         val task: Task
         if (timerStart != null && timerId != null) {
             // Started after «Later» — the owner changed his mind; pressed during the timer — it holds.
             val later = snooze?.num(timerId)
             if (later != null && now < later && later - SNOOZE_MS >= timerStart) {
                 wake(later)
+                return Tick(null, nextAt)
+            }
+            if (quietUntil != null && rests && (checkin?.num("at") ?: 0L) >= timerStart) {
+                wake(quietUntil)
                 return Tick(null, nextAt)
             }
             val s = current(timerId)
@@ -116,6 +127,10 @@ internal object FocusRule {
                 wake(from)
                 if (now < from || now >= to) continue
                 wake(to)
+                return Tick(null, nextAt)
+            }
+            if (quietUntil != null) {
+                wake(quietUntil)
                 return Tick(null, nextAt)
             }
             val s = current(null) ?: return Tick(null, nextAt)

@@ -16,6 +16,7 @@ nothing and the other commands fail.
 - `allow-schedule`
 - `allow-agent-reply`
 - `allow-quick`
+- `allow-checkin`
 - `allow-reminders`
 - `allow-drain`
 - `allow-ack`
@@ -79,6 +80,32 @@ Enables the agent_reply command without any pre-configured scope.
 <td>
 
 Denies the agent_reply command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`lifeos-notify:allow-checkin`
+
+</td>
+<td>
+
+Enables the checkin command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`lifeos-notify:deny-checkin`
+
+</td>
+<td>
+
+Denies the checkin command without any pre-configured scope.
 
 </td>
 </tr>

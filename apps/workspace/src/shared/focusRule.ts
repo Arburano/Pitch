@@ -1,5 +1,5 @@
 import { localDateOf, wallOf } from "@study/workspace-module";
-import type { DayNote, TimerNote } from "../platform/notify";
+import type { CheckinNote, DayNote, TimerNote } from "../platform/notify";
 import { TASK_SNOOZE_MS } from "./shadeDay";
 
 /**
@@ -33,6 +33,7 @@ export interface FocusState {
   day?: Partial<DayNote> | null;
   log?: { snooze?: Record<string, number> } | null;
   timer?: Partial<TimerNote> | null;
+  checkin?: Partial<CheckinNote> | null;
   /** Виконані в шторці, але ще не застосовані в базі. */
   done?: string[];
 }
@@ -143,12 +144,22 @@ export function focusAt(state: FocusState, local: FocusLocal, now: number): Focu
     wake(at + TIMER_MAX_MS - base);
   }
 
+  // Відпочинок і «Не турбувати» — без вікна. Таймер сильніший: «Не турбувати» під час роботи —
+  // про сповіщення, а відпочинок діє, лише якщо почався після таймера.
+  const rests = state.checkin?.kind === "rest";
+  const quietUntil = rests || state.checkin?.kind === "dnd" ? num(state.checkin?.until) : null;
+  const quiet = quietUntil !== null && now < quietUntil;
+
   let task: Omit<FocusTask, "extraLeft">;
   if (timerId !== null) {
     // Таймер, запущений після «Пізніше», — власник передумав; натиснуте під час таймера — діє.
     const later = num(snooze?.[timerId]);
     if (later !== null && now < later && later - TASK_SNOOZE_MS >= timerStart) {
       wake(later);
+      return none();
+    }
+    if (quiet && rests && (num(state.checkin?.at) ?? 0) >= timerStart) {
+      wake(quietUntil);
       return none();
     }
     const s = current(timerId);
@@ -162,6 +173,10 @@ export function focusAt(state: FocusState, local: FocusLocal, now: number): Focu
       wake(from);
       if (now < from || now >= to) continue;
       wake(to);
+      return none();
+    }
+    if (quiet) {
+      wake(quietUntil);
       return none();
     }
     const s = current();
