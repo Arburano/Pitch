@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into the app manifest (plugins/lifeos-focus, docs/workspace/PROACTIVE.md «W8k»). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+        Android 11+ package visibility: apps with a launcher entry (the list to choose from), and
+        which apps are home screens, keyboards and browsers. Not QUERY_ALL_PACKAGES.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
+    <application>
+        <!--
+            Self-control on the owner's own phone, off by default: the owner turns the service on in
+            system settings, chooses the apps and can turn it off at any time.
+            What it reads: only the package (and window class) name of the window that came to the
+            front, to tell whether a chosen app was opened. It does not read the screen
+            (canRetrieveWindowContent=false), keys, gestures or screenshots (see
+            res/xml/lifeos_focus_service.xml). Names are not logged and not sent anywhere; the
+            only thing stored is the number of stopped attempts per app, on this device.
+            BIND_ACCESSIBILITY_SERVICE: only the system can bind it.
+        -->
+        <service
+            android:name="app.lifeos.focus.FocusService"
+            android:exported="false"
+            android:label="@string/lifeos_focus_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/lifeos_focus_service" />
+        </service>
+
+        <!--
+            The screen over a blocked app. A task of its own (empty affinity, not in Recents), so
+            closing it never brings Workspace forward. Not shown over the lock screen (default).
+            resizeableActivity=false: in split screen the system opens it full screen.
+        -->
+        <activity
+            android:name="app.lifeos.focus.FocusStubActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/lifeos_focus_service_label"
+            android:launchMode="singleInstance"
+            android:resizeableActivity="false"
+            android:taskAffinity=""
+            android:theme="@style/LifeosFocusStub" />
+    </application>
+</manifest>

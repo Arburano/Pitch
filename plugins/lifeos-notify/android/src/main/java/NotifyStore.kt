@@ -101,11 +101,16 @@ internal object NotifyStore {
     }
 
     /** Read-modify-write of `state.json`; returns the saved state. */
-    fun update(context: Context, block: (JSONObject) -> Unit): JSONObject = synchronized(this) {
-        val s = state(context)
-        block(s)
-        writeAtomic(File(dir(context), STATE), s.toString())
-        s
+    fun update(context: Context, block: (JSONObject) -> Unit): JSONObject {
+        val saved = synchronized(this) {
+            val s = state(context)
+            block(s)
+            writeAtomic(File(dir(context), STATE), s.toString())
+            s
+        }
+        // Outside the lock: a listener may read the state.
+        ShadeState.changed()
+        return saved
     }
 }
 

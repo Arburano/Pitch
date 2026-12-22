@@ -8,6 +8,7 @@ import { geminiKeyStore } from "../../shared/agentHost";
 import { errorMessage, type NotesFolder, useCommand, useWorkspace } from "../../shared/data";
 import { LanguageToggle } from "../../shared/LanguageToggle";
 import { ActionButton } from "../../shared/ui";
+import { FocusSection } from "./FocusSection";
 import { MirrorSection } from "./MirrorSection";
 import { ModelSettings } from "./ModelSettings";
 import { NotifySection } from "./NotifySection";
@@ -17,7 +18,7 @@ import { UsageSection } from "./UsageSection";
 /**
  * Налаштування (шестерня в шапці «Сьогодні»): ключ Gemini, тека нотаток (ПК) або спільна тека
  * LifeOS (Android, W8c2), задачі як markdown (W8c2), сповіщення (Android, W7), використання
- * застосунків (W8j) і мова.
+ * застосунків (W8j), блокування на час задачі (W8k) і мова.
  * Ключ (`geminiKeyStore`): у браузері — лише в пам'яті вкладки, на пристрої — ще й у системному
  * сховищі ключів. Поле не має `name`/автозаповнення, значення не пишеться в URL, базу чи логи.
  */
@@ -164,6 +165,7 @@ function SettingsBody({ onModels, onClose }: { onModels(): void; onClose(): void
       <MirrorSection />
       {notify && <NotifySection host={notify} />}
       <UsageSection />
+      <FocusSection />
       <section className="flex flex-col gap-3">
         <h3 className="t-section text-on-surface-muted">{t("settings.language")}</h3>
         <LanguageToggle />

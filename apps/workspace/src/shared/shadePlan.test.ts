@@ -84,6 +84,7 @@ const build = (
   over: {
     plans?: DayPlanResult[];
     prev?: DayNote | null;
+    focus?: boolean;
     show?: Partial<{ task: boolean; morning: boolean; nudges: boolean }>;
     tpl?: DayTemplateView | null;
   } = {},
@@ -99,6 +100,7 @@ const build = (
     locale: "uk",
     show: { task: true, morning: true, nudges: true, ...over.show },
     prev: over.prev ?? null,
+    focus: over.focus ?? false,
   });
 
 describe("slots from the day plan", () => {
@@ -197,6 +199,11 @@ describe("toggles", () => {
   it("everything off — no schedule; nudges only together with the current task", () => {
     const now = at("07:00");
     expect(build([task("a")], now, { show: { task: false, morning: false } })).toBeNull();
+    // Блокування застосунків потребує розкладу й без сповіщень (W8k).
+    const silent = build([task("a")], now, { show: { task: false, morning: false }, focus: true });
+    expect(silent).toMatchObject({ tasks: false, nudgeGapMs: 0, mornings: [] });
+    expect(silent?.slots).toHaveLength(1);
+    expect(silent?.until).toBe(at("00:00") + 86_400_000);
     expect(build([task("a")], now, { show: { nudges: false } })?.nudgeGapMs).toBe(0);
     expect(build([task("a")], now, { show: { task: false } })).toMatchObject({
       tasks: false,

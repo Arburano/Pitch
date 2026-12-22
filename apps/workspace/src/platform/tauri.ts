@@ -1,6 +1,7 @@
 import type { SqlExecutor, SqlQuery, SqlResult } from "@study/db";
 import type { VaultFs } from "@study/vault";
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { createTauriFocus } from "./focus";
 import type {
   NotesFolderHost,
   OpenedNotes,
@@ -330,5 +331,6 @@ export async function tauriPlatform(): Promise<WorkspacePlatform> {
     browserNotifications: false,
     notify,
     usage: createTauriUsage((cmd, args) => invoke(cmd, args)),
+    focus: createTauriFocus((cmd, args) => invoke(cmd, args)),
   };
 }

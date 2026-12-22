@@ -72,7 +72,9 @@ function Bridge({
   onNotice(text: string): void;
 }) {
   const { t, locale } = useI18n();
-  const { invoke, mutate, mutateAt, version } = useWorkspace();
+  const { invoke, mutate, mutateAt, version, focus } = useWorkspace();
+  // Блокування застосунків працює за тим самим розкладом, навіть коли сповіщення вимкнено (W8k).
+  const blocking = useSyncExternalStore(focus.subscribe, () => focus.get().settings.mode !== "off");
   const timer = useTimerActions();
   const tasks = useTaskActions();
   const agent = useAgentUi();
@@ -107,8 +109,25 @@ function Bridge({
   // Таймер: після кожного перечитування `ws.timer.current` (мутації в застосунку й зі шторки).
   useEffect(() => {
     if (!drained) return;
-    host.timer(timerNote(view, Date.now(), t("timer.title"))).catch(warn("timer"));
-  }, [host, view, t, drained]);
+    let alive = true;
+    const taskId = view?.entry.taskId;
+    // Задачу видалено — теж «закрита».
+    const closed = taskId
+      ? invoke<TaskView>("ws.task.get", { id: taskId }).then(
+          (x) => x.status === "done" || x.status === "cancelled",
+          () => true,
+        )
+      : Promise.resolve(false);
+    closed
+      .then(async (taskDone) => {
+        const note = timerNote(view, Date.now(), t("timer.title"));
+        if (alive) await host.timer(note && { ...note, taskDone });
+      })
+      .catch(warn("timer"));
+    return () => {
+      alive = false;
+    };
+  }, [host, view, t, drained, invoke]);
 
   // Перший старт таймера — запит дозволу (далі — лише кнопкою в налаштуваннях).
   const hasTimer = view !== null;
@@ -138,7 +157,7 @@ function Bridge({
         const show = { task: prefs.task, morning: prefs.morning, nudges: prefs.nudges };
         const plans: DayPlanResult[] = [];
         let projects: ProjectWithStats[] = [];
-        if (show.task || show.morning) {
+        if (show.task || show.morning || blocking) {
           projects = await invoke<ProjectWithStats[]>("ws.project.list", { all: true });
           for (const date of shadeDates(now, timeZone)) {
             plans.push(await invoke<DayPlanResult>("ws.day.plan", { date }));
@@ -147,7 +166,17 @@ function Bridge({
         if (!alive) return;
         const storage = globalThis.localStorage ?? null;
         const prev = readSentDay(storage);
-        const day = buildDayNote({ plans, tasks: open, projects, now, t, locale, show, prev });
+        const day = buildDayNote({
+          plans,
+          tasks: open,
+          projects,
+          now,
+          t,
+          locale,
+          show,
+          focus: blocking,
+          prev,
+        });
         await host.schedule(day, document.visibilityState === "visible");
         writeSentDay(storage, day);
         const reminders = reminderNotes(open, now, t, locale, timeZone);
@@ -160,7 +189,19 @@ function Bridge({
       alive = false;
       clearTimeout(id);
     };
-  }, [host, invoke, version, resumes, drained, prefs.task, prefs.morning, prefs.nudges, t, locale]);
+  }, [
+    host,
+    invoke,
+    version,
+    resumes,
+    drained,
+    prefs.task,
+    prefs.morning,
+    prefs.nudges,
+    blocking,
+    t,
+    locale,
+  ]);
 
   // Відповідь агента, поки застосунок у фоні, — у шторку з полем відповіді.
   useEffect(

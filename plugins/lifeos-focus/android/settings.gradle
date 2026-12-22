@@ -1,0 +1,4 @@
+include ':tauri-android'
+project(':tauri-android').projectDir = new File('./.tauri/tauri-api')
+include ':tauri-plugin-lifeos-notify'
+project(':tauri-plugin-lifeos-notify').projectDir = new File('../../lifeos-notify/android')

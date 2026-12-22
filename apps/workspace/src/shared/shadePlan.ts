@@ -41,6 +41,8 @@ export interface ShadePlanInput {
   t: TFunction;
   locale: Locale;
   show: { task: boolean; morning: boolean; nudges: boolean };
+  /** Розклад потрібен і без сповіщень: за ним блокуються застосунки (W8k). */
+  focus?: boolean;
   /** Попередній надісланий розклад: задача, що вже почалась, не «починається» знову. */
   prev?: DayNote | null;
 }
@@ -119,7 +121,7 @@ function morningNote(
 export function buildDayNote(input: ShadePlanInput): DayNote | null {
   const { plans, now, t, locale, show } = input;
   const today = plans[0];
-  if (!today || (!show.task && !show.morning)) return null;
+  if (!today || (!show.task && !show.morning && !input.focus)) return null;
   const tz = today.timeZone;
   const priority = new Map(input.tasks.map((x) => [x.id, x.priority]));
   const project = new Map(input.projects.map((p) => [p.id, p.name]));
@@ -190,6 +192,7 @@ export function buildDayNote(input: ShadePlanInput): DayNote | null {
   const gap = Math.max(MIN_NUDGE_GAP_MIN, today.nudge.cooldownMin) * 60_000;
   return {
     timeZone: tz,
+    until: zonedToUtc(addDays((plans.at(-1) ?? today).date, 1), null, tz),
     tasks: show.task,
     nudgeGapMs: show.task && show.nudges ? gap : 0,
     quiet: plans.flatMap((p) =>

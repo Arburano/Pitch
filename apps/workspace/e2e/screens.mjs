@@ -16,7 +16,7 @@ const viewports = [
   { name: "expanded", width: 1440, height: 900, touch: false },
 ];
 
-// ONLY=models,agent — лише ці частини (screens, a11y, quick, timer, notes, agent, projects, models, mirror, dayplan, notify, dayreport).
+// ONLY=models,agent — лише ці частини (screens, a11y, quick, timer, notes, agent, projects, models, mirror, dayplan, notify, dayreport, focus).
 const ONLY = (process.env.ONLY ?? "").split(",").filter(Boolean);
 const want = (name) => ONLY.length === 0 || ONLY.includes(name);
 
@@ -1940,6 +1940,204 @@ if (want("dayreport")) {
   }
 }
 
+// Блокування застосунків (W8k): налаштування, кроки ввімкнення служби, список, знак на «Плані дня»,
+// зупинені спроби у «Звіті дня». `?focus=` — стан служби (`platform/mockFocus.ts`). Сам
+// екран-заглушка — Kotlin, тут його немає.
+const focusFlow = [];
+if (want("focus")) {
+  const ok = (cond, what) => focusFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  const NOW = new Date(process.env.WS_NOW ?? "2026-12-21T18:10:00+02:00");
+  const YT = "com.google.android.youtube";
+  for (const vp of viewports) {
+    const open = async (hash, query = "", lang = "uk") => {
+      const context = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        hasTouch: vp.touch,
+        isMobile: vp.touch,
+        timezoneId: "Europe/Kyiv",
+        locale: "uk-UA",
+      });
+      const page = await context.newPage();
+      await page.clock.setFixedTime(NOW);
+      watch(page, `focus.${vp.name}${query}`);
+      await page.goto(`${BASE_URL}/?lang=${lang}${query}#/${hash}`);
+      await ready(page);
+      await page.waitForTimeout(700);
+      return { context, page };
+    };
+    const section = (page, name = "Блокування") =>
+      page.locator('[role="dialog"] section', { has: page.getByRole("heading", { name }) }).last();
+    const settings = async (page, lang = "uk") => {
+      await page
+        .getByRole("button", { name: lang === "en" ? /^Agent settings/ : "Налаштування агента" })
+        .first()
+        .click();
+      const s = section(page, lang === "en" ? "Blocking" : "Блокування");
+      await s.waitFor({ timeout: 8000 });
+      return s;
+    };
+    const look = async (page, target, name) => {
+      await target.evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await page.waitForTimeout(500);
+      await shot(page, name);
+    };
+    /** Кнопки й поля не вилазять за внутрішній край картки. */
+    const fits = (s) =>
+      s.evaluate((el) => {
+        const card = el.querySelector(":scope > div");
+        const edge = card.getBoundingClientRect().right - 15;
+        return [...card.querySelectorAll("*")].every(
+          (x) => x.getBoundingClientRect().right <= edge,
+        );
+      });
+    /** Як після повернення з системних налаштувань. */
+    const back = (page) =>
+      page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    {
+      const { context, page } = await open("", "&focus=off");
+      const s = await settings(page);
+      const mode = (name) => s.getByRole("radio", { name });
+      ok(await mode("Вимкнено").isChecked(), `${vp.name}: blocking is off by default`);
+      ok((await s.getByRole("checkbox").count()) === 0, `${vp.name}: off — no list, no guide`);
+      await look(page, s, `focus-off.${vp.name}`);
+
+      await mode("Блокувати").click();
+      const confirm = s.getByRole("button", { name: /^Підтвердити список/ });
+      await confirm.waitFor();
+      ok(
+        await s.getByText(/Службу не ввімкнено/).isVisible(),
+        `${vp.name}: says the service is off`,
+      );
+      await look(page, s, `focus-guide.${vp.name}`);
+      ok(await fits(s), `${vp.name}: everything fits inside the card`);
+      await look(page, s.getByText("Застосунки", { exact: true }), `focus-apps.${vp.name}`);
+      ok(
+        (await s.getByRole("checkbox", { name: /YouTube/ }).isChecked()) &&
+          !(await s.getByRole("checkbox", { name: /Acode/ }).isChecked()),
+        `${vp.name}: distracting apps are suggested`,
+      );
+      ok(
+        (await page.evaluate(() => window.__focus.config.apps.length)) === 0,
+        `${vp.name}: nothing is blocked before the confirmation`,
+      );
+
+      const search = s.getByRole("searchbox", { name: "Пошук застосунку" });
+      await search.fill("нал");
+      ok(
+        await s.getByText("Немає застосунку «нал»").isVisible(),
+        `${vp.name}: system settings cannot be chosen`,
+      );
+      await search.fill("chr");
+      await s.getByRole("checkbox", { name: /Chrome/ }).check();
+      ok(
+        await s.getByText(/блокується весь браузер/).isVisible(),
+        `${vp.name}: a browser is blocked as a whole`,
+      );
+      await search.fill("");
+      await confirm.click();
+      await s.getByText("Список збережено").waitFor();
+      const sent = await page.evaluate(() => window.__focus.config);
+      ok(
+        sent.mode === "block" &&
+          sent.apps.includes(YT) &&
+          sent.apps.includes("com.android.chrome") &&
+          sent.labels.home === "На головний екран",
+        `${vp.name}: the confirmed list and texts go to the service`,
+      );
+      await look(page, s.getByText("Список збережено"), `focus-apps-saved.${vp.name}`);
+
+      await page.keyboard.press("Escape");
+      await page.evaluate(() => {
+        location.hash = "#/plan";
+      });
+      const warning = page.getByText("Блокування не працює: службу вимкнено");
+      await warning.waitFor({ timeout: 8000 });
+      await page.waitForTimeout(500);
+      await shot(page, `focus-plan-off.${vp.name}`);
+      await page.getByRole("button", { name: "Налаштувати", exact: true }).click();
+      const again = section(page);
+      await again.getByRole("button", { name: "Спеціальні можливості" }).click();
+      await again.getByText("Служба працює").waitFor();
+      await look(page, again, `focus-on.${vp.name}`);
+      await page.keyboard.press("Escape");
+      const sign = page.getByText(/Блокування: до \d\d:\d\d/);
+      await sign.waitFor({ timeout: 8000 });
+      ok((await warning.count()) === 0, `${vp.name}: the warning goes away by itself`);
+      await page.waitForTimeout(500);
+      await shot(page, `focus-plan.${vp.name}`);
+
+      await page.evaluate(() => {
+        window.__focus.mode = "off";
+      });
+      await back(page);
+      await warning.waitFor({ timeout: 8000 });
+      ok(true, `${vp.name}: a service switched off by the system is noticed on return`);
+      await page.evaluate(() => {
+        window.__focus.mode = "stuck";
+      });
+      await back(page);
+      await warning.waitFor({ state: "detached" });
+      await page.clock.setFixedTime(new Date(NOW.getTime() + 5_000));
+      await back(page);
+      await page.getByText("Блокування не працює: система не запустила службу").waitFor();
+      ok(true, `${vp.name}: a service that did not start is noticed`);
+
+      await page.evaluate(() => {
+        window.__focus.mode = "on";
+        location.hash = "#/review/day";
+      });
+      const card = page.getByRole("region", { name: "Зупинено блокуванням" });
+      await card.waitFor({ timeout: 8000 });
+      ok(
+        /YouTube.*спроб: 4/.test(await card.textContent()),
+        `${vp.name}: the day report counts attempts`,
+      );
+      await card.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await shot(page, `focus-report.${vp.name}`);
+      ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+        `${vp.name}: no horizontal overflow`,
+      );
+      await context.close();
+    }
+    {
+      const { context, page } = await open("", "&focus=unsupported");
+      const s = await settings(page);
+      await s.getByText(/працює лише на Android/).waitFor();
+      ok((await s.getByRole("radio").count()) === 0, `${vp.name}: a PC only gets an explanation`);
+      await look(page, s, `focus-pc.${vp.name}`);
+      await context.close();
+    }
+    {
+      const { context, page } = await open("", "&focus=error");
+      const s = await settings(page);
+      await s.getByRole("radio", { name: "Нагадувати" }).click();
+      const failed = s.getByText(/Не вдалося прочитати список застосунків/);
+      await failed.waitFor();
+      await look(page, s, `focus-error.${vp.name}`);
+      await page.evaluate(() => {
+        window.__focus.mode = "on";
+      });
+      await s.getByRole("button", { name: "Повторити" }).click();
+      await s.getByRole("checkbox", { name: /YouTube/ }).waitFor();
+      ok(true, `${vp.name}: retry reads the list after an error`);
+      await context.close();
+    }
+    {
+      const { context, page } = await open("", "&focus=off", "en");
+      const s = await settings(page, "en");
+      await s.getByRole("radio", { name: "Block", exact: true }).click();
+      await s.getByRole("button", { name: /^Confirm the list/ }).waitFor();
+      await look(page, s, `focus-guide.${vp.name}.en`);
+      ok(await fits(s), `${vp.name}: everything fits inside the card (en)`);
+      await context.close();
+    }
+  }
+}
+
 await browser.close();
 for (const f of files) console.log(f);
 for (const f of [
@@ -1954,6 +2152,7 @@ for (const f of [
   ...dayFlow,
   ...notifyFlow,
   ...reportFlow,
+  ...focusFlow,
 ]) {
   console.log(f);
 }

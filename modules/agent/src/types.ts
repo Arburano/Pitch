@@ -101,6 +101,8 @@ export const DEFAULT_POLICY: ToolPolicy = {
     "ws.mirror.rebuild",
     // Використання застосунків — приватне: агент бачить лише те, що віддає ws.day.report (W8j).
     "ws.usage.",
+    // Що блокувати на власному телефоні, вирішує лише власник (W8k).
+    "ws.focus.",
   ],
 };
 

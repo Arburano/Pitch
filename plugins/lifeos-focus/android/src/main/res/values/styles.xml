@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="LifeosFocusStub" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/lifeos_focus_bg</item>
+        <item name="android:statusBarColor">@color/lifeos_focus_bg</item>
+        <item name="android:navigationBarColor">@color/lifeos_focus_bg</item>
+        <item name="android:colorAccent">@color/lifeos_focus_accent</item>
+        <!-- No slide: the blocked app should not be seen moving behind the screen. -->
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

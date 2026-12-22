@@ -154,7 +154,7 @@ class NotifyPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve()
     }
 
-    /** `{timer: {entryId, title, plannedMs|null, elapsedMs, at, paused} | null}`. */
+    /** `{timer: {entryId, title, plannedMs|null, elapsedMs, at, paused, taskId|null, taskDone} | null}`. */
     @Command
     fun timer(invoke: Invoke) {
         val t = invoke.getArgs().optJSONObject("timer")
@@ -167,7 +167,7 @@ class NotifyPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     /**
-     * `{day: {timeZone, tasks, nudgeGapMs, quiet, slots, mornings} | null, visible}` — replaces
+     * `{day: {timeZone, until, tasks, nudgeGapMs, quiet, slots, mornings} | null, visible}` — replaces
      * the task schedule of the next days (see [DayShade]); `visible` — the app is on screen, so
      * nothing rings.
      */

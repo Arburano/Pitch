@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown by Android in accessibility settings, in the language of the phone. -->
+    <string name="lifeos_focus_service_label">Workspace: blocking during a task</string>
+    <string name="lifeos_focus_service_description">While a task from your plan is on, opening an app you chose shows that task instead. The service only sees the name of the app that comes to the front. It does not read the screen, text, taps or passwords, does not keep a log of apps and does not send anything anywhere. On this phone it stores only how many times each app was stopped. You can turn it off here at any time.</string>
+</resources>

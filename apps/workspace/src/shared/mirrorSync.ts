@@ -281,7 +281,7 @@ export function mirrorKeysFor(
   }
   if (id.startsWith("ws.mirror.")) return null;
   // Використання застосунків (W8j) — приватне й локальне: задач не змінює, у файли не йде.
-  if (id.startsWith("ws.usage.")) return null;
+  if (id.startsWith("ws.usage.") || id.startsWith("ws.focus.")) return null;
   // Інші `ws.*` (план дня тощо) і застосовані пропозиції агента — невідомо що: усе.
   if (id.startsWith("ws.") || id.startsWith("agent.proposal.apply")) {
     return { taskIds: [], projectIds: [], all: true };

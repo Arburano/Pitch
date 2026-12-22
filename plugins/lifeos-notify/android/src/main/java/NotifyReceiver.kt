@@ -153,6 +153,8 @@ class NotifyReceiver : BroadcastReceiver() {
         }
         val s = NotifyStore.update(context) { s ->
             DayShade.dropTask(s, taskId)
+            // The timer keeps running (as in the app), but no longer on an open task: see ShadeState.
+            s.optJSONObject("timer")?.let { if (it.optString("taskId") == taskId) it.put("taskDone", true) }
             Notifier.dropReminders(context, s, taskId)
         }
         Notifier.cancelReminder(context, taskId)

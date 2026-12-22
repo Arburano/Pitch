@@ -1,0 +1,179 @@
+package app.lifeos.focus
+
+import app.lifeos.notify.ShadeState
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * "Shade state + exceptions + now → is there a task to protect". A twin of
+ * `apps/workspace/src/shared/focusRule.ts`: change both or neither; both are checked against
+ * `src/test/resources/fixtures/focus-cases.json`. No Android classes here, only org.json.
+ *
+ * The state is the one the notification shade works by (`ShadeState.read`): `day` (planned slots),
+ * `log.snooze` («Later»), `timer`, `done`. [local] is kept by [FocusStore]: exceptions made on the
+ * screen over a blocked app, `{date, extra: {taskId: n}, off: [taskId], pause: {taskId: until}}`.
+ *
+ * Anything missing, stale or unreadable means "no task": nothing is blocked.
+ */
+internal object FocusRule {
+    /** «Later» in the shade (`DayShade.TASK_SNOOZE_MS`): tells when it was pressed. */
+    const val SNOOZE_MS = 20 * 60_000L
+
+    /** A timer running longer was most likely forgotten: it does not block. */
+    const val TIMER_MAX_MS = 12 * 60 * 60_000L
+
+    /** «5 more min». */
+    const val EXTRA_MS = 5 * 60_000L
+    const val EXTRA_MAX = 3
+
+    class Task(
+        val taskId: String,
+        val name: String,
+        /** Because of the running timer (otherwise — the planned time). */
+        val byTimer: Boolean,
+        /** «18:45–19:15» — planned time; null when the timer runs outside of it. */
+        val time: String?,
+        /** Planned end; null while the timer runs. */
+        val until: Long?,
+        val extraLeft: Int,
+    )
+
+    /** [nextAt] — the next moment when the answer may change by itself. */
+    class Tick(val task: Task?, val nextAt: Long?)
+
+    private val NONE = Tick(null, null)
+
+    private class Slot(val taskId: String, val name: String, val time: String, val start: Long, val end: Long)
+
+    fun at(state: JSONObject, local: JSONObject, now: Long): Tick {
+        val day = state.optJSONObject("day") ?: return NONE
+        val horizon = day.num("until") ?: return NONE
+        if (now >= horizon) return NONE
+        val zone = (day.opt("timeZone") as? String)?.let { ShadeState.zone(it) } ?: return NONE
+        val done = strings(state.optJSONArray("done"))
+        var nextAt: Long? = null
+        fun wake(at: Long) {
+            val n = nextAt
+            if (at > now && (n == null || at < n)) nextAt = at
+        }
+        wake(horizon)
+
+        val slots = ArrayList<Slot>()
+        for (o in objects(day.optJSONArray("slots"))) {
+            val id = o.opt("taskId") as? String ?: continue
+            val start = o.num("start") ?: continue
+            val end = o.num("end") ?: continue
+            if (id.isEmpty() || end <= start || id in done) continue
+            wake(start)
+            wake(end)
+            slots.add(Slot(id, o.opt("name") as? String ?: "", o.opt("time") as? String ?: "", start, end))
+        }
+        // Overlapping tasks: the one that started last, as in the shade.
+        fun current(taskId: String?): Slot? {
+            var best: Slot? = null
+            for (s in slots) {
+                if (taskId != null && s.taskId != taskId) continue
+                if (now < s.start || now >= s.end) continue
+                if (best == null || s.start > best.start) best = s
+            }
+            return best
+        }
+
+        val snooze = state.optJSONObject("log")?.optJSONObject("snooze")
+        val timer = state.optJSONObject("timer")
+        val timerId = timer?.opt("taskId") as? String
+        val at = timer?.num("at")
+        val base = timer?.num("elapsedMs")
+        var timerStart: Long? = null
+        if (!timerId.isNullOrEmpty() && at != null && base != null && timer.opt("paused") == false &&
+            timer.opt("taskDone") != true && timerId !in done
+        ) {
+            if (base + maxOf(0L, now - at) < TIMER_MAX_MS) {
+                timerStart = at - base
+                wake(at + TIMER_MAX_MS - base)
+            }
+        }
+
+        val task: Task
+        if (timerStart != null && timerId != null) {
+            // Started after «Later» — the owner changed his mind; pressed during the timer — it holds.
+            val later = snooze?.num(timerId)
+            if (later != null && now < later && later - SNOOZE_MS >= timerStart) {
+                wake(later)
+                return Tick(null, nextAt)
+            }
+            val s = current(timerId)
+            val name = s?.name ?: slots.firstOrNull { it.taskId == timerId }?.name ?: timer?.opt("title") as? String ?: ""
+            task = Task(timerId, name, true, s?.let { range(it, zone) }, null, 0)
+        } else {
+            for (q in objects(day.optJSONArray("quiet"))) {
+                val from = q.num("from") ?: continue
+                val to = q.num("to") ?: continue
+                wake(from)
+                if (now < from || now >= to) continue
+                wake(to)
+                return Tick(null, nextAt)
+            }
+            val s = current(null) ?: return Tick(null, nextAt)
+            val later = snooze?.num(s.taskId)
+            if (later != null && now < later) {
+                wake(later)
+                return Tick(null, nextAt)
+            }
+            task = Task(s.taskId, s.name, false, range(s, zone), s.end, 0)
+        }
+
+        val mine = today(local, dateOf(now, zone))
+        if (task.taskId in strings(mine.optJSONArray("off"))) return Tick(null, nextAt)
+        val pause = mine.optJSONObject("pause")?.num(task.taskId)
+        if (pause != null && now < pause) {
+            wake(pause)
+            return Tick(null, nextAt)
+        }
+        val used = mine.optJSONObject("extra")?.num(task.taskId) ?: 0L
+        val left = maxOf(0L, EXTRA_MAX - used).toInt()
+        return Tick(Task(task.taskId, task.name, task.byTimer, task.time, task.until, left), nextAt)
+    }
+
+    /** «5 more min»: at most [EXTRA_MAX] per task and day; beyond that nothing changes. */
+    fun extra(local: JSONObject, taskId: String, date: String, now: Long): JSONObject {
+        val o = today(local, date)
+        val extra = o.optJSONObject("extra") ?: JSONObject()
+        val used = extra.num(taskId) ?: 0L
+        if (used >= EXTRA_MAX) return o
+        val pause = o.optJSONObject("pause") ?: JSONObject()
+        return o.put("extra", extra.put(taskId, used + 1)).put("pause", pause.put(taskId, now + EXTRA_MS))
+    }
+
+    /** «Turn off for this task»: until the end of the day. */
+    fun turnOff(local: JSONObject, taskId: String, date: String): JSONObject {
+        val o = today(local, date)
+        return o.put("off", JSONArray(strings(o.optJSONArray("off")).filter { it != taskId } + taskId))
+    }
+
+    /** Exceptions of an earlier day do not count (a repeated task keeps its id). */
+    private fun today(local: JSONObject, date: String): JSONObject =
+        if (local.opt("date") == date) JSONObject(local.toString()) else JSONObject().put("date", date)
+
+    fun dateOf(at: Long, zone: TimeZone): String = format("yyyy-MM-dd", at, zone)
+
+    /** «≈18:45–19:15»: the start keeps the «≈» of a time the planner calculated. */
+    private fun range(s: Slot, zone: TimeZone): String =
+        "${s.time.ifEmpty { format("HH:mm", s.start, zone) }}–${format("HH:mm", s.end, zone)}"
+
+    private fun format(pattern: String, at: Long, zone: TimeZone): String =
+        SimpleDateFormat(pattern, Locale.ROOT).apply { timeZone = zone }.format(Date(at))
+
+    private fun strings(a: JSONArray?): List<String> =
+        if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.opt(it) as? String }
+
+    private fun objects(a: JSONArray?): List<JSONObject> =
+        if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+}
+
+/** Only a real number: a text or null in a damaged file is "unknown", not 0. */
+internal fun JSONObject.num(key: String): Long? = (opt(key) as? Number)?.toLong()

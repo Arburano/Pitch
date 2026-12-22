@@ -361,6 +361,23 @@ describe("agent.send — safety", () => {
     expect(outbox).not.toMatch(/youtube/i);
   });
 
+  it("never shows or runs ws.focus.*: what to block is only the owner's choice", async () => {
+    const h = await harness([
+      tools(call("ws__focus__get"), call("ws__focus__set", { mode: "off" })),
+      answer("Не можу."),
+    ]);
+    const ids = exposedCommands(new Registry(workspaceCommands)).map((c) => c.id);
+    expect(ids.filter((id) => id.startsWith("ws.focus."))).toEqual([]);
+    await h.user("ws.focus.set", { mode: "block", apps: ["com.google.android.youtube"] });
+    const r = await h.run<SendResult>("agent.send", { text: "Вимкни блокування" });
+    expect(r.reply.trace.map((t) => ("status" in t ? t.status : t.kind))).toEqual([
+      "refused",
+      "refused",
+    ]);
+    expect(r.proposals).toEqual([]);
+    expect(await h.user("ws.focus.get")).toMatchObject({ mode: "block" });
+  });
+
   it("caps tool rounds", async () => {
     const llm = new ScriptedChatLlm([], { fallback: () => tools(call("ws__today")) });
     const h = await harness([], { llm, limits: { maxRounds: 3 } });

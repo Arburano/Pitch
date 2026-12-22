@@ -13,9 +13,10 @@ import java.util.TimeZone
  * there): change both or neither. No Android classes here, only org.json.
  *
  * Works on two parts of `state.json` (v2):
- * - `day` — written by JS (`schedule`): `{timeZone, tasks, nudgeGapMs, quiet: [{from, to}],
- *   slots: [{taskId, start|null, time|null, name, text, from, until, nudgeUntil|null}],
- *   mornings: [{date, at, title, text}]}`, times in epoch ms;
+ * - `day` — written by JS (`schedule`): `{timeZone, until, tasks, nudgeGapMs, quiet: [{from, to}],
+ *   slots: [{taskId, start|null, end|null, time|null, name, text, from, until, nudgeUntil|null}],
+ *   mornings: [{date, at, title, text}]}`, times in epoch ms; `day.until` (end of the last planned
+ *   day) and `end` (planned end) are read only by plugins/lifeos-focus through [ShadeState];
  * - `log` — written only here: `{cursor, alerted: [], snooze: {taskId: until}, nudgeAt,
  *   nudged: [], morning}`; a new `day` never resets it.
  */
@@ -88,7 +89,7 @@ internal object DayShade {
 
     private fun wall(at: Long, zone: String): String =
         SimpleDateFormat("HH:mm", Locale.ROOT)
-            .apply { timeZone = if (zone.isEmpty()) TimeZone.getDefault() else TimeZone.getTimeZone(zone) }
+            .apply { timeZone = ShadeState.zone(zone) ?: TimeZone.getDefault() }
             .format(Date(at))
 
     /**

@@ -283,7 +283,7 @@ describe("mirror helpers", () => {
     });
     expect(mirrorKeysFor("ws.day.move", {}, {})?.all).toBe(true);
     expect(mirrorKeysFor("ws.mirror.export", {}, {})).toBeNull();
-    for (const c of workspaceCommands.filter((x) => x.id.startsWith("ws.usage."))) {
+    for (const c of workspaceCommands.filter((x) => /^ws\.(usage|focus)\./.test(x.id))) {
       expect(mirrorKeysFor(c.id, { pkg: "a", id: "x" }, { saved: 1 })).toBeNull();
     }
     expect(workspaceCommands.some((c) => c.id === "ws.usage.import" && c.mutates)).toBe(true);

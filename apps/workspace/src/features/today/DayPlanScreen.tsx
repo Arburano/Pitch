@@ -23,6 +23,7 @@ import {
   restorePlanInput,
   type TimelineRow,
 } from "../../shared/dayPlan";
+import { FocusSign } from "../../shared/focusUi";
 import { longDate, todayLocal } from "../../shared/format";
 import { formatMinutes } from "../../shared/timer";
 import { useTimerActions } from "../../shared/timerActions";
@@ -178,6 +179,7 @@ export function DayPlanScreen() {
             {skipped}
           </div>
           <div className="flex flex-col gap-3">
+            <FocusSign />
             <Summary plan={p} />
             {overflow}
             <NowCard plan={p} now={now} />
@@ -190,6 +192,7 @@ export function DayPlanScreen() {
         <div className="grid grid-cols-2 items-start gap-6 pb-fab">
           <div className="flex flex-col gap-3">
             <ViewSwitch value="plan" block />
+            <FocusSign />
             {hero}
             {overflow}
             {noTemplate}
@@ -205,6 +208,7 @@ export function DayPlanScreen() {
       body = (
         <div className="flex flex-col gap-3 pb-fab">
           <ViewSwitch value="plan" block />
+          <FocusSign />
           {hero}
           {noTemplate}
           {overflow}

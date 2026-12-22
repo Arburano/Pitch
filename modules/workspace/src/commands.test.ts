@@ -65,6 +65,7 @@ describe("commands", () => {
         "ws.day.template.delete",
         "ws.day.template.set",
         "ws.day.unskip",
+        "ws.focus.set",
         "ws.project.add",
         "ws.project.archive",
         "ws.project.delete",

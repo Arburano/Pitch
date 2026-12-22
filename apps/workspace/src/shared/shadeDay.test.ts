@@ -39,6 +39,7 @@ const slot = (
 
 const note = (slots: DaySlot[], over: Partial<DayNote> = {}): DayNote => ({
   timeZone: "Europe/Kyiv",
+  until: at("00:00", 4),
   tasks: true,
   nudgeGapMs: 20 * MIN,
   quiet: [],

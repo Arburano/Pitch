@@ -46,6 +46,7 @@ import {
 import { DEMO_PROJECTS, DEMO_TASKS, DEMO_TIME, demoDate } from "./demo";
 import { createDemoLlm } from "./demoAgent";
 import { noteTitleOf } from "./demoNotes";
+import { FocusSync } from "./focusSync";
 import { todayLocal } from "./format";
 import { type RestoreReport, restoreFromFiles } from "./mirrorRestore";
 import { type MirrorEvent, type MirrorRunSummary, MirrorSync, mirrorKeysFor } from "./mirrorSync";
@@ -87,6 +88,8 @@ export interface Workspace {
   mirror: MirrorHost;
   /** Імпорт використання застосунків (W8j): дозвіл, стан, помилка. */
   usage: UsageSync;
+  /** Блокування застосунків на час задачі (W8k): налаштування, стан служби. */
+  focus: FocusSync;
 }
 
 /** Дзеркало задач у `Задачі.md`: черга, перемикач пристрою, перебудова й відновлення. */
@@ -589,6 +592,7 @@ async function boot(): Promise<Ready> {
       now: () => Date.now(),
       canWrite: !sql.readOnly,
     }),
+    focus: new FocusSync({ host: platform.focus, run: invoke }),
     setMirrorChanged: (fn: () => void) => {
       onMirrorChanged = fn;
     },

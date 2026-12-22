@@ -2082,6 +2082,7 @@ dependencies = [
  "tauri-plugin-fs",
  "tauri-plugin-http",
  "tauri-plugin-lifeos-files",
+ "tauri-plugin-lifeos-focus",
  "tauri-plugin-lifeos-notify",
  "tauri-plugin-lifeos-usage",
  "tempfile",
@@ -3972,6 +3973,15 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-lifeos-files"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+]
+
+[[package]]
+name = "tauri-plugin-lifeos-focus"
 version = "0.1.0"
 dependencies = [
  "serde",

@@ -1,11 +1,13 @@
 import type { VaultFs } from "@study/vault";
 import { isTauri } from "@tauri-apps/api/core";
+import type { FocusHost } from "./focus";
 import type { MigrationReport } from "./notesMigrate";
 import type { NotifyHost } from "./notify";
 import type { SharedTree } from "./safFs";
 import type { PersistedSql } from "./sqlPersist";
 import type { UsageHost } from "./usage";
 
+export type { FocusHost } from "./focus";
 export type { MigrationReport } from "./notesMigrate";
 export type { NotifyHost } from "./notify";
 export type { SharedTree } from "./safFs";
@@ -117,6 +119,8 @@ export interface WorkspacePlatform {
   readonly notify: NotifyHost | null;
   /** Використання застосунків (W8j): Android — плагін `lifeos-usage`, ПК — `supported: false`. */
   readonly usage: UsageHost;
+  /** Блокування застосунків (W8k): Android — плагін `lifeos-focus`, ПК — `supported: false`. */
+  readonly focus: FocusHost;
 }
 
 /** Синхронно: чи працюємо в Tauri (для UI, що не чекає на `getPlatform()`). */

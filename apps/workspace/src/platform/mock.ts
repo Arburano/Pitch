@@ -1,8 +1,9 @@
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import type { OpenedNotes, OpenedSql, WorkspacePlatform } from "./index";
+import { createFakeFocus, type FakeFocusMode } from "./mockFocus";
 import { createFakeUsage, type FakeUsageMode } from "./mockUsage";
 import { asSnapshot, createPersistedVault, type VaultSnapshotStore } from "./notesPersist";
-import { createFakeNotify } from "./notify";
+import { createFakeNotify, type DayNote, type TimerNote } from "./notify";
 import { createPersistedSql, type DbSnapshotStore } from "./sqlPersist";
 
 const IDB_NAME = "lifeos-workspace";
@@ -154,6 +155,16 @@ const usageMode = new URLSearchParams(globalThis.location?.search ?? "").get("us
 const fakeUsage = createFakeUsage((usageMode ?? "granted") as FakeUsageMode);
 if (usageMode) Object.assign(globalThis, { __usage: fakeUsage });
 
+// `?focus=on|off|stuck|unsupported|error` — стани служби блокування (типово вона вимкнена).
+const focusMode = new URLSearchParams(globalThis.location?.search ?? "").get("focus");
+const fakeFocus = createFakeFocus((focusMode ?? "off") as FakeFocusMode, () => ({
+  day: (fakeNotify.calls.findLast((c) => c.method === "schedule")?.args[0] ??
+    null) as DayNote | null,
+  timer: (fakeNotify.calls.findLast((c) => c.method === "timer")?.args[0] ??
+    null) as TimerNote | null,
+}));
+if (focusMode) Object.assign(globalThis, { __focus: fakeFocus });
+
 export const mockPlatform: WorkspacePlatform = {
   mock: true,
   deviceKind: "web",
@@ -167,4 +178,5 @@ export const mockPlatform: WorkspacePlatform = {
   // Сповіщень пристрою немає: фейк записує виклики (видно налаштування «Сповіщення» в демо).
   notify: fakeNotify,
   usage: fakeUsage,
+  focus: fakeFocus,
 };

@@ -14,6 +14,7 @@ import {
   type Span,
   type TaskEntry,
 } from "../../shared/dayReportView";
+import { BlockedAttempts } from "../../shared/focusUi";
 import { dateFieldLabel, longDate, todayLocal } from "../../shared/format";
 import { formatDuration, formatMinutes } from "../../shared/timer";
 import { ActionButton, Empty, ErrorCard, useTaskActions } from "../../shared/ui";
@@ -79,6 +80,7 @@ export function DayReportScreen({ date: chosen }: { date?: string }) {
       <Hours r={r} withApps={withApps} onOpen={setDetail} />
     );
     const top = withApps && <TopApps r={r} onOpen={setDetail} />;
+    const blocked = <BlockedAttempts date={date} />;
     if (expanded) {
       body = (
         <div className="flex flex-col gap-5">
@@ -88,6 +90,7 @@ export function DayReportScreen({ date: chosen }: { date?: string }) {
             <div className="flex flex-col gap-4">
               {notice}
               {top}
+              {blocked}
             </div>
           </div>
         </div>
@@ -99,6 +102,7 @@ export function DayReportScreen({ date: chosen }: { date?: string }) {
             {notice}
             {totals}
             {top}
+            {blocked}
           </div>
           {hours}
         </div>
@@ -110,6 +114,7 @@ export function DayReportScreen({ date: chosen }: { date?: string }) {
           {totals}
           {hours}
           {top}
+          {blocked}
         </div>
       );
     }

@@ -30,6 +30,9 @@ tauri-plugin-lifeos-files = { path = "../../../plugins/lifeos-files" }
 # Історія застосунків Android для «Звіту дня» (UsageStatsManager, лише читання після дозволу
 # власника в системних налаштуваннях); на ПК status() каже supported: false.
 tauri-plugin-lifeos-usage = { path = "../../../plugins/lifeos-usage" }
+# Блокування вибраних застосунків на час задачі (Android, AccessibilityService; вимкнено, доки
+# власник не ввімкне службу сам); читає поточну задачу зі стану lifeos-notify. На ПК — unsupported.
+tauri-plugin-lifeos-focus = { path = "../../../plugins/lifeos-focus" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Та сама SQLite, що й у apps/app та Finance (bundled — однаково на ПК і Android, з FTS5).

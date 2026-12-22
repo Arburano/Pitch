@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AgentDock } from "../features/agent/AgentDock";
 import { AgentProvider } from "../features/agent/AgentProvider";
 import { AgentScreen, ProposalsScreen } from "../features/agent/AgentScreen";
+import { FocusBridge } from "../features/focus/FocusBridge";
 import { MirrorBridge } from "../features/mirror/MirrorBridge";
 import { NotesScreen } from "../features/notes/NotesScreen";
 import { INBOX_FOLDER, NotesProvider } from "../features/notes/NotesSheets";
@@ -408,6 +409,7 @@ function Shell() {
               <NotifyBridge inboxFolder={INBOX_FOLDER} onNotice={showNotice} />
               <MirrorBridge onNotice={notify} />
               <UsageBridge />
+              <FocusBridge />
               <NoticeBar
                 text={
                   taskId || quick || timerTarget || timerOpen || projectSheet || subsAsk

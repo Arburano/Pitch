@@ -1,0 +1,33 @@
+{
+  "id": "workspace-focus-block",
+  "title": "W8k: блокування застосунків, що відволікають, на час задачі",
+  "agent": "worker-hard",
+  "goal": "Owner request: «в робочі години, коли є задачі, просто блокувати додатки, які мене відволікають (це блокування динамічне: якщо є завдання на цей час, то блокуємо)». It is the owner's own phone (Android 13, sideloaded APK) and the feature is self-control, not surveillance: he can always turn it off.\n(1) WHEN: blocking is active only while (a) a timer runs on a task, or (b) now is inside the planned interval [start, end) of a not-done task whose time is known. No task now = no blocking. It ends at once on «Виконано» (also from the shade with the app killed), on skip/move of the task, at the interval end, on timer stop. Paused timer does not count as (a). «Пізніше» on the notification lifts blocking until the snooze ends. Never in quiet hours unless a timer runs. The truth about the current task already lives in the lifeos-notify state (schedule for 4 days, log, timer): reuse it, do not create a second diverging copy. The slot's visibility range is not the planned interval; add the planned end if the state lacks it. Decision logic is a pure TS function with thorough tests and a Kotlin twin checked against the same fixtures.\n(2) HOW: new plugin plugins/lifeos-focus, only in Workspace (Sport uses lifeos-notify and must NOT get an accessibility service or new permissions in its manifest). AccessibilityService with only typeWindowStateChanged, canRetrieveWindowContent=false, no gesture/key/screenshot capabilities, foreground package name is the only thing read and it is not logged or sent anywhere; the manifest comment and the service description (uk/en) say so. On a blocked app show a native full-screen stub (no WebView start needed): «Зараз: 18:45–19:15 · Назва задачі», name of the blocked app, buttons «До задачі» (opens Workspace on it), «На головний екран», «Ще 5 хв» (max 3 per task, then hidden), «Вимкнути на цю задачу» with a confirmation. Back must not reveal the blocked app in a loop, no flicker loop, works in split screen reasonably, no stub over the lock screen or during a call. If blocking starts while the app is already open (interval begins, timer started), the stub appears without waiting for a new window event. When the condition ends, the stub closes itself.\n(3) WHAT: only apps the owner chose; suggested from the usage category «відволікає» but nothing blocked until he confirms the list. Hard never-block list in Kotlin and TS: Workspace, home screens, system UI, Settings, dialer/telecom/emergency, default SMS app, keyboards, package installer, permission controller. Browsers may be chosen, with a note that the whole browser is blocked.\n(4) MODES per device: Вимкнено (default) / Нагадувати (a notification «Зараз задача … » when a chosen app is opened, at most once per 20 min, no stub) / Блокувати. Settings live locally on the device (not synced); commands ws.focus.* (get/set) are denied to the agent.\n(5) SETUP UI: section «Блокування» in Workspace settings: mode, app list with search (from usage/launcher apps), status of the service, and a step guide for Android 13+ sideloaded apps: accessibility toggle may be greyed out as «Обмежене налаштування» → App info → ⋮ → «Дозволити обмежені налаштування» → back to Accessibility. Status re-checked on return. If the service got switched off by the system, show it on «План дня». On PC: note that it works only on Android. The day plan shows a small «Блокування: до 19:15» sign when active.\n(6) FAIL-SAFE: any error, missing or stale state (schedule older than its last day), unknown timezone → do not block. Reboot works. A crash of the service must not lock the phone.\n(7) Day report: count of attempts per app that were stopped, local only, only if it needs no DB schema change; otherwise leave it and say so in the report.\nDocs: PROACTIVE.md «Реалізація W8k», SCREENS.md. e2e ONLY=focus in 3 viewports.",
+  "scope": {
+    "write": [
+      "plugins/lifeos-focus/**",
+      "plugins/lifeos-notify/**",
+      "apps/workspace/**",
+      "modules/workspace/**",
+      "modules/agent/src/types.ts",
+      "modules/agent/src/*.test.ts",
+      "docs/workspace/**",
+      "AGENTS.md"
+    ],
+    "read": [
+      "plugins/lifeos-usage/**",
+      "apps/sport/**",
+      "docs/**"
+    ]
+  },
+  "check": "pnpm exec biome check . && pnpm --filter @study/workspace-module typecheck && (cd modules/workspace && pnpm vitest run) && (cd modules/agent && pnpm vitest run) && pnpm --filter @study/workspace typecheck && (cd apps/workspace && pnpm vitest run) && pnpm --filter @study/workspace build && cargo clippy --manifest-path apps/workspace/src-tauri/Cargo.toml -- -D warnings",
+  "notes": [
+    "Do not commit. Do not edit БОРГИ.md: put owner checks into notes.md of this task under «Перевірити власнику» (Ukrainian).",
+    "No Android SDK here: Kotlin is compiled only by CI, so check every Android API signature carefully and say in the report that Kotlin was not compiled.",
+    "All UI strings in uk.ts and en.ts, only design tokens, three layout classes, loading/empty/error states.",
+    "Finish with task.mjs verify, report.md and notes.md; the report must separate what was verified from what was not.",
+    "Compile the Kotlin with kotlinc against android.jar with stubs as previous tasks did (see tasks/workspace-one-task-notify/notes.md) and run JVM tests of the decision twin.",
+    "Tests that wait or poll must finish in about a minute; do not run pnpm test / pnpm lint for the whole repo, the orchestrator does."
+  ],
+  "status": "done"
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Twin of [data-app="workspace"] in packages/ui/src/styles/tokens.css (native views cannot read CSS). -->
+<resources>
+    <color name="lifeos_focus_bg">#000000</color>
+    <color name="lifeos_focus_surface">#1F1F1F</color>
+    <color name="lifeos_focus_text">#EDEDED</color>
+    <color name="lifeos_focus_text_variant">#A6A6A6</color>
+    <color name="lifeos_focus_accent">#2FD66B</color>
+    <color name="lifeos_focus_on_accent">#0D0D0E</color>
+</resources>
