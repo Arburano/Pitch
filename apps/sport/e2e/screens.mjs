@@ -447,6 +447,41 @@ for (const vp of viewports) {
   }
   await context.close();
 }
+// Синхронізація: форма → невірний ключ → успіх (конектор — у пам'яті сторінки).
+if (want("sync")) {
+  for (const vp of viewports) {
+    const context = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+      hasTouch: vp.touch,
+      isMobile: vp.touch,
+      timezoneId: "Europe/Kyiv",
+      locale: "uk-UA",
+    });
+    const page = await context.newPage();
+    watch(page, `${vp.name} sync`);
+    await page.goto(`${BASE_URL}/#/settings`);
+    await ready(page);
+    await page.getByText("Синхронізацію не налаштовано").first().waitFor({ timeout: 10_000 });
+    await shot(page, `sync-form.${vp.name}`);
+    const main = page.locator("main").first();
+    const save = page.getByRole("button", { name: "Зберегти й синхронізувати" });
+    await page.getByLabel(/Адреса конектора/).fill("https://script.google.com/macros/s/demo/exec");
+    await page.getByLabel("Ключ API").fill("nope");
+    await save.click();
+    await main.getByText("Не синхронізовано: невірний ключ API").waitFor({ timeout: 10_000 });
+    await shot(page, `sync-error.${vp.name}`);
+    await main.getByRole("button", { name: "Змінити" }).click();
+    await page.getByLabel("Ключ API").fill("demo-key");
+    await save.click();
+    await main.getByText("Синхронізовано: щойно").waitFor({ timeout: 30_000 });
+    const done = (await main.getByText(/^Відправлено: \d+/).textContent()) ?? "";
+    check(Number(/\d+/.exec(done)?.[0]) > 100, `[${vp.name} sync] history is not sent: ${done}`);
+    check((await main.getByText(/Чекають/).count()) === 0, `[${vp.name} sync] queue is not empty`);
+    await page.waitForTimeout(300);
+    await shot(page, `sync-done.${vp.name}`);
+    await context.close();
+  }
+}
 await browser.close();
 if (errors.length) {
   console.error(errors.join("\n"));

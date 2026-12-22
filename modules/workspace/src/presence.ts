@@ -78,7 +78,11 @@ const BUSY_BLOCKS: readonly PlanBlock["kind"][] = ["sleep", "gym", "meal", "comm
 
 export function presenceAt(x: PresenceInput): Presence {
   const { nowMs, checkin } = x;
-  const b = x.blocks.find((v) => Date.parse(v.startAt) <= nowMs && nowMs < Date.parse(v.endAt));
+  const current = x.blocks.filter(
+    (v) => Date.parse(v.startAt) <= nowMs && nowMs < Date.parse(v.endAt),
+  );
+  // Фактичне тренування може лягти поверх блоку шаблону — воно й вирішує.
+  const b = current.find((v) => v.source === "sport") ?? current[0];
   const block = b
     ? { id: b.id, kind: b.kind, label: b.label, startAt: b.startAt, endAt: b.endAt }
     : null;

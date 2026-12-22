@@ -1,3 +1,4 @@
+import { createDemoConnector } from "@study/sync/demo";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { browserFiles, browserRestAlarm } from "./browser";
 import type { OpenedSql, SportPlatform } from "./index";
@@ -99,4 +100,7 @@ export const mockPlatform: SportPlatform = {
   openSql: openMockSql,
   restAlarm: browserRestAlarm(),
   files: browserFiles,
+  secrets: null,
+  // Конектор у пам'яті сторінки: синхронізацію видно без мережі.
+  syncTransport: createDemoConnector(),
 };

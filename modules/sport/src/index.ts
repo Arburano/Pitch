@@ -77,6 +77,7 @@ export * from "./planImport";
 export * from "./plans";
 export * from "./schemas";
 export * from "./settings";
+export * from "./syncTables";
 export * from "./uuid";
 export * from "./workouts";
 

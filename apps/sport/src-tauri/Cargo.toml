@@ -28,6 +28,25 @@ tauri-plugin-lifeos-notify = { path = "../../../plugins/lifeos-notify" }
 # файл — content:// URI, його відкриває plugin-fs. Відкриття файлу — звичайний <input type=file>.
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
+# Синхронізація через Google Apps Script: запит іде з Rust (без CORS), хости — у capabilities.
+tauri-plugin-http = "2"
+# Ключ конектора синхронізації GAS — у системному сховищі (src/secrets.rs, як у Workspace).
+keyring-core = "1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# SharedPreferences, зашифровані ключем з Android Keystore; ndk-context ініціалізує Tauri.
+android-native-keyring-store = "2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# Windows Credential Manager.
+windows-native-keyring-store = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
+# Secret Service (GNOME Keyring / KWallet) через zbus — чистий Rust, без libdbus.
+zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] }
 
 [profile.release]
 codegen-units = 1

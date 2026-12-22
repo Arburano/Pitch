@@ -125,7 +125,7 @@ cargo clippy --manifest-path apps/workspace/src-tauri/Cargo.toml -- -D warnings
 node apps/workspace/e2e/screens.mjs       # скріншоти Workspace у 3 в'юпортах + сценарій швидкого додавання (потрібен `pnpm --filter @study/workspace preview`, порт 4450); ONLY=<частини> — лише вибрані сценарії
 pnpm --filter @study/sport dev            # Sport у браузері з mock-базою sql.js і демо-даними: план «Верх/Низ» + 20 тижнів історії (http://localhost:1460)
 pnpm --filter @study/sport preview        # зібраний Sport для скріншотів (порт 4460; спершу `pnpm --filter @study/sport build`)
-node apps/sport/e2e/screens.mjs           # скріншоти Sport у 3 в'юпортах + сценарій сесії (почати → підхід → відпочинок → диски → суперсет → завершення) у artifacts/sport; годинник сторінки закріплений (SPORT_NOW, типово пн 2026-12-14 10:00 Київ); ONLY=train,session,plan-edit,plan-empty,plan-import — частина
+node apps/sport/e2e/screens.mjs           # скріншоти Sport у 3 в'юпортах + сценарій сесії (почати → підхід → відпочинок → диски → суперсет → завершення) у artifacts/sport; годинник сторінки закріплений (SPORT_NOW, типово пн 2026-12-14 10:00 Київ); ONLY=train,session,plan-edit,plan-empty,plan-import,sync — частина
 pnpm --filter @study/sport tauri dev      # Sport як десктоп-вікно (SQLite: <app data>/sport.sqlite, без демо-даних)
 pnpm --filter @study/sport tauri android build --apk --debug --target aarch64   # APK Sport (gen/android закомічений; потрібні Android SDK + NDK; у CI — джоб sport-android)
 cargo clippy --manifest-path apps/sport/src-tauri/Cargo.toml -- -D warnings

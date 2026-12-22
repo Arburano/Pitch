@@ -1,5 +1,7 @@
 import type { SqlExecutor, SqlQuery, SqlResult } from "@study/db";
+import { httpTransport, type SyncSecrets } from "@study/sync";
 import { invoke } from "@tauri-apps/api/core";
+import { fetch as httpFetch } from "@tauri-apps/plugin-http";
 import { browserRestAlarm } from "./browser";
 import type { FilesHost, OpenedSql, SportPlatform } from "./index";
 import { createNotifyRestAlarm } from "./notify";
@@ -55,6 +57,12 @@ export const tauriFiles: FilesHost = {
     invoke<string | null>("export_save", { fileName, kind, contents }),
 };
 
+/** Ключ конектора в системному сховищі (src-tauri/src/secrets.rs). Значення не логуються. */
+const secrets: SyncSecrets = {
+  get: (key) => invoke<string | null>("secret_get", { key }),
+  set: (key, value) => invoke<void>("secret_set", { key, value }),
+};
+
 /**
  * Tauri: SQLite у `<app data>/sport.sqlite`, без демо-даних. Android — шторка `lifeos-notify`
  * (відпочинок з точним будильником, «тренування триває»); ПК — сигнал у вікні, як у браузері.
@@ -81,5 +89,10 @@ export async function createTauriPlatform(): Promise<SportPlatform> {
     openSql: openTauriSql,
     restAlarm,
     files: tauriFiles,
+    secrets,
+    // Запит іде з Rust (без CORS); scope — лише хости Google Apps Script.
+    syncTransport: (url) =>
+      httpTransport(url, ((input: string, init?: RequestInit) =>
+        httpFetch(input, { ...init, connectTimeout: 15_000 })) as typeof fetch),
   };
 }

@@ -63,15 +63,17 @@ export const sportSetup = defineCommand({
     ctx: SportCtx,
   ): Promise<SportSetupResult & Awaited<ReturnType<typeof readSettings>>> => {
     const created: SettingKey[] = [];
+    const seed = input.units === "kg";
     let current = await readSettings(ctx);
     if (!current.set.includes("units")) {
-      await writeSetting(ctx, "units", input.units);
+      // Вибрані фунти — рішення користувача, а не типове значення.
+      await writeSetting(ctx, "units", input.units, { seed });
       created.push("units");
       current = await readSettings(ctx);
     }
     for (const key of SETTING_KEYS) {
       if (current.set.includes(key) || created.includes(key)) continue;
-      await writeSetting(ctx, key, current[key as keyof typeof current]);
+      await writeSetting(ctx, key, current[key as keyof typeof current], { seed });
       created.push(key);
     }
     return { created, ...(await readSettings(ctx)) };

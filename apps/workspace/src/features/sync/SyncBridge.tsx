@@ -1,8 +1,8 @@
+import { type AutoSync, startAutoSync } from "@study/sync";
 import { useEffect, useRef } from "react";
-import { type AutoSync, startAutoSync } from "../../shared/autoSync";
 import { useWorkspace } from "../../shared/data";
 
-/** Синхронізація без кнопки (коли саме — `shared/autoSync.ts`). */
+/** Синхронізація без кнопки (коли саме — `@study/sync`, autoSync.ts). */
 export function SyncBridge() {
   const { sync, version } = useWorkspace();
   const auto = useRef<AutoSync | null>(null);

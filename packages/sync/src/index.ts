@@ -1,3 +1,4 @@
+export { type AutoSync, PUSH_DELAY_MS, RESUME_GAP_MS, startAutoSync } from "./autoSync";
 export {
   httpTransport,
   SyncError,

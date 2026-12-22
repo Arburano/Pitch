@@ -2,12 +2,15 @@ import { CommandError, Registry } from "@study/commands";
 import { getMeta, openStore, setMeta } from "@study/db";
 import {
   createPlan,
+  demoteDefaultSettings,
   deviceTimeZone,
   repos,
+  SPORT_SYNC_TABLES,
   type SportCtx,
   SportError,
   sportCommands,
 } from "@study/sport-module";
+import { createSyncController, type SyncController } from "@study/sync";
 import {
   createContext,
   type ReactNode,
@@ -34,6 +37,7 @@ export interface Sport {
   /** Відкрито в іншій вкладці — лише перегляд. */
   readOnly: boolean;
   restAlarm: RestAlarmHost;
+  sync: SyncController;
 }
 
 /** Зміна в режимі «лише читання» (база відкрита в іншій вкладці). */
@@ -43,6 +47,9 @@ export class ReadOnlyError extends Error {
     this.name = "ReadOnlyError";
   }
 }
+
+/** Адреса конектора — у `local_meta` цього пристрою (ключ — у системному сховищі). */
+const SYNC_URL_META = "sport_sync_url";
 
 /** Маркер у `local_meta`: демо-дані вже засіяні (пишеться в тій самій транзакції). */
 export const DEMO_SEEDED = "sport_demo_seeded";
@@ -165,7 +172,37 @@ async function boot(): Promise<Booted> {
       await setMeta(store.db, DEMO_SEEDED, new Date().toISOString());
     });
   }
-  return { invoke, mock: platform.mock, readOnly: sql.readOnly, restAlarm: platform.restAlarm };
+  if (!sql.readOnly) {
+    await demoteDefaultSettings(ctx).catch((e: unknown) =>
+      console.warn("sport: could not prepare the default settings", e),
+    );
+  }
+  const memory = new Map<string, string>();
+  const sync = createSyncController({
+    app: "sport",
+    store,
+    urlMeta: SYNC_URL_META,
+    tables: SPORT_SYNC_TABLES,
+    secrets: platform.secrets ?? {
+      get: async (key) => memory.get(key) ?? null,
+      set: async (key, value) => {
+        if (value) memory.set(key, value);
+        else memory.delete(key);
+      },
+    },
+    transport: (url) => platform.syncTransport(url),
+    readOnly: sql.readOnly,
+  });
+  await sync
+    .load()
+    .catch((e: unknown) => console.warn("sport: could not read sync settings", errorMessage(e)));
+  return {
+    invoke,
+    mock: platform.mock,
+    readOnly: sql.readOnly,
+    restAlarm: platform.restAlarm,
+    sync,
+  };
 }
 
 let booting: Promise<Booted> | null = null;
@@ -195,6 +232,8 @@ export function SportProvider({
     };
   }, []);
   const ready = state.status === "ready" ? state.sport : null;
+  // Чужі зміни — перечитати екрани.
+  useEffect(() => ready?.sync.onPulled(() => setVersion((v) => v + 1)), [ready]);
   const mutate = useCallback(
     async <T,>(id: string, input?: unknown) => {
       if (!ready) throw new Error("Database is not open yet");

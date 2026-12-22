@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./schedule": "./src/logic/schedule.ts",
     "./data/exercises.json": "./data/exercises.json",
     "./data/instructions.json": "./data/instructions.json",
     "./data/uk.json": "./data/uk.json"

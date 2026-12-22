@@ -1,8 +1,9 @@
 import { EmptyState, ScreenShell, SegmentedControl } from "@study/ui";
 import { useI18n } from "../../i18n";
 import { Section } from "../../shared/ui";
+import { SyncSection } from "../sync/SyncSection";
 
-/** Налаштування (екран 23 — S7+): поки лише мова інтерфейсу. */
+/** Налаштування (екран 23): мова інтерфейсу й синхронізація; параметри залу — далі (S11). */
 export function SettingsScreen() {
   const { t, locale, setLocale } = useI18n();
   return (
@@ -22,6 +23,7 @@ export function SettingsScreen() {
               ]}
             />
           </Section>
+          <SyncSection />
           <EmptyState icon="tune" title={t("soon.title")} description={t("soon.settings")} />
         </div>
       }

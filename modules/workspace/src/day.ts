@@ -31,6 +31,7 @@ import {
 } from "./dayTemplate";
 import { WorkspaceError } from "./errors";
 import { type DayPlan, type PlannerTask, planDay, planSummaryText } from "./planner";
+import { readSportDay } from "./sport";
 import { uuidv5 } from "./uuid";
 
 const { wsDayTemplate, wsDayPlan } = schema;
@@ -400,7 +401,7 @@ export async function computeDay(
     blocks: row?.blocksJson ? parseBlocks(row.blocksJson) : null,
     skip: parseSkip(row?.skipJson),
     tasks: (await repos(ctx).tasks.list()).map(toPlannerTask),
-    sport: (await ctx.sportDay?.(date)) ?? null,
+    sport: await (ctx.sportDay ? ctx.sportDay(date) : readSportDay(ctx, date)),
   });
   return { plan, row };
 }

@@ -18,12 +18,14 @@ import { StarterScreen } from "../features/plan/StarterScreen";
 import { TemplateScreen } from "../features/plan/TemplateScreen";
 import { FinishScreen } from "../features/session/FinishScreen";
 import { SessionScreen } from "../features/session/SessionScreen";
-import { SettingsScreen } from "../features/soon/SettingsScreen";
+import { SettingsScreen } from "../features/settings/SettingsScreen";
+import { SyncBridge } from "../features/sync/SyncBridge";
 import { TrainScreen } from "../features/train/TrainScreen";
 import { WorkoutScreen } from "../features/train/WorkoutScreen";
 import { I18nProvider, useI18n } from "../i18n";
 import { SportProvider, useCommand, useSport } from "../shared/data";
 import { useNames } from "../shared/hooks";
+import { SyncLine } from "../shared/syncUi";
 import { DemoBanner } from "../shared/ui";
 import { go, href, tabOf, useRoute } from "./route";
 
@@ -62,6 +64,7 @@ function SidebarFooter() {
           )}
         </div>
       )}
+      <SyncLine />
       <span className="t-body-md text-on-surface-muted">{t("library.source")}</span>
     </div>
   );
@@ -194,6 +197,7 @@ export function App() {
     <I18nProvider>
       <LayoutProvider>
         <SportProvider fallback={(state) => <Boot state={state} />}>
+          <SyncBridge />
           <Shell />
         </SportProvider>
       </LayoutProvider>

@@ -49,10 +49,21 @@ export interface PlannerTask {
 
 /**
  * Тренування з Sport на цей день (W8g): `rest` — у Sport день відпочинку (блоки `gym` шаблону
- * прибираються); інакше блок `gym` ставиться замість шаблонних — час зі слоту шаблону
- * (типово 19:00), тривалість — `minutes` (типово 75). Немає даних Sport — `null`.
+ * прибираються); інакше блок `gym` ставиться замість шаблонних. Немає даних Sport — `null`.
  */
-export type SportDay = { rest: true } | { start?: string; minutes?: number; label?: string };
+export type SportDay =
+  | { rest: true }
+  | {
+      /** Фактичний початок (тренування йде чи зроблене); немає — слот шаблону. */
+      start?: string;
+      /** Типово 75. */
+      minutes?: number;
+      label?: string;
+      state?: SportState;
+      /** План Sport без днів тижня: лише назвати спортзал шаблону, дня не вибирати. */
+      slotOnly?: boolean;
+    };
+export type SportState = "planned" | "active" | "done";
 
 export interface PlanDayInput {
   date: string;
@@ -80,6 +91,8 @@ export interface PlanBlock {
   projectIds: string[];
   nudge: boolean;
   source: "template" | "day" | "sport";
+  /** Стан тренування — лише для блоку з Sport. */
+  sport?: SportState;
 }
 
 /** Чому задача потрапила в план (коди для UI й пояснення агента). */
@@ -170,34 +183,83 @@ interface Interval {
 const iso = (ms: number) => new Date(ms).toISOString();
 const isOpen = (t: PlannerTask) => t.status === "todo" || t.status === "doing";
 
+interface Effective {
+  block: DayBlock;
+  source: PlanBlock["source"];
+  sport?: SportState;
+}
+
+/** Блоки перетинаються (у межах дня; кінець «до початку» — після півночі). */
+function clash(a: Pick<DayBlock, "start" | "end">, b: Pick<DayBlock, "start" | "end">): boolean {
+  const iv = (x: Pick<DayBlock, "start" | "end">) => {
+    const s = minutesOf(x.start);
+    const e = minutesOf(x.end);
+    return { s, e: e <= s ? e + 1440 : e };
+  };
+  return overlaps(iv(a), iv(b));
+}
+
+/** Коли спортзал, якщо часу немає ні в Sport, ні в шаблоні: останній вільний блок, що вміщає. */
+function freeSlot(blocks: readonly DayBlock[], minutes: number): string {
+  const fits = blocks
+    .filter(
+      (b) =>
+        (b.kind === "free" || b.kind === "focus") &&
+        minutesOf(b.end) - minutesOf(b.start) >= minutes,
+    )
+    .sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
+  return fits.at(-1)?.start ?? "19:00";
+}
+
 /** Ефективні блоки дня: правки дня або шаблон (з фільтром `days`), поверх — тренування з Sport. */
-function effectiveBlocks(input: PlanDayInput): { block: DayBlock; source: PlanBlock["source"] }[] {
+function effectiveBlocks(input: PlanDayInput): Effective[] {
   const wd = isoWeekday(input.date);
   const tpl = input.template?.blocks ?? [];
-  let out: { block: DayBlock; source: PlanBlock["source"] }[] = input.blocks
+  const onDay = (b: DayBlock) => !b.days || b.days.includes(wd);
+  const own: Effective[] = input.blocks
     ? input.blocks.map((block) => ({ block, source: "day" as const }))
-    : tpl
-        .filter((b) => !b.days || b.days.includes(wd))
-        .map((block) => ({ block, source: "template" as const }));
+    : tpl.filter(onDay).map((block) => ({ block, source: "template" as const }));
   const sport = input.sport;
-  if (sport) {
-    out = out.filter((x) => x.block.kind !== "gym");
-    if (!("rest" in sport)) {
-      const slot =
-        tpl.find((b) => b.kind === "gym" && (!b.days || b.days.includes(wd))) ??
-        tpl.find((b) => b.kind === "gym");
-      const start = sport.start ?? slot?.start ?? "19:00";
-      const minutes = sport.minutes ?? 75;
-      out.push({
-        block: {
-          id: "sport-gym",
-          kind: "gym",
-          start,
-          end: hhmm(minutesOf(start) + minutes),
-          label: sport.label ?? slot?.label ?? "Sport",
-        },
-        source: "sport",
-      });
+  if (!sport) return own;
+  const training = "rest" in sport ? null : sport;
+  const removed = own.filter((x) => x.block.kind === "gym");
+  // Спортзал, який власник сам поставив на цей день, лишається; фактичне тренування — сильніше.
+  if (input.blocks && removed.length > 0 && !training?.start) return own;
+  if (training?.slotOnly && !training.start && removed.length === 0) return own;
+
+  let out = own.filter((x) => x.block.kind !== "gym");
+  if (training) {
+    const slot = tpl.find((b) => b.kind === "gym" && onDay(b)) ?? tpl.find((b) => b.kind === "gym");
+    const minutes = training.minutes ?? 75;
+    const start =
+      training.start ??
+      slot?.start ??
+      freeSlot(
+        out.map((x) => x.block),
+        minutes,
+      );
+    const gym: DayBlock = {
+      id: "sport-gym",
+      kind: "gym",
+      start,
+      end: hhmm(minutesOf(start) + minutes),
+      label: training.label ?? slot?.label ?? "Sport",
+    };
+    // Вільний блок, повністю зайнятий тренуванням, у плані лише заважав би.
+    out = out.filter(
+      ({ block: b }) =>
+        b.kind !== "free" ||
+        minutesOf(b.start) < minutesOf(gym.start) ||
+        minutesOf(b.end) > minutesOf(gym.start) + minutes,
+    );
+    out.push({ block: gym, source: "sport", sport: training.state ?? "planned" });
+  }
+  if (!input.blocks) {
+    // Час звільненого слоту: те, що шаблон ставить там у дні без спортзалу.
+    for (const b of tpl) {
+      if (onDay(b) || b.kind === "gym") continue;
+      if (!removed.some((x) => clash(x.block, b)) || out.some((x) => clash(x.block, b))) continue;
+      out.push({ block: b, source: "template" });
     }
   }
   return out;
@@ -260,7 +322,7 @@ export function planDay(input: PlanDayInput): DayPlan {
 
   // ── Блоки ──
   const blocks: (PlanBlock & Interval)[] = effectiveBlocks(input)
-    .map(({ block: b, source }) => {
+    .map(({ block: b, source, sport }) => {
       const iv = intervalOf(date, b, tz);
       const placeable = PLACEABLE_KINDS.includes(b.kind);
       const defaultNudge =
@@ -278,6 +340,7 @@ export function planDay(input: PlanDayInput): DayPlan {
         projectIds: b.projectIds ?? [],
         nudge: placeable && b.kind !== "commute" ? (b.nudge ?? defaultNudge) : false,
         source,
+        ...(sport ? { sport } : {}),
         ...iv,
       };
     })

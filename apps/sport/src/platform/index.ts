@@ -1,3 +1,4 @@
+import type { SyncSecrets, SyncTransport } from "@study/sync";
 import { isTauri } from "@tauri-apps/api/core";
 import type { PersistedSql } from "./sqlPersist";
 
@@ -39,7 +40,7 @@ export interface FilesHost {
 
 /**
  * Усе, що Sport бере від хоста: у Tauri — `tauri.ts` (SQLite через Rust-команди, шторка
- * Android), у браузері — `mock.ts` (sql.js + IndexedDB, демо-дані). Екрани не знають, котрий.
+ * Android, синхронізація), у браузері — `mock.ts` (sql.js + IndexedDB, демо-дані). Екрани не знають, котрий.
  */
 export interface SportPlatform {
   /** Демо-база в браузері (а не справжня на пристрої). */
@@ -51,6 +52,10 @@ export interface SportPlatform {
   /** Сигнал кінця відпочинку й сповіщення тренування. */
   readonly restAlarm: RestAlarmHost;
   readonly files: FilesHost;
+  /** Ключ конектора: системне сховище; `null` — лише пам'ять вкладки (браузер). */
+  readonly secrets: SyncSecrets | null;
+  /** Зв'язок із конектором синхронізації за адресою `…/exec`. */
+  syncTransport(url: string): SyncTransport;
 }
 
 let current: Promise<SportPlatform> | null = null;

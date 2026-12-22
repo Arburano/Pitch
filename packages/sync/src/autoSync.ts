@@ -1,4 +1,4 @@
-import { SYNC_INTERVAL_MS, type SyncController } from "@study/sync";
+import { SYNC_INTERVAL_MS, type SyncController } from "./controller";
 
 /** Після останньої зміни — стільки тиші, і зміни йдуть на сервер. */
 export const PUSH_DELAY_MS = 60_000;
@@ -48,7 +48,7 @@ export function startAutoSync(
         () => {
           if (!stopped && sync.getState().pending > 0) schedule();
         },
-        (e: unknown) => console.warn("workspace: could not count pending changes", e),
+        (e: unknown) => console.warn("sync: could not count pending changes", e),
       );
     },
     resumed() {

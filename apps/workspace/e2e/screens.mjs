@@ -1696,6 +1696,49 @@ if (want("sync")) {
   }
 }
 
+// Тренування з Sport: рядок у «З інших додатків» і блок у плані дня (план демо — пн/ср/пт).
+if (want("sport")) {
+  const ok = (cond, what) => syncFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  for (const vp of viewports) {
+    const context = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+      hasTouch: vp.touch,
+      isMobile: vp.touch,
+      timezoneId: "Europe/Kyiv",
+      locale: "uk-UA",
+    });
+    const page = await context.newPage();
+    await page.clock.setFixedTime(new Date("2026-12-21T07:30:00+02:00"));
+    watch(page, `sport.${vp.name}`);
+    await page.goto(`${BASE_URL}/#/`);
+    await ready(page);
+    const line = page.getByText("Сьогодні · Верх А · 18:45–20:00");
+    await line.waitFor({ timeout: 5000 });
+    await line.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    await shot(page, `sport-signal.${vp.name}`);
+    await page
+      .getByRole("radio", { name: "План дня" })
+      .or(page.getByRole("tab", { name: "План дня" }))
+      .or(page.getByRole("link", { name: "План дня" }))
+      .first()
+      .click();
+    const block = page.getByRole("region", { name: "Верх А" });
+    await block.waitFor({ timeout: 5000 });
+    ok(/18:45–20:00/.test(await block.textContent()), `${vp.name}: the workout is in the day plan`);
+    await block.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    await shot(page, `sport-plan.${vp.name}`);
+    await page.clock.setFixedTime(new Date("2026-12-22T07:30:00+02:00"));
+    await page.goto(`${BASE_URL}/#/`);
+    await page.reload();
+    await ready(page);
+    await page.getByText("Сьогодні відпочинок").waitFor({ timeout: 5000 });
+    ok(true, `${vp.name}: a rest day in Sport`);
+    await context.close();
+  }
+}
+
 // Сповіщення по одній задачі (W8f): що застосунок шле в плагін і як застосовує дії зі шторки.
 // Фейк платформи (`window.__notify` лише з ?notify=debug) записує виклики замість Android.
 const notifyFlow = [];

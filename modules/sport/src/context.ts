@@ -145,7 +145,16 @@ export async function readSettings(ctx: SportCtx): Promise<SportSettings & { set
   return { ...out, set: Object.keys(parsed).sort() };
 }
 
-export async function writeSetting(ctx: SportCtx, key: SettingKey, value: unknown) {
+/**
+ * Записати налаштування. `seed` — типове значення, яке створює сам застосунок: найменший rev, тож
+ * свіжа установка після синхронізації не затирає змінене на іншому пристрої.
+ */
+export async function writeSetting(
+  ctx: SportCtx,
+  key: SettingKey,
+  value: unknown,
+  { seed = false }: { seed?: boolean } = {},
+) {
   const parsed = SETTINGS[key].safeParse(value);
   if (!parsed.success) {
     throw new SportError("invalid", `Bad value for ${key}: ${z.prettifyError(parsed.error)}`);
@@ -159,9 +168,16 @@ export async function writeSetting(ctx: SportCtx, key: SettingKey, value: unknow
     // Рядок із цим id, навіть м'яко видалений, уже є — новий отримує випадковий id.
     const id = await uuidv5(sportKeys.setting(key));
     const taken = await rowExists(ctx, schema.spSetting, id);
-    await settings.insert({ ...(taken ? {} : { id }), key, valueJson: json });
+    if (seed && !taken) await settings.seed({ id, key, valueJson: json });
+    else await settings.insert({ ...(taken ? {} : { id }), key, valueJson: json });
   }
   return parsed.data;
+}
+
+/** Типові налаштування, створені до синхронізації й не змінені, — теж із найменшим rev. */
+export async function demoteDefaultSettings(ctx: SportCtx): Promise<void> {
+  const { settings } = repos(ctx);
+  for (const key of SETTING_KEYS) await settings.demoteSeed(await uuidv5(sportKeys.setting(key)));
 }
 
 type IdTable =

@@ -1,6 +1,6 @@
 import { AgentError, type ProposalView } from "@study/agent-module";
 import { CommandError, Registry } from "@study/commands";
-import { getMeta, openStore, setMeta } from "@study/db";
+import { createRepository, getMeta, type LocalStore, openStore, schema, setMeta } from "@study/db";
 import { type NotesCtx, NotesError, notesCommands } from "@study/notes-module";
 import { createSyncController, type SyncController } from "@study/sync";
 import {
@@ -210,6 +210,26 @@ async function seedDemo(invoke: Invoke, setNow: (ms: number | null) => void) {
     }
   }
   await seedTime(invoke, ids, taskIds);
+}
+
+/** Демо: план Sport пн/ср/пт, ніби прийшов синхронізацією (сам Workspace `sp_*` не пише). */
+async function seedSport(store: LocalStore) {
+  const plan = await createRepository(store, schema.spPlan).insert({
+    name: "Upper / Lower",
+    nameUk: "Верх / Низ",
+    source: "starter",
+    status: "active",
+    startDate: demoDate(todayLocal(), -28),
+  });
+  const days = createRepository(store, schema.spPlanDay);
+  const names = [
+    ["A", "Upper A", "Верх А", 1],
+    ["B", "Lower", "Низ", 3],
+    ["C", "Upper B", "Верх Б", 5],
+  ] as const;
+  for (const [ord, [key, name, nameUk, weekday]] of names.entries()) {
+    await days.insert({ planId: plan.id, key, name, nameUk, ord, weekday });
+  }
 }
 
 /** Демо-записи часу за два тижні через `ws.timer.add`; ще не закінчені сьогоднішні — пропускаються. */
@@ -487,6 +507,7 @@ async function boot(): Promise<Ready> {
         await seedDemo(invoke, (ms) => {
           fixedNow = ms;
         });
+        await seedSport(store);
       }
       await setMeta(store.db, DEMO_SEEDED, new Date().toISOString());
       await setMeta(store.db, DEMO_TIME_SEEDED, new Date().toISOString());

@@ -13,10 +13,12 @@
     "@study/commands": "workspace:*",
     "@study/core": "workspace:*",
     "@study/db": "workspace:*",
+    "@study/sport-module": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@study/sync": "workspace:*",
     "@types/node": "^26.6.11"
   }
 }

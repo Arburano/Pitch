@@ -291,12 +291,18 @@ importers:
       '@study/sport-module':
         specifier: workspace:*
         version: link:../../modules/sport
+      '@study/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@study/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@tauri-apps/api':
         specifier: ^2.13.0
         version: 2.13.0
+      '@tauri-apps/plugin-http':
+        specifier: ^2.10.0
+        version: 2.10.0
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -581,6 +587,9 @@ importers:
       '@study/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@study/sport-module':
+        specifier: workspace:*
+        version: link:../sport
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@types/sql.js@1.16.1)(sql.js@1.17.0)
@@ -588,6 +597,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@study/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11

@@ -2,6 +2,7 @@ import { cn, Icon, IconButton, ScreenShell, Skeleton, useLayoutClass } from "@st
 import type {
   ProjectWithStats,
   ReviewSummary,
+  SportToday,
   TaskView,
   TodayResult,
   WeekDay,
@@ -351,9 +352,16 @@ const APPS = [
   { key: "archive", dot: "dot-archive" },
 ] as const;
 
-/** «З інших додатків» — заглушка до появи агента й команд інших додатків. */
+/** «З інших додатків»: Sport — тренування на сьогодні (із синхронізації); решта — ще ні. */
 function Signals() {
   const { t } = useI18n();
+  const sport = useCommand<SportToday | null>("ws.sport.today", {}).data;
+  const sportLine = (s: SportToday) =>
+    [
+      t(`signals.sport.${s.state}`),
+      ...(s.label ? [s.label] : []),
+      ...(s.start && s.end ? [`${s.start}–${s.end}`] : []),
+    ].join(" · ");
   return (
     <section>
       <SectionTitle title={t("signals.title")} />
@@ -366,7 +374,13 @@ function Signals() {
             />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="t-label truncate">{t(`apps.${a.key}`)}</span>
-              <span className="t-meta text-on-surface-muted">{t("signals.soon")}</span>
+              <span className="t-meta text-on-surface-muted">
+                {a.key === "sport"
+                  ? sport
+                    ? sportLine(sport)
+                    : t("signals.sport.none")
+                  : t("signals.soon")}
+              </span>
             </span>
           </li>
         ))}

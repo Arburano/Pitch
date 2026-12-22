@@ -655,7 +655,7 @@ export function BlockCard({
   children,
   sub,
 }: {
-  block: Pick<PlanBlock, "kind" | "start" | "end" | "nudge" | "source">;
+  block: Pick<PlanBlock, "kind" | "start" | "end" | "nudge" | "source" | "sport">;
   title: string;
   children?: ReactNode;
   sub?: string;
@@ -694,6 +694,9 @@ export function BlockCard({
                 `${block.start}–${block.end}`,
                 ...(block.nudge ? [t("plan.nudges")] : []),
                 ...(block.kind === "sleep" ? [t("plan.quiet")] : []),
+                ...(block.sport && block.sport !== "planned"
+                  ? [t(`plan.sport.${block.sport}`)]
+                  : []),
               ].join(" · ")}
           </span>
         </span>
