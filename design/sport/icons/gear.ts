@@ -2,11 +2,12 @@
 // Рендер: ./render.mjs (назва сцени — у hash).
 import {
   BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Group, HemisphereLight, LatheGeometry,
-  Mesh, MeshPhysicalMaterial, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, Shape, SphereGeometry,
+  Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, Shape, SphereGeometry,
   TubeGeometry, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CLIPS } from "../../../packages/body3d/src/clips";
+import { digits } from "./digits.mjs";
 import { BodyModel } from "../../../packages/body3d/src/model";
 import type { Pose } from "../../../packages/body3d/src/pose";
 
@@ -84,13 +85,18 @@ const pan = (a: Vector3, r: number, d: number, m: M = W, t = 0.012) => {
 
 const scene = new Scene(), root = new Group(); scene.add(root);
 const name = decodeURIComponent(location.hash.slice(1));
-const cam = { fov: 20, at: V(0, 0, 0), h: 2, az: 0, el: 8, floor: 0 as number | null };
+const cam = { fov: 20, at: V(0, 0, 0), h: 2, az: 0, el: 8, floor: 0 as number | null, light: 1, high: 1.3 };
 
 /** Людина: пофарбовані групи — помаранчеві, решта — гіпс. */
 const human = async (pose: Pose, hot: string[]) => {
   const m = await BodyModel.load("/assets/body.glb");
   m.setPalette({ part: (p) => (p.layer !== "muscle" ? "#ece8dc" : hot.includes(p.group) ? "#ff6410" : "#d6d4cf"), tendon: "#f4f2ee", prop: "#6d7278" });
   m.setProps([]); const s = m.setPose(pose); root.add(m.root); return s.at as Record<string, Vector3>;
+};
+
+const lying = (disk: M, bell: M) => {
+  root.add(put(plate(0.66, 0.2, disk), 0.56, 0.1, -0.62), put(kettlebell(O, O, 0.98), -0.56, 0.54, 0.36, -Math.PI / 2, 0, 0.16), put(dumbbell(bell, bell, 0.66), 0.5, 0.42, 0.16, 0, 0.2, 0));
+  Object.assign(cam, { at: V(0.02, 0, 0.3), h: 3.95, el: 89.9, light: 0.62, high: 2.6 });
 };
 
 const scenes: Record<string, () => void | Promise<void>> = {
@@ -129,6 +135,21 @@ const scenes: Record<string, () => void | Promise<void>> = {
     root.add(put(kettlebell(O, O, 0.35), l.x, y - 0.61, z, 0, 0.3, 0), put(dumbbell(O, O, 0.24), r.x, y - 0.49, z, 0, 0.45, 0));
     Object.assign(cam, { at: V(0, 1.12, 0), h: 1.98, el: 3, floor: null });
   },
+  /** Інвентар лежить на вагах, вигляд рівно згори; самі ваги — тло зі scales.mjs. */
+  top: () => lying(K, K), // темний млинець і гантель на білому склі
+  topwhite: () => lying(W, W), // білі на чорному
+  /** Набір стоїть на вагах, вигляд спереду згори. */
+  onscale() {
+    const sq = new Shape(), a = 1.12, q = 0.3;
+    sq.moveTo(-a + q, -a); sq.lineTo(a - q, -a); sq.quadraticCurveTo(a, -a, a, -a + q); sq.lineTo(a, a - q); sq.quadraticCurveTo(a, a, a - q, a); sq.lineTo(-a + q, a); sq.quadraticCurveTo(-a, a, -a, a - q); sq.lineTo(-a, -a + q); sq.quadraticCurveTo(-a, -a, -a + q, -a);
+    const e = new ExtrudeGeometry(sq, { depth: 0.09, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 8, curveSegments: 24 }); e.rotateX(-Math.PI / 2);
+    root.add(put(mesh(e, mat("#d2d0cb", 0.35)), 0, 0.03, 0));
+    const led = new MeshBasicMaterial({ color: "#ff5a08" }), T = 0.155;
+    for (const p of digits("61.50", 0.31, 0.52, 0.085)) { const g = new ExtrudeGeometry(new Shape(p.map(([x, y]: number[]) => new Vector2(x!, -y!))), { depth: 0.002, bevelEnabled: false }); g.rotateX(-Math.PI / 2); const m = put(new Mesh(g, led), 0, T, 0.72); m.userData.flat = true; root.add(m); }
+    const set = new Group();
+    set.add(put(plate(0.6, 0.17, W), 0.24, 0.59, -0.62, Math.PI / 2 - 0.1, 0, 0), put(kettlebell(O, O, 0.76), -0.36, 0, -0.12, 0, 0.3, 0), put(dumbbell(K, K, 0.5), 0.42, 0.2, 0.12, 0, 0.42, 0));
+    set.scale.setScalar(0.95); root.add(put(set, 0, 0.15, -0.2)); Object.assign(cam, { at: V(0, 0.33, -0.02), h: 2.95, el: 46, light: 0.72, high: 1.8 });
+  },
   async barbell() {
     await human({ foot: { at: [0.16, 0.062, 0.03], yaw: 16 }, hand: { at: [0.4, 1.86, 0.06], palm: [0, 0, 1], bend: [1, -1, 0] }, grip: 0.95 }, ["delts", "chest", "quads"]);
     const g = new Group(); g.add(put(bar(0.02, 1.86, S), 0, 0, 0, 0, 0, Math.PI / 2));
@@ -150,11 +171,11 @@ scene.add(new HemisphereLight("#ffffff", "#50545c", 0.5));
 const az = (cam.az * Math.PI) / 180, el = (cam.el * Math.PI) / 180, k = cam.h;
 const key = new DirectionalLight("#fff4e8", 2.45), rim = new DirectionalLight(new Color("#cfe0ff"), 1.7);
 const dir = (a: number, y: number, d: number) => V(Math.sin(az + a) * d, y, Math.cos(az + a) * d).multiplyScalar(k).add(cam.at);
-key.position.copy(dir(-0.75, 1.3, 1.3)); rim.position.copy(dir(2.5, 1.1, 1.5));
+key.intensity *= cam.light; key.position.copy(dir(-0.75, cam.high, 1.3)); rim.position.copy(dir(2.5, 1.1, 1.5));
 for (const l of [key, rim]) { l.target.position.copy(cam.at); scene.add(l, l.target); }
 key.castShadow = true; key.shadow.mapSize.set(4096, 4096); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.004 * k; key.shadow.radius = 6;
 Object.assign(key.shadow.camera, { left: -k, right: k, top: k, bottom: -k, near: 0.05, far: k * 5 });
-root.traverse((m) => { if (m instanceof Mesh) { m.castShadow = true; m.receiveShadow = true; } });
+root.traverse((m) => { if (m instanceof Mesh && !m.userData.flat) { m.castShadow = true; m.receiveShadow = true; } });
 if (cam.floor !== null) { const f = new Mesh(new PlaneGeometry(k * 8, k * 8), new ShadowMaterial({ opacity: 0.42 })); f.rotation.x = -Math.PI / 2; f.position.y = cam.floor; f.receiveShadow = true; scene.add(f); }
 const d = cam.h / 2 / Math.tan((cam.fov * Math.PI) / 360), c = new PerspectiveCamera(cam.fov, innerWidth / innerHeight, 0.05, 60);
 c.position.set(cam.at.x + Math.sin(az) * Math.cos(el) * d, cam.at.y + Math.sin(el) * d, cam.at.z + Math.cos(az) * Math.cos(el) * d); c.lookAt(cam.at);

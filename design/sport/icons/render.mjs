@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "../../..");
 const body = join(repo, "packages/body3d");
 const [out, ...only] = process.argv.slice(2);
-const all = ["dumbbell", "kettlebell", "set", "scales", "humanscales", "yoke", "barbell", "carry"];
+const all = ["dumbbell", "kettlebell", "set", "scales", "humanscales", "yoke", "top", "topwhite", "onscale", "barbell", "carry"];
 const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM ?? "/opt/node22/lib/node_modules/x.js")("playwright");
 mkdirSync(out, { recursive: true });
 const pnpm = join(repo, "node_modules/.pnpm");
