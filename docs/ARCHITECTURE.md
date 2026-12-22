@@ -345,11 +345,11 @@ Study-app/
 - CSP вікна (`tauri.conf.json`): `frame-src https://www.youtube-nocookie.com` — лише вбудований YouTube у плеєрі (iframe з `sandbox="allow-scripts allow-same-origin allow-presentation"`, керування через postMessage; скрипт `iframe_api` у наш документ не вантажиться, повідомлення приймаються тільки від цього iframe і доменів YouTube); `worker-src 'self' blob:` — воркер hls.js. Мережеві джерела відео — лише `https:` (`media-src`, `connect-src`); пряме `http://` посилання працює в браузерній версії, але не в Tauri.
 - APK підписується власним keystore (зберігати поза репозиторієм).
 - Зовнішні інструменти (yt-dlp) — лише з офіційного релізу з перевіркою SHA-256, у каталозі даних застосунку; процес запускається з Rust без оболонки, з перевіреними аргументами (ADR 0004).
-- Capabilities оновлень: `opener:allow-open-url` лише для `https://github.com/arburano/study-app/releases/*`; на ПК (окремий файл `capabilities/desktop.json`) — `updater:default` і `process:allow-restart`.
+- Capabilities оновлень: `opener:allow-open-url` лише для `https://github.com/Arburano/Pitch/releases/*`; на ПК (окремий файл `capabilities/desktop.json`) — `updater:default` і `process:allow-restart`.
 
 ### Оновлення з GitHub Releases
 
-Кожен пуш у гілку за замовчуванням: CI збирає версію `0.1.<номер запуску>` (`scripts/release-config.mjs`) і публікує реліз `v0.1.N` з інсталятором Windows (NSIS), AppImage і `.deb` для Linux, APK і `latest.json` (`scripts/release-assets.mjs`). Налаштування → «Про програму» → «Оновлення»:
+Пуш у гілку за замовчуванням, який змінює Study: CI збирає версію `0.1.<номер запуску>` (`scripts/release-config.mjs`) і публікує реліз `v0.1.N` з інсталятором Windows (NSIS), AppImage і `.deb` для Linux, APK і `latest.json` (`scripts/release-assets.mjs`). Налаштування → «Про програму» → «Оновлення»:
 
 - **ПК** — `tauri-plugin-updater` читає `releases/latest/download/latest.json`, перевіряє підпис minisign публічним ключем, ставить інсталятор (Windows — пасивний режим NSIS) і перезапускає застосунок (`tauri-plugin-process`). На Linux оновлюється лише AppImage (`.deb` — вручну).
 - **Android** — останній реліз через GitHub API, порівняння версій (`compareVersions` у `packages/core`), APK відкривається в браузері, ставить системний інсталятор. Поверх установленої версії Android ставить лише APK з тим самим підписом — тому keystore постійний.
@@ -357,12 +357,17 @@ Study-app/
 
 Одноразове налаштування (секрети репозиторію, Settings → Secrets and variables → Actions; у код і логи не потрапляють):
 
-| Секрет                               | Звідки                                                                                                                                                                                             |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TAURI_SIGNING_PRIVATE_KEY`          | `pnpm tauri signer generate -w study-updater.key` — вміст файлу `study-updater.key`                                                                                                                |
-| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | пароль, введений під час генерації (порожній — не створювати)                                                                                                                                      |
-| `TAURI_UPDATER_PUBKEY`               | вміст `study-updater.key.pub` (публічний, але зручно тримати поруч)                                                                                                                                |
-| `ANDROID_KEYSTORE_B64`               | `keytool -genkeypair -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -validity 10000 -dname "CN=Android Debug,O=Android,C=US"`, потім base64 файлу |
+| Секрет                                                                                                                        | Звідки                                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TAURI_SIGNING_PRIVATE_KEY`                                                                                                   | `pnpm tauri signer generate -w study-updater.key` — вміст файлу `study-updater.key`                                                                                                                |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`                                                                                          | пароль, введений під час генерації (порожній — не створювати)                                                                                                                                      |
+| `TAURI_UPDATER_PUBKEY`                                                                                                        | вміст `study-updater.key.pub` (публічний, але зручно тримати поруч)                                                                                                                                |
+| `ANDROID_KEYSTORE_B64`                                                                                                        | `keytool -genkeypair -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -validity 10000 -dname "CN=Android Debug,O=Android,C=US"`, потім base64 файлу |
+| `ANDROID_RELEASE_KEYSTORE_B64`, `ANDROID_RELEASE_STORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS`, `ANDROID_RELEASE_KEY_PASSWORD` | новий release-ключ (з 19 груд 2026): keystore у base64, паролі й alias                                                                                                                             |
+
+**Підпис APK** (`scripts/android-signing.mjs`): усі APK — release-збірки (R8, без символів, ~17 МБ замість ~200). Гілка за замовчуванням підписує новим release-ключем, решта гілок — `ANDROID_KEYSTORE_B64`, яким підписано вже встановлені на телефоні APK. Поверх встановленого Android ставить лише той самий підпис.
+
+**Що збирається** (`scripts/affected.mjs`): лише додатки, змінені після останнього зеленого запуску CI цієї гілки, — за графом залежностей pnpm і Cargo. Документи й тести збірки не потребують; спільне (lockfile, `ci.yml`) чи невідомий файл — збирається все. Незмінні додатки мають APK у попередніх запусках (посилання — у підсумку запуску). Вручну: Actions → CI → Run workflow → `apps`. Реліз Study виходить, лише коли змінився Study.
 
 Без цих секретів CI збирає як раніше, а крок релізу пропускається. Втрата приватного ключа = нова пара ключів і одноразове ручне перевстановлення.
 

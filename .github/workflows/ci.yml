@@ -3,6 +3,10 @@ name: CI
 on:
   push:
   workflow_dispatch:
+    inputs:
+      apps:
+        description: "Що зібрати: all або через кому study, archive, finance, workspace, sport"
+        default: all
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -11,8 +15,32 @@ concurrency:
 env:
   # Версія збірки росте з кожним запуском — за нею кнопка «Оновлення» бачить нову версію.
   APP_VERSION: 0.1.${{ github.run_number }}
+  # Два ключі підпису Android. Гілка за замовчуванням — новий release-ключ (релізи Study).
+  # Інші гілки — попередній ключ: ним підписано APK, що вже на телефоні, і поверх них система
+  # ставить лише той самий підпис. Вибір — у `env` джобів APK (scripts/android-signing.mjs).
 
 jobs:
+  # Збираються лише додатки, змінені після останнього зеленого запуску гілки (scripts/affected.mjs).
+  changes:
+    name: Що змінилося
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      study: ${{ steps.affected.outputs.study }}
+      android: ${{ steps.affected.outputs.android }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: "blob:none" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - id: affected
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPS: ${{ inputs.apps }}
+        run: node scripts/affected.mjs "$APPS"
+
   check:
     name: Lint · test · web build
     runs-on: ubuntu-latest
@@ -24,11 +52,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm test
+      - run: node --test scripts/*.test.mjs
       - run: pnpm build:web
 
   desktop:
     name: Desktop (${{ matrix.os }})
-    needs: check
+    needs: [check, changes]
+    if: needs.changes.outputs.study == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -70,12 +100,15 @@ jobs:
           if-no-files-found: error
 
   android:
-    name: Android APK (debug-signed)
-    needs: check
+    name: Study APK
+    needs: [check, changes]
+    if: needs.changes.outputs.study == 'true'
     runs-on: ubuntu-latest
     env:
-      # Постійний debug-keystore (base64): інакше кожна збірка підписана новим ключем
-      # і Android не ставить оновлення поверх установленої версії.
+      ANDROID_RELEASE_KEYSTORE_B64: ${{ github.ref_name == github.event.repository.default_branch && secrets.ANDROID_RELEASE_KEYSTORE_B64 || '' }}
+      ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+      ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+      ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
       ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
     steps:
       - uses: actions/checkout@v4
@@ -95,26 +128,29 @@ jobs:
       # Android-проєкт поки генерується в CI; закомітимо gen/android, коли знадобляться нативні зміни.
       - run: pnpm tauri android init --ci
       - run: node scripts/release-config.mjs
-      - name: Stable signing key
-        if: env.ANDROID_KEYSTORE_B64 != ''
-        run: |
-          mkdir -p ~/.android
-          echo "$ANDROID_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-          echo "VITE_UPDATES=github" >> "$GITHUB_ENV"
-      # Debug-збірка підписана debug-ключем, тож ставиться на телефон без власного keystore.
-      - run: pnpm tauri android build --apk --debug --target aarch64
+      - run: node scripts/android-signing.mjs apps/app
+      - run: pnpm tauri android build --apk --target aarch64
       - uses: actions/upload-artifact@v4
         with:
           name: study-app-android-apk
           path: apps/app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
-  archive-android:
-    name: Archive APK (debug-signed)
-    needs: check
+  # Android-проєкти цих додатків закомічені (gen/android): тут компілюється і Kotlin плагінів.
+  apps-android:
+    name: APK (${{ matrix.app }})
+    needs: [check, changes]
+    if: needs.changes.outputs.android != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.changes.outputs.android) }}
     runs-on: ubuntu-latest
     env:
-      # Той самий постійний debug-keystore, що й у Study: оновлення ставиться поверх.
+      ANDROID_RELEASE_KEYSTORE_B64: ${{ github.ref_name == github.event.repository.default_branch && secrets.ANDROID_RELEASE_KEYSTORE_B64 || '' }}
+      ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+      ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+      ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
       ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
     steps:
       - uses: actions/checkout@v4
@@ -128,125 +164,15 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: apps/archive/src-tauri }
+        with: { workspaces: "apps/${{ matrix.app }}/src-tauri" }
       - run: pnpm install --frozen-lockfile
-      - name: Stable signing key
-        if: env.ANDROID_KEYSTORE_B64 != ''
-        run: |
-          mkdir -p ~/.android
-          echo "$ANDROID_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-      # Android-проєкт Archive закомічений (gen/android): тут компілюється і Kotlin плагіна share-target.
-      - working-directory: apps/archive
-        run: pnpm tauri android build --apk --debug --target aarch64
+      - run: node scripts/android-signing.mjs "apps/${{ matrix.app }}"
+      - working-directory: apps/${{ matrix.app }}
+        run: pnpm tauri android build --apk --target aarch64
       - uses: actions/upload-artifact@v4
         with:
-          name: archive-android-apk
-          path: apps/archive/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: error
-
-  finance-android:
-    name: Finance APK (debug-signed)
-    needs: check
-    runs-on: ubuntu-latest
-    env:
-      # Той самий постійний debug-keystore, що й у Study та Archive: оновлення ставиться поверх.
-      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
-      - uses: Swatinem/rust-cache@v2
-        with: { workspaces: apps/finance/src-tauri }
-      - run: pnpm install --frozen-lockfile
-      - name: Stable signing key
-        if: env.ANDROID_KEYSTORE_B64 != ''
-        run: |
-          mkdir -p ~/.android
-          echo "$ANDROID_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-      # Android-проєкт Finance закомічений (gen/android, за зразком Archive).
-      - working-directory: apps/finance
-        run: pnpm tauri android build --apk --debug --target aarch64
-      - uses: actions/upload-artifact@v4
-        with:
-          name: finance-android-apk
-          path: apps/finance/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: error
-
-  workspace-android:
-    name: Workspace APK (debug-signed)
-    needs: check
-    runs-on: ubuntu-latest
-    env:
-      # Той самий постійний debug-keystore, що й у Study, Archive і Finance: оновлення ставиться поверх.
-      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
-      - uses: Swatinem/rust-cache@v2
-        with: { workspaces: apps/workspace/src-tauri }
-      - run: pnpm install --frozen-lockfile
-      - name: Stable signing key
-        if: env.ANDROID_KEYSTORE_B64 != ''
-        run: |
-          mkdir -p ~/.android
-          echo "$ANDROID_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-      # Android-проєкт Workspace закомічений (gen/android, за зразком Finance).
-      - working-directory: apps/workspace
-        run: pnpm tauri android build --apk --debug --target aarch64
-      - uses: actions/upload-artifact@v4
-        with:
-          name: workspace-android-apk
-          path: apps/workspace/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: error
-
-  sport-android:
-    name: Sport APK (debug-signed)
-    needs: check
-    runs-on: ubuntu-latest
-    env:
-      # Той самий постійний debug-keystore, що й у Study, Archive, Finance і Workspace: оновлення ставиться поверх.
-      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
-      - uses: Swatinem/rust-cache@v2
-        with: { workspaces: apps/sport/src-tauri }
-      - run: pnpm install --frozen-lockfile
-      - name: Stable signing key
-        if: env.ANDROID_KEYSTORE_B64 != ''
-        run: |
-          mkdir -p ~/.android
-          echo "$ANDROID_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-      # Android-проєкт Sport закомічений (gen/android, за зразком Finance): тут компілюється і Kotlin плагіна lifeos-notify.
-      - working-directory: apps/sport
-        run: pnpm tauri android build --apk --debug --target aarch64
-      - uses: actions/upload-artifact@v4
-        with:
-          name: sport-android-apk
-          path: apps/sport/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          name: ${{ matrix.app }}-android-apk
+          path: apps/${{ matrix.app }}/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
   release:

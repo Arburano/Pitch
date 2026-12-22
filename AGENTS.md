@@ -152,6 +152,9 @@ node scripts/build-exercises.mjs [--input <file>]  # бібліотека впр
 pnpm --filter @study/sport-module test    # тести модуля Sport (логіка й команди sport.*)
 pnpm --filter @study/db generate          # нова міграція після зміни packages/db/src/schema.ts
 pnpm --filter @study/gas-connector build  # services/gas-connector/dist/Code.js для Apps Script
+node scripts/affected.mjs [all|<app>,…]    # CI: які додатки змінилися після останнього зеленого запуску гілки (збираються лише вони)
+node scripts/android-signing.mjs <app-dir> # CI: підпис release-APK: main — новий ключ, решта гілок — попередній (docs/ARCHITECTURE.md, «Оновлення»)
+node --test scripts/*.test.mjs             # тести цих скриптів
 node scripts/release-config.mjs           # CI: версія 0.1.<run> і ключ оновлень у tauri.conf.json
 node scripts/release-assets.mjs <in> <out> # CI: файли релізу + latest.json для updater
 # CI (dictionary.yml): пакет словника EN → UK з Kaikki + wordfreq-списку → реліз dict-en

@@ -5,6 +5,7 @@ target/
 .env.*
 *.keystore
 *.jks
+keystore.properties
 apps/app/src-tauri/binaries/
 apps/app/src-tauri/gen/android/app/build/
 .DS_Store

@@ -11,7 +11,7 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         {
-          "url": "https://github.com/arburano/study-app/releases/*"
+          "url": "https://github.com/Arburano/Pitch/releases/*"
         }
       ]
     },
@@ -25,7 +25,7 @@
           "url": "https://sub.wyzie.io/*"
         },
         {
-          "url": "https://github.com/arburano/study-app/releases/download/*"
+          "url": "https://github.com/Arburano/Pitch/releases/download/*"
         },
         {
           "url": "https://release-assets.githubusercontent.com/*"

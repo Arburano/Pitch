@@ -16,7 +16,7 @@ import { getLocalStore } from "../data/localStore";
  */
 export const DICTIONARY_URL =
   import.meta.env.VITE_DICTIONARY_URL ??
-  "https://github.com/arburano/study-app/releases/download/dict-en/en-uk.jsonl.gz";
+  "https://github.com/Arburano/Pitch/releases/download/dict-en/en-uk.jsonl.gz";
 
 /** Приблизний розмір пакета для підказки до завантаження, МБ. */
 export const DICTIONARY_SIZE_MB = 11;
