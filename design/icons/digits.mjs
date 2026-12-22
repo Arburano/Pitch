@@ -1,4 +1,4 @@
-const ON = { 0: "abcdef", 1: "bc", 2: "abdeg", 3: "abcdg", 4: "bcfg", 5: "acdfg", 6: "acdefg", 7: "abc", 8: "abcdefg", 9: "abcdfg" };
+const ON = { 0: "abcdef", 1: "bc", 2: "abdeg", 3: "abcdg", 4: "bcfg", 5: "acdfg", 6: "acdefg", 7: "abc", 8: "abcdefg", 9: "abcdfg", A: "abcefg", C: "adef" };
 
 /**
  * Семисегментні цифри як багатокутники навколо нуля (y — донизу).
@@ -8,7 +8,7 @@ export function digits(text, w, h, t) {
   const g = t * 0.07;
   const k = t / 2;
   const gap = t * 0.95;
-  const width = (c) => (c === "." ? t : c === "1" ? t : w);
+  const width = (c) => (c === "." || c === ":" ? t : c === "1" ? t : w);
   let x = -([...text].reduce((n, c) => n + width(c) + gap, 0) - gap) / 2;
   const across = (y) => [
     [x + g + k, y],
@@ -37,6 +37,20 @@ export function digits(text, w, h, t) {
         [x + t, bottom + k],
         [x, bottom + k],
       ]);
+    } else if (c === ":") {
+      for (const y of [-h * 0.2, h * 0.2]) {
+        out.push([
+          [x, y - k],
+          [x + t, y - k],
+          [x + t, y + k],
+          [x, y + k],
+        ]);
+      }
+    } else if (c === "+") {
+      const a = w * 0.42;
+      const m = x + w / 2;
+      const arms = [m - k, -k, m - k, -a, m + k, -a, m + k, -k, m + a, -k, m + a, k, m + k, k, m + k, a, m - k, a, m - k, k, m - a, k, m - a, -k];
+      out.push(Array.from({ length: 12 }, (_, i) => [arms[2 * i], arms[2 * i + 1]]));
     } else {
       const left = x + k;
       const right = x + width(c) - k;

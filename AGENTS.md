@@ -157,6 +157,7 @@ pnpm --filter @study/gas-connector build  # services/gas-connector/dist/Code.js 
 node scripts/affected.mjs [all|<app>,…]    # CI: які додатки змінилися після останнього зеленого запуску гілки (збираються лише вони)
 node scripts/android-signing.mjs <app-dir> # CI: підпис release-APK: main — новий ключ, решта гілок — попередній (docs/ARCHITECTURE.md, «Оновлення»)
 node --test scripts/*.test.mjs             # тести цих скриптів
+node design/icons/render.mjs <тека> [сцени…] && node design/icons/build.mjs <тека> [app sport …]  # іконки додатків: 3D-предмети → усі розміри, шари Android, favicon; написи на табло — design/icons/scales.mjs
 node scripts/release-config.mjs           # CI: версія 0.1.<run> і ключ оновлень у tauri.conf.json
 node scripts/release-assets.mjs <in> <out> # CI: файли релізу + latest.json для updater
 # CI (dictionary.yml): пакет словника EN → UK з Kaikki + wordfreq-списку → реліз dict-en

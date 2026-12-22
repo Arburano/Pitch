@@ -127,6 +127,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Android-проєкт поки генерується в CI; закомітимо gen/android, коли знадобляться нативні зміни.
       - run: pnpm tauri android init --ci
+      # init ставить стандартні іконки Tauri; наші лежать у icons/android (design/icons/build.mjs).
+      - run: cp -r apps/app/src-tauri/icons/android/. apps/app/src-tauri/gen/android/app/src/main/res/
       - run: node scripts/release-config.mjs
       - run: node scripts/android-signing.mjs apps/app
       - run: pnpm tauri android build --apk --target aarch64

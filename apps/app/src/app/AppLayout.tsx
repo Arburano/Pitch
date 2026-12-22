@@ -59,7 +59,7 @@ export function AppLayout() {
     <AppShell
       brand={
         <span className="flex items-center gap-2">
-          <img src="/favicon.svg" alt="" className="size-7" />
+          <img src="/favicon.png" alt="" className="size-7" />
           {t("app.name")}
         </span>
       }
