@@ -1,0 +1,3677 @@
+[
+  { "fma": "FMA12519", "name": "atlas", "side": "c", "layer": "bone", "group": "bone" },
+  { "fma": "FMA12520", "name": "axis", "side": "c", "layer": "bone", "group": "bone" },
+  { "fma": "FMA7487", "name": "body of sternum", "side": "c", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24498", "name": "calcaneus", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24497", "name": "calcaneus", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24447", "name": "capitate", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24446", "name": "capitate", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA13323", "name": "clavicle", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA13322", "name": "clavicle", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "BP24",
+    "name": "costal cartilage",
+    "side": "l",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "BP28",
+    "name": "costal cartilage",
+    "side": "r",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  { "fma": "FMA24529", "name": "cuboid bone", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24528", "name": "cuboid bone", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA32651",
+    "name": "distal phalanx of big toe",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32650",
+    "name": "distal phalanx of big toe",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32657",
+    "name": "distal phalanx of fourth toe",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32656",
+    "name": "distal phalanx of fourth toe",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA23953",
+    "name": "distal phalanx of index finger",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24460",
+    "name": "distal phalanx of index finger",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA23959",
+    "name": "distal phalanx of little finger",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24463",
+    "name": "distal phalanx of little finger",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32659",
+    "name": "distal phalanx of little toe",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32658",
+    "name": "distal phalanx of little toe",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA23955",
+    "name": "distal phalanx of middle finger",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24461",
+    "name": "distal phalanx of middle finger",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA23957",
+    "name": "distal phalanx of ring finger",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24462",
+    "name": "distal phalanx of ring finger",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32653",
+    "name": "distal phalanx of second toe",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32652",
+    "name": "distal phalanx of second toe",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32655",
+    "name": "distal phalanx of third toe",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32654",
+    "name": "distal phalanx of third toe",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA23951",
+    "name": "distal phalanx of thumb",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24459",
+    "name": "distal phalanx of thumb",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA8310", "name": "eighth rib", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA8283", "name": "eighth rib", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA9991",
+    "name": "eighth thoracic vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA8532", "name": "eleventh rib", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA8531", "name": "eleventh rib", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA10059",
+    "name": "eleventh thoracic vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA52740", "name": "ethmoid", "side": "c", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24475", "name": "femur", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24474", "name": "femur", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24481", "name": "fibula", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24480", "name": "fibula", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA12523",
+    "name": "fifth cervical vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA8112",
+    "name": "fifth costal cartilage",
+    "side": "l",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA8070",
+    "name": "fifth costal cartilage",
+    "side": "r",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13076",
+    "name": "fifth lumbar vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24473",
+    "name": "fifth metacarpal bone",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24472",
+    "name": "fifth metacarpal bone",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24516",
+    "name": "fifth metatarsal bone",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24515",
+    "name": "fifth metatarsal bone",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA8093", "name": "fifth rib", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA8066", "name": "fifth rib", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA9922",
+    "name": "fifth thoracic vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA8005",
+    "name": "first costal cartilage",
+    "side": "l",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA7875",
+    "name": "first costal cartilage",
+    "side": "r",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13072",
+    "name": "first lumbar vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24465",
+    "name": "first metacarpal bone",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24464",
+    "name": "first metacarpal bone",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24508",
+    "name": "first metatarsal bone",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24507",
+    "name": "first metatarsal bone",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA7987", "name": "first rib", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA7857", "name": "first rib", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA9165",
+    "name": "first thoracic vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA12522",
+    "name": "fourth cervical vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA8167",
+    "name": "fourth costal cartilage",
+    "side": "l",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA7976",
+    "name": "fourth costal cartilage",
+    "side": "r",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13075",
+    "name": "fourth lumbar vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24471",
+    "name": "fourth metacarpal bone",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24470",
+    "name": "fourth metacarpal bone",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24514",
+    "name": "fourth metatarsal bone",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24513",
+    "name": "fourth metatarsal bone",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA8148", "name": "fourth rib", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA7957", "name": "fourth rib", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA9248",
+    "name": "fourth thoracic vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA52734", "name": "frontal bone", "side": "c", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24449", "name": "hamate", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24448", "name": "hamate", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA16587", "name": "hip bone", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA16586", "name": "hip bone", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA23131", "name": "humerus", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA23130", "name": "humerus", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA52749", "name": "hyoid bone", "side": "c", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA54738",
+    "name": "inferior nasal concha",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA54737",
+    "name": "inferior nasal concha",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24524",
+    "name": "intermediate cuneiform bone",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24523",
+    "name": "intermediate cuneiform bone",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA23708",
+    "name": "interosseous membrane of forearm",
+    "side": "l",
+    "layer": "tendon",
+    "group": "tendon"
+  },
+  {
+    "fma": "FMA23707",
+    "name": "interosseous membrane of forearm",
+    "side": "r",
+    "layer": "tendon",
+    "group": "tendon"
+  },
+  {
+    "fma": "FMA35193",
+    "name": "interosseous membrane of leg",
+    "side": "l",
+    "layer": "tendon",
+    "group": "tendon"
+  },
+  {
+    "fma": "FMA35192",
+    "name": "interosseous membrane of leg",
+    "side": "r",
+    "layer": "tendon",
+    "group": "tendon"
+  },
+  {
+    "fma": "FMA25058",
+    "name": "intervertebral disk of axis",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13505",
+    "name": "intervertebral disk of eighth thoracic vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13508",
+    "name": "intervertebral disk of eleventh thoracic vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13898",
+    "name": "intervertebral disk of fifth cervical vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA16037",
+    "name": "intervertebral disk of fifth lumbar vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13502",
+    "name": "intervertebral disk of fifth thoracic vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA16033",
+    "name": "intervertebral disk of first lumbar vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA10458",
+    "name": "intervertebral disk of first thoracic vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13897",
+    "name": "intervertebral disk of fourth cervical vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA16036",
+    "name": "intervertebral disk of fourth lumbar vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13501",
+    "name": "intervertebral disk of fourth thoracic vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13506",
+    "name": "intervertebral disk of ninth thoracic vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA16034",
+    "name": "intervertebral disk of second lumbar vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13495",
+    "name": "intervertebral disk of second thoracic vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13900",
+    "name": "intervertebral disk of seventh cervical vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13504",
+    "name": "intervertebral disk of seventh thoracic vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13899",
+    "name": "intervertebral disk of sixth cervical vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13503",
+    "name": "intervertebral disk of sixth thoracic vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13507",
+    "name": "intervertebral disk of tenth thoracic vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13896",
+    "name": "intervertebral disk of third cervical vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA16035",
+    "name": "intervertebral disk of third lumbar vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13500",
+    "name": "intervertebral disk of third thoracic vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13509",
+    "name": "intervertebral disk of twelfth thoracic vertebra",
+    "side": "c",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  { "fma": "FMA53646", "name": "lacrimal bone", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA53645", "name": "lacrimal bone", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA24526",
+    "name": "lateral cuneiform bone",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24525",
+    "name": "lateral cuneiform bone",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA44250",
+    "name": "long plantar ligament",
+    "side": "l",
+    "layer": "tendon",
+    "group": "tendon"
+  },
+  {
+    "fma": "FMA44249",
+    "name": "long plantar ligament",
+    "side": "r",
+    "layer": "tendon",
+    "group": "tendon"
+  },
+  { "fma": "FMA24438", "name": "lunate", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24437", "name": "lunate", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA52748", "name": "mandible", "side": "c", "layer": "bone", "group": "bone" },
+  { "fma": "FMA7486", "name": "manubrium", "side": "c", "layer": "bone", "group": "bone" },
+  { "fma": "FMA53650", "name": "maxilla", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA53649", "name": "maxilla", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA24522",
+    "name": "medial cuneiform bone",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24521",
+    "name": "medial cuneiform bone",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32647",
+    "name": "middle phalanx of fourth toe",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32646",
+    "name": "middle phalanx of fourth toe",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA23938",
+    "name": "middle phalanx of index finger",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24455",
+    "name": "middle phalanx of index finger",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA23944",
+    "name": "middle phalanx of little finger",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24458",
+    "name": "middle phalanx of little finger",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA230988",
+    "name": "middle phalanx of little toe",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA230986",
+    "name": "middle phalanx of little toe",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA23940",
+    "name": "middle phalanx of middle finger",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24456",
+    "name": "middle phalanx of middle finger",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA23942",
+    "name": "middle phalanx of ring finger",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24457",
+    "name": "middle phalanx of ring finger",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32643",
+    "name": "middle phalanx of second toe",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32642",
+    "name": "middle phalanx of second toe",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32645",
+    "name": "middle phalanx of third toe",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32644",
+    "name": "middle phalanx of third toe",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA53648", "name": "nasal bone", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA53647", "name": "nasal bone", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA24501",
+    "name": "navicular bone of foot",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24500",
+    "name": "navicular bone of foot",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA8391", "name": "ninth rib", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA8364", "name": "ninth rib", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA10014",
+    "name": "ninth thoracic vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA52735", "name": "occipital bone", "side": "c", "layer": "bone", "group": "bone" },
+  { "fma": "FMA53656", "name": "palatine bone", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA53655", "name": "palatine bone", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA52789", "name": "parietal bone", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA52788", "name": "parietal bone", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24487", "name": "patella", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24486", "name": "patella", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24442", "name": "pisiform", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24441", "name": "pisiform", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA43254",
+    "name": "proximal phalanx of big toe",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA43253",
+    "name": "proximal phalanx of big toe",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32639",
+    "name": "proximal phalanx of fourth toe",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32638",
+    "name": "proximal phalanx of fourth toe",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA71915",
+    "name": "proximal phalanx of index finger",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24451",
+    "name": "proximal phalanx of index finger",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA66791",
+    "name": "proximal phalanx of little finger",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24454",
+    "name": "proximal phalanx of little finger",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32641",
+    "name": "proximal phalanx of little toe",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32640",
+    "name": "proximal phalanx of little toe",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA71908",
+    "name": "proximal phalanx of middle finger",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24452",
+    "name": "proximal phalanx of middle finger",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA71916",
+    "name": "proximal phalanx of ring finger",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24453",
+    "name": "proximal phalanx of ring finger",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32635",
+    "name": "proximal phalanx of second toe",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32634",
+    "name": "proximal phalanx of second toe",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32637",
+    "name": "proximal phalanx of third toe",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA32636",
+    "name": "proximal phalanx of third toe",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA65470",
+    "name": "proximal phalanx of thumb",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24450",
+    "name": "proximal phalanx of thumb",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA23465", "name": "radius", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA23464", "name": "radius", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA16202", "name": "sacrum", "side": "c", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24436", "name": "scaphoid", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24435", "name": "scaphoid", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA13396", "name": "scapula", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA13395", "name": "scapula", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA8031",
+    "name": "second costal cartilage",
+    "side": "l",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA7886",
+    "name": "second costal cartilage",
+    "side": "r",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13073",
+    "name": "second lumbar vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24467",
+    "name": "second metacarpal bone",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24466",
+    "name": "second metacarpal bone",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24510",
+    "name": "second metatarsal bone",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24509",
+    "name": "second metatarsal bone",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA8012", "name": "second rib", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA7882", "name": "second rib", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA9187",
+    "name": "second thoracic vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA45098",
+    "name": "sesamoid bone of foot",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA45097",
+    "name": "sesamoid bone of foot",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA12525",
+    "name": "seventh cervical vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA8275",
+    "name": "seventh costal cartilage",
+    "side": "l",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA8248",
+    "name": "seventh costal cartilage",
+    "side": "r",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  { "fma": "FMA8256", "name": "seventh rib", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA8229", "name": "seventh rib", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA9968",
+    "name": "seventh thoracic vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA12524",
+    "name": "sixth cervical vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA8221",
+    "name": "sixth costal cartilage",
+    "side": "l",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA8194",
+    "name": "sixth costal cartilage",
+    "side": "r",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  { "fma": "FMA8202", "name": "sixth rib", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA8175", "name": "sixth rib", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA9945",
+    "name": "sixth thoracic vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA52736", "name": "sphenoid bone", "side": "c", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24483", "name": "talus", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24482", "name": "talus", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA52739", "name": "temporal bone", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA52738", "name": "temporal bone", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA8472", "name": "tenth rib", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA8445", "name": "tenth rib", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA10037",
+    "name": "tenth thoracic vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA12521",
+    "name": "third cervical vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA8058",
+    "name": "third costal cartilage",
+    "side": "l",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA7913",
+    "name": "third costal cartilage",
+    "side": "r",
+    "layer": "cartilage",
+    "group": "cartilage"
+  },
+  {
+    "fma": "FMA13074",
+    "name": "third lumbar vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24469",
+    "name": "third metacarpal bone",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24468",
+    "name": "third metacarpal bone",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24512",
+    "name": "third metatarsal bone",
+    "side": "l",
+    "layer": "bone",
+    "group": "bone"
+  },
+  {
+    "fma": "FMA24511",
+    "name": "third metatarsal bone",
+    "side": "r",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA8039", "name": "third rib", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA7909", "name": "third rib", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA9209",
+    "name": "third thoracic vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA24478", "name": "tibia", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24477", "name": "tibia", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24444", "name": "trapezium", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24443", "name": "trapezium", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24445", "name": "trapezoid", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA23725", "name": "trapezoid", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24440", "name": "triquetral", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA24439", "name": "triquetral", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA8534", "name": "twelfth rib", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA8533", "name": "twelfth rib", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA10081",
+    "name": "twelfth thoracic vertebra",
+    "side": "c",
+    "layer": "bone",
+    "group": "bone"
+  },
+  { "fma": "FMA23468", "name": "ulna", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA23467", "name": "ulna", "side": "r", "layer": "bone", "group": "bone" },
+  { "fma": "FMA9710", "name": "vomer", "side": "c", "layer": "bone", "group": "bone" },
+  { "fma": "FMA7488", "name": "xiphoid process", "side": "c", "layer": "bone", "group": "bone" },
+  { "fma": "FMA52893", "name": "zygomatic bone", "side": "l", "layer": "bone", "group": "bone" },
+  { "fma": "FMA52892", "name": "zygomatic bone", "side": "r", "layer": "bone", "group": "bone" },
+  {
+    "fma": "FMA45875",
+    "name": "abdominal part of pectoralis major",
+    "side": "l",
+    "layer": "muscle",
+    "group": "chest"
+  },
+  {
+    "fma": "FMA45874",
+    "name": "abdominal part of pectoralis major",
+    "side": "r",
+    "layer": "muscle",
+    "group": "chest"
+  },
+  {
+    "fma": "FMA37464",
+    "name": "abductor digiti minimi of foot",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37463",
+    "name": "abductor digiti minimi of foot",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37397",
+    "name": "abductor digiti minimi of hand",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37396",
+    "name": "abductor digiti minimi of hand",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37460",
+    "name": "abductor hallucis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37459",
+    "name": "abductor hallucis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37387",
+    "name": "abductor pollicis brevis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37386",
+    "name": "abductor pollicis brevis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA38517",
+    "name": "abductor pollicis longus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38516",
+    "name": "abductor pollicis longus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA34683",
+    "name": "acromial part of deltoid",
+    "side": "l",
+    "layer": "muscle",
+    "group": "delts"
+  },
+  {
+    "fma": "FMA34682",
+    "name": "acromial part of deltoid",
+    "side": "r",
+    "layer": "muscle",
+    "group": "delts"
+  },
+  {
+    "fma": "FMA22454",
+    "name": "adductor brevis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "adductors"
+  },
+  {
+    "fma": "FMA22452",
+    "name": "adductor brevis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "adductors"
+  },
+  {
+    "fma": "FMA22457",
+    "name": "adductor longus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "adductors"
+  },
+  {
+    "fma": "FMA22456",
+    "name": "adductor longus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "adductors"
+  },
+  {
+    "fma": "FMA22460",
+    "name": "adductor magnus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "adductors"
+  },
+  {
+    "fma": "FMA22459",
+    "name": "adductor magnus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "adductors"
+  },
+  {
+    "fma": "FMA43887",
+    "name": "adductor minimus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "adductors"
+  },
+  {
+    "fma": "FMA43886",
+    "name": "adductor minimus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "adductors"
+  },
+  { "fma": "FMA37706", "name": "anconeus", "side": "l", "layer": "muscle", "group": "triceps" },
+  { "fma": "FMA37705", "name": "anconeus", "side": "r", "layer": "muscle", "group": "triceps" },
+  {
+    "fma": "FMA46305",
+    "name": "anterior belly of digastric",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46304",
+    "name": "anterior belly of digastric",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46768",
+    "name": "aponeurosis of epicranius",
+    "side": "c",
+    "layer": "tendon",
+    "group": "other"
+  },
+  {
+    "fma": "FMA33583",
+    "name": "ascending part of trapezius",
+    "side": "l",
+    "layer": "muscle",
+    "group": "traps"
+  },
+  {
+    "fma": "FMA33581",
+    "name": "ascending part of trapezius",
+    "side": "r",
+    "layer": "muscle",
+    "group": "traps"
+  },
+  { "fma": "FMA37669", "name": "brachialis", "side": "l", "layer": "muscle", "group": "biceps" },
+  { "fma": "FMA37668", "name": "brachialis", "side": "r", "layer": "muscle", "group": "biceps" },
+  {
+    "fma": "FMA38487",
+    "name": "brachioradialis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38486",
+    "name": "brachioradialis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  { "fma": "FMA46836", "name": "buccinator", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA46835", "name": "buccinator", "side": "r", "layer": "muscle", "group": "other" },
+  {
+    "fma": "FMA264844",
+    "name": "calcaneal tendon",
+    "side": "l",
+    "layer": "tendon",
+    "group": "calves"
+  },
+  {
+    "fma": "FMA258847",
+    "name": "calcaneal tendon",
+    "side": "r",
+    "layer": "tendon",
+    "group": "calves"
+  },
+  {
+    "fma": "FMA81753",
+    "name": "cervical rotator",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA81752",
+    "name": "cervical rotator",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA34681",
+    "name": "clavicular part of deltoid",
+    "side": "l",
+    "layer": "muscle",
+    "group": "delts"
+  },
+  {
+    "fma": "FMA34680",
+    "name": "clavicular part of deltoid",
+    "side": "r",
+    "layer": "muscle",
+    "group": "delts"
+  },
+  {
+    "fma": "FMA34691",
+    "name": "clavicular part of pectoralis major",
+    "side": "l",
+    "layer": "muscle",
+    "group": "chest"
+  },
+  {
+    "fma": "FMA34690",
+    "name": "clavicular part of pectoralis major",
+    "side": "r",
+    "layer": "muscle",
+    "group": "chest"
+  },
+  {
+    "fma": "FMA37666",
+    "name": "coracobrachialis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "biceps"
+  },
+  {
+    "fma": "FMA37665",
+    "name": "coracobrachialis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "biceps"
+  },
+  {
+    "fma": "FMA46797",
+    "name": "corrugator supercilii",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46796",
+    "name": "corrugator supercilii",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46111",
+    "name": "deep head of flexor pollicis brevis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA46110",
+    "name": "deep head of flexor pollicis brevis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA49005",
+    "name": "deep part of masseter",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA49004",
+    "name": "deep part of masseter",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46830",
+    "name": "depressor anguli oris",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46829",
+    "name": "depressor anguli oris",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46818",
+    "name": "depressor labii inferioris",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46817",
+    "name": "depressor labii inferioris",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA55609",
+    "name": "depressor septi nasi",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA55608",
+    "name": "depressor septi nasi",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA33587",
+    "name": "descending part of trapezius",
+    "side": "l",
+    "layer": "muscle",
+    "group": "traps"
+  },
+  {
+    "fma": "FMA33586",
+    "name": "descending part of trapezius",
+    "side": "r",
+    "layer": "muscle",
+    "group": "traps"
+  },
+  { "fma": "FMA13295", "name": "diaphragm", "side": "c", "layer": "muscle", "group": "other" },
+  {
+    "fma": "FMA38499",
+    "name": "extensor carpi radialis brevis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38498",
+    "name": "extensor carpi radialis brevis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38496",
+    "name": "extensor carpi radialis longus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38495",
+    "name": "extensor carpi radialis longus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38505",
+    "name": "extensor digiti minimi",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38504",
+    "name": "extensor digiti minimi",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38502",
+    "name": "extensor digitorum",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38501",
+    "name": "extensor digitorum",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA51143",
+    "name": "extensor digitorum brevis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA51142",
+    "name": "extensor digitorum brevis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22549",
+    "name": "extensor digitorum longus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22548",
+    "name": "extensor digitorum longus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA51145",
+    "name": "extensor hallucis brevis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA51144",
+    "name": "extensor hallucis brevis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22547",
+    "name": "extensor hallucis longus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22546",
+    "name": "extensor hallucis longus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA38526",
+    "name": "extensor indicis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38525",
+    "name": "extensor indicis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38520",
+    "name": "extensor pollicis brevis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38519",
+    "name": "extensor pollicis brevis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38523",
+    "name": "extensor pollicis longus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38522",
+    "name": "extensor pollicis longus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA9756",
+    "name": "external intercostal muscle",
+    "side": "c",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA13337",
+    "name": "external oblique",
+    "side": "l",
+    "layer": "muscle",
+    "group": "obliques"
+  },
+  {
+    "fma": "FMA13336",
+    "name": "external oblique",
+    "side": "r",
+    "layer": "muscle",
+    "group": "obliques"
+  },
+  {
+    "fma": "FMA22555",
+    "name": "fibularis brevis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22554",
+    "name": "fibularis brevis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22553",
+    "name": "fibularis longus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22552",
+    "name": "fibularis longus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22551",
+    "name": "fibularis tertius",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22550",
+    "name": "fibularis tertius",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37718",
+    "name": "first lumbrical of foot",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37717",
+    "name": "first lumbrical of foot",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37746",
+    "name": "first plantar interosseous of foot",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37745",
+    "name": "first plantar interosseous of foot",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37466",
+    "name": "flexor accessorius",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37465",
+    "name": "flexor accessorius",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA38461",
+    "name": "flexor carpi radialis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38460",
+    "name": "flexor carpi radialis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA37472",
+    "name": "flexor digiti minimi brevis of foot",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37471",
+    "name": "flexor digiti minimi brevis of foot",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37399",
+    "name": "flexor digiti minimi brevis of hand",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37398",
+    "name": "flexor digiti minimi brevis of hand",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37462",
+    "name": "flexor digitorum brevis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37461",
+    "name": "flexor digitorum brevis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA65017",
+    "name": "flexor digitorum longus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA65016",
+    "name": "flexor digitorum longus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA38480",
+    "name": "flexor digitorum profundus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38479",
+    "name": "flexor digitorum profundus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA65015",
+    "name": "flexor hallucis longus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA65014",
+    "name": "flexor hallucis longus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA38484",
+    "name": "flexor pollicis longus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38482",
+    "name": "flexor pollicis longus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA40121",
+    "name": "flexor retinaculum of wrist",
+    "side": "l",
+    "layer": "tendon",
+    "group": "other"
+  },
+  {
+    "fma": "FMA40120",
+    "name": "flexor retinaculum of wrist",
+    "side": "r",
+    "layer": "tendon",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37484",
+    "name": "fourth lumbrical of foot",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37483",
+    "name": "fourth lumbrical of foot",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  { "fma": "FMA46760", "name": "frontalis", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA46759", "name": "frontalis", "side": "r", "layer": "muscle", "group": "other" },
+  {
+    "fma": "FMA22337",
+    "name": "gemellus inferior",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22336",
+    "name": "gemellus inferior",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22335",
+    "name": "gemellus superior",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22334",
+    "name": "gemellus superior",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  { "fma": "FMA46327", "name": "geniohyoid", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA46326", "name": "geniohyoid", "side": "r", "layer": "muscle", "group": "other" },
+  {
+    "fma": "FMA22329",
+    "name": "gluteus maximus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "glutes"
+  },
+  {
+    "fma": "FMA22328",
+    "name": "gluteus maximus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "glutes"
+  },
+  {
+    "fma": "FMA22331",
+    "name": "gluteus medius",
+    "side": "l",
+    "layer": "muscle",
+    "group": "glutes"
+  },
+  {
+    "fma": "FMA22330",
+    "name": "gluteus medius",
+    "side": "r",
+    "layer": "muscle",
+    "group": "glutes"
+  },
+  {
+    "fma": "FMA22333",
+    "name": "gluteus minimus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "glutes"
+  },
+  {
+    "fma": "FMA22332",
+    "name": "gluteus minimus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "glutes"
+  },
+  { "fma": "FMA43884", "name": "gracilis", "side": "l", "layer": "muscle", "group": "adductors" },
+  { "fma": "FMA43883", "name": "gracilis", "side": "r", "layer": "muscle", "group": "adductors" },
+  {
+    "fma": "BP44",
+    "name": "humeral head of extensor carpi ulnaris",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "BP45",
+    "name": "humeral head of extensor carpi ulnaris",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38618",
+    "name": "humeral head of flexor carpi ulnaris",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38617",
+    "name": "humeral head of flexor carpi ulnaris",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38561",
+    "name": "humeral head of pronator teres",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38560",
+    "name": "humeral head of pronator teres",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38639",
+    "name": "humeroulnar head of flexor digitorum superficialis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38638",
+    "name": "humeroulnar head of flexor digitorum superficialis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  { "fma": "FMA22323", "name": "iliacus", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA22322", "name": "iliacus", "side": "r", "layer": "muscle", "group": "other" },
+  {
+    "fma": "FMA22745",
+    "name": "iliocostalis cervicis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22744",
+    "name": "iliocostalis cervicis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22741",
+    "name": "iliocostalis lumborum",
+    "side": "l",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA22740",
+    "name": "iliocostalis lumborum",
+    "side": "r",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA22743",
+    "name": "iliocostalis thoracis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA22742",
+    "name": "iliocostalis thoracis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA58777",
+    "name": "iliotibial tract",
+    "side": "l",
+    "layer": "tendon",
+    "group": "glutes"
+  },
+  {
+    "fma": "FMA58776",
+    "name": "iliotibial tract",
+    "side": "r",
+    "layer": "tendon",
+    "group": "glutes"
+  },
+  {
+    "fma": "FMA46288",
+    "name": "inferior oblique part of longus colli",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46287",
+    "name": "inferior oblique part of longus colli",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA32548",
+    "name": "infraspinatus muscle",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA32547",
+    "name": "infraspinatus muscle",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA21965",
+    "name": "inguinal ligament",
+    "side": "l",
+    "layer": "tendon",
+    "group": "other"
+  },
+  {
+    "fma": "FMA21964",
+    "name": "inguinal ligament",
+    "side": "r",
+    "layer": "tendon",
+    "group": "other"
+  },
+  {
+    "fma": "FMA9758",
+    "name": "innermost intercostal muscle",
+    "side": "c",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA264840",
+    "name": "intermediate tendon",
+    "side": "l",
+    "layer": "tendon",
+    "group": "other"
+  },
+  {
+    "fma": "FMA258850",
+    "name": "intermediate tendon",
+    "side": "r",
+    "layer": "tendon",
+    "group": "other"
+  },
+  {
+    "fma": "FMA9757",
+    "name": "internal intercostal muscle",
+    "side": "c",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA13893",
+    "name": "internal oblique",
+    "side": "l",
+    "layer": "muscle",
+    "group": "obliques"
+  },
+  {
+    "fma": "FMA13892",
+    "name": "internal oblique",
+    "side": "r",
+    "layer": "muscle",
+    "group": "obliques"
+  },
+  {
+    "fma": "FMA45974",
+    "name": "lateral head of flexor hallucis brevis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA45973",
+    "name": "lateral head of flexor hallucis brevis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA45961",
+    "name": "lateral head of gastrocnemius",
+    "side": "l",
+    "layer": "muscle",
+    "group": "calves"
+  },
+  {
+    "fma": "FMA45960",
+    "name": "lateral head of gastrocnemius",
+    "side": "r",
+    "layer": "muscle",
+    "group": "calves"
+  },
+  {
+    "fma": "FMA37698",
+    "name": "lateral head of triceps brachii",
+    "side": "l",
+    "layer": "muscle",
+    "group": "triceps"
+  },
+  {
+    "fma": "FMA37697",
+    "name": "lateral head of triceps brachii",
+    "side": "r",
+    "layer": "muscle",
+    "group": "triceps"
+  },
+  {
+    "fma": "FMA13359",
+    "name": "latissimus dorsi",
+    "side": "l",
+    "layer": "muscle",
+    "group": "lats"
+  },
+  {
+    "fma": "FMA13358",
+    "name": "latissimus dorsi",
+    "side": "r",
+    "layer": "muscle",
+    "group": "lats"
+  },
+  {
+    "fma": "FMA46824",
+    "name": "levator anguli oris",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46823",
+    "name": "levator anguli oris",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46807",
+    "name": "levator labii superioris",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46806",
+    "name": "levator labii superioris",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46804",
+    "name": "levator labii superioris alaeque nasi",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46803",
+    "name": "levator labii superioris alaeque nasi",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA32541",
+    "name": "levator scapulae",
+    "side": "l",
+    "layer": "muscle",
+    "group": "traps"
+  },
+  {
+    "fma": "FMA32540",
+    "name": "levator scapulae",
+    "side": "r",
+    "layer": "muscle",
+    "group": "traps"
+  },
+  { "fma": "FMA11336", "name": "linea alba", "side": "c", "layer": "tendon", "group": "abs" },
+  {
+    "fma": "FMA37687",
+    "name": "long head of biceps brachii",
+    "side": "l",
+    "layer": "muscle",
+    "group": "biceps"
+  },
+  {
+    "fma": "FMA37686",
+    "name": "long head of biceps brachii",
+    "side": "r",
+    "layer": "muscle",
+    "group": "biceps"
+  },
+  {
+    "fma": "FMA45889",
+    "name": "long head of biceps femoris",
+    "side": "l",
+    "layer": "muscle",
+    "group": "hamstrings"
+  },
+  {
+    "fma": "FMA45888",
+    "name": "long head of biceps femoris",
+    "side": "r",
+    "layer": "muscle",
+    "group": "hamstrings"
+  },
+  {
+    "fma": "FMA37700",
+    "name": "long head of triceps brachii",
+    "side": "l",
+    "layer": "muscle",
+    "group": "triceps"
+  },
+  {
+    "fma": "FMA37699",
+    "name": "long head of triceps brachii",
+    "side": "r",
+    "layer": "muscle",
+    "group": "triceps"
+  },
+  {
+    "fma": "FMA22756",
+    "name": "longissimus capitis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22754",
+    "name": "longissimus capitis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22758",
+    "name": "longissimus cervicis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22757",
+    "name": "longissimus cervicis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22753",
+    "name": "longissimus thoracis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA22751",
+    "name": "longissimus thoracis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  { "fma": "FMA46310", "name": "longus capitis", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA46309", "name": "longus capitis", "side": "r", "layer": "muscle", "group": "other" },
+  {
+    "fma": "FMA49023",
+    "name": "lower head of lateral pterygoid",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA49022",
+    "name": "lower head of lateral pterygoid",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA23090",
+    "name": "lumbar rotator",
+    "side": "l",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA23089",
+    "name": "lumbar rotator",
+    "side": "r",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA45972",
+    "name": "medial head of flexor hallucis brevis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA45971",
+    "name": "medial head of flexor hallucis brevis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA45958",
+    "name": "medial head of gastrocnemius",
+    "side": "l",
+    "layer": "muscle",
+    "group": "calves"
+  },
+  {
+    "fma": "FMA45957",
+    "name": "medial head of gastrocnemius",
+    "side": "r",
+    "layer": "muscle",
+    "group": "calves"
+  },
+  {
+    "fma": "FMA37696",
+    "name": "medial head of triceps brachii",
+    "side": "l",
+    "layer": "muscle",
+    "group": "triceps"
+  },
+  {
+    "fma": "FMA37695",
+    "name": "medial head of triceps brachii",
+    "side": "r",
+    "layer": "muscle",
+    "group": "triceps"
+  },
+  {
+    "fma": "FMA49013",
+    "name": "medial pterygoid",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA49012",
+    "name": "medial pterygoid",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  { "fma": "FMA46827", "name": "mentalis", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA46826", "name": "mentalis", "side": "r", "layer": "muscle", "group": "other" },
+  { "fma": "FMA22879", "name": "multifidus", "side": "l", "layer": "muscle", "group": "lowerback" },
+  { "fma": "FMA22878", "name": "multifidus", "side": "r", "layer": "muscle", "group": "lowerback" },
+  { "fma": "FMA46322", "name": "mylohyoid", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA46321", "name": "mylohyoid", "side": "r", "layer": "muscle", "group": "other" },
+  { "fma": "FMA55607", "name": "nasalis", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA55606", "name": "nasalis", "side": "r", "layer": "muscle", "group": "other" },
+  {
+    "fma": "FMA46019",
+    "name": "oblique head of adductor hallucis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46018",
+    "name": "oblique head of adductor hallucis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46122",
+    "name": "oblique head of adductor pollicis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46121",
+    "name": "oblique head of adductor pollicis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA32537",
+    "name": "obliquus capitis inferior",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA32536",
+    "name": "obliquus capitis inferior",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA32535",
+    "name": "obliquus capitis superior",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA32534",
+    "name": "obliquus capitis superior",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22327",
+    "name": "obturator externus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22326",
+    "name": "obturator externus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22325",
+    "name": "obturator internus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22324",
+    "name": "obturator internus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  { "fma": "FMA46762", "name": "occipitalis", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA46761", "name": "occipitalis", "side": "r", "layer": "muscle", "group": "other" },
+  { "fma": "FMA13349", "name": "omohyoid", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA13348", "name": "omohyoid", "side": "r", "layer": "muscle", "group": "other" },
+  {
+    "fma": "FMA86035",
+    "name": "opponens digiti minimi of foot",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA86034",
+    "name": "opponens digiti minimi of foot",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37401",
+    "name": "opponens digiti minimi of hand",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37400",
+    "name": "opponens digiti minimi of hand",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37391",
+    "name": "opponens pollicis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37390",
+    "name": "opponens pollicis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46841",
+    "name": "orbicularis oris",
+    "side": "c",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46783",
+    "name": "orbital part of orbicularis oculi",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46782",
+    "name": "orbital part of orbicularis oculi",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA38464",
+    "name": "palmaris longus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38463",
+    "name": "palmaris longus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA46786",
+    "name": "palpebral part of orbicularis oculi",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46785",
+    "name": "palpebral part of orbicularis oculi",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  { "fma": "FMA22451", "name": "pectineus", "side": "l", "layer": "muscle", "group": "adductors" },
+  { "fma": "FMA22450", "name": "pectineus", "side": "r", "layer": "muscle", "group": "adductors" },
+  {
+    "fma": "FMA13376",
+    "name": "pectoralis minor",
+    "side": "l",
+    "layer": "muscle",
+    "group": "chest"
+  },
+  {
+    "fma": "FMA13375",
+    "name": "pectoralis minor",
+    "side": "r",
+    "layer": "muscle",
+    "group": "chest"
+  },
+  { "fma": "FMA22341", "name": "piriformis", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA22340", "name": "piriformis", "side": "r", "layer": "muscle", "group": "other" },
+  { "fma": "FMA22561", "name": "plantaris", "side": "l", "layer": "muscle", "group": "calves" },
+  { "fma": "FMA22560", "name": "plantaris", "side": "r", "layer": "muscle", "group": "calves" },
+  { "fma": "FMA45740", "name": "platysma", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA45739", "name": "platysma", "side": "r", "layer": "muscle", "group": "other" },
+  { "fma": "FMA22592", "name": "popliteus", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA22591", "name": "popliteus", "side": "r", "layer": "muscle", "group": "other" },
+  {
+    "fma": "FMA46307",
+    "name": "posterior belly of digastric",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46306",
+    "name": "posterior belly of digastric",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  { "fma": "FMA55611", "name": "procerus", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA55610", "name": "procerus", "side": "r", "layer": "muscle", "group": "other" },
+  {
+    "fma": "FMA38455",
+    "name": "pronator quadratus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38454",
+    "name": "pronator quadratus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  { "fma": "FMA22343", "name": "psoas major", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA22342", "name": "psoas major", "side": "r", "layer": "muscle", "group": "other" },
+  { "fma": "FMA22347", "name": "pyramidalis", "side": "l", "layer": "muscle", "group": "abs" },
+  { "fma": "FMA22346", "name": "pyramidalis", "side": "r", "layer": "muscle", "group": "abs" },
+  {
+    "fma": "FMA22339",
+    "name": "quadratus femoris",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22338",
+    "name": "quadratus femoris",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22349",
+    "name": "quadratus lumborum",
+    "side": "l",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA22348",
+    "name": "quadratus lumborum",
+    "side": "r",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA38641",
+    "name": "radial head of flexor digitorum superficialis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38640",
+    "name": "radial head of flexor digitorum superficialis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  { "fma": "FMA13378", "name": "rectus abdominis", "side": "l", "layer": "muscle", "group": "abs" },
+  { "fma": "FMA13377", "name": "rectus abdominis", "side": "r", "layer": "muscle", "group": "abs" },
+  {
+    "fma": "FMA46314",
+    "name": "rectus capitis anterior",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46313",
+    "name": "rectus capitis anterior",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46318",
+    "name": "rectus capitis lateralis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46317",
+    "name": "rectus capitis lateralis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA32531",
+    "name": "rectus capitis posterior major",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA32530",
+    "name": "rectus capitis posterior major",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA32533",
+    "name": "rectus capitis posterior minor",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA32532",
+    "name": "rectus capitis posterior minor",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  { "fma": "FMA38929", "name": "rectus femoris", "side": "l", "layer": "muscle", "group": "quads" },
+  { "fma": "FMA38928", "name": "rectus femoris", "side": "r", "layer": "muscle", "group": "quads" },
+  { "fma": "FMA13382", "name": "rhomboid major", "side": "l", "layer": "muscle", "group": "traps" },
+  { "fma": "FMA13381", "name": "rhomboid major", "side": "r", "layer": "muscle", "group": "traps" },
+  { "fma": "FMA13384", "name": "rhomboid minor", "side": "l", "layer": "muscle", "group": "traps" },
+  { "fma": "FMA13383", "name": "rhomboid minor", "side": "r", "layer": "muscle", "group": "traps" },
+  { "fma": "FMA46840", "name": "risorius", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA46839", "name": "risorius", "side": "r", "layer": "muscle", "group": "other" },
+  { "fma": "FMA22355", "name": "sartorius", "side": "l", "layer": "muscle", "group": "quads" },
+  { "fma": "FMA22354", "name": "sartorius", "side": "r", "layer": "muscle", "group": "quads" },
+  {
+    "fma": "FMA13393",
+    "name": "scalenus anterior",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA13392",
+    "name": "scalenus anterior",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA13391",
+    "name": "scalenus medius",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA13390",
+    "name": "scalenus medius",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA13389",
+    "name": "scalenus posterior",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA13388",
+    "name": "scalenus posterior",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37720",
+    "name": "second lumbrical of foot",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37719",
+    "name": "second lumbrical of foot",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37744",
+    "name": "second plantar interosseous of foot",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37743",
+    "name": "second plantar interosseous of foot",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22449",
+    "name": "semimembranosus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "hamstrings"
+  },
+  {
+    "fma": "FMA22448",
+    "name": "semimembranosus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "hamstrings"
+  },
+  {
+    "fma": "FMA22877",
+    "name": "semispinalis capitis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22876",
+    "name": "semispinalis capitis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22875",
+    "name": "semispinalis cervicis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22874",
+    "name": "semispinalis cervicis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22873",
+    "name": "semispinalis thoracis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA22872",
+    "name": "semispinalis thoracis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA22359",
+    "name": "semitendinosus",
+    "side": "l",
+    "layer": "muscle",
+    "group": "hamstrings"
+  },
+  {
+    "fma": "FMA22358",
+    "name": "semitendinosus",
+    "side": "r",
+    "layer": "muscle",
+    "group": "hamstrings"
+  },
+  {
+    "fma": "FMA13399",
+    "name": "serratus anterior",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA13398",
+    "name": "serratus anterior",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA13406",
+    "name": "serratus posterior inferior",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA13405",
+    "name": "serratus posterior inferior",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA13404",
+    "name": "serratus posterior superior",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA13403",
+    "name": "serratus posterior superior",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA71442",
+    "name": "set of anterior cervical intertransversarii",
+    "side": "c",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA74141",
+    "name": "set of dorsal interossei of foot",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA74140",
+    "name": "set of dorsal interossei of foot",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA42405",
+    "name": "set of dorsal interossei of hand",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA42404",
+    "name": "set of dorsal interossei of hand",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA71309",
+    "name": "set of interspinales cervicis",
+    "side": "c",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA71307",
+    "name": "set of interspinales lumborum",
+    "side": "c",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA71308",
+    "name": "set of interspinales thoracis",
+    "side": "c",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA71444",
+    "name": "set of lateral lumbar intertransversarius muscles",
+    "side": "c",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA74078",
+    "name": "set of levatores costarum breves",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA74077",
+    "name": "set of levatores costarum breves",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA74076",
+    "name": "set of levatores costarum longi",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA74075",
+    "name": "set of levatores costarum longi",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA42399",
+    "name": "set of lumbricals of hand",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA42398",
+    "name": "set of lumbricals of hand",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA76775",
+    "name": "set of medial lumbar intertransversarius muscles",
+    "side": "c",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA42403",
+    "name": "set of palmar interossei of hand",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA42402",
+    "name": "set of palmar interossei of hand",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA71443",
+    "name": "set of posterior cervical intertransversarii",
+    "side": "c",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37685",
+    "name": "short head of biceps brachii",
+    "side": "l",
+    "layer": "muscle",
+    "group": "biceps"
+  },
+  {
+    "fma": "FMA37684",
+    "name": "short head of biceps brachii",
+    "side": "r",
+    "layer": "muscle",
+    "group": "biceps"
+  },
+  {
+    "fma": "FMA45892",
+    "name": "short head of biceps femoris",
+    "side": "l",
+    "layer": "muscle",
+    "group": "hamstrings"
+  },
+  {
+    "fma": "FMA45891",
+    "name": "short head of biceps femoris",
+    "side": "r",
+    "layer": "muscle",
+    "group": "hamstrings"
+  },
+  { "fma": "FMA22559", "name": "soleus", "side": "l", "layer": "muscle", "group": "calves" },
+  { "fma": "FMA22558", "name": "soleus", "side": "r", "layer": "muscle", "group": "calves" },
+  {
+    "fma": "FMA34685",
+    "name": "spinal part of deltoid",
+    "side": "l",
+    "layer": "muscle",
+    "group": "delts"
+  },
+  {
+    "fma": "FMA34684",
+    "name": "spinal part of deltoid",
+    "side": "r",
+    "layer": "muscle",
+    "group": "delts"
+  },
+  {
+    "fma": "FMA22782",
+    "name": "spinalis cervicis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22781",
+    "name": "spinalis cervicis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22780",
+    "name": "spinalis thoracis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA22779",
+    "name": "spinalis thoracis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "lowerback"
+  },
+  {
+    "fma": "FMA22729",
+    "name": "splenius capitis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22728",
+    "name": "splenius capitis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22727",
+    "name": "splenius cervicis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22726",
+    "name": "splenius cervicis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA13409",
+    "name": "sternocleidomastoid",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA13408",
+    "name": "sternocleidomastoid",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA79980",
+    "name": "sternocostal part of pectoralis major",
+    "side": "l",
+    "layer": "muscle",
+    "group": "chest"
+  },
+  {
+    "fma": "FMA79979",
+    "name": "sternocostal part of pectoralis major",
+    "side": "r",
+    "layer": "muscle",
+    "group": "chest"
+  },
+  { "fma": "FMA13347", "name": "sternohyoid", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA13346", "name": "sternohyoid", "side": "r", "layer": "muscle", "group": "other" },
+  { "fma": "FMA13351", "name": "sternothyroid", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA13350", "name": "sternothyroid", "side": "r", "layer": "muscle", "group": "other" },
+  { "fma": "FMA45827", "name": "stylohyoid", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA45826", "name": "stylohyoid", "side": "r", "layer": "muscle", "group": "other" },
+  { "fma": "FMA13411", "name": "subclavius", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA13412", "name": "subclavius", "side": "r", "layer": "muscle", "group": "other" },
+  { "fma": "FMA13415", "name": "subscapularis", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA13414", "name": "subscapularis", "side": "r", "layer": "muscle", "group": "other" },
+  {
+    "fma": "FMA65199",
+    "name": "superficial head of flexor pollicis brevis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA65198",
+    "name": "superficial head of flexor pollicis brevis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA49002",
+    "name": "superficial part of masseter",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA49001",
+    "name": "superficial part of masseter",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46284",
+    "name": "superior oblique part of longus colli",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46283",
+    "name": "superior oblique part of longus colli",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  { "fma": "FMA38514", "name": "supinator", "side": "l", "layer": "muscle", "group": "forearms" },
+  { "fma": "FMA38513", "name": "supinator", "side": "r", "layer": "muscle", "group": "forearms" },
+  { "fma": "FMA32545", "name": "supraspinatus", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA32544", "name": "supraspinatus", "side": "r", "layer": "muscle", "group": "other" },
+  { "fma": "FMA49008", "name": "temporalis", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA49007", "name": "temporalis", "side": "r", "layer": "muscle", "group": "other" },
+  {
+    "fma": "FMA46764",
+    "name": "temporoparietalis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46763",
+    "name": "temporoparietalis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22426",
+    "name": "tensor fasciae latae",
+    "side": "l",
+    "layer": "muscle",
+    "group": "glutes"
+  },
+  {
+    "fma": "FMA22425",
+    "name": "tensor fasciae latae",
+    "side": "r",
+    "layer": "muscle",
+    "group": "glutes"
+  },
+  { "fma": "FMA32552", "name": "teres major", "side": "l", "layer": "muscle", "group": "lats" },
+  { "fma": "FMA32551", "name": "teres major", "side": "r", "layer": "muscle", "group": "lats" },
+  { "fma": "FMA32554", "name": "teres minor", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA32553", "name": "teres minor", "side": "r", "layer": "muscle", "group": "other" },
+  {
+    "fma": "FMA37486",
+    "name": "third lumbrical of foot",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37485",
+    "name": "third lumbrical of foot",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37742",
+    "name": "third plantar interosseous of foot",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA37741",
+    "name": "third plantar interosseous of foot",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA23083",
+    "name": "thoracic rotator",
+    "side": "c",
+    "layer": "muscle",
+    "group": "other"
+  },
+  { "fma": "FMA13353", "name": "thyrohyoid", "side": "l", "layer": "muscle", "group": "other" },
+  { "fma": "FMA13352", "name": "thyrohyoid", "side": "r", "layer": "muscle", "group": "other" },
+  {
+    "fma": "FMA22545",
+    "name": "tibialis anterior",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA22544",
+    "name": "tibialis anterior",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA65019",
+    "name": "tibialis posterior",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA65018",
+    "name": "tibialis posterior",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46021",
+    "name": "transverse head of adductor hallucis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46020",
+    "name": "transverse head of adductor hallucis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46124",
+    "name": "transverse head of adductor pollicis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46123",
+    "name": "transverse head of adductor pollicis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA33585",
+    "name": "transverse part of trapezius",
+    "side": "l",
+    "layer": "muscle",
+    "group": "traps"
+  },
+  {
+    "fma": "FMA33584",
+    "name": "transverse part of trapezius",
+    "side": "r",
+    "layer": "muscle",
+    "group": "traps"
+  },
+  {
+    "fma": "FMA22345",
+    "name": "transversus abdominis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "obliques"
+  },
+  {
+    "fma": "FMA22344",
+    "name": "transversus abdominis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "obliques"
+  },
+  {
+    "fma": "FMA9762",
+    "name": "transversus thoracis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA9761",
+    "name": "transversus thoracis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "BP46",
+    "name": "ulnar head of extensor carpi ulnaris",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "BP47",
+    "name": "ulnar head of extensor carpi ulnaris",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38620",
+    "name": "ulnar head of flexor carpi ulnaris",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38619",
+    "name": "ulnar head of flexor carpi ulnaris",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38563",
+    "name": "ulnar head of pronator teres",
+    "side": "l",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA38562",
+    "name": "ulnar head of pronator teres",
+    "side": "r",
+    "layer": "muscle",
+    "group": "forearms"
+  },
+  {
+    "fma": "FMA49025",
+    "name": "upper head of lateral pterygoid",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA49024",
+    "name": "upper head of lateral pterygoid",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA38935",
+    "name": "vastus intermedius",
+    "side": "l",
+    "layer": "muscle",
+    "group": "quads"
+  },
+  {
+    "fma": "FMA38934",
+    "name": "vastus intermedius",
+    "side": "r",
+    "layer": "muscle",
+    "group": "quads"
+  },
+  {
+    "fma": "FMA38931",
+    "name": "vastus lateralis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "quads"
+  },
+  {
+    "fma": "FMA38930",
+    "name": "vastus lateralis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "quads"
+  },
+  {
+    "fma": "FMA38933",
+    "name": "vastus medialis",
+    "side": "l",
+    "layer": "muscle",
+    "group": "quads"
+  },
+  {
+    "fma": "FMA38932",
+    "name": "vastus medialis",
+    "side": "r",
+    "layer": "muscle",
+    "group": "quads"
+  },
+  {
+    "fma": "FMA46286",
+    "name": "vertical intermediate part of longus colli",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46285",
+    "name": "vertical intermediate part of longus colli",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46813",
+    "name": "zygomaticus major",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46812",
+    "name": "zygomaticus major",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46815",
+    "name": "zygomaticus minor",
+    "side": "l",
+    "layer": "muscle",
+    "group": "other"
+  },
+  {
+    "fma": "FMA46814",
+    "name": "zygomaticus minor",
+    "side": "r",
+    "layer": "muscle",
+    "group": "other"
+  }
+]
