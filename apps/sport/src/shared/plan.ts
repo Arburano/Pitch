@@ -2,6 +2,16 @@
 
 import type { ExerciseView, MuscleGroup, PlanItemView } from "@study/sport-module";
 
+/** Новий пункт із бібліотеки: 3 × 8–12, RIR 2, 1:30 (поправити — у шторці вправи). */
+export const NEW_ITEM = {
+  sets: 3,
+  repsMin: 8,
+  repsMax: 12,
+  rirMin: 2,
+  rirMax: 2,
+  restS: 90,
+} as const;
+
 /** Середній час підходу без відпочинку, с. */
 const SET_S = 45;
 const WARMUP_S = 90;
@@ -41,7 +51,12 @@ export function groupItems<T extends { groupLabel: string | null }>(
 export function dayMuscles(
   items: readonly Pick<PlanItemView, "exerciseKey" | "sets">[],
   exercises: ReadonlyMap<string, Pick<ExerciseView, "primary" | "secondary">>,
-): { primary: MuscleGroup[]; secondary: MuscleGroup[]; ranked: MuscleGroup[] } {
+): {
+  primary: MuscleGroup[];
+  secondary: MuscleGroup[];
+  ranked: MuscleGroup[];
+  sets: Map<MuscleGroup, number>;
+} {
   const score = new Map<MuscleGroup, number>();
   const primary = new Set<MuscleGroup>();
   const secondary = new Set<MuscleGroup>();
@@ -62,5 +77,6 @@ export function dayMuscles(
     primary: [...primary],
     secondary: [...secondary].filter((m) => !primary.has(m)),
     ranked,
+    sets: score,
   };
 }

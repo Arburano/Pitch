@@ -48,9 +48,9 @@ export function usePrText() {
         : "";
       switch (pr.kind) {
         case "e1rm":
-          return [t("pr.e1rm"), s].filter(Boolean).join(" · ");
+          return [t("pr.e1rm"), s].filter(Boolean).join(", ");
         case "load":
-          return [t("pr.load"), s].filter(Boolean).join(" · ");
+          return [t("pr.load"), s].filter(Boolean).join(", ");
         case "reps":
           return t("pr.repsWith", { load: `${w(pr.loadG ?? set?.loadG ?? 0)} ${unitLabel}` });
         default:

@@ -306,7 +306,15 @@ describe("sport.analytics.*", () => {
     expect(r.items.map((i) => i.key)).toEqual([SQUAT, BENCH, RAISE, DEADLIFT, CALF]);
     expect(r.items[1]).toMatchObject({ workouts: 4, lastDate: "2026-12-14" });
     expect(r.items[1]?.bestE1rmG).toBe(e1rm(92_500, 8));
-    expect(r.items.find((i) => i.key === CALF)?.bestE1rmG).toBeNull();
+    // Поточний e1RM — останнє тренування, приріст — від першого за період.
+    expect(r.items[1]?.e1rmG).toBeGreaterThan(0);
+    expect(r.items[1]?.e1rmG).toBeLessThanOrEqual(r.items[1]?.bestE1rmG ?? 0);
+    expect(r.items[1]?.changeG).toBeGreaterThan(0);
+    expect(r.items.find((i) => i.key === CALF)).toMatchObject({
+      bestE1rmG: null,
+      e1rmG: null,
+      changeG: null,
+    });
   });
 
   it("maps muscles: weekly sets, heat, recovery, lagging and exercises", async () => {

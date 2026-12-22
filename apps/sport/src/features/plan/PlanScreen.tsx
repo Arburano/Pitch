@@ -12,29 +12,38 @@ import {
   EmptyState,
   Icon,
   IconButton,
-  ScreenShell,
   Sheet,
   Skeleton,
   useLayoutClass,
 } from "@study/ui";
-import { type ReactNode, useState } from "react";
+import { useMemo, useState } from "react";
 import { go, href } from "../../app/route";
 import { type MessageKey, useI18n } from "../../i18n";
-import { BodyMap, levelsOf } from "../../shared/BodyMap";
+import { levelsOf } from "../../shared/clip";
 import { errorMessage, useCommand, useSport } from "../../shared/data";
-import { clock, dayMonth, longDate, repsRange, weekdayName } from "../../shared/format";
+import { DayFigures, ExerciseThumb, FigurePair } from "../../shared/Figure";
+import {
+  capitalize,
+  clock,
+  dayMonth,
+  longDate,
+  num,
+  repsRange,
+  weekdayFull,
+} from "../../shared/format";
 import { useExercises, useNames } from "../../shared/hooks";
-import { dayMuscles, estimateMinutes, groupItems } from "../../shared/plan";
-import { ErrorCard, Pill, Section, useWeight } from "../../shared/ui";
+import { dayMuscles, estimateMinutes, groupItems, NEW_ITEM } from "../../shared/plan";
+import { RoundButton, StudioScreen, useTop } from "../../shared/studio";
+import { BigButton, ErrorCard, Section, useWeight } from "../../shared/ui";
 import { ExercisePicker } from "./ExercisePicker";
-import { NEW_ITEM } from "./logic";
 import { DaySheet, ItemSheet, PlanMenu } from "./PlanEdit";
-import { PlanHero } from "./PlanHero";
+import { WeekChips } from "./PlanHero";
 
-/** Вкладка План (екран 8) і день плану (екран 9); `planId` — чернетка чи архівний план. */
+/** Вкладка «План» і день плану; `planId` — чернетка чи архівний план. */
 export function PlanScreen({ dayId, planId }: { dayId: string | null; planId?: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const layout = useLayoutClass();
+  const wide = layout === "expanded";
   const { name } = useNames();
   const planQ = useCommand<PlanDetail | null>(
     planId ? "sport.plan.get" : "sport.plan.active",
@@ -42,165 +51,224 @@ export function PlanScreen({ dayId, planId }: { dayId: string | null; planId?: s
   );
   const todayQ = useCommand<TodayResult>("sport.workout.today", {});
   const plan = planQ.data ?? null;
-  const isActive = plan?.status === "active";
-  const today = isActive ? todayQ.data : undefined;
-  const day = plan?.days.find((d) => d.id === dayId) ?? null;
-  const [dayEdit, setDayEdit] = useState(false);
+  const today = plan?.status === "active" ? todayQ.data : undefined;
+  const [menu, setMenu] = useState(false);
   const planRoute = { tab: "plan" as const, dayId: null, ...(planId ? { planId } : {}) };
+  const add = (
+    <RoundButton icon="add" label={t("new.title")} onClick={() => go({ tab: "plan-new" })} />
+  );
+  const back = planId ? (
+    <RoundButton
+      icon="arrow_back"
+      label={t("common.back")}
+      onClick={() => go({ tab: "plan", dayId: null })}
+    />
+  ) : undefined;
 
-  // Телефон: день — окремий екран зі стрілкою назад.
-  if (dayId && layout !== "expanded") {
+  if (planQ.status === "error") {
     return (
-      <ScreenShell
-        header={{
-          title: day ? name(day) : t("plan.day"),
-          meta: day ? <DayMeta day={day} /> : undefined,
-          back: (
-            <IconButton icon="arrow_back" label={t("common.back")} onClick={() => go(planRoute)} />
-          ),
-          actions:
-            day && plan ? (
-              <IconButton
-                icon="more_horiz"
-                label={t("day.edit")}
-                onClick={() => setDayEdit(true)}
-              />
-            ) : undefined,
-        }}
-        primary={
-          planQ.status === "error" ? (
-            <ErrorCard title={t("state.error")} message={planQ.message} onRetry={planQ.retry} />
-          ) : !plan ? (
-            <DaySkeleton />
-          ) : day ? (
-            <>
-              <DayDetail day={day} plan={plan} />
-              <DaySheet day={day} plan={plan} open={dayEdit} onClose={() => setDayEdit(false)} />
-            </>
+      <StudioScreen
+        title={t("plan.title")}
+        back={back}
+        sheet={<ErrorCard title={t("state.error")} message={planQ.message} onRetry={planQ.retry} />}
+      />
+    );
+  }
+  if (planQ.status === "loading") {
+    return (
+      <StudioScreen
+        title={t("plan.title")}
+        back={back}
+        busy
+        dark={
+          <div className="flex flex-col gap-3" aria-busy>
+            <Skeleton className="h-11" />
+            <Skeleton className="h-28" />
+            <Skeleton className="h-28" />
+            <Skeleton className="h-28" />
+          </div>
+        }
+      />
+    );
+  }
+  if (!plan) {
+    return (
+      <StudioScreen
+        title={t("plan.title")}
+        back={back}
+        actions={add}
+        sheet={
+          planId ? (
+            <EmptyState icon="event_busy" title={t("plan.missing")} />
           ) : (
-            <EmptyState icon="event_busy" title={t("plan.dayMissing")} />
+            <div className="flex flex-col gap-8">
+              <NoPlan />
+              <OtherPlans />
+            </div>
           )
         }
       />
     );
   }
 
-  let body: ReactNode;
-  if (planQ.status === "error") {
-    body = <ErrorCard title={t("state.error")} message={planQ.message} onRetry={planQ.retry} />;
-  } else if (planQ.status === "loading") {
-    body = (
-      <div className="flex flex-col gap-4" aria-busy>
-        <Skeleton className="h-48 rounded-xl" />
-        <Skeleton className="h-28" />
-        <Skeleton className="h-28" />
-        <Skeleton className="h-28" />
-      </div>
-    );
-  } else if (!plan) {
-    body = planId ? (
-      <EmptyState icon="event_busy" title={t("plan.missing")} />
+  // Телефон і планшет: день — окремий екран зі стрілкою назад.
+  if (dayId && !wide) {
+    const day = plan.days.find((d) => d.id === dayId);
+    return day ? (
+      <DayScreen day={day} plan={plan} onBack={() => go(planRoute)} />
     ) : (
-      <div className="flex flex-col gap-6">
-        <NoPlan />
-        <OtherPlans />
-      </div>
-    );
-  } else {
-    const card = <PlanCard plan={plan} today={today} />;
-    const days = (
-      <Days
-        plan={plan}
-        today={today}
-        selected={
-          layout === "expanded" ? (dayId ?? today?.day?.id ?? plan.days[0]?.id ?? null) : null
+      <StudioScreen
+        title={t("plan.day")}
+        back={
+          <RoundButton icon="arrow_back" label={t("common.back")} onClick={() => go(planRoute)} />
         }
-        grid={layout === "expanded"}
+        sheet={<EmptyState icon="event_busy" title={t("plan.dayMissing")} />}
       />
     );
-    const others = planId ? null : <OtherPlans />;
-    body =
-      layout === "compact" || layout === "expanded" ? (
-        <div className="flex flex-col gap-6">
-          {card}
-          {days}
-          {others}
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 items-start gap-6">
-          <div className="flex flex-col gap-6">
-            {card}
-            {others}
-          </div>
-          {days}
-        </div>
-      );
   }
 
-  const selected =
-    layout === "expanded" && plan
-      ? (plan.days.find((d) => d.id === (dayId ?? today?.day?.id)) ?? plan.days[0] ?? null)
-      : null;
-  return (
-    <ScreenShell
-      header={{
-        title: planId && plan ? name(plan) : t("plan.title"),
-        large: !planId,
-        back: planId ? (
-          <IconButton
-            icon="arrow_back"
-            label={t("common.back")}
-            onClick={() => go({ tab: "plan", dayId: null })}
-          />
-        ) : undefined,
-        actions: (
-          <IconButton icon="add" label={t("new.title")} onClick={() => go({ tab: "plan-new" })} />
-        ),
-      }}
-      primary={body}
-      tertiary={
-        selected && plan ? (
-          <div className="flex flex-col gap-4 rounded-xl bg-surface p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-col gap-1">
-                <h2 className="t-headline-md">{name(selected)}</h2>
-                <p className="t-body-md text-on-surface-variant">
-                  <DayMeta day={selected} />
-                </p>
-              </div>
-              <IconButton icon="edit" label={t("day.edit")} onClick={() => setDayEdit(true)} />
-            </div>
-            <DayDetail day={selected} plan={plan} />
-            <DaySheet day={selected} plan={plan} open={dayEdit} onClose={() => setDayEdit(false)} />
-          </div>
-        ) : undefined
-      }
-      tabs={{ tertiary: { label: t("plan.day"), icon: "view_day" } }}
-    />
-  );
-}
-
-function DayMeta({ day }: { day: PlanDayView }) {
-  const { t, locale } = useI18n();
+  const week = today?.week?.week ?? null;
+  const deload = plan.weeks.filter((w) => w.deload).map((w) => w.week);
+  const selected = wide
+    ? (plan.days.find((d) => d.id === (dayId ?? today?.day?.id)) ?? plan.days[0] ?? null)
+    : null;
+  const rule = ruleName(plan.progression, t);
   return (
     <>
-      {[
-        day.weekday ? weekdayName(day.weekday, locale) : null,
-        t("train.exercises", { n: day.items.length }),
-        t("train.minutes", { n: estimateMinutes(day.items) }),
-      ]
-        .filter(Boolean)
-        .join(" · ")}
+      <StudioScreen
+        title={name(plan)}
+        sub={[
+          plan.status === "active" ? null : t(`plan.status.${plan.status}` as MessageKey),
+          t("plan.daysPerWeek", { n: plan.daysPerWeek ?? plan.days.length }),
+          rule,
+          plan.startDate && plan.status === "active"
+            ? t("plan.since", { date: dayMonth(plan.startDate, locale) })
+            : null,
+        ]
+          .filter((x): x is string => Boolean(x))
+          .map((x, i) => (i === 0 ? capitalize(x) : x))
+          .join(", ")}
+        back={back}
+        actions={
+          <>
+            {!planId && add}
+            <RoundButton
+              icon="more_horiz"
+              label={t("planMenu.label")}
+              onClick={() => setMenu(true)}
+            />
+          </>
+        }
+        dark={
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-3">
+              <WeekChips lengthWeeks={plan.lengthWeeks} weeks={plan.weeks} current={week} />
+              <p className="t-body-md text-on-surface-variant">
+                {[
+                  week !== null
+                    ? t("plan.weekOf", { n: week, of: plan.lengthWeeks })
+                    : t("plan.weeks", { n: plan.lengthWeeks }),
+                  deload.length ? t("plan.deload", { weeks: deload.join(", ") }) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              </p>
+            </div>
+            <PlanActions plan={plan} />
+            <Days plan={plan} today={today} selected={selected?.id ?? null} />
+            {!planId && <OtherPlans />}
+          </div>
+        }
+        sheet={selected ? <DayPanel key={selected.id} day={selected} plan={plan} /> : undefined}
+      />
+      <PlanMenu plan={plan} open={menu} onClose={() => setMenu(false)} />
     </>
   );
 }
 
-function DaySkeleton() {
+/** «7 вправ, 58 хвилин». */
+function useDayMeta() {
+  const { t, locale } = useI18n();
+  return (day: PlanDayView, weekday = true) =>
+    [
+      weekday && day.weekday ? capitalize(weekdayFull(day.weekday, locale)) : null,
+      t("train.exercises", { n: day.items.length }),
+      day.items.length ? t("train.minutes", { n: estimateMinutes(day.items) }) : null,
+    ]
+      .filter(Boolean)
+      .join(", ");
+}
+
+/** М'язи дня плану: рівні й підходи для виносок. */
+function useDayFigure(day: PlanDayView) {
+  const exercises = useExercises(day.items.map((i) => i.exerciseKey));
+  return useMemo(() => {
+    const m = dayMuscles(day.items, exercises);
+    return { exercises, ...m, levels: levelsOf(m.primary, m.secondary) };
+  }, [day.items, exercises]);
+}
+
+/** День плану на телефоні: пара фігур із м'язами дня, нижче вправи. */
+function DayScreen({
+  day,
+  plan,
+  onBack,
+}: {
+  day: PlanDayView;
+  plan: PlanDetail;
+  onBack: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const { name } = useNames();
+  const meta = useDayMeta();
+  useTop();
+  const fig = useDayFigure(day);
+  const [edit, setEdit] = useState(false);
   return (
-    <div className="flex flex-col gap-3" aria-busy>
-      <Skeleton className="h-20" />
-      <Skeleton className="h-20" />
-      <Skeleton className="h-20" />
+    <>
+      <StudioScreen
+        title={name(day)}
+        sub={meta(day)}
+        back={<RoundButton icon="arrow_back" label={t("common.back")} onClick={onBack} />}
+        actions={
+          <RoundButton icon="more_horiz" label={t("day.edit")} onClick={() => setEdit(true)} />
+        }
+        stage={
+          <FigurePair
+            levels={fig.levels}
+            callouts={fig.ranked
+              .slice(0, 6)
+              .map((m) => ({ muscle: m, value: num(fig.sets.get(m) ?? 0, locale, 1) }))}
+            label={t("plan.musclesAria", {
+              list: fig.ranked.map((m) => t(`muscle.${m}` as MessageKey)).join(", "),
+            })}
+          />
+        }
+        stageClass="h-[42dvh]"
+        sheet={<DayDetail day={day} plan={plan} />}
+      />
+      <DaySheet day={day} plan={plan} open={edit} onClose={() => setEdit(false)} />
+    </>
+  );
+}
+
+/** День плану в панелі ПК. */
+function DayPanel({ day, plan }: { day: PlanDayView; plan: PlanDetail }) {
+  const { t } = useI18n();
+  const { name } = useNames();
+  const meta = useDayMeta();
+  const [edit, setEdit] = useState(false);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="t-headline-lg">{name(day)}</h2>
+          <p className="t-body-md mt-1 text-on-surface-variant">{meta(day)}</p>
+        </div>
+        <IconButton icon="edit" label={t("day.edit")} onClick={() => setEdit(true)} />
+      </div>
+      <DayDetail day={day} plan={plan} />
+      <DaySheet day={day} plan={plan} open={edit} onClose={() => setEdit(false)} />
     </div>
   );
 }
@@ -216,7 +284,7 @@ function NoPlan() {
       action={
         <div className="flex flex-wrap justify-center gap-2">
           <Button
-            variant="accent"
+            variant="primary"
             icon="auto_awesome"
             onClick={() => go({ tab: "plan-template", step: 1 })}
           >
@@ -254,76 +322,44 @@ function ruleName(p: PlanView["progression"], t: (k: MessageKey) => string): str
   return t(`rule.${p.type}Long` as MessageKey);
 }
 
-function PlanCard({ plan, today }: { plan: PlanDetail; today: TodayResult | undefined }) {
-  const { t, locale } = useI18n();
-  const { name } = useNames();
+/** Чернетка й архів: зробити активним або повернути. */
+function PlanActions({ plan }: { plan: PlanDetail }) {
+  const { t } = useI18n();
   const { mutate, readOnly } = useSport();
-  const [menu, setMenu] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const facts = [
-    t("plan.daysPerWeek", { n: plan.daysPerWeek ?? plan.days.length }),
-    t("plan.weeks", { n: plan.lengthWeeks }),
-    ruleName(plan.progression, t),
-  ].filter((x): x is string => Boolean(x));
+  if (plan.status === "active") return null;
+  const fail = (e: unknown) => setError(errorMessage(e));
   return (
-    <>
-      <PlanHero
-        label={`${t(`plan.status.${plan.status}` as MessageKey)} · ${t(SOURCE_KEY[plan.source])}`}
-        aside={
-          plan.startDate && plan.status === "active"
-            ? t("plan.since", { date: dayMonth(plan.startDate, locale) })
-            : undefined
-        }
-        name={name(plan)}
-        facts={facts}
-        lengthWeeks={plan.lengthWeeks}
-        weeks={plan.weeks}
-        current={today?.week?.week ?? null}
-        action={
-          <IconButton
-            icon="more_horiz"
-            label={t("planMenu.label")}
-            className="text-on-hero"
-            onClick={() => setMenu(true)}
-          />
-        }
-      >
-        {plan.status !== "active" && (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="primary"
-              className="rounded-full!"
-              icon="play_circle"
-              disabled={readOnly}
-              onClick={() =>
-                void mutate("sport.plan.activate", { id: plan.id })
-                  .then(() => go({ tab: "plan", dayId: null }))
-                  .catch((e: unknown) => setError(errorMessage(e)))
-              }
-            >
-              {t("preview.activate")}
-            </Button>
-            {plan.status === "archived" && (
-              <Button
-                variant="ghost"
-                className="text-on-hero"
-                icon="unarchive"
-                disabled={readOnly}
-                onClick={() =>
-                  void mutate("sport.plan.archive", { id: plan.id, archived: false }).catch(
-                    (e: unknown) => setError(errorMessage(e)),
-                  )
-                }
-              >
-                {t("planMenu.restore")}
-              </Button>
-            )}
-          </div>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-2.5">
+        <BigButton
+          disabled={readOnly}
+          onClick={() =>
+            void mutate("sport.plan.activate", { id: plan.id })
+              .then(() => go({ tab: "plan", dayId: null }))
+              .catch(fail)
+          }
+        >
+          {t("preview.activate")}
+        </BigButton>
+        {plan.status === "archived" && (
+          <BigButton
+            outline
+            disabled={readOnly}
+            onClick={() =>
+              void mutate("sport.plan.archive", { id: plan.id, archived: false }).catch(fail)
+            }
+          >
+            {t("planMenu.restore")}
+          </BigButton>
         )}
-        {error && <p className="t-body-md">{error}</p>}
-      </PlanHero>
-      <PlanMenu plan={plan} open={menu} onClose={() => setMenu(false)} />
-    </>
+      </div>
+      {error && (
+        <p role="alert" className="t-body-md text-danger">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -331,15 +367,12 @@ function Days({
   plan,
   today,
   selected,
-  grid,
 }: {
   plan: PlanDetail;
   today: TodayResult | undefined;
   selected: string | null;
-  grid: boolean;
 }) {
   const { t, locale } = useI18n();
-  const { name, ex } = useNames();
   const { mutate, readOnly } = useSport();
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
@@ -362,72 +395,23 @@ function Days({
       .finally(() => setAdding(false));
   };
   return (
-    <Section
-      title={t("plan.days")}
-      aside={
-        today?.week ? (
-          <span className="t-label-sm text-on-surface-variant">
-            {t("plan.weekN", { n: today.week.week })}
-          </span>
-        ) : undefined
-      }
-    >
-      <ul className={cn("gap-3", grid ? "grid grid-cols-2" : "flex flex-col")}>
-        {plan.days.map((d) => {
-          const isToday = d.id === todayId;
-          const isSel = d.id === selected;
-          return (
-            <li key={d.id}>
-              <a
-                href={href({
-                  tab: "plan",
-                  dayId: d.id,
-                  ...(plan.status === "active" ? {} : { planId: plan.id }),
-                })}
-                aria-current={isSel ? "true" : undefined}
-                className={cn(
-                  "flex flex-col gap-2 rounded-xl border bg-surface p-4 transition-state hover:bg-surface-high",
-                  isToday ? "border-accent" : isSel ? "border-on-surface" : "border-transparent",
-                )}
-              >
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="t-title-lg">{name(d)}</span>
-                  <span className="t-body-md text-on-surface-variant">
-                    {[
-                      d.weekday ? weekdayName(d.weekday, locale) : null,
-                      isToday ? t("plan.today") : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </span>
-                {d.items.slice(0, 2).map((it) => (
-                  <span
-                    key={it.id}
-                    className="t-body-md flex justify-between gap-3 text-on-surface-variant"
-                  >
-                    <span className="truncate">{ex(it, it.exerciseKey)}</span>
-                    <span className="shrink-0 tabular-nums">
-                      {it.sets} × {repsRange(it.repsMin, it.repsMax)}
-                    </span>
-                  </span>
-                ))}
-                <span className="t-body-md flex justify-between gap-3 text-on-surface-variant">
-                  <span>{d.items.length > 2 ? t("plan.more", { n: d.items.length - 2 }) : ""}</span>
-                  <span>
-                    {d.items.length ? t("train.minutes", { n: estimateMinutes(d.items) }) : ""}
-                  </span>
-                </span>
-              </a>
-            </li>
-          );
-        })}
+    <section className="flex flex-col gap-3" aria-label={t("plan.days")}>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-3">
+        {plan.days.map((d) => (
+          <DayRow
+            key={d.id}
+            day={d}
+            plan={plan}
+            isToday={d.id === todayId}
+            selected={d.id === selected}
+          />
+        ))}
       </ul>
       {canAdd && (
         <Button
-          variant="secondary"
+          variant="ghost"
           icon="add"
-          className="h-12! self-start rounded-full!"
+          className="h-11! self-start"
           disabled={adding || readOnly}
           onClick={addDay}
         >
@@ -439,7 +423,69 @@ function Days({
           {addError}
         </p>
       )}
-    </Section>
+    </section>
+  );
+}
+
+/** День у списку: маленька пара фігур, назва, коли й скільки. */
+function DayRow({
+  day,
+  plan,
+  isToday,
+  selected,
+}: {
+  day: PlanDayView;
+  plan: PlanDetail;
+  isToday: boolean;
+  selected: boolean;
+}) {
+  const { t, locale } = useI18n();
+  const { name } = useNames();
+  const { levels } = useDayFigure(day);
+  const meta = useDayMeta();
+  return (
+    <li
+      className={cn(
+        "bg-glass relative flex min-h-28 items-center gap-4 rounded-tile pr-4 transition-state hover:brightness-125",
+        selected && "outline-2 -outline-offset-2 outline-on-surface",
+      )}
+    >
+      <DayFigures levels={levels} className="h-27 w-24" />
+      <a
+        href={href({
+          tab: "plan",
+          dayId: day.id,
+          ...(plan.status === "active" ? {} : { planId: plan.id }),
+        })}
+        aria-current={selected ? "true" : undefined}
+        className="flex min-w-0 flex-1 flex-col gap-0.5 py-3 after:absolute after:inset-0 after:content-['']"
+      >
+        <span className="t-headline-md">{name(day)}</span>
+        {(day.weekday || isToday) && (
+          <span className="t-body-md">
+            {capitalize(
+              [
+                day.weekday ? weekdayFull(day.weekday, locale) : null,
+                isToday ? t("plan.today") : null,
+              ]
+                .filter(Boolean)
+                .join(", "),
+            )}
+          </span>
+        )}
+        <span className="t-body-md text-on-surface-variant">{meta(day, false)}</span>
+      </a>
+      {isToday && (
+        <span className="relative z-10">
+          <RoundButton
+            solid
+            icon="play_arrow"
+            label={t("train.start")}
+            onClick={() => go({ tab: "train" })}
+          />
+        </span>
+      )}
+    </li>
   );
 }
 
@@ -458,7 +504,7 @@ function OtherPlans() {
             <li key={p.id}>
               <a
                 href={href({ tab: "plan", dayId: null, planId: p.id })}
-                className="flex min-h-14 items-center gap-3 rounded-lg bg-surface px-4 py-3 transition-state hover:bg-surface-high"
+                className="flex min-h-14 items-center gap-3 rounded-tile bg-surface px-4 py-3 transition-state hover:bg-surface-high"
               >
                 <Icon
                   name={p.status === "archived" ? "inventory_2" : "edit_note"}
@@ -471,7 +517,7 @@ function OtherPlans() {
                       t(SOURCE_KEY[p.source]),
                       t("plan.daysPerWeek", { n: p.daysPerWeek ?? 0 }),
                       longDate(new Date(p.updatedAt).toISOString().slice(0, 10), locale),
-                    ].join(" · ")}
+                    ].join(", ")}
                   </span>
                 </span>
                 <Icon name="chevron_right" className="text-on-surface-muted" />
@@ -489,11 +535,10 @@ function OtherPlans() {
   );
 }
 
-/** Екран 9: вправи дня з бейджами, суперсети групою; ⋯ — вгору/вниз/прибрати. */
+/** Вправи дня, суперсети групою; ⋯ — вгору, вниз, прибрати. */
 function DayDetail({ day, plan }: { day: PlanDayView; plan: PlanDetail }) {
   const { t } = useI18n();
   const exercises = useExercises(day.items.map((i) => i.exerciseKey));
-  const muscles = dayMuscles(day.items, exercises);
   const { mutate } = useSport();
   const [menu, setMenu] = useState<PlanItemView | null>(null);
   const [editing, setEditing] = useState<PlanItemView | null>(null);
@@ -516,8 +561,11 @@ function DayDetail({ day, plan }: { day: PlanDayView; plan: PlanDetail }) {
       <div className="flex flex-col">
         {groupItems(day.items).map((g) =>
           g.label && g.items.length > 1 ? (
-            <div key={g.items[0]?.id} className="my-2 flex flex-col border-l-2 border-accent pl-3">
-              <span className="t-label-sm py-1 text-accent">
+            <div
+              key={g.items[0]?.id}
+              className="flex flex-col border-b border-outline-variant py-2 last:border-b-0"
+            >
+              <span className="t-body-md pt-1 text-on-surface-variant">
                 {t("plan.superset", { label: g.label })}
               </span>
               {g.items.map((it) => (
@@ -550,33 +598,14 @@ function DayDetail({ day, plan }: { day: PlanDayView; plan: PlanDetail }) {
         <p className="t-body-md text-on-surface-variant">{t("day.empty")}</p>
       )}
       <Button
-        variant="secondary"
+        variant="outline"
         icon="add"
-        className="h-12! rounded-full!"
+        className="h-(--sp-btn)! rounded-2xl! border-[1.5px]! border-outline!"
         disabled={day.items.length >= 15}
         onClick={() => setAdding(true)}
       >
         {t("day.addExercise")}
       </Button>
-      {muscles.primary.length > 0 && (
-        <Section title={t("plan.muscles")}>
-          <div className="flex justify-center gap-6 rounded-xl bg-surface-low p-4">
-            <BodyMap
-              view="front"
-              levels={levelsOf(muscles.primary, muscles.secondary)}
-              width={104}
-              label={t("plan.musclesAria", {
-                list: muscles.ranked.map((m) => t(`muscle.${m}` as MessageKey)).join(", "),
-              })}
-            />
-            <BodyMap
-              view="back"
-              levels={levelsOf(muscles.primary, muscles.secondary)}
-              width={104}
-            />
-          </div>
-        </Section>
-      )}
       <ItemMenu
         item={menu}
         day={day}
@@ -615,56 +644,47 @@ function ItemRow({
 }) {
   const { t } = useI18n();
   const { ex } = useNames();
-  const { w } = useWeight();
+  const { w, unitLabel } = useWeight();
   const rule = item.progression ?? plan.progression;
   const step = rule && "incrementG" in rule && rule.incrementG ? rule.incrementG : null;
-  const muscles = exercise
-    ? [...exercise.primary, ...exercise.secondary]
-        .slice(0, 3)
-        .map((m) => t(`muscle.${m}` as MessageKey))
-    : [];
+  const facts = [
+    item.rirMin !== null ? t("plan.rir", { n: repsRange(item.rirMin, item.rirMax) }) : null,
+    item.restS !== null
+      ? item.restS === 0
+        ? t("plan.noRest")
+        : t("plan.rest", { time: clock(item.restS) })
+      : null,
+    item.warmupSets > 0 ? t("plan.warmups", { n: item.warmupSets }) : null,
+    item.technique && item.technique !== "normal"
+      ? t(`technique.${item.technique}` as MessageKey)
+      : null,
+    step ? t("plan.step", { value: `${w(step)} ${unitLabel}` }) : null,
+  ].filter((x): x is string => Boolean(x));
   return (
     <div
       className={cn(
-        "flex items-start gap-2 py-3",
+        "flex items-center gap-1 py-2.5",
         !inGroup && "border-b border-outline-variant last:border-b-0",
       )}
     >
-      <Icon name="drag_indicator" className="mt-0.5 text-on-surface-muted" />
       <button
         type="button"
         onClick={onEdit}
         aria-label={t("item.editAria", { name: ex(exercise ?? item, item.exerciseKey) })}
-        className="flex min-w-0 flex-1 flex-col gap-2 rounded-md text-left transition-state hover:opacity-90"
+        className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left transition-state hover:opacity-70"
       >
-        <div className="flex flex-col">
+        {exercise ? (
+          <ExerciseThumb exercise={exercise} className="size-14" />
+        ) : (
+          <span className="bg-tile size-14 shrink-0 rounded-tile" />
+        )}
+        <span className="flex min-w-0 flex-1 flex-col">
           <span className="t-title-md">{ex(exercise ?? item, item.exerciseKey)}</span>
-          {muscles.length > 0 && (
-            <span className="t-body-md text-on-surface-variant">{muscles.join(" · ")}</span>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <Pill>
-            {item.sets} × {repsRange(item.repsMin, item.repsMax)}
-          </Pill>
-          {item.rirMin !== null && <Pill>RIR {item.rirMin}</Pill>}
-          {item.restS !== null &&
-            (item.restS === 0 ? (
-              <Pill outline>{t("plan.noRest")}</Pill>
-            ) : (
-              <Pill>{clock(item.restS)}</Pill>
-            ))}
-          {item.warmupSets > 0 && <Pill>{t("plan.warmups", { n: item.warmupSets })}</Pill>}
-          {item.technique && item.technique !== "normal" && (
-            <Pill outline>{t(`technique.${item.technique}` as MessageKey)}</Pill>
-          )}
-          {rule && rule.type !== "none" && (
-            <Pill accent>
-              {t(`rule.${rule.type}` as MessageKey).toLowerCase()}
-              {step ? ` +${w(step)}` : ""}
-            </Pill>
-          )}
-        </div>
+          <span className="t-body-md text-on-surface-variant">{capitalize(facts.join(", "))}</span>
+        </span>
+        <span className="t-sp-num shrink-0 tabular-nums">
+          {item.sets} × {repsRange(item.repsMin, item.repsMax)}
+        </span>
       </button>
       <IconButton icon="more_vert" label={t("plan.itemMenu")} onClick={onMenu} />
     </div>

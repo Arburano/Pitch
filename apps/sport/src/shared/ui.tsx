@@ -1,5 +1,5 @@
 import { fromGrams, type SportSettings, type WeightUnit } from "@study/sport-module";
-import { Button, cn, Icon, MetaLabel } from "@study/ui";
+import { Button, type ButtonProps, cn, Icon, MetaLabel } from "@study/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { useI18n } from "../i18n";
 import { useCommand } from "./data";
@@ -62,7 +62,26 @@ export function ErrorCard({
   );
 }
 
-/** Заголовок секції: «ЦЕЙ ТИЖДЕНЬ» + дія праворуч. */
+/** Головна дія екрана: чорнило на гіпсі, 58px. */
+export function BigButton({
+  outline,
+  className,
+  ...rest
+}: Omit<ButtonProps, "variant"> & { outline?: boolean }) {
+  return (
+    <Button
+      variant={outline ? "outline" : "primary"}
+      className={cn(
+        "h-(--sp-btn)! rounded-2xl! t-body-lg! font-semibold! whitespace-nowrap",
+        outline && "border-[1.5px]! border-outline!",
+        className,
+      )}
+      {...rest}
+    />
+  );
+}
+
+/** Заголовок секції + дія праворуч. */
 export function Section({
   title,
   aside,
@@ -77,7 +96,7 @@ export function Section({
   return (
     <section className={cn("flex flex-col gap-3", className)}>
       <div className="flex min-h-6 items-center justify-between gap-3">
-        <MetaLabel>{title}</MetaLabel>
+        <h2 className="t-headline-md min-w-0">{title}</h2>
         {aside}
       </div>
       {children}
@@ -117,7 +136,7 @@ export function IconTile({ icon, accent }: { icon: string; accent?: boolean }) {
     <span
       className={cn(
         "flex size-11 shrink-0 items-center justify-center rounded-md",
-        accent ? "bg-accent-soft text-accent" : "bg-surface-high text-on-surface-variant",
+        accent ? "bg-load text-ink" : "bg-surface-high text-on-surface-variant",
       )}
     >
       <Icon name={icon} filled={accent} />
@@ -135,6 +154,7 @@ export function Stepper({
   incLabel,
   disabled,
   compact,
+  wide,
 }: {
   value: string;
   caption: string;
@@ -144,42 +164,42 @@ export function Stepper({
   incLabel: string;
   disabled?: boolean;
   compact?: boolean;
+  /** Більше місця для довгого числа (вага поруч із повторами). */
+  wide?: boolean;
 }) {
   const btn =
-    "flex size-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-state hover:bg-surface-highest hover:text-on-surface disabled:opacity-40";
+    "flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-high text-on-surface transition-state hover:bg-surface-highest disabled:opacity-40";
   return (
-    <div
-      className={cn(
-        "flex min-w-0 flex-1 items-center justify-between gap-1 rounded-lg bg-surface-high px-1",
-        compact ? "h-14" : "h-(--sp-stepper-h)",
-      )}
-    >
-      <button
-        type="button"
-        className={btn}
-        aria-label={decLabel}
-        onClick={onDec}
-        disabled={disabled}
-      >
-        <Icon name="remove" />
-      </button>
-      <div className="flex min-w-0 flex-col items-center">
-        <span className={cn("tabular-nums", compact ? "t-title-lg" : "t-headline-lg")}>
+    <div className={cn("flex min-w-0 flex-col gap-1", wide ? "flex-[1.2]" : "flex-1")}>
+      <div className="flex items-center justify-between gap-1">
+        <button
+          type="button"
+          className={btn}
+          aria-label={decLabel}
+          onClick={onDec}
+          disabled={disabled}
+        >
+          <Icon name="remove" />
+        </button>
+        <span
+          className={cn(
+            "min-w-0 text-center tabular-nums",
+            compact ? "t-headline-lg" : value.length > 4 ? "t-sp-step-sm" : "t-sp-step",
+          )}
+        >
           {value}
         </span>
-        <span className="t-label-sm whitespace-nowrap text-on-surface-variant normal-case">
-          {caption}
-        </span>
+        <button
+          type="button"
+          className={btn}
+          aria-label={incLabel}
+          onClick={onInc}
+          disabled={disabled}
+        >
+          <Icon name="add" />
+        </button>
       </div>
-      <button
-        type="button"
-        className={btn}
-        aria-label={incLabel}
-        onClick={onInc}
-        disabled={disabled}
-      >
-        <Icon name="add" />
-      </button>
+      <span className="t-body-md text-center text-on-surface-variant">{caption}</span>
     </div>
   );
 }
@@ -199,7 +219,7 @@ export function Pill({
       className={cn(
         "inline-flex h-6 items-center rounded-full px-2.5 t-body-md tabular-nums",
         accent
-          ? "bg-accent-soft text-accent"
+          ? "bg-load text-ink"
           : outline
             ? "border border-outline text-on-surface-variant"
             : "bg-surface-high text-on-surface-variant",
@@ -214,21 +234,11 @@ export function Pill({
 export function PrBanner({ children }: { children: ReactNode }) {
   return (
     <div role="status" className="flex items-center gap-3 rounded-lg bg-accent-soft p-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-load text-ink">
         <Icon name="trophy" filled size={18} />
       </span>
       <p className="t-body-md min-w-0">{children}</p>
     </div>
-  );
-}
-
-/** Смужка демо-режиму. */
-export function DemoBanner() {
-  const { t } = useI18n();
-  return (
-    <p className="t-label-sm border-b border-outline-variant px-4 py-1.5 pt-[calc(var(--s-2)+var(--safe-top))] text-center text-on-surface-muted normal-case">
-      {t("mock.banner")}
-    </p>
   );
 }
 
@@ -359,12 +369,12 @@ export function Toggle({
       <span
         className={cn(
           "relative h-7 w-12 shrink-0 rounded-full transition-state",
-          checked ? "bg-accent" : "bg-surface-highest",
+          checked ? "bg-primary" : "bg-surface-highest",
         )}
       >
         <span
           className={cn(
-            "absolute top-1 size-5 rounded-full bg-on-surface transition-state",
+            "absolute top-1 size-5 rounded-full bg-surface-lowest transition-state",
             checked ? "left-6" : "left-1",
           )}
         />

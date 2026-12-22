@@ -1,30 +1,25 @@
 import {
   addDays,
+  type MuscleGroup,
   type PlanDetail,
   type TodayResult,
+  type WorkoutDetail,
   type WorkoutView,
   weekStartOf,
 } from "@study/sport-module";
-import {
-  Button,
-  cn,
-  EmptyState,
-  Icon,
-  IconButton,
-  Keycap,
-  ScreenShell,
-  Sheet,
-  Skeleton,
-  useLayoutClass,
-} from "@study/ui";
+import { Button, cn, Icon, Keycap, Sheet, Skeleton, useLayoutClass } from "@study/ui";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { go, href } from "../../app/route";
 import { type MessageKey, useI18n } from "../../i18n";
+import { levelsOf } from "../../shared/clip";
 import { errorMessage, useCommand, useSport } from "../../shared/data";
+import { FigurePair } from "../../shared/Figure";
 import {
   elapsed,
   longDate,
   minutes,
+  num,
+  repsRange,
   shortDate,
   todayLocal,
   weekdayShort,
@@ -32,7 +27,8 @@ import {
 import { useExercises, useNames, useNow, useWorkoutDetails } from "../../shared/hooks";
 import { dayMuscles, estimateMinutes, groupItems } from "../../shared/plan";
 import { majorPrs } from "../../shared/prs";
-import { ErrorCard, IconTile, Section, Tile, useWeight } from "../../shared/ui";
+import { Line, RoundButton, StudioScreen } from "../../shared/studio";
+import { BigButton, ErrorCard, Section, useWeight } from "../../shared/ui";
 
 export interface WorkoutListItem extends WorkoutView {
   setCount: number;
@@ -47,81 +43,96 @@ export interface WorkoutList {
 
 /** Тижнів у теплокарті регулярності. */
 const HEAT_WEEKS = 20;
+/** Вправ у згорнутому списку на телефоні: кнопка «Почати» лишається на першому екрані. */
+const SHORT_LIST = 2;
 
+type TodayQuery = ReturnType<typeof useCommand<TodayResult>>;
+type ListQuery = ReturnType<typeof useCommand<WorkoutList>>;
+
+/** «Сьогодні»: фігура з м'язами дня, вправи й «Почати», нижче — тиждень і минулі тренування. */
 export function TrainScreen({ settingsAction }: { settingsAction: ReactNode }) {
   const { t, locale } = useI18n();
-  const layout = useLayoutClass();
+  const { name } = useNames();
   const today = todayLocal();
   const from = addDays(weekStartOf(today, 1), -7 * (HEAT_WEEKS - 1));
-  const todayQ = useCommand<TodayResult>("sport.workout.today", {});
+  const q = useCommand<TodayResult>("sport.workout.today", {});
   const listQ = useCommand<WorkoutList>("sport.workout.list", { from, limit: 400 });
   const [switching, setSwitching] = useState(false);
+  const d = q.data;
+  const training = Boolean(d && (d.active || (d.status === "train" && d.day)));
+  const items = training ? (d?.day?.items ?? []) : [];
 
-  const hero = <Hero q={todayQ} onSwitch={() => setSwitching(true)} />;
-  const week = <WeekStrip q={todayQ} />;
-  const last = <LastWorkout q={todayQ} />;
-  const tiles = (
-    <WeekTiles q={listQ} today={today} plannedDays={todayQ.data?.plan?.daysPerWeek ?? null} />
-  );
-  const heat = <Consistency q={listQ} today={today} />;
-  const history = <History q={listQ} />;
+  let title: string;
+  if (!d) title = t("nav.train");
+  else if (d.active) title = d.day && d.active.dayId === d.day.id ? name(d.day) : d.active.title;
+  else if (d.status === "no_plan") title = t("train.noPlan");
+  else if (d.status === "done") title = t("train.doneTitle");
+  else if (d.status === "rest" || !d.day) title = t("train.restTitle");
+  else title = name(d.day);
 
-  let body: ReactNode;
-  if (layout === "expanded") {
-    body = (
-      <div className="flex flex-col gap-6">
-        <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-start gap-6">
-          <div className="overflow-hidden rounded-xl">{hero}</div>
-          <div className="flex flex-col gap-6">
-            <div className="rounded-xl bg-surface p-5">{week}</div>
-            <div className="rounded-xl bg-surface p-5">{heat}</div>
-          </div>
-        </div>
-        {tiles}
-      </div>
-    );
-  } else if (layout === "compact") {
-    body = (
-      <div className="flex flex-col gap-6">
-        <div className="-mx-4 -mt-4">{hero}</div>
-        {week}
-        {last}
-        {tiles}
-        {history}
-        {heat}
-      </div>
-    );
-  } else {
-    body = (
-      <div className="grid grid-cols-2 items-start gap-6">
-        <div className="overflow-hidden rounded-xl">{hero}</div>
-        <div className="flex flex-col gap-6">
-          {week}
-          {last}
-          {tiles}
-          {history}
-        </div>
-      </div>
-    );
-  }
+  const sub = [
+    longDate(today, locale),
+    items.length > 0 ? t("train.exercises", { n: items.length }) : null,
+    items.length > 0 ? t("train.minutes", { n: estimateMinutes(items) }) : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <>
-      <ScreenShell
-        header={{
-          title: t("train.title"),
-          meta: longDate(today, locale),
-          large: true,
-          actions: settingsAction,
-        }}
-        primary={body}
-        tertiary={layout === "expanded" ? history : undefined}
-        tabs={{ tertiary: { label: t("train.history"), icon: "history" } }}
+      <StudioScreen
+        title={title}
+        sub={sub}
+        actions={
+          <>
+            <RoundButton
+              icon="swap_horiz"
+              label={t("train.switch")}
+              onClick={() => setSwitching(true)}
+            />
+            {settingsAction}
+          </>
+        }
+        stage={<Figure items={items} lastId={d && !training ? (d.last?.id ?? null) : null} />}
+        stageClass="h-[44dvh] min-h-70"
+        busy={!d && q.status !== "error"}
+        sheet={
+          <div className="flex flex-col gap-8">
+            <Today q={q} />
+            <WeekStrip q={q} />
+            <History q={listQ} />
+            <Consistency q={listQ} today={today} />
+          </div>
+        }
       />
       <SwitchDaySheet open={switching} onClose={() => setSwitching(false)} />
     </>
   );
 }
+
+/** М'язи дня; у день відпочинку — м'язи минулого тренування. */
+function Figure({ items, lastId }: { items: DayItems; lastId: string | null }) {
+  const { t, locale } = useI18n();
+  const last = useWorkoutDetails(lastId ? [lastId] : []).get(lastId ?? "");
+  const list = lastId ? workSets(last) : items;
+  const exercises = useExercises(list.map((i) => i.exerciseKey));
+  const m = dayMuscles(list, exercises);
+  const levels = levelsOf(m.primary, m.secondary);
+  const names = m.primary.map((x: MuscleGroup) => t(`muscle.${x}` as MessageKey)).join(", ");
+  return (
+    <FigurePair
+      levels={levels}
+      callouts={m.ranked
+        .filter((x) => m.primary.includes(x))
+        .slice(0, 5)
+        .map((x) => ({ muscle: x, value: num(m.sets.get(x) ?? 0, locale, 1) }))}
+      label={t(lastId ? "train.figureLast" : "train.figure", { list: names })}
+    />
+  );
+}
+
+const workSets = (d: WorkoutDetail | undefined) =>
+  (d?.exercises ?? []).map((e) => ({ exerciseKey: e.exerciseKey, sets: e.workSets }));
 
 /** Почати (або продовжити) тренування й перейти в сесію. */
 function useStart() {
@@ -144,17 +155,15 @@ function useStart() {
   return { start, error, busy };
 }
 
-function Hero({
-  q,
-  onSwitch,
-}: {
-  q: ReturnType<typeof useCommand<TodayResult>>;
-  onSwitch: () => void;
-}) {
-  const { t } = useI18n();
+type DayItems = NonNullable<TodayResult["day"]>["items"];
+
+/** Вправи дня й головна дія. */
+function Today({ q }: { q: TodayQuery }) {
+  const { t, locale } = useI18n();
   const layout = useLayoutClass();
   const { name } = useNames();
   const { start, error, busy } = useStart();
+  const [all, setAll] = useState(false);
   const d = q.data;
   const active = d?.active ?? null;
   const now = useNow(1000, Boolean(active));
@@ -177,229 +186,154 @@ function Hero({
     content = (
       <>
         <ErrorCard title={t("state.error")} message={q.message} onRetry={q.retry} />
-        <Button variant="secondary" icon="add" onClick={() => void start({ free: true })}>
+        <BigButton outline icon="add" onClick={() => void start({ free: true })}>
           {t("train.free")}
-        </Button>
+        </BigButton>
       </>
     );
   } else if (!d) {
     content = (
       <div className="flex flex-col gap-3" aria-busy>
-        <Skeleton className="bg-hero-skeleton h-4 w-48" />
-        <Skeleton className="bg-hero-skeleton h-11 w-40" />
-        <Skeleton className="bg-hero-skeleton h-4 w-56" />
-        <Skeleton className="bg-hero-skeleton h-24" />
-        <Skeleton className="bg-hero-skeleton h-12 rounded-full" />
+        <Skeleton className="h-10" />
+        <Skeleton className="h-10" />
+        <Skeleton className="h-(--sp-btn) rounded-2xl" />
       </div>
     );
-  } else if (d.status === "no_plan" && !active) {
+  } else if (active) {
     content = (
       <>
-        <p className="t-label-sm opacity-80">{t("train.today")}</p>
-        <h2 className="t-sp-hero">{t("train.noPlan")}</h2>
-        <p className="t-body-md opacity-85">{t("train.noPlan.text")}</p>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="primary"
-            className="h-12! rounded-full! px-6!"
-            icon="play_arrow"
-            disabled={busy}
-            onClick={() => void start({ free: true })}
-          >
-            {t("train.free")}
-          </Button>
-          <Button
-            variant="ghost"
-            className="text-on-hero"
-            icon="assignment"
-            onClick={() => go({ tab: "plan", dayId: null })}
-          >
-            {t("nav.plan")}
-          </Button>
+        {d.day && active.dayId === d.day.id && (
+          <DayList items={d.day.items} all={all} onAll={setAll} />
+        )}
+        <BigButton icon="play_arrow" onClick={() => go({ tab: "session" })}>
+          {t("train.continue", { time: elapsed(now - (active.startedAt ?? now)) })}
+        </BigButton>
+      </>
+    );
+  } else if (d.status === "no_plan") {
+    content = (
+      <>
+        <p className="t-body-lg text-on-surface-variant">{t("train.noPlan.text")}</p>
+        <BigButton icon="add" onClick={() => go({ tab: "plan-new" })}>
+          {t("new.title")}
+        </BigButton>
+        <BigButton outline disabled={busy} onClick={() => void start({ free: true })}>
+          {t("train.free")}
+        </BigButton>
+      </>
+    );
+  } else if (d.status === "rest" || d.status === "done" || !d.day) {
+    const next = d.next;
+    const status = d.status === "done" ? t("train.doneToday") : t("train.restToday");
+    content = (
+      <>
+        <div>
+          <h2 className="t-headline-md">
+            {next
+              ? t("train.next", {
+                  name: name(next),
+                  when: next.date ? weekdayShort(next.date, locale).toLowerCase() : "",
+                })
+              : status}
+          </h2>
+          {d.last && (
+            <p className="t-body-md mt-1 text-on-surface-variant">{t("train.lastFigure")}</p>
+          )}
         </div>
+        {next && (
+          <BigButton outline disabled={busy} onClick={() => void start({ dayId: next.dayId })}>
+            {t("train.anyway")}
+          </BigButton>
+        )}
       </>
     );
   } else {
     const day = d.day;
-    const weekLine =
-      d.week && d.plan
-        ? t(d.week.deload ? "train.weekDeload" : "train.week", {
-            week: d.week.week,
-            of: d.plan.lengthWeeks,
-          })
-        : null;
-    const restDay = !active && (d.status === "rest" || d.status === "done");
     content = (
       <>
-        <p className="t-label-sm opacity-80">
-          {restDay
-            ? t(d.status === "done" ? "train.doneToday" : "train.restToday")
-            : t("train.today")}
-          {weekLine ? ` · ${weekLine}` : ""}
-        </p>
-        {restDay ? (
-          <RestDay d={d} onStart={(dayId) => void start({ dayId })} busy={busy} />
-        ) : day ? (
-          <>
-            <h2 className="t-sp-hero">{name(day)}</h2>
-            <DaySummary items={day.items} />
-            {layout !== "compact-landscape" && <HeroItems items={day.items} />}
-          </>
-        ) : (
-          <h2 className="t-sp-hero">{active?.title ?? t("train.free")}</h2>
-        )}
-        {!restDay && (
-          <div className="flex items-center gap-3">
-            {active ? (
-              <Button
-                variant="primary"
-                className="h-14! flex-1 rounded-full! t-title-md"
-                icon="play_arrow"
-                onClick={() => go({ tab: "session" })}
-              >
-                {t("train.continue", { time: elapsed(now - (active.startedAt ?? now)) })}
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                className="h-14! flex-1 rounded-full! t-title-md"
-                icon="play_arrow"
-                disabled={busy || !day}
-                onClick={() => day && void start({ dayId: day.id })}
-              >
-                {t("train.start")}
-                <Keycap className="ml-1 border-on-surface-variant! bg-transparent! text-on-surface-variant!">
-                  S
-                </Keycap>
-              </Button>
-            )}
-            {!active && (
-              <IconButton
-                icon="swap_horiz"
-                label={t("train.switch")}
-                variant="secondary"
-                className="size-14! rounded-full!"
-                onClick={onSwitch}
-              />
-            )}
-          </div>
-        )}
+        <DayList items={day.items} all={all} onAll={setAll} />
+        <BigButton icon="play_arrow" disabled={busy} onClick={() => void start({ dayId: day.id })}>
+          {t("train.start")}
+          <Keycap className="ml-1 border-on-primary/40! bg-transparent! text-on-primary!">S</Keycap>
+        </BigButton>
       </>
     );
   }
   return (
-    <section className="bg-hero flex flex-col gap-4 px-5 pt-6 pb-6" aria-label={t("train.today")}>
+    <section className="flex flex-col gap-4" aria-label={t("train.today")}>
       {content}
-      {error && <p className="t-body-md rounded-md bg-bg px-3 py-2 text-on-surface">{error}</p>}
+      {error && (
+        <p role="alert" className="t-body-md text-danger">
+          {error}
+        </p>
+      )}
     </section>
   );
 }
 
-function RestDay({
-  d,
-  onStart,
-  busy,
+function DayList({
+  items,
+  all,
+  onAll,
 }: {
-  d: TodayResult;
-  onStart: (dayId: string) => void;
-  busy: boolean;
+  items: DayItems;
+  all: boolean;
+  onAll: (v: boolean) => void;
 }) {
-  const { t, locale } = useI18n();
-  const { name } = useNames();
-  const next = d.next;
-  return (
-    <>
-      <h2 className="t-sp-hero">
-        {t(d.status === "done" ? "train.doneTitle" : "train.restTitle")}
-      </h2>
-      {next && (
-        <p className="t-body-lg opacity-90">
-          {t("train.next", {
-            when: next.date ? weekdayShort(next.date, locale) : "",
-            name: name(next),
-          })}
-        </p>
-      )}
-      {next && (
-        <Button
-          variant="outline"
-          className="h-12! self-start rounded-full! border-on-surface! px-5! text-on-hero! hover:bg-hero-chip!"
-          icon="fitness_center"
-          disabled={busy}
-          onClick={() => onStart(next.dayId)}
-        >
-          {t("train.anyway")}
-        </Button>
-      )}
-    </>
-  );
-}
-
-type DayItems = NonNullable<TodayResult["day"]>["items"];
-
-function DaySummary({ items }: { items: DayItems }) {
   const { t } = useI18n();
-  const ex = useExercises(items.map((i) => i.exerciseKey));
-  const muscles = dayMuscles(items, ex).ranked.slice(0, 3);
-  return (
-    <p className="t-body-lg opacity-90">
-      {[
-        t("train.exercises", { n: items.length }),
-        t("train.minutes", { n: estimateMinutes(items) }),
-        muscles.map((m) => t(`muscle.${m}` as MessageKey)).join(", "),
-      ]
-        .filter(Boolean)
-        .join(" · ")}
-    </p>
-  );
-}
-
-function HeroItems({ items }: { items: DayItems }) {
-  const { t } = useI18n();
+  const layout = useLayoutClass();
   const { ex } = useNames();
   const { w, unitLabel } = useWeight();
   const exercises = useExercises(items.map((i) => i.exerciseKey));
-  const short = (key: string, fallback: string) => {
-    const e = exercises.get(key);
-    return (ex(e, fallback).split(" ")[0] ?? fallback).toLowerCase();
+  const groups = groupItems(items);
+  const cut = layout !== "expanded" && !all && groups.length > SHORT_LIST + 1;
+  const shown = cut ? groups.slice(0, SHORT_LIST) : groups;
+  const hidden = groups.slice(shown.length).reduce((s, g) => s + g.items.length, 0);
+  const target = (i: DayItems[number]) => {
+    const load = i.suggestion.loadG;
+    return `${i.suggestion.sets} × ${repsRange(i.repsMin, i.repsMax)}${load ? `, ${w(load)} ${unitLabel}` : ""}`;
   };
   return (
-    <ul className="flex flex-col gap-2">
-      {groupItems(items).map((g) => {
-        const first = g.items[0];
-        if (!first) return null;
-        const load = first.suggestion.loadG;
-        const target = `${first.suggestion.sets} × ${first.repsMin ?? ""}${first.repsMax && first.repsMax !== first.repsMin ? `–${first.repsMax}` : ""}`;
-        const label =
-          g.label && g.items.length > 1
-            ? t("train.superset", {
-                names: g.items.map((i) => short(i.exerciseKey, ex(i))).join(" + "),
-              })
-            : ex(first);
-        return (
-          <li key={first.id} className="t-body-lg flex items-baseline justify-between gap-3">
-            <span className="min-w-0 truncate">{label}</span>
-            <span className="shrink-0 tabular-nums opacity-90">
-              {target}
-              {load && g.items.length === 1 ? ` · ${w(load)} ${unitLabel}` : ""}
-            </span>
-          </li>
-        );
-      })}
+    <ul className="-mt-2.5 flex flex-col">
+      {shown.map((g) =>
+        g.items.map((i, n) => (
+          <Line
+            key={i.id}
+            title={ex(exercises.get(i.exerciseKey) ?? i, i.exerciseKey)}
+            sub={
+              g.items.length > 1 && n === 0
+                ? t("plan.superset", { label: g.label ?? "" })
+                : undefined
+            }
+            value={target(i)}
+          />
+        )),
+      )}
+      {cut && (
+        <li>
+          <button
+            type="button"
+            onClick={() => onAll(true)}
+            className="t-body-md min-h-11 w-full text-left text-on-surface-variant transition-state hover:text-on-surface"
+          >
+            {t("train.moreExercises", { n: hidden })}
+          </button>
+        </li>
+      )}
     </ul>
   );
 }
 
 const STRIP_CLASS: Record<string, string> = {
-  done: "bg-accent text-on-accent",
-  today: "bg-on-surface text-bg",
-  missed: "border border-danger text-danger",
-  skipped: "border border-dashed border-outline text-on-surface-muted",
-  planned: "border border-outline text-on-surface",
-  rest: "bg-surface-high text-on-surface-muted",
+  done: "bg-load text-ink",
+  today: "bg-primary text-on-primary",
+  missed: "border-[1.5px] border-danger text-danger",
+  skipped: "border-[1.5px] border-dashed border-outline text-on-surface-muted",
+  planned: "border-[1.5px] border-on-surface text-on-surface",
+  rest: "text-on-surface-muted",
 };
 
-function WeekStrip({ q }: { q: ReturnType<typeof useCommand<TodayResult>> }) {
+function WeekStrip({ q }: { q: TodayQuery }) {
   const { t, locale } = useI18n();
   const { mutate } = useSport();
   const d = q.data;
@@ -409,7 +343,10 @@ function WeekStrip({ q }: { q: ReturnType<typeof useCommand<TodayResult>> }) {
     <Section
       title={t("train.thisWeek")}
       aside={
-        <a href={href({ tab: "plan", dayId: null })} className="t-label-lg text-accent">
+        <a
+          href={href({ tab: "plan", dayId: null })}
+          className="t-label-lg flex min-h-11 items-center underline-offset-4 hover:underline"
+        >
           {t("nav.plan")}
         </a>
       }
@@ -427,12 +364,12 @@ function WeekStrip({ q }: { q: ReturnType<typeof useCommand<TodayResult>> }) {
         <p className="t-body-md text-on-surface-variant">{t("train.noPlan.text")}</p>
       ) : (
         <>
-          <ol className="grid grid-cols-7 gap-1 rounded-xl bg-surface p-3">
+          <ol className="grid grid-cols-7 gap-1">
             {strip.map((s) => (
               <li key={s.date} className="flex flex-col items-center gap-1.5">
                 <span
                   className={cn(
-                    "flex size-10 items-center justify-center rounded-full t-label-lg tabular-nums",
+                    "flex size-11 items-center justify-center rounded-full t-sp-num tabular-nums",
                     STRIP_CLASS[s.state],
                   )}
                   title={t(`strip.${s.state}` as MessageKey)}
@@ -479,96 +416,64 @@ function WeekStrip({ q }: { q: ReturnType<typeof useCommand<TodayResult>> }) {
   );
 }
 
-function LastWorkout({ q }: { q: ReturnType<typeof useCommand<TodayResult>> }) {
+/** Підсумок тижня й минулі тренування. */
+function History({ q }: { q: ListQuery }) {
   const { t, locale } = useI18n();
-  const last = q.data?.last ?? null;
-  const details = useWorkoutDetails(last ? [last.id] : []);
-  if (!last) return null;
-  const det = details.get(last.id);
-  const prs = det ? majorPrs(det.prs) : 0;
-  const parts = [
-    shortDate(last.localDate, locale),
-    det?.durationMs ? t("unit.min", { n: minutes(det.durationMs) }) : null,
-    prs ? t("train.prs", { n: prs }) : null,
-  ].filter(Boolean);
-  return (
-    <a
-      href={href({ tab: "workout", id: last.id })}
-      className="flex min-h-16 items-center gap-4 rounded-lg transition-state hover:bg-surface"
-    >
-      <IconTile icon="fitness_center" />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="t-title-md truncate">{t("train.last", { name: last.title })}</span>
-        <span className="t-body-md truncate text-on-surface-variant">{parts.join(" · ")}</span>
-      </span>
-      <Icon name="chevron_right" className="text-on-surface-variant" />
-    </a>
-  );
-}
-
-function WeekTiles({
-  q,
-  today,
-  plannedDays,
-}: {
-  q: ReturnType<typeof useCommand<WorkoutList>>;
-  today: string;
-  plannedDays: number | null;
-}) {
-  const { t } = useI18n();
   const { ton, tonLabel } = useWeight();
-  const weekStart = weekStartOf(today, 1);
-  const prevStart = addDays(weekStart, -7);
-  const done = (q.data?.items ?? []).filter((w) => w.status === "done");
-  const thisWeek = done.filter((w) => w.localDate >= weekStart);
-  // Порівняння з тим самим відрізком минулого тижня (сьогоднішній день — лише якщо вже тренувались).
-  const trainedToday = thisWeek.some((w) => w.localDate === today);
-  const lastWeekSameDay = done.filter(
-    (w) =>
-      w.localDate >= prevStart &&
-      (trainedToday ? w.localDate <= addDays(today, -7) : w.localDate < addDays(today, -7)),
-  );
-  const details = useWorkoutDetails(thisWeek.map((w) => w.id));
-  const vol = thisWeek.reduce((s, w) => s + w.volume, 0);
-  const prevVol = lastWeekSameDay.reduce((s, w) => s + w.volume, 0);
-  const prs = [...details.values()].reduce((s, d) => s + majorPrs(d.prs), 0);
-  if (q.status === "error") return null;
-  if (!q.data) {
-    return (
-      <div className="grid grid-cols-3 gap-3" aria-busy>
-        <Skeleton className="h-24" />
-        <Skeleton className="h-24" />
-        <Skeleton className="h-24" />
-      </div>
-    );
-  }
-  const change = prevVol > 0 ? Math.round(((vol - prevVol) / prevVol) * 100) : null;
+  const [limit, setLimit] = useState(3);
+  const items = (q.data?.items ?? []).filter((w) => w.status === "done" || w.status === "skipped");
+  const page = items.slice(0, limit);
+  const details = useWorkoutDetails(page.filter((w) => w.status === "done").map((w) => w.id));
   return (
-    <div className="grid grid-cols-3 gap-3">
-      <Tile
-        label={t("tile.workouts")}
-        value={thisWeek.length}
-        unit={plannedDays ? `/${plannedDays}` : undefined}
-      />
-      <Tile
-        label={t("tile.volume")}
-        value={ton(vol)}
-        unit={tonLabel}
-        caption={change !== null ? `${change > 0 ? "+" : ""}${change} %` : undefined}
-      />
-      <Tile label={t("tile.prs")} value={prs} accent={prs > 0} />
-    </div>
+    <Section title={t("train.past")}>
+      {q.status === "error" ? (
+        <ErrorCard title={t("state.error")} message={q.message} onRetry={q.retry} />
+      ) : !q.data ? (
+        <div className="flex flex-col gap-3" aria-busy>
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+        </div>
+      ) : items.length === 0 ? (
+        <p className="t-body-md text-on-surface-variant">{t("train.history.empty")}</p>
+      ) : (
+        <ul className="flex flex-col">
+          {page.map((w) => {
+            const prs = majorPrs(details.get(w.id)?.prs ?? []);
+            const skipped = w.status === "skipped";
+            return (
+              <Line
+                key={w.id}
+                href={href({ tab: "workout", id: w.id })}
+                title={w.title}
+                sub={[
+                  shortDate(w.localDate, locale),
+                  skipped
+                    ? t("train.skipped")
+                    : w.durationMs
+                      ? t("unit.min", { n: minutes(w.durationMs) })
+                      : null,
+                  prs > 0 ? t("train.prs", { n: prs }) : null,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+                value={skipped ? "–" : `${ton(w.volume)} ${tonLabel}`}
+              />
+            );
+          })}
+        </ul>
+      )}
+      {items.length > limit && (
+        <Button variant="ghost" className="self-start" onClick={() => setLimit((l) => l + 12)}>
+          {t("train.more.history")}
+        </Button>
+      )}
+    </Section>
   );
 }
 
 /** Теплокарта регулярності: тижні × дні, крок тепла — за обсягом дня. */
-function Consistency({
-  q,
-  today,
-}: {
-  q: ReturnType<typeof useCommand<WorkoutList>>;
-  today: string;
-}) {
+function Consistency({ q, today }: { q: ListQuery; today: string }) {
   const { t, locale } = useI18n();
   const byDate = useMemo(() => {
     const m = new Map<string, number>();
@@ -628,76 +533,6 @@ function Consistency({
   );
 }
 
-function History({ q }: { q: ReturnType<typeof useCommand<WorkoutList>> }) {
-  const { t, locale } = useI18n();
-  const { ton, tonLabel } = useWeight();
-  const [limit, setLimit] = useState(8);
-  const items = (q.data?.items ?? []).filter((w) => w.status === "done" || w.status === "skipped");
-  const page = items.slice(0, limit);
-  const details = useWorkoutDetails(page.filter((w) => w.status === "done").map((w) => w.id));
-  return (
-    <Section title={t("train.history")}>
-      {q.status === "error" ? (
-        <ErrorCard title={t("state.error")} message={q.message} onRetry={q.retry} />
-      ) : !q.data ? (
-        <div className="flex flex-col gap-3" aria-busy>
-          <Skeleton className="h-14" />
-          <Skeleton className="h-14" />
-          <Skeleton className="h-14" />
-        </div>
-      ) : items.length === 0 ? (
-        <EmptyState icon="fitness_center" title={t("train.history.empty")} />
-      ) : (
-        <ul className="flex flex-col">
-          {page.map((w) => {
-            const det = details.get(w.id);
-            const pr = det ? majorPrs(det.prs) > 0 : false;
-            const skipped = w.status === "skipped";
-            return (
-              <li key={w.id}>
-                <a
-                  href={href({ tab: "workout", id: w.id })}
-                  className="flex min-h-16 items-center gap-4 rounded-md py-2 transition-state hover:bg-surface"
-                >
-                  <IconTile icon={skipped ? "event_busy" : "fitness_center"} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="t-title-md truncate">{w.title}</span>
-                    <span className="t-body-md truncate text-on-surface-variant">
-                      {[
-                        shortDate(w.localDate, locale),
-                        skipped
-                          ? t("train.skipped")
-                          : w.durationMs
-                            ? t("unit.min", { n: minutes(w.durationMs) })
-                            : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                  </span>
-                  {!skipped && (
-                    <span className="flex shrink-0 flex-col items-end">
-                      <span className="t-title-md tabular-nums">
-                        {ton(w.volume)} <span className="t-body-md">{tonLabel}</span>
-                      </span>
-                      {pr && <span className="t-body-md text-accent">{t("train.pr")}</span>}
-                    </span>
-                  )}
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {items.length > limit && (
-        <Button variant="ghost" className="self-center" onClick={() => setLimit((l) => l + 12)}>
-          {t("train.more.history")}
-        </Button>
-      )}
-    </Section>
-  );
-}
-
 function SwitchDaySheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n();
   const { name } = useNames();
@@ -721,13 +556,13 @@ function SwitchDaySheet({ open, onClose }: { open: boolean; onClose: () => void 
             type="button"
             disabled={busy}
             onClick={() => void start({ dayId: d.id })}
-            className="flex min-h-14 items-center gap-3 rounded-lg bg-surface-high px-4 text-left transition-state hover:bg-surface-highest"
+            className="flex min-h-14 items-center gap-3 rounded-xl bg-surface px-4 text-left transition-state hover:bg-surface-highest"
           >
             <Icon name="fitness_center" className="text-on-surface-variant" />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="t-title-md">{name(d)}</span>
               <span className="t-body-md truncate text-on-surface-variant">
-                {t("train.exercises", { n: d.items.length })} ·{" "}
+                {t("train.exercises", { n: d.items.length })},{" "}
                 {t("train.minutes", { n: estimateMinutes(d.items) })}
               </span>
             </span>
@@ -737,7 +572,7 @@ function SwitchDaySheet({ open, onClose }: { open: boolean; onClose: () => void 
           type="button"
           disabled={busy}
           onClick={() => void start({ free: true })}
-          className="flex min-h-14 items-center gap-3 rounded-lg border border-outline-variant px-4 text-left transition-state hover:bg-surface-high"
+          className="flex min-h-14 items-center gap-3 rounded-xl border border-outline px-4 text-left transition-state hover:bg-surface-high"
         >
           <Icon name="add" />
           <span className="t-title-md">{t("train.free")}</span>

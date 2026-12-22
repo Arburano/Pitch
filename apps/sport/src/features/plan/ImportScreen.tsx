@@ -8,18 +8,7 @@ import {
   type MuscleGroup,
   type ValidateResult,
 } from "@study/sport-module";
-import {
-  Button,
-  cn,
-  Icon,
-  IconButton,
-  Input,
-  MetaLabel,
-  ScreenShell,
-  Sheet,
-  Skeleton,
-  useLayoutClass,
-} from "@study/ui";
+import { Button, cn, Icon, Input, Sheet, Skeleton, useLayoutClass } from "@study/ui";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { go } from "../../app/route";
 import { type MessageKey, useI18n } from "../../i18n";
@@ -27,6 +16,7 @@ import { errorMessage, useCommand, useSport } from "../../shared/data";
 import { copyText, openTextFile, pasteText, saveText } from "../../shared/files";
 import { num } from "../../shared/format";
 import { useExercises, useNames } from "../../shared/hooks";
+import { RoundButton, SheetScreen } from "../../shared/studio";
 import { ChoiceChip, ErrorCard, NoticeBar, Section, useNotice } from "../../shared/ui";
 import { exerciseCaption, useExerciseSearch } from "./ExercisePicker";
 import {
@@ -40,7 +30,7 @@ import {
   toMapping,
   unresolved,
 } from "./logic";
-import { PlanHero, PreviewDays, previewFacts } from "./PlanHero";
+import { PreviewDays, previewFacts, WeekChips } from "./PlanHero";
 import { useTemplate, useTemplateContext } from "./TemplateScreen";
 
 /** Текст відповіді переживає перехід між екранами (до імпорту). */
@@ -155,15 +145,15 @@ export function ImportScreen() {
       <div className="grid grid-cols-2 gap-3">
         <Button
           variant="secondary"
-          className="h-12! rounded-full!"
+          className="h-(--sp-btn)! rounded-2xl!"
           disabled={busy || readOnly || left.length > 0 || stale}
           onClick={() => save(false)}
         >
           {t("preview.saveDraft")}
         </Button>
         <Button
-          variant="accent"
-          className="h-12! rounded-full!"
+          variant="primary"
+          className="h-(--sp-btn)! rounded-2xl!"
           disabled={busy || readOnly || left.length > 0 || stale}
           onClick={() => save(true)}
         >
@@ -177,7 +167,7 @@ export function ImportScreen() {
   );
 
   const back = (
-    <IconButton
+    <RoundButton
       icon="arrow_back"
       label={t("common.back")}
       onClick={() =>
@@ -201,7 +191,7 @@ export function ImportScreen() {
     const inReview = stage === "review" && ready;
     return (
       <>
-        <ScreenShell
+        <SheetScreen
           header={{
             title: inReview ? t("preview.title") : t("imp.title"),
             meta: inReview
@@ -215,7 +205,7 @@ export function ImportScreen() {
             inReview ? (
               <div className="flex flex-col gap-6 pb-40">
                 {review}
-                <div className="fixed inset-x-0 bottom-[calc(var(--shell-bottomnav-h)+var(--safe-bottom))] z-20 border-t border-outline-variant bg-bg px-4 py-3">
+                <div className="fixed inset-x-0 bottom-[calc(var(--shell-bottomnav-h)+var(--safe-bottom))] z-20 border-t border-outline-variant bg-bg px-5 py-3">
                   {actions}
                 </div>
               </div>
@@ -225,8 +215,8 @@ export function ImportScreen() {
                 {check}
                 {ready && (
                   <Button
-                    variant="accent"
-                    className="h-12! rounded-full!"
+                    variant="primary"
+                    className="h-(--sp-btn)! rounded-2xl!"
                     disabled={stale}
                     onClick={() => setStage("review")}
                   >
@@ -245,7 +235,7 @@ export function ImportScreen() {
 
   return (
     <>
-      <ScreenShell
+      <SheetScreen
         header={{
           title: t("imp.title"),
           meta: t("imp.stepWide"),
@@ -260,8 +250,6 @@ export function ImportScreen() {
             {actions}
           </div>
         }
-        tabs={{ tertiary: { label: t("imp.check"), icon: "fact_check" } }}
-        defaultPane="tertiary"
       />
       {sheet}
       <NoticeBar text={notice} />
@@ -343,7 +331,11 @@ function PastePane({
     >
       <div className="flex items-center justify-between gap-3">
         <h2 className="t-title-lg">{t("imp.reply")}</h2>
-        {text && <MetaLabel>{t("imp.size", { kb: num(Math.max(0.1, kb), locale, 1) })}</MetaLabel>}
+        {text && (
+          <span className="t-body-md text-on-surface-variant">
+            {t("imp.size", { kb: num(Math.max(0.1, kb), locale, 1) })}
+          </span>
+        )}
       </div>
       <textarea
         value={text}
@@ -589,18 +581,18 @@ function Review({
   const sorted = [...result.mapping].sort((a, b) => order(a) - order(b));
   return (
     <div className="flex flex-col gap-6">
-      <PlanHero
-        label={`${t("preview.new")} · ${t("plan.draft")}`}
-        aside="v1"
-        name={name}
-        facts={previewFacts(preview, t)}
-        lengthWeeks={preview.lengthWeeks}
-        weeks={preview.weeks}
-        current={null}
-      />
+      <div className="flex flex-col gap-3">
+        <h2 className="t-headline-lg">{name}</h2>
+        <p className="t-body-lg">{previewFacts(preview, t).join(", ")}</p>
+        <WeekChips lengthWeeks={preview.lengthWeeks} weeks={preview.weeks} current={null} />
+      </div>
       <Section
         title={t("imp.exercises")}
-        aside={<MetaLabel>{t("imp.found", { n: result.mapping.length, found })}</MetaLabel>}
+        aside={
+          <span className="t-body-md text-on-surface-variant">
+            {t("imp.found", { n: result.mapping.length, found })}
+          </span>
+        }
       >
         <ul className="flex flex-col gap-2">
           {sorted.map((m) => {
@@ -613,7 +605,7 @@ function Review({
                   choice={c}
                   where={
                     where
-                      ? `${where.day} · ${where.item.sets} × ${
+                      ? `${where.day}, ${where.item.sets} × ${
                           where.item.reps === null
                             ? "–"
                             : typeof where.item.reps === "number"
@@ -650,7 +642,7 @@ function MappingRow({
   const exact =
     choice?.kind === "key" && entry.status === "exact" && entry.best?.key === choice.key;
   const caption = !choice
-    ? `${where} · ${t("imp.notFound")}`
+    ? `${where}, ${t("imp.notFound")}`
     : choice.kind === "create"
       ? `→ ${t("imp.createOwn")}`
       : exact
@@ -672,7 +664,7 @@ function MappingRow({
         <span className="t-body-md text-on-surface-variant">{caption}</span>
       </span>
       {exact ? (
-        <IconButton icon="check" label={t("imp.change", { name: entry.name })} onClick={onMap} />
+        <RoundButton icon="check" label={t("imp.change", { name: entry.name })} onClick={onMap} />
       ) : (
         <Button variant={choice ? "ghost" : "outline"} className="rounded-full!" onClick={onMap}>
           {choice ? t("common.edit") : t("imp.map")}
@@ -849,8 +841,8 @@ function MappingSheet({
             {t("map.alias")}
           </p>
           <Button
-            variant="accent"
-            className="h-12! rounded-full!"
+            variant="primary"
+            className="h-(--sp-btn)! rounded-2xl!"
             disabled={!canChoose}
             onClick={() => {
               if (pick?.kind === "key") onChoose({ kind: "key", ...pick.e });

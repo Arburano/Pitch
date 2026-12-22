@@ -223,6 +223,43 @@ export const CLIPS = {
     props: ["bar"],
     view: 150,
   },
+  pulldown: {
+    keys: [
+      { pitch: -4, hand: { at: [0.33, 1.6, 0.1], palm: FWD, bend: [1, -0.6, 0.2] } },
+      {
+        pitch: -12,
+        thorax: -8,
+        retract: 14,
+        hand: { at: [0.31, 1.17, 0.16], palm: FWD, bend: [1, -1, -0.4] },
+      },
+    ].map((p) => ({
+      ...(p as Pose),
+      pelvis: [0, -0.26, 0],
+      leg: { hip: 82, knee: 88 },
+      grip: 0.95,
+    })),
+    seconds: 3.2,
+    props: ["bar", "seat"],
+    view: 150,
+  },
+  seatedRow: {
+    keys: [
+      { pitch: 8, hand: { at: [0.1, 0.96, 0.56], palm: [-1, 0, 0], bend: [0.4, -1, -0.4] } },
+      {
+        pitch: -4,
+        retract: 16,
+        hand: { at: [0.17, 0.83, 0.17], palm: [-1, 0, 0], bend: [0.5, -0.4, -1] },
+      },
+    ].map((p) => ({
+      ...(p as Pose),
+      pelvis: [0, -0.26, 0],
+      leg: { hip: 80, knee: 50, ankle: 6 },
+      grip: 0.95,
+    })),
+    seconds: 3,
+    props: ["seat"],
+    view: 115,
+  },
   legRaise: {
     keys: [
       { ...hang, pelvis: [0, 0.27, 0], leg: { hip: 2, knee: 4, ankle: -30 } },

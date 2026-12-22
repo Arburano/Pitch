@@ -96,6 +96,13 @@ export function weekdayName(n: number, locale: Locale): string {
   return weekdayShort(`2024-01-0${n}`, locale);
 }
 
+/** Повна назва дня тижня за ISO-номером («понеділок»). */
+export function weekdayFull(n: number, locale: Locale): string {
+  return new Intl.DateTimeFormat(tag(locale), { weekday: "long", timeZone: "UTC" }).format(
+    dateOf(`2024-01-0${n}`),
+  );
+}
+
 /** «17:40» — локальний час моменту. */
 export function timeOf(ms: number, locale: Locale): string {
   return new Intl.DateTimeFormat(tag(locale), { hour: "2-digit", minute: "2-digit" }).format(

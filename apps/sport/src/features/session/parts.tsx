@@ -6,107 +6,59 @@ import {
   toGrams,
 } from "@study/sport-module";
 import { Button, cn, Icon, Input, Sheet, Skeleton } from "@study/ui";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { type MessageKey, useI18n } from "../../i18n";
-import { BACK_MUSCLES, BodyMap, cropFor, levelsOf } from "../../shared/BodyMap";
 import { errorMessage, useCommand, useSport } from "../../shared/data";
+import { ExerciseThumb } from "../../shared/Figure";
 import { clock } from "../../shared/format";
 import { useNames } from "../../shared/hooks";
-import { useWeight } from "../../shared/ui";
+import { BigButton, useWeight } from "../../shared/ui";
 import { type RestTimer, restLeftS } from "./logic";
 
 // ── Таймер відпочинку ──
 
-export function RestRing({
+/** Залишок відпочинку: велике число й смуга, що коротшає. */
+export function RestClock({
   timer,
   now,
-  size = "lg",
+  small,
 }: {
   timer: RestTimer;
   now: number;
-  size?: "lg" | "sm";
+  small?: boolean;
 }) {
   const { t } = useI18n();
   const left = restLeftS(timer, now);
-  const r = 46;
-  const c = 2 * Math.PI * r;
-  const frac = timer.totalS > 0 ? left / timer.totalS : 0;
+  const frac = timer.totalS > 0 ? Math.min(1, left / timer.totalS) : 0;
   return (
-    <div
-      className={cn(
-        "relative mx-auto aspect-square",
-        size === "lg" ? "w-(--sp-ring) max-w-full" : "w-(--sp-ring-sm)",
-      )}
-      role="timer"
-      aria-label={t("rest.left", { time: clock(left) })}
-    >
-      <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden>
-        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--c-surface-high)" strokeWidth="4" />
-        <circle
-          className="rest-ring-arc"
-          cx="50"
-          cy="50"
-          r={r}
-          fill="none"
-          stroke="var(--c-accent)"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - frac)}
+    <div className="flex flex-col gap-4 text-center">
+      <div
+        role="timer"
+        aria-label={t("rest.left", { time: clock(left) })}
+        className={cn("tabular-nums", small ? "t-sp-timer-sm" : "t-sp-timer")}
+      >
+        {clock(left)}
+      </div>
+      <div aria-hidden className="h-2.5 overflow-hidden rounded-full bg-surface-high">
+        <div
+          className="rest-bar h-full origin-left rounded-full bg-primary"
+          style={{ transform: `scaleX(${frac})` }}
         />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className={size === "lg" ? "t-sp-timer" : "t-headline-lg tabular-nums"}>
-          {clock(left)}
-        </span>
-        <span className="t-body-md text-on-surface-variant">
-          {t("rest.of", { time: clock(timer.totalS) })}
-        </span>
       </div>
     </div>
   );
 }
 
-export function RestButtons({
-  onMinus,
-  onPlus,
-  onSkip,
-}: {
-  onMinus: () => void;
-  onPlus: () => void;
-  onSkip: () => void;
-}) {
+export function RestButtons({ onMinus, onPlus }: { onMinus: () => void; onPlus: () => void }) {
   const { t } = useI18n();
-  const cls = "h-11! rounded-full! px-5!";
   return (
-    <div className="flex justify-center gap-2">
-      <Button className={cls} onClick={onMinus} aria-label={t("rest.minusAria")}>
+    <div className="grid grid-cols-2 gap-2.5">
+      <BigButton outline onClick={onMinus} aria-label={t("rest.minusAria")}>
         {t("rest.minus")}
-      </Button>
-      <Button className={cls} onClick={onPlus} aria-label={t("rest.plusAria")}>
+      </BigButton>
+      <BigButton outline onClick={onPlus} aria-label={t("rest.plusAria")}>
         {t("rest.plus")}
-      </Button>
-      <Button className={cls} icon="skip_next" onClick={onSkip}>
-        {t("rest.skip")}
-      </Button>
-    </div>
-  );
-}
-
-export function InfoCard({
-  label,
-  title,
-  text,
-}: {
-  label: string;
-  title: ReactNode;
-  text?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1 rounded-lg bg-surface p-4">
-      <span className="t-label-sm text-on-surface-variant">{label}</span>
-      <span className="t-title-lg">{title}</span>
-      {text && <span className="t-body-md text-on-surface-variant">{text}</span>}
+      </BigButton>
     </div>
   );
 }
@@ -120,11 +72,10 @@ export function usePlatesLine(settings: SportSettings | undefined) {
   return (loadG: number | null) => {
     if (!settings || loadG === null) return null;
     const r = calcPlates(loadG, settings.barG, settings.plates, settings.units);
-    const side = r.perSide.length ? r.perSide.map((g) => w(g)).join(" · ") : "—";
+    const side = r.perSide.length ? r.perSide.map((g) => w(g)).join(" + ") : "0";
     return t("plates.line", {
-      load: `${w(r.achievedG)} ${unitLabel}`,
       bar: w(r.barG),
-      side,
+      side: `${side} ${unitLabel}`,
     });
   };
 }
@@ -183,7 +134,7 @@ export function PlatesPanel({
         <span className="h-2 w-10 rounded-r-full bg-surface-bright" />
       </div>
       <p className="t-title-md text-center tabular-nums">
-        {r.perSide.length ? r.perSide.map((g) => w(g)).join("  ") : t("plates.none")}
+        {r.perSide.length ? r.perSide.map((g) => w(g)).join(" + ") : t("plates.none")}
       </p>
       <div className="flex flex-col gap-2">
         <span className="t-label-sm text-on-surface-variant">{t("plates.available")}</span>
@@ -236,12 +187,9 @@ export function PlatesPanel({
       </div>
       {error && <p className="t-body-md text-danger">{error}</p>}
       {onApply && (
-        <Button
-          className="h-12! rounded-full! bg-accent! text-on-accent! hover:brightness-110"
-          onClick={() => onApply(r.achievedG)}
-        >
+        <BigButton onClick={() => onApply(r.achievedG)}>
           {t("plates.apply", { load: w(r.achievedG) })}
-        </Button>
+        </BigButton>
       )}
     </div>
   );
@@ -361,17 +309,11 @@ export function SwapSheet({
                   }}
                   className="flex min-h-14 w-full items-center gap-3 rounded-md px-2 text-left transition-state hover:bg-surface-high"
                 >
-                  <BodyMap
-                    view={e.primary.some((m) => BACK_MUSCLES.has(m)) ? "back" : "front"}
-                    levels={levelsOf(e.primary, e.secondary)}
-                    width={40}
-                    crop={cropFor(e.primary)}
-                    mini
-                  />
+                  <ExerciseThumb exercise={e} className="size-14" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="t-title-md truncate">{ex(e)}</span>
                     <span className="t-body-md truncate text-on-surface-variant">
-                      {[e.name !== ex(e) ? e.name : null, e.equipment].filter(Boolean).join(" · ")}
+                      {[e.name !== ex(e) ? e.name : null, e.equipment].filter(Boolean).join(", ")}
                     </span>
                   </span>
                   <Icon name="chevron_right" className="text-on-surface-variant" />
@@ -426,7 +368,7 @@ export function NoteSheet({
         />
         {error && <p className="t-body-md text-danger">{error}</p>}
         <Button
-          className="h-12! bg-accent! text-on-accent! hover:brightness-110"
+          className="h-12!"
           disabled={!exercise}
           onClick={() =>
             exercise &&

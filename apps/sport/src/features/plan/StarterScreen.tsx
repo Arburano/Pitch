@@ -1,12 +1,13 @@
 import type { PlanDetail, PlanPreview, StarterId } from "@study/sport-module";
-import { Button, EmptyState, IconButton, ScreenShell, Skeleton, useLayoutClass } from "@study/ui";
+import { Button, EmptyState, Skeleton, useLayoutClass } from "@study/ui";
 import { useState } from "react";
 import { go } from "../../app/route";
 import { type MessageKey, useI18n } from "../../i18n";
 import { errorMessage, useCommand, useSport } from "../../shared/data";
 import { localName } from "../../shared/hooks";
+import { RoundButton, SheetScreen } from "../../shared/studio";
 import { ErrorCard } from "../../shared/ui";
-import { PlanHero, PreviewDays, previewFacts } from "./PlanHero";
+import { PreviewDays, previewFacts, WeekChips } from "./PlanHero";
 
 type Starter = PlanPreview & { id: StarterId; notes: string | null };
 
@@ -40,15 +41,15 @@ export function StarterScreen({ id }: { id: string }) {
       <div className="grid grid-cols-2 gap-3">
         <Button
           variant="secondary"
-          className="h-12! rounded-full!"
+          className="h-(--sp-btn)! rounded-2xl!"
           disabled={busy || readOnly}
           onClick={() => create(false)}
         >
           {t("preview.saveDraft")}
         </Button>
         <Button
-          variant="accent"
-          className="h-12! rounded-full!"
+          variant="primary"
+          className="h-(--sp-btn)! rounded-2xl!"
           disabled={busy || readOnly}
           onClick={() => create(true)}
         >
@@ -59,12 +60,12 @@ export function StarterScreen({ id }: { id: string }) {
   );
 
   return (
-    <ScreenShell
+    <SheetScreen
       header={{
         title: starter ? localName(starter, locale) : t("preview.title"),
         meta: t("starter.meta"),
         back: (
-          <IconButton
+          <RoundButton
             icon="arrow_back"
             label={t("common.back")}
             onClick={() => go({ tab: "plan-new" })}
@@ -82,15 +83,13 @@ export function StarterScreen({ id }: { id: string }) {
         ) : !starter ? (
           <EmptyState icon="event_busy" title={t("starter.missing")} />
         ) : (
-          <div className="flex flex-col gap-6">
-            <PlanHero
-              label={`${t("preview.new")} · ${t("plan.source.starter")}`}
-              name={localName(starter, locale)}
-              facts={[...previewFacts(starter, t), t(`starter.${starter.id}.meta` as MessageKey)]}
-              lengthWeeks={starter.lengthWeeks}
-              weeks={starter.weeks}
-              current={null}
-            />
+          <div className="flex max-w-4xl flex-col gap-6">
+            <p className="t-body-lg">
+              {[...previewFacts(starter, t), t(`starter.${starter.id}.meta` as MessageKey)].join(
+                ", ",
+              )}
+            </p>
+            <WeekChips lengthWeeks={starter.lengthWeeks} weeks={starter.weeks} current={null} />
             {starter.notes && <p className="t-body-md text-on-surface-variant">{starter.notes}</p>}
             <PreviewDays preview={starter} grid={layout === "expanded"} />
             {actions}

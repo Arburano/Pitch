@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 
-export type Tab = "train" | "plan" | "analytics" | "exercises" | "settings";
-export type AnalyticsView = "overview" | "exercises" | "muscles" | "body" | "records";
+export type Tab = "train" | "plan" | "analytics" | "exercises" | "body" | "settings";
+export type AnalyticsView = "overview" | "exercises" | "muscles" | "records";
 export const ANALYTICS_VIEWS: readonly AnalyticsView[] = [
   "overview",
   "exercises",
   "muscles",
-  "body",
   "records",
 ];
+
+export type BodyView = "spine" | "posture" | "feet";
+export const BODY_VIEWS: readonly BodyView[] = ["spine", "posture", "feet"];
 
 export type Route =
   | { tab: "train" }
@@ -25,6 +27,7 @@ export type Route =
   | { tab: "analytics"; view?: AnalyticsView; key?: string | null }
   /** `key` — відкрита картка вправи; `muscle` — фільтр групи. */
   | { tab: "exercises"; key?: string | null; muscle?: string | null }
+  | { tab: "body"; view?: BodyView }
   | { tab: "settings" };
 
 const ID = /^[\w-]{1,64}$/;
@@ -77,6 +80,8 @@ export function parseRoute(hash: string): Route {
         return { tab: "exercises", key: null, muscle: m };
       }
       return { tab: "exercises", key: exerciseKey(parts[1]), muscle: null };
+    case "body":
+      return { tab: "body", view: BODY_VIEWS.find((v) => v === parts[1]) ?? "spine" };
     case "settings":
       return { tab: "settings" };
     default:
@@ -115,6 +120,8 @@ export function href(route: Route): string {
       if (route.key) return `#/exercises/${encodeURIComponent(route.key)}`;
       if (route.muscle) return `#/exercises/muscle/${route.muscle}`;
       return "#/exercises";
+    case "body":
+      return route.view && route.view !== "spine" ? `#/body/${route.view}` : "#/body";
     case "settings":
       return "#/settings";
     default:

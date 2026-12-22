@@ -3,6 +3,7 @@ import { uuidv7 } from "@study/core";
 import { schema } from "@study/db";
 import { z } from "zod";
 import exercisesJson from "../data/exercises.json";
+import postureJson from "../data/posture.json";
 import ukJson from "../data/uk.json";
 import { type ExerciseRow, nowMs, parseJson, repos, rowExists, type SportCtx } from "./context";
 import { SportError } from "./errors";
@@ -23,9 +24,12 @@ import { sportKeys, uuidv5 } from "./uuid";
 
 let builtin: LibraryEntry[] | null = null;
 
-/** Вбудована бібліотека (free-exercise-db + українські назви), створюється один раз. */
+/** Вбудована бібліотека (free-exercise-db, вправи для постави й стоп, українські назви). */
 export function builtinLibrary(): LibraryEntry[] {
-  builtin ??= withUk(exercisesJson as LibraryExercise[], ukJson as UkNames);
+  builtin ??= [
+    ...withUk(exercisesJson as LibraryExercise[], ukJson as UkNames),
+    ...withUk(postureJson.exercises as LibraryExercise[], postureJson.uk as UkNames),
+  ];
   return builtin;
 }
 

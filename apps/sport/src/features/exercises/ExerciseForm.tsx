@@ -238,11 +238,7 @@ export function ExerciseForm({
             {error}
           </p>
         )}
-        <Button
-          type="submit"
-          disabled={busy}
-          className="h-12! rounded-full! bg-accent! text-on-accent! hover:brightness-110"
-        >
+        <Button type="submit" disabled={busy} className="h-12! rounded-full!">
           {t("common.save")}
         </Button>
       </form>

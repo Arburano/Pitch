@@ -1,4 +1,4 @@
-// SVG-графіки Sport (як у Finance): плавна лінія акценту з градієнтом і крапками рекордів,
+// SVG-графіки Sport (як у Finance): плавна лінія з крапками рекордів,
 // стовпці тижнів, смуги підходів проти цілі. Кожен графік має sr-only таблицю-двійника.
 
 import { cn } from "@study/ui";
@@ -66,7 +66,7 @@ export interface TrendPoint {
 }
 
 /**
- * Лінія з градієнтом акценту (згори ~45 % → прозоро), крапки рекордів і кінцева точка.
+ * Лінія кольором тексту (світла на студії, чорнило на гіпсі) і крапки рекордів кольором навантаження.
  * Тап / наведення — підказка найближчої точки.
  */
 export function TrendChart({
@@ -87,12 +87,11 @@ export function TrendChart({
   height?: number;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const id = svgId(useId());
   const [hover, setHover] = useState<number | null>(null);
   const ticks = axisTicks(points.map((p) => p.value));
   const lo = ticks[0] ?? 0;
   const hi = ticks[ticks.length - 1] ?? 1;
-  const padL = 34;
+  const padL = 36;
   const padR = 10;
   const padT = 10;
   const padB = 22;
@@ -102,7 +101,6 @@ export function TrendChart({
   const y = (v: number) => padT + (height - padT - padB) * (1 - (v - lo) / (hi - lo || 1));
   const pts = points.map((p, i) => ({ x: x(i), y: y(p.value) }));
   const line = smoothPath(pts);
-  const area = n > 1 ? `${line} L${x(n - 1)},${y(lo)} L${x(0)},${y(lo)} Z` : "";
   const months = monthStarts(points.map((p) => p.date));
   const active = hover !== null ? points[hover] : undefined;
 
@@ -126,12 +124,6 @@ export function TrendChart({
             onPointerMove={(e) => e.pointerType === "mouse" && pick(e.clientX, e.currentTarget)}
             onPointerLeave={(e) => e.pointerType === "mouse" && setHover(null)}
           >
-            <defs>
-              <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" style={{ stopColor: "var(--c-accent)", stopOpacity: 0.45 }} />
-                <stop offset="1" style={{ stopColor: "var(--c-accent)", stopOpacity: 0 }} />
-              </linearGradient>
-            </defs>
             {ticks.map((t) => (
               <g key={t}>
                 <line
@@ -164,26 +156,23 @@ export function TrendChart({
                 {month(points[i]?.date ?? "")}
               </text>
             ))}
-            {area && <path d={area} fill={`url(#${id}-fill)`} />}
             {n > 1 && (
               <path
                 d={line}
                 fill="none"
-                stroke="var(--c-accent)"
-                strokeWidth={2}
+                stroke="currentColor"
+                strokeWidth={3}
                 strokeLinecap="round"
               />
             )}
             {points.map((p, i) =>
-              p.pr || i === n - 1 ? (
+              p.pr ? (
                 <circle
                   key={p.date + String(i)}
                   cx={x(i)}
                   cy={y(p.value)}
-                  r={i === n - 1 ? 4.5 : 3.5}
-                  fill="var(--c-accent)"
-                  stroke="var(--c-surface)"
-                  strokeWidth={1.5}
+                  r={6}
+                  fill="var(--c-load)"
                 />
               ) : null,
             )}
@@ -261,8 +250,8 @@ export function WeekBars({
           <svg aria-hidden="true" width={width} height={height} className="absolute inset-0">
             <defs>
               <linearGradient id={`${id}-bar`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" style={{ stopColor: "var(--c-accent)" }} />
-                <stop offset="1" style={{ stopColor: "var(--c-accent)", stopOpacity: 0.45 }} />
+                <stop offset="0" style={{ stopColor: "var(--c-load)" }} />
+                <stop offset="1" style={{ stopColor: "var(--c-load)", stopOpacity: 0.45 }} />
               </linearGradient>
             </defs>
             {ticks.map((t) => (
@@ -376,7 +365,7 @@ export function TargetBars({
                 className={cn(
                   "absolute inset-y-0 left-0 rounded-full",
                   r.state === "low" && "bg-outline",
-                  (r.state === "target" || r.state === "over") && "bg-accent",
+                  (r.state === "target" || r.state === "over") && "bg-load",
                   r.state === "recovering" && "bg-recovering",
                 )}
                 style={{ width: pct(r.value) }}

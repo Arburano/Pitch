@@ -1,4 +1,6 @@
+import type { Shot } from "@study/body3d/view";
 import type {
+  ExerciseView,
   PrHit,
   SetLogResult,
   SetView,
@@ -7,27 +9,32 @@ import type {
   TodayResult,
   WorkoutDetail,
 } from "@study/sport-module";
-import {
-  Button,
-  cn,
-  EmptyState,
-  Icon,
-  IconButton,
-  Keycap,
-  ScreenShell,
-  Skeleton,
-  useLayoutClass,
-} from "@study/ui";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Button, cn, EmptyState, Icon, Keycap, Skeleton, useLayoutClass } from "@study/ui";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { go } from "../../app/route";
-import { type TFunction, useI18n } from "../../i18n";
-import { BodyMap, levelsOf } from "../../shared/BodyMap";
+import { type MessageKey, type TFunction, useI18n } from "../../i18n";
+import { BACK, exerciseShot, LOWER, levelsOf } from "../../shared/clip";
 import { errorMessage, useCommand, useSport } from "../../shared/data";
+import { ExerciseThumb, useStage } from "../../shared/Figure";
 import { clock, elapsed, repsRange } from "../../shared/format";
 import { useExercises, useNames, useNow } from "../../shared/hooks";
 import { topPr, usePrText } from "../../shared/prs";
-import { SetHeader, SetLine } from "../../shared/SetLine";
-import { ErrorCard, PrBanner, Section, Stepper, useSettings, useWeight } from "../../shared/ui";
+import {
+  clearSession,
+  readSession,
+  type SessionLocal,
+  writeSession,
+} from "../../shared/sessionLocal";
+import { Line, RoundButton, SheetScreen, StudioScreen, useTop } from "../../shared/studio";
+import {
+  BigButton,
+  ErrorCard,
+  PrBanner,
+  Section,
+  Stepper,
+  useSettings,
+  useWeight,
+} from "../../shared/ui";
 import {
   adjustRest,
   type Block,
@@ -47,38 +54,18 @@ import {
   stepOf,
 } from "./logic";
 import {
-  InfoCard,
   type MenuAction,
   MenuSheet,
   NoteSheet,
   PlatesPanel,
   PlatesSheet,
   RestButtons,
-  RestRing,
+  RestClock,
   SwapSheet,
   usePlatesLine,
 } from "./parts";
 
-/** Локальний стан сесії поверх бази: додані підходи/вправи, заміни (переживає перезавантаження). */
-interface Local {
-  extras: Record<string, Extras>;
-  added: string[];
-  swaps: Record<string, string>;
-}
-const EMPTY_LOCAL: Local = { extras: {}, added: [], swaps: {} };
 const NO_ITEMS: TodayItem[] = [];
-const localKey = (workoutId: string) => `sport.session.${workoutId}`;
-
-function readLocal(workoutId: string): Local {
-  try {
-    const raw = globalThis.localStorage?.getItem(localKey(workoutId));
-    if (!raw) return EMPTY_LOCAL;
-    const v = JSON.parse(raw) as Partial<Local>;
-    return { extras: v.extras ?? {}, added: v.added ?? [], swaps: v.swaps ?? {} };
-  } catch {
-    return EMPTY_LOCAL;
-  }
-}
 
 /** Пункт для вправи поза планом (вільне тренування, «+ Вправа»). */
 function adHocItem(key: string, s: SuggestOutput, ord: number): TodayItem {
@@ -148,7 +135,7 @@ export function SessionScreen() {
     activeId ? { id: activeId } : null,
   );
   const back = (
-    <IconButton
+    <RoundButton
       icon="arrow_back"
       label={t("session.collapse")}
       onClick={() => go({ tab: "train" })}
@@ -156,7 +143,7 @@ export function SessionScreen() {
   );
   if (workout.status === "error" || (today.data && !activeId)) {
     return (
-      <ScreenShell
+      <SheetScreen
         header={{ title: t("session.title"), back }}
         primary={
           <EmptyState
@@ -175,7 +162,7 @@ export function SessionScreen() {
   }
   if (!workout.data || !today.data) {
     return (
-      <ScreenShell
+      <SheetScreen
         header={{ title: t("session.title"), back }}
         immersive
         primary={
@@ -205,17 +192,21 @@ function Session({ today, detail }: { today: TodayResult; detail: WorkoutDetail 
   const { ex } = useNames();
   const { w, unitLabel } = useWeight();
   const prText = usePrText();
+  useTop();
   const workoutId = detail.workout.id;
   const now = useNow(1000);
 
   // ── локальний стан ──
-  const [local, setLocal] = useState<Local>(() => readLocal(workoutId));
+  const [local, setLocal] = useState<SessionLocal>(() => readSession(workoutId));
   useEffect(() => {
-    globalThis.localStorage?.setItem(localKey(workoutId), JSON.stringify(local));
+    writeSession(workoutId, local);
   }, [local, workoutId]);
 
-  // ── пункти: план дня (з замінами) + додані вправи ──
-  const planned = today.day && today.active?.id === workoutId ? today.day.items : NO_ITEMS;
+  // ── пункти: план дня (у вільному тренуванні його немає) (з замінами) + додані вправи ──
+  const planned =
+    today.day && today.active?.id === workoutId && today.active.dayId === today.day.id
+      ? today.day.items
+      : NO_ITEMS;
   const logged = useMemo(() => detail.exercises.flatMap((e) => e.sets), [detail]);
   const plannedIds = useMemo(() => new Set(planned.map((i) => i.id)), [planned]);
   const adHocKeys = useMemo(() => {
@@ -267,10 +258,10 @@ function Session({ today, detail }: { today: TodayResult; detail: WorkoutDetail 
     });
     adHocKeys.forEach((k, i) => {
       const s = suggestions.get(k);
-      if (s) out.push(adHocItem(k, s, planned.length + i));
+      if (s) out.push(adHocItem(k, { ...s, ...local.targets[k] }, planned.length + i));
     });
     return out;
-  }, [planned, local.swaps, adHocKeys, suggestions]);
+  }, [planned, local.swaps, local.targets, adHocKeys, suggestions]);
 
   const exercises = useExercises(items.map((i) => i.exerciseKey));
   // Підходи поза планом — до псевдопунктів `x:<key>`.
@@ -514,7 +505,7 @@ function Session({ today, detail }: { today: TodayResult; detail: WorkoutDetail 
           .then(() => {
             setRest(null);
             restAlarm.workout(null);
-            globalThis.localStorage?.removeItem(localKey(workoutId));
+            clearSession(workoutId);
             go({ tab: "train" });
           })
           .catch((e: unknown) => setNotice(errorMessage(e)));
@@ -523,32 +514,35 @@ function Session({ today, detail }: { today: TodayResult; detail: WorkoutDetail 
   ];
 
   // ── частини екрана ──
+  const wide = layout === "expanded";
+  const nameOf = (it: TodayItem) => ex(exercises.get(it.exerciseKey) ?? it, it.exerciseKey);
+  const jump = (i: number) => {
+    setBi(i);
+    setSel(null);
+  };
   const progress = (
-    <div className="flex gap-1.5" role="tablist" aria-label={t("session.progress")}>
-      {blocks.map((b, i) => (
-        <button
-          key={b.items[0]?.id ?? i}
-          type="button"
-          role="tab"
-          aria-selected={i === cur}
-          aria-label={t("session.goTo", {
-            n: i + 1,
-            name: ex(exercises.get(b.items[0]?.exerciseKey ?? "") ?? b.items[0]),
-          })}
-          onClick={() => {
-            setBi(i);
-            setSel(null);
-          }}
-          className="flex h-6 flex-1 items-center"
-        >
-          <span
-            className={cn(
-              "h-1 w-full rounded-full",
-              i === cur ? "bg-on-surface" : blockDone[i] ? "bg-accent" : "bg-surface-highest",
-            )}
-          />
-        </button>
-      ))}
+    <div className="flex w-full flex-col items-center">
+      <div className="flex w-full gap-1" role="tablist" aria-label={t("session.progress")}>
+        {blocks.map((b, i) => (
+          <button
+            key={b.items[0]?.id ?? i}
+            type="button"
+            role="tab"
+            aria-selected={i === cur}
+            aria-label={t("session.goTo", { n: i + 1, name: b.items[0] ? nameOf(b.items[0]) : "" })}
+            onClick={() => jump(i)}
+            className="flex h-6 flex-1 items-center"
+          >
+            <span
+              className={cn(
+                "h-1.5 w-full rounded-full",
+                i === cur ? "bg-on-surface" : blockDone[i] ? "bg-load" : "bg-on-surface/20",
+              )}
+            />
+          </button>
+        ))}
+      </div>
+      <span className="t-body-md text-on-surface-variant tabular-nums">{meta}</span>
     </div>
   );
 
@@ -562,73 +556,59 @@ function Session({ today, detail }: { today: TodayResult; detail: WorkoutDetail 
     </PrBanner>
   ) : null;
 
-  const labels = { n: "#", prev: t("set.prev"), load: unitLabel, reps: t("set.reps"), rir: "RIR" };
-  const rowLine = (row: SessionRow, it: TodayItem, compact: boolean) => {
-    const isSel = row.key === selRow?.key;
+  const rowName = (row: SessionRow) =>
+    row.kind === "warmup"
+      ? t("set.warmup")
+      : row.kind === "drop"
+        ? t("set.drop")
+        : t("set.n", { n: row.n });
+
+  const tile = (row: SessionRow, it: TodayItem) => {
+    const isSel = row.key === selRow?.key && !allDone;
     const d = isSel && draft ? draft : row;
-    const label =
-      row.kind === "warmup" ? t("set.warmupShort") : row.kind === "drop" ? "↓" : String(row.n);
+    const done = row.logged !== null;
+    const bad = failed?.key === row.key;
+    const pr = Boolean(lastPr && row.logged && lastPr.set.id === row.logged.id);
     return (
-      <SetLine
+      <button
         key={row.key}
-        label={label}
-        prev={
-          row.prev
-            ? `${w(row.prev.loadG)} × ${row.prev.reps ?? "–"}`
-            : row.kind === "work"
-              ? ""
-              : null
-        }
-        load={w(d.loadG)}
-        reps={d.reps === null ? "–" : String(d.reps)}
-        rir={row.kind === "warmup" || d.rir === null ? "–" : String(d.rir)}
-        done={row.logged !== null}
-        current={isSel && !allDone}
-        warmup={row.kind === "warmup"}
-        drop={row.kind === "drop"}
-        pr={Boolean(lastPr && row.logged && lastPr.set.id === row.logged.id)}
-        failed={failed?.key === row.key}
-        dense={compact}
-        onSelect={() => {
+        type="button"
+        onClick={() => {
           setSel(row.key);
           setBi(cur);
         }}
-        selectLabel={t("session.selectSet", {
-          n: label,
-          name: ex(exercises.get(it.exerciseKey) ?? it),
-        })}
-        onCheck={() => {
-          setSel(row.key);
-          void logRow(row);
-        }}
-        checkLabel={t("session.logSet", { n: label })}
-      />
+        aria-current={isSel ? "step" : undefined}
+        aria-label={t("session.selectSet", { n: rowName(row).toLowerCase(), name: nameOf(it) })}
+        className={cn(
+          "flex min-h-14 min-w-0 flex-col items-center justify-center rounded-[14px] px-1 py-2 transition-state",
+          done ? "bg-load text-ink" : isSel ? "" : "bg-surface text-on-surface-variant",
+          isSel && "outline-[2.5px] outline-primary -outline-offset-[2.5px]",
+          bad && "outline-[2.5px] outline-danger -outline-offset-[2.5px]",
+        )}
+      >
+        <span className="t-sp-num whitespace-nowrap tabular-nums">
+          {d.loadG === null ? "" : `${w(d.loadG)} × `}
+          {d.reps ?? "–"}
+        </span>
+        <span className="t-label-sm flex items-center gap-0.5 whitespace-nowrap">
+          {pr && <Icon name="trophy" filled size={16} />}
+          {bad
+            ? t("session.bad")
+            : done
+              ? t(pr ? "train.pr" : "session.tileDone")
+              : isSel
+                ? t("session.tileNow")
+                : rowName(row).toLowerCase()}
+        </span>
+      </button>
     );
   };
 
-  const target = (it: TodayItem) => {
-    const s = it.suggestion;
-    return [
-      `${s.sets} × ${repsRange(s.repsMin, s.repsMax)}`,
-      s.rir !== null ? `RIR ${s.rir}` : null,
-      (it.restS ?? s.restS) ? t("session.rest", { time: clock(it.restS ?? s.restS) }) : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  };
-
-  const ruleCard = (it: TodayItem) => {
+  /** Одним реченням: як було минулого разу і що далі. */
+  const ruleText = (it: TodayItem) => {
     const s = it.suggestion;
     const last = s.last?.sets.map((x) => x.reps ?? "–").join(", ");
     const lastLoad = s.last?.sets[0]?.loadG ?? null;
-    const rule =
-      s.rule.type === "double"
-        ? t("rule.double")
-        : s.rule.type === "linear"
-          ? t("rule.linear")
-          : s.rule.type === "rir"
-            ? t("rule.rir")
-            : t("rule.none");
     let text = "";
     if (s.reason === "deload_week") text = t("reason.deload");
     else if (s.reason === "increase")
@@ -636,502 +616,370 @@ function Session({ today, detail }: { today: TodayResult; detail: WorkoutDetail 
     else if (s.reason === "pick_load") text = t("reason.pick");
     else if (s.repsMax !== null && s.sets) {
       text = t("reason.hold", {
-        sets: s.sets,
         reps: s.repsMax,
-        load: `${w((s.loadG ?? 0) + (it.suggestion.incrementG ?? 0))} ${unitLabel}`,
+        load: `${w((s.loadG ?? 0) + (s.incrementG ?? 0))} ${unitLabel}`,
       });
     }
-    return (
-      <div className="flex items-start gap-3 rounded-lg bg-surface p-3">
-        <Icon name="trending_up" className="text-accent" />
-        <p className="t-body-md">
-          <strong>{rule}.</strong>{" "}
-          {last && lastLoad !== null ? t("reason.last", { load: w(lastLoad), reps: last }) : ""}{" "}
-          {text}
+    return [
+      last && lastLoad !== null ? t("reason.last", { load: w(lastLoad), reps: last }) : "",
+      text,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  };
+
+  const single = block?.items.length === 1 ? block.items[0] : null;
+  const tiles = block && (
+    <div className="flex flex-col gap-4">
+      {single && !local.targets[single.exerciseKey] && (
+        <p className="t-body-md text-on-surface-variant" aria-live="polite">
+          {ruleText(single)}
         </p>
-      </div>
-    );
-  };
-
-  const exerciseBlock = (compact: boolean) => {
-    if (!block) return null;
-    const single = block.items.length === 1 ? block.items[0] : null;
-    return (
-      <div className="flex flex-col gap-3">
-        {single ? (
-          <div className="flex flex-col gap-1">
-            <h2 className={compact ? "t-title-lg" : "t-headline-md"}>
-              {ex(exercises.get(single.exerciseKey) ?? single, single.exerciseKey)}
-            </h2>
-            <p className="t-body-md text-on-surface-variant">{target(single)}</p>
-          </div>
-        ) : (
-          <p className="t-label-sm text-accent">
-            {t("session.superset", {
-              label: block.label ?? "",
-              rounds: Math.max(...block.items.map((i) => i.suggestion.sets)),
-              time: clock(block.items.at(-1)?.restS ?? 90),
-            })}
-          </p>
-        )}
-        {single && !compact && ruleCard(single)}
-        <div className={cn("flex flex-col gap-2", !single && "border-l-2 border-accent pl-3")}>
-          {single && <SetHeader withPrev labels={labels} />}
-          {block.items.map((it, k) => (
-            <div key={it.id} className="flex flex-col gap-2">
-              {!single && (
-                <div className="flex items-baseline justify-between gap-2 pt-1">
-                  <span className="t-title-md">
-                    {block.label}
-                    {k + 1} · {ex(exercises.get(it.exerciseKey) ?? it, it.exerciseKey)}
-                  </span>
-                  <span className="t-body-md shrink-0 text-on-surface-variant">
-                    {repsRange(it.suggestion.repsMin, it.suggestion.repsMax)}
-                    {it.suggestion.rir !== null ? ` · RIR ${it.suggestion.rir}` : ""}
-                  </span>
-                </div>
-              )}
-              {(blockRows[cur]?.[k] ?? []).map((row) => rowLine(row, it, compact))}
+      )}
+      {block.items.map((it, k) => {
+        const rows = blockRows[cur]?.[k] ?? [];
+        return (
+          <div key={it.id} className="flex flex-col gap-2">
+            {!single && (
+              <h2 className="t-title-md">
+                {nameOf(it)}
+                <span className="font-normal text-on-surface-variant">
+                  {`, ${it.suggestion.sets} × ${repsRange(it.suggestion.repsMin, it.suggestion.repsMax)}`}
+                </span>
+              </h2>
+            )}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(76px,1fr))] gap-2">
+              {rows.map((row) => tile(row, it))}
             </div>
-          ))}
-        </div>
-        {failed && (
-          <p role="alert" className="t-body-md text-danger">
-            {t("session.logFailed", { message: failed.message })}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            className="rounded-full!"
-            icon="add"
-            onClick={() => addExtra("work")}
-          >
-            {t("session.chipSet")}
-          </Button>
-          <Button
-            variant="secondary"
-            className="rounded-full!"
-            icon="bolt"
-            onClick={() => addExtra("drop")}
-          >
-            {t("session.chipDrop")}
-          </Button>
-          <Button
-            variant="secondary"
-            className="rounded-full!"
-            icon="swap_horiz"
-            onClick={() => setSheet("swap")}
-          >
-            {t("session.chipSwap")}
-          </Button>
-          <Button
-            variant="secondary"
-            className="rounded-full!"
-            icon="description"
-            onClick={() => setSheet("note")}
-          >
-            {t("session.chipNote")}
-          </Button>
-        </div>
-        {selExercise?.notes && (
-          <p className="t-body-md rounded-md bg-surface px-3 py-2 text-on-surface-variant">
-            <Icon name="description" size={16} className="mr-1 align-[-3px]" />
-            {selExercise.notes}
-          </p>
-        )}
-      </div>
-    );
-  };
+          </div>
+        );
+      })}
+      {failed && (
+        <p role="alert" className="t-body-md text-danger">
+          {t("session.logFailed", { message: failed.message })}
+        </p>
+      )}
+    </div>
+  );
 
-  const platesLine = usePlatesLine(settings);
   const isBarbell = selExercise?.equipment === "barbell";
-  const plates =
-    isBarbell && draft?.loadG ? (
-      <div className="flex items-center justify-between gap-3">
-        <span className="t-body-md flex min-w-0 items-center gap-2 text-on-surface-variant">
-          <Icon name="fitness_center" size={18} />
-          <span className="truncate">{platesLine(draft.loadG)}</span>
-        </span>
-        <button
-          type="button"
-          className="t-label-lg shrink-0 text-accent"
-          onClick={() => setSheet("plates")}
-        >
-          {t("plates.open")}
-        </button>
-      </div>
-    ) : null;
+  const platesLine = usePlatesLine(settings);
 
   const primaryLabel = allDone
     ? t("session.finish")
-    : selRow?.logged
-      ? t("session.saveSet")
-      : t("session.done");
+    : failed && failed.key === selRow?.key
+      ? t("common.retry")
+      : selRow?.logged
+        ? t("session.saveSet")
+        : t("session.done");
   const primaryAction = () => {
     if (allDone || !selRow) go({ tab: "finish" });
     else void logRow(selRow);
   };
-  const controls = (compactSteppers: boolean, keys: boolean) => (
-    <div className="flex flex-col gap-3">
-      {draft && !allDone && (
-        <>
-          <div className="flex gap-3">
-            <Stepper
-              value={w(draft.loadG ?? 0)}
-              caption={t("session.weightCaption", { unit: unitLabel, step: w(step) })}
-              decLabel={t("session.weightDown")}
-              incLabel={t("session.weightUp")}
-              onDec={() => setDraft({ loadG: Math.max(0, (draft.loadG ?? 0) - step) })}
-              onInc={() => setDraft({ loadG: (draft.loadG ?? 0) + step })}
-              compact={compactSteppers}
-            />
-            <Stepper
-              value={draft.reps === null ? "–" : String(draft.reps)}
-              caption={t("set.repsCaption")}
-              decLabel={t("session.repsDown")}
-              incLabel={t("session.repsUp")}
-              onDec={() => setDraft({ reps: Math.max(0, (draft.reps ?? 0) - 1) })}
-              onInc={() => setDraft({ reps: (draft.reps ?? 0) + 1 })}
-              compact={compactSteppers}
-            />
+  // Комплекси «Тіла» виконують без ваги: лишаються тільки повтори.
+  const weightless = Boolean(
+    selItem && local.targets[selItem.exerciseKey] && draft && draft.loadG === null,
+  );
+  const steppers = draft && !allDone && (
+    <div className="flex flex-col gap-4">
+      <div className="flex gap-4">
+        {!weightless && (
+          <Stepper
+            wide
+            value={w(draft.loadG ?? 0)}
+            caption={unitLabel}
+            decLabel={t("session.weightDown")}
+            incLabel={t("session.weightUp")}
+            onDec={() => setDraft({ loadG: Math.max(0, (draft.loadG ?? 0) - step) })}
+            onInc={() => setDraft({ loadG: (draft.loadG ?? 0) + step })}
+          />
+        )}
+        <Stepper
+          value={draft.reps === null ? "–" : String(draft.reps)}
+          caption={t("set.repsCaption")}
+          decLabel={t("session.repsDown")}
+          incLabel={t("session.repsUp")}
+          onDec={() => setDraft({ reps: Math.max(0, (draft.reps ?? 0) - 1) })}
+          onInc={() => setDraft({ reps: (draft.reps ?? 0) + 1 })}
+        />
+      </div>
+      {selRow?.kind !== "warmup" && (
+        <div className="flex items-center gap-1 rounded-xl bg-surface-high p-1">
+          <span className="t-body-md px-2.5 text-on-surface-variant">{t("session.reserve")}</span>
+          <div className="flex flex-1" role="radiogroup" aria-label={t("session.reserveAria")}>
+            {RIR_CHOICES.map((r) => {
+              const on = (draft.rir ?? -1) === r || (r === 4 && (draft.rir ?? 0) >= 4);
+              return (
+                // biome-ignore lint/a11y/useSemanticElements: стилізована радіогрупа, стан через aria-checked
+                <button
+                  key={r}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setDraft({ rir: r })}
+                  className={cn(
+                    "h-9 touch:h-11 flex-1 rounded-lg tabular-nums transition-state",
+                    on ? "t-label-lg bg-surface-lowest" : "t-body-md hover:bg-surface",
+                  )}
+                >
+                  {r === 4 ? "4+" : r}
+                </button>
+              );
+            })}
           </div>
-          {selRow?.kind !== "warmup" && (
-            <div className="grid grid-cols-6 gap-2" role="radiogroup" aria-label="RIR">
-              <span className="t-label-lg flex h-11 items-center justify-center rounded-md bg-surface-high text-on-surface-muted">
-                RIR
-              </span>
-              {RIR_CHOICES.map((r) => {
-                const on = (draft.rir ?? -1) === r || (r === 4 && (draft.rir ?? 0) >= 4);
-                return (
-                  // biome-ignore lint/a11y/useSemanticElements: стилізована радіогрупа, стан через aria-checked
-                  <button
-                    key={r}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => setDraft({ rir: r })}
-                    className={cn(
-                      "h-11 rounded-md t-title-md tabular-nums transition-state",
-                      on
-                        ? "bg-on-surface text-bg"
-                        : "bg-surface-high text-on-surface hover:bg-surface-highest",
-                    )}
-                  >
-                    {r === 4 ? "4+" : r}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </>
+        </div>
       )}
-      <Button
-        className="h-14! rounded-full! t-title-md bg-accent! text-on-accent! hover:brightness-110"
+    </div>
+  );
+  const mainButton = (
+    <div className={cn(layout !== "expanded" && "sticky bottom-0 z-10 -mb-2 bg-bg py-2")}>
+      <BigButton
+        block
         icon={allDone ? "flag" : "check"}
         disabled={busy || (!allDone && !selRow)}
         onClick={primaryAction}
       >
         {primaryLabel}
-        {keys && (
-          <Keycap className="ml-1 border-on-accent! bg-transparent! text-on-accent!">Enter</Keycap>
+        {layout === "expanded" && (
+          <Keycap className="ml-1 border-on-primary/40! bg-transparent! text-on-primary!">
+            Enter
+          </Keycap>
         )}
-      </Button>
+      </BigButton>
     </div>
   );
+  const chip = (icon: string, label: string, onClick: () => void) => (
+    <Button
+      variant="outline"
+      icon={icon}
+      onClick={onClick}
+      className="h-11! rounded-xl! border-outline!"
+    >
+      {label}
+    </Button>
+  );
+  const extras = (
+    <div className="grid grid-cols-2 gap-2">
+      {chip("add", t("session.chipSet"), () => addExtra("work"))}
+      {chip("bolt", t("session.chipDrop"), () => addExtra("drop"))}
+      {chip("swap_horiz", t("session.chipSwap"), () => setSheet("swap"))}
+      {isBarbell && draft?.loadG && layout !== "expanded"
+        ? chip("fitness_center", t("plates.open"), () => setSheet("plates"))
+        : chip("description", t("session.chipNote"), () => setSheet("note"))}
+    </div>
+  );
+  const note = selExercise?.notes && (
+    <p className="t-body-md text-on-surface-variant">
+      <Icon name="description" size={16} className="mr-1 align-[-3px]" />
+      {selExercise.notes}
+    </p>
+  );
 
-  // Що далі (екран відпочинку).
+  // ── відпочинок ──
   const nextRow = nextPending(curOrdered);
   const nextBlock = blocks.find((_, i) => i > cur && !blockDone[i]);
-  const nextItem = (row: SessionRow | null) => block?.items.find((i) => i.id === row?.itemId);
-  const restInfo = (
-    <div className="flex flex-col gap-3">
-      {nextRow && (
-        <InfoCard
-          label={t("rest.nextSet")}
-          title={t("rest.nextSetTitle", {
-            n: nextRow.kind === "warmup" ? t("set.warmupShort") : nextRow.n,
-            load: `${w(drafts[nextRow.key]?.loadG ?? nextRow.loadG)} ${unitLabel}`,
-            reps: nextRow.reps ?? "–",
-          })}
-          text={[
-            ex(exercises.get(nextRow.exerciseKey) ?? nextItem(nextRow), nextRow.exerciseKey),
-            nextRow.rir !== null ? t("rest.targetRir", { rir: nextRow.rir }) : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        />
+  const nextLoad = nextRow ? (drafts[nextRow.key]?.loadG ?? nextRow.loadG) : null;
+  const nextIsBar =
+    nextRow && exercises.get(nextRow.exerciseKey)?.equipment === "barbell" ? nextLoad : null;
+  const showRest = rest !== null && resting;
+  const restSheet = rest && (
+    <div className="flex flex-col gap-5">
+      <RestClock timer={rest} now={now} small={layout !== "compact"} />
+      <RestButtons
+        onMinus={() => setRest(adjustRest(rest, -15, Date.now()))}
+        onPlus={() => setRest(adjustRest(rest, 15, Date.now()))}
+      />
+      {prBanner}
+      {nextRow ? (
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="t-headline-md">
+              {t("rest.nextSet", { set: rowName(nextRow).toLowerCase() })}
+            </h2>
+            <p className="t-body-md text-on-surface-variant">
+              {block && block.items.length > 1
+                ? ex(exercises.get(nextRow.exerciseKey), nextRow.exerciseKey)
+                : platesLine(nextIsBar)}
+            </p>
+          </div>
+          <span className="t-headline-lg shrink-0 tabular-nums">
+            {w(nextLoad)} × {drafts[nextRow.key]?.reps ?? nextRow.reps ?? "–"}
+          </span>
+        </div>
+      ) : (
+        nextBlock?.items[0] && (
+          <div>
+            <h2 className="t-headline-md">
+              {t("rest.nextExercise", { name: nextBlock.items.map(nameOf).join(" + ") })}
+            </h2>
+          </div>
+        )
       )}
-      {nextBlock?.items[0] && (
-        <InfoCard
-          label={t("rest.then")}
-          title={nextBlock.items
-            .map((i) => ex(exercises.get(i.exerciseKey) ?? i, i.exerciseKey))
-            .join(" + ")}
-          text={[
-            target(nextBlock.items[0]),
-            nextBlock.items[0].suggestion.last
-              ? t("rest.lastTime", {
-                  sets: `${w(nextBlock.items[0].suggestion.last.sets[0]?.loadG ?? null)} × ${nextBlock.items[0].suggestion.last.sets.map((s) => s.reps ?? "–").join(", ")}`,
-                })
-              : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        />
-      )}
+      <div className={cn(!wide && "sticky bottom-0 -mb-2 bg-bg py-2")}>
+        <BigButton block onClick={() => setRest(null)}>
+          {t("rest.skip")}
+        </BigButton>
+      </div>
     </div>
   );
-  const restControls = rest ? (
-    <RestButtons
-      onMinus={() => setRest(adjustRest(rest, -15, Date.now()))}
-      onPlus={() => setRest(adjustRest(rest, 15, Date.now()))}
-      onSkip={() => setRest(null)}
-    />
-  ) : null;
 
-  const header = {
-    title,
-    meta,
-    back:
-      layout === "expanded" ? undefined : (
-        <IconButton
-          icon="arrow_back"
-          label={t("session.collapse")}
-          onClick={() => go({ tab: "train" })}
-        />
-      ),
-    actions:
-      layout === "expanded" ? (
-        <Button
-          variant="outline"
-          className="rounded-full!"
-          icon="flag"
-          onClick={() => go({ tab: "finish" })}
-        >
-          {t("session.finishShort")}
-        </Button>
-      ) : (
-        <>
-          <IconButton
-            icon="timer"
-            label={t("session.timer")}
-            onClick={() => setRest(startRest(workoutId, selItem?.restS ?? 90, Date.now()))}
-          />
-          <IconButton
-            icon="more_horiz"
-            label={t("session.menu")}
-            onClick={() => setSheet("menu")}
-          />
-        </>
-      ),
-  };
-
-  const emptyFree = blocks.length === 0 && (
-    <EmptyState
-      icon="playlist_add"
-      title={t("session.empty")}
-      description={t("session.empty.text")}
-      action={
-        <Button variant="secondary" icon="search" onClick={() => setSheet("add")}>
-          {t("session.addExercise")}
-        </Button>
+  // ── сцена ──
+  const levels = selExercise ? levelsOf(selExercise.primary, selExercise.secondary) : {};
+  const lower = selExercise?.primary.every((m) => LOWER.has(m)) ?? false;
+  const back = selExercise?.primary.some((m) => BACK.has(m)) ?? false;
+  const shot: Shot | null = showRest
+    ? {
+        levels,
+        az: back ? 204 : 24,
+        h: lower ? 1.2 : 0.86,
+        at: lower ? [0, 0.62, 0] : [0, 1.24, 0],
+        floor: false,
       }
-    />
+    : selExercise
+      ? exerciseShot(selExercise)
+      : blocks.length === 0
+        ? exerciseShot({ primary: [], secondary: [] })
+        : null;
+  const heading = selItem ? nameOf(selItem) : title;
+  const stage = useStage(
+    shot,
+    t("body3d.exerciseAria", {
+      name: heading,
+      list: (selExercise?.primary ?? []).map((m) => t(`muscle.${m}` as MessageKey)).join(", "),
+    }),
+  );
+  const menuButton = (
+    <RoundButton icon="more_horiz" label={t("session.menu")} onClick={() => setSheet("menu")} />
+  );
+  const sub = wide
+    ? [
+        title,
+        meta,
+        block && !single ? t("plan.superset", { label: block.label ?? "" }).toLowerCase() : null,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : block && !single
+      ? t("session.superset", {
+          label: block.label ?? "",
+          rounds: Math.max(...block.items.map((i) => i.suggestion.sets)),
+          time: clock(block.items.at(-1)?.restS ?? 90),
+        })
+      : undefined;
+
+  const upcoming = (
+    <Section title={t("session.progress")}>
+      <ul className="flex flex-col">
+        {blocks.map((b, i) =>
+          b.items.map((it) => (
+            <Line
+              key={it.id}
+              onClick={() => jump(i)}
+              lead={
+                exercises.get(it.exerciseKey) && (
+                  <ExerciseThumb
+                    exercise={exercises.get(it.exerciseKey) as ExerciseView}
+                    className="size-14"
+                  />
+                )
+              }
+              title={nameOf(it)}
+              sub={
+                i === cur ? t("session.tileNow") : blockDone[i] ? t("session.tileDone") : undefined
+              }
+              value={`${it.suggestion.sets} × ${repsRange(it.suggestion.repsMin, it.suggestion.repsMax)}`}
+            />
+          )),
+        )}
+      </ul>
+      <Button variant="ghost" className="self-start" icon="add" onClick={() => setSheet("add")}>
+        {t("session.addExercise")}
+      </Button>
+    </Section>
   );
 
-  let primary: ReactNode;
-  let tertiary: ReactNode;
-  if (layout === "expanded") {
-    primary = (
-      <div className="grid grid-cols-[minmax(240px,300px)_minmax(0,1fr)] items-start gap-4">
-        <nav
-          aria-label={t("session.progress")}
-          className="flex flex-col gap-1 rounded-xl bg-surface p-2"
-        >
-          {blocks.map((b, i) => (
-            <button
-              key={b.items[0]?.id ?? i}
-              type="button"
-              aria-current={i === cur ? "step" : undefined}
-              onClick={() => {
-                setBi(i);
-                setSel(null);
-              }}
-              className={cn(
-                "flex flex-col gap-0.5 rounded-md px-3 py-2.5 text-left transition-state",
-                i === cur ? "bg-surface-high" : "hover:bg-surface-high",
-              )}
-            >
-              {b.items.map((it, k) => (
-                <span key={it.id} className="t-title-md flex items-center gap-2">
-                  {blockDone[i] && <Icon name="check" size={16} className="text-accent" />}
-                  {b.items.length > 1 ? `${b.label}${k + 1} ` : ""}
-                  {ex(exercises.get(it.exerciseKey) ?? it, it.exerciseKey)}
-                </span>
-              ))}
-              <span className="t-body-md text-on-surface-variant tabular-nums">
-                {i === cur
-                  ? t("session.ofSets", {
-                      done: (ordered[i] ?? []).filter((r) => r.logged && r.kind !== "warmup")
-                        .length,
-                      all: (ordered[i] ?? []).filter((r) => r.kind !== "warmup").length,
-                    })
-                  : `${b.items[0]?.suggestion.sets ?? 0} × ${repsRange(b.items[0]?.suggestion.repsMin ?? null, b.items[0]?.suggestion.repsMax ?? null)}`}
-              </span>
-            </button>
-          ))}
-          <Button
-            variant="ghost"
-            className="self-start rounded-full!"
-            icon="add"
-            onClick={() => setSheet("add")}
-          >
-            {t("session.exercise")}
-          </Button>
-        </nav>
-        <div className="flex flex-col gap-4 rounded-xl bg-surface p-5">
-          {emptyFree || (
-            <>
-              {exerciseBlock(false)}
-              <div className="flex items-end gap-4">
-                <div className="flex-1">{controls(false, true)}</div>
-              </div>
-              <p className="t-body-md text-on-surface-muted">{t("session.keys")}</p>
-            </>
-          )}
-        </div>
-      </div>
-    );
-    tertiary = (
-      <div className="flex flex-col gap-6">
-        <Section title={t("rest.title")}>
-          {rest && resting ? (
-            <>
-              <RestRing timer={rest} now={now} size="sm" />
-              {restControls}
-            </>
-          ) : (
-            <Button
-              variant="secondary"
-              icon="timer"
-              onClick={() => setRest(startRest(workoutId, selItem?.restS ?? 90, Date.now()))}
-            >
-              {t("session.timer")}
-            </Button>
-          )}
+  const work = (
+    <div className="flex flex-col gap-5">
+      {tiles}
+      {steppers}
+      {mainButton}
+      {prBanner}
+      {extras}
+      {note}
+      {wide && isBarbell && settings && draft?.loadG ? (
+        <Section title={t("plates.title", { load: `${w(draft.loadG)} ${unitLabel}` })}>
+          <PlatesPanel
+            loadG={draft.loadG}
+            settings={settings}
+            onApply={(g) => setDraft({ loadG: g })}
+          />
         </Section>
-        {prBanner}
-        {isBarbell && settings && draft?.loadG ? (
-          <Section title={t("plates.block", { load: `${w(draft.loadG)} ${unitLabel}` })}>
-            <PlatesPanel
-              loadG={draft.loadG}
-              settings={settings}
-              onApply={(g) => setDraft({ loadG: g })}
-            />
-          </Section>
-        ) : null}
-        <Section
-          title={t("note.title")}
-          aside={
-            <button
-              type="button"
-              className="t-label-lg text-accent"
-              onClick={() => setSheet("note")}
-            >
-              {t("common.edit")}
-            </button>
-          }
-        >
-          <p className="t-body-md text-on-surface-variant">
-            {selExercise?.notes || t("note.none")}
-          </p>
-        </Section>
-        {selExercise && (
-          <div className="flex justify-center gap-4">
-            <BodyMap
-              view="front"
-              levels={levelsOf(selExercise.primary, selExercise.secondary)}
-              width={104}
-              label={t("session.muscles")}
-            />
-            <BodyMap
-              view="back"
-              levels={levelsOf(selExercise.primary, selExercise.secondary)}
-              width={104}
-            />
-          </div>
-        )}
-      </div>
-    );
-  } else if (layout === "compact") {
-    primary = (
-      <div className="flex flex-col gap-4 pb-[calc(var(--sp-stepper-h)*4+var(--safe-bottom))]">
-        {progress}
-        {emptyFree ||
-          (rest && resting ? (
-            <div className="flex flex-col gap-5">
-              {prBanner}
-              <RestRing timer={rest} now={now} />
-              {restControls}
-              {restInfo}
-              <p className="t-body-md text-center text-on-surface-muted">{t("rest.hint")}</p>
-            </div>
-          ) : (
-            <>
-              {exerciseBlock(true)}
-              {block?.items.length === 1 && block.items[0] && ruleCard(block.items[0])}
-            </>
-          ))}
-      </div>
-    );
-  } else {
-    // compact-landscape (L1) і medium: підходи | керування.
-    primary = (
-      <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-4">
-        <div className="flex flex-col gap-3">
-          {progress}
-          {emptyFree || exerciseBlock(true)}
-        </div>
-        <div className="sticky top-2 flex flex-col gap-3">
-          {rest && resting ? (
-            <>
-              <RestRing timer={rest} now={now} size="sm" />
-              {restControls}
-              {prBanner}
-              {restInfo}
-            </>
-          ) : (
-            <>
-              {prBanner}
-              {controls(true, false)}
-              {plates}
-            </>
-          )}
-        </div>
-      </div>
-    );
-  }
+      ) : null}
+      {upcoming}
+      {!allDone && (
+        <BigButton outline icon="flag" onClick={() => go({ tab: "finish" })}>
+          {t("session.finish")}
+        </BigButton>
+      )}
+      {wide && <p className="t-body-md text-on-surface-variant">{t("session.keys")}</p>}
+    </div>
+  );
 
   return (
     <>
-      <ScreenShell
-        header={header}
-        immersive={layout === "compact"}
-        primary={primary}
-        tertiary={tertiary}
-        tabs={{ tertiary: { label: t("rest.title"), icon: "timer" } }}
+      <StudioScreen
+        title={showRest && !wide ? "" : heading}
+        sub={showRest && !wide ? undefined : sub}
+        titleBelow
+        immersive
+        back={
+          <RoundButton
+            icon="arrow_back"
+            label={t("session.collapse")}
+            onClick={() => go({ tab: "train" })}
+          />
+        }
+        center={progress}
+        actions={menuButton}
+        stage={
+          <>
+            {stage.view}
+            <div
+              className={cn(
+                "absolute z-10 flex gap-2",
+                wide ? "bottom-8 left-8" : "top-2 right-5 flex-col",
+              )}
+            >
+              {stage.play}
+              {stage.reset}
+              {wide && stage.layers}
+            </div>
+          </>
+        }
+        stageClass={showRest ? "h-[35dvh]" : "h-[33dvh] min-h-60"}
+        sheet={
+          blocks.length === 0 ? (
+            <EmptyState
+              icon="playlist_add"
+              title={t("session.empty")}
+              description={t("session.empty.text")}
+              action={
+                <Button icon="search" onClick={() => setSheet("add")}>
+                  {t("session.addExercise")}
+                </Button>
+              }
+            />
+          ) : showRest ? (
+            restSheet
+          ) : (
+            work
+          )
+        }
       />
-      {layout === "compact" && !(rest && resting) && blocks.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-20 flex flex-col gap-3 rounded-t-xl border-t border-outline-variant bg-surface-low px-4 pt-3 pb-[calc(var(--s-4)+var(--safe-bottom))]">
-          {plates}
-          {controls(false, false)}
-        </div>
-      )}
       {notice && (
         <div
           role="status"
-          className="t-body-md fixed inset-x-4 top-[calc(var(--s-4)+var(--safe-top))] z-30 mx-auto max-w-md rounded-md bg-surface-highest px-4 py-3"
+          className="plaster t-body-md fixed inset-x-4 top-[calc(var(--s-4)+var(--safe-top))] z-30 mx-auto max-w-md rounded-xl px-4 py-3"
         >
           {notice}
         </div>

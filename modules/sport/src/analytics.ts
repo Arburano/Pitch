@@ -404,12 +404,15 @@ export interface AnalyticsExerciseRow {
   lastDate: string;
   /** Найкращий e1RM за всю історію, г. */
   bestE1rmG: number | null;
+  /** e1RM останнього тренування періоду і зміна від першого до останнього, г. */
+  e1rmG: number | null;
+  changeG: number | null;
 }
 
 export const analyticsExercises = defineCommand({
   id: "sport.analytics.exercises",
   summary:
-    "Exercises done in a range with workout count, last date and best e1RM (most frequent first)",
+    "Exercises done in a range with workout count, last date and best e1RM and its change (most frequent first)",
   input: z.object({
     range: rangeSchema.default("all"),
     limit: z.number().int().min(1).max(500).default(100),
@@ -432,10 +435,24 @@ export const analyticsExercises = defineCommand({
       }
       rows.set(s.exerciseKey, r);
     }
+    const dateOf = dateOfWorkout(h);
+    const byKey = new Map<string, SetLike[]>();
+    for (const s of h.sets) {
+      const list = byKey.get(s.exerciseKey);
+      if (list) list.push(s);
+      else byKey.set(s.exerciseKey, [s]);
+    }
+    const seriesOf = new Map(
+      [...byKey].map(([key, sets]) => [
+        key,
+        metricSeries(sets, dateOf, "e1rm", [], h.settings.e1rmFormula),
+      ]),
+    );
     const items: AnalyticsExerciseRow[] = [...rows.entries()]
       .filter(([, r]) => r.workouts.size > 0)
       .map(([key, r]) => {
         const e = h.names.get(key);
+        const series = (seriesOf.get(key) ?? []).filter((p) => inRange(p.date, from, h.today));
         return {
           key,
           name: e?.name ?? null,
@@ -447,6 +464,8 @@ export const analyticsExercises = defineCommand({
           workouts: r.workouts.size,
           lastDate: r.last,
           bestE1rmG: r.best,
+          e1rmG: series.at(-1)?.value ?? null,
+          changeG: seriesChange(series.map((p) => p.value)),
         };
       })
       .sort(

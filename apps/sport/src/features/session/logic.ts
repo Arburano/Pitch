@@ -2,6 +2,7 @@
 // підходів, блоки суперсетів, порядок кола, таймер відпочинку з часом закінчення.
 
 import type { SetView, TodayItem } from "@study/sport-module";
+import type { Extras } from "../../shared/sessionLocal";
 
 export type RowKind = "warmup" | "work" | "drop";
 
@@ -22,12 +23,7 @@ export interface SessionRow {
   logged: SetView | null;
 }
 
-export interface Extras {
-  /** Додані користувачем робочі підходи. */
-  work: number;
-  /** Додані дроп-сети. */
-  drop: number;
-}
+export type { Extras };
 
 /** Дроп-сети пункту з технікою `dropset` (вага −30 %, −55 %). */
 export const DROP_FACTORS = [0.7, 0.45] as const;

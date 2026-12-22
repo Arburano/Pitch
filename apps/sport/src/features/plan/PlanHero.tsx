@@ -1,77 +1,55 @@
 import type { PlanPreview, WeekSpec } from "@study/sport-module";
-import { cn, MetaLabel } from "@study/ui";
-import type { ReactNode } from "react";
+import { cn } from "@study/ui";
 import { useI18n } from "../../i18n";
 import { repsRange, weekdayName } from "../../shared/format";
 import { localName } from "../../shared/hooks";
 import { Section } from "../../shared/ui";
 
-/** Картка плану `--g-hero-sp`: підпис, назва, факти, смуга тижнів (поточний — білий). */
-export function PlanHero({
-  label,
-  aside,
-  name,
-  facts,
+/** Тижні блоку: минулі приглушені, поточний світлий, легший — пунктиром. */
+export function WeekChips({
   lengthWeeks,
   weeks,
   current,
-  action,
-  children,
 }: {
-  label: ReactNode;
-  aside?: ReactNode;
-  name: string;
-  facts: string[];
   lengthWeeks: number;
   weeks: readonly WeekSpec[];
-  /** Поточний тиждень (null — блок ще не почався / перегляд). */
+  /** Поточний тиждень (null — блок ще не почався або це перегляд). */
   current: number | null;
-  action?: ReactNode;
-  children?: ReactNode;
 }) {
   const { t } = useI18n();
+  // Повторюваний тиждень без блоку: показувати нічого.
+  if (lengthWeeks < 2) return null;
   return (
-    <section className="bg-hero-sp flex flex-col gap-4 rounded-xl p-5" aria-label={name}>
-      <div className="flex min-h-6 items-center justify-between gap-3">
-        <span className="t-label-sm opacity-85">{label}</span>
-        <span className="flex items-center gap-2">
-          {aside && <span className="t-label-sm opacity-85">{aside}</span>}
-          {action}
-        </span>
-      </div>
-      <h2 className="t-headline-lg break-words">{name}</h2>
-      <p className="t-body-lg opacity-90">{facts.join(" · ")}</p>
-      <ol className="flex gap-2" aria-label={t("plan.weekStrip")}>
-        {Array.from({ length: lengthWeeks }, (_, i) => i + 1).map((n) => {
-          const deload = weeks.find((w) => w.week === n)?.deload === true;
-          const state =
-            current === null ? "next" : n < current ? "done" : n === current ? "now" : "next";
-          return (
-            <li
-              key={n}
-              aria-current={state === "now" ? "step" : undefined}
-              className={cn(
-                "flex h-11 min-w-0 flex-1 items-center justify-center rounded-md t-label-lg tabular-nums",
-                state === "now"
-                  ? "bg-on-hero text-bg"
-                  : state === "done"
-                    ? "bg-hero-chip text-on-hero"
-                    : deload
-                      ? "border border-on-surface-variant text-on-hero"
-                      : "bg-bg/60 text-on-hero",
-              )}
-            >
-              {deload ? `${n} · D` : n}
-            </li>
-          );
-        })}
-      </ol>
-      {children}
-    </section>
+    <ol className="flex gap-1.5" aria-label={t("plan.weekStrip")}>
+      {Array.from({ length: lengthWeeks }, (_, i) => i + 1).map((n) => {
+        const deload = weeks.find((w) => w.week === n)?.deload === true;
+        const now = n === current;
+        return (
+          <li
+            key={n}
+            aria-current={now ? "step" : undefined}
+            title={deload ? t("plan.deloadWeek") : undefined}
+            className={cn(
+              "t-sp-num flex h-11 max-w-20 min-w-0 flex-1 items-center justify-center rounded-xl tabular-nums",
+              now
+                ? "bg-on-surface text-bg"
+                : current !== null && n < current
+                  ? "bg-surface-high text-on-surface-variant"
+                  : deload
+                    ? "border-[1.5px] border-dashed border-outline"
+                    : "border border-outline-variant",
+            )}
+          >
+            {n}
+            {deload && <span className="sr-only">{t("plan.deloadWeek")}</span>}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
-/** Факти плану з перегляду: «4 дні · 6 тижнів · розвантаження — тиждень 6». */
+/** Факти плану з перегляду: «4 дні, 6 тижнів, шостий легший». */
 export function previewFacts(p: PlanPreview, t: ReturnType<typeof useI18n>["t"]): string[] {
   return [
     t("plan.daysPerWeek", { n: p.daysPerWeek }),
@@ -83,7 +61,7 @@ export function previewFacts(p: PlanPreview, t: ReturnType<typeof useI18n>["t"])
 const range = (r: PlanPreview["days"][number]["items"][number]["reps"]) =>
   r === null ? "" : typeof r === "number" ? String(r) : repsRange(r.min, r.max);
 
-/** Дні перегляду (14): назва · день тижня, вправи з «4 × 6–8 · RIR 2». */
+/** Дні перегляду (14): назва й день тижня, вправи з «4 × 6–8, RIR 2». */
 export function PreviewDays({ preview, grid }: { preview: PlanPreview; grid?: boolean }) {
   const { t, locale } = useI18n();
   return (
@@ -93,14 +71,14 @@ export function PreviewDays({ preview, grid }: { preview: PlanPreview; grid?: bo
           <li key={d.key} className="flex flex-col gap-2 rounded-xl bg-surface p-4">
             <span className="flex items-baseline justify-between gap-3">
               <span className="t-title-lg">{localName(d, locale)}</span>
-              <MetaLabel>
+              <span className="t-body-md text-on-surface-variant">
                 {[
                   d.weekday ? weekdayName(d.weekday, locale) : null,
                   t("train.exercises", { n: d.items.length }),
                 ]
                   .filter(Boolean)
-                  .join(" · ")}
-              </MetaLabel>
+                  .join(", ")}
+              </span>
             </span>
             {d.items.map((it, i) => {
               const target = it.reps
@@ -115,13 +93,13 @@ export function PreviewDays({ preview, grid }: { preview: PlanPreview; grid?: bo
                   className="t-body-md flex justify-between gap-3 text-on-surface-variant"
                 >
                   <span className="min-w-0 truncate">
-                    {it.group ? `${it.group} · ` : ""}
+                    {it.group ? `${it.group}. ` : ""}
                     {locale === "uk" ? (it.exerciseUk ?? it.exercise) : it.exercise}
                   </span>
                   <span className="shrink-0 tabular-nums">
                     {[`${it.sets} × ${target}`, it.rir !== null ? `RIR ${range(it.rir)}` : null]
                       .filter(Boolean)
-                      .join(" · ")}
+                      .join(", ")}
                   </span>
                 </span>
               );

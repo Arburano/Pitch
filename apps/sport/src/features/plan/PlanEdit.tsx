@@ -275,8 +275,8 @@ export function ItemSheet({
             </p>
           )}
           <Button
-            variant="accent"
-            className="h-12! rounded-full!"
+            variant="primary"
+            className="h-(--sp-btn)! rounded-2xl!"
             disabled={busy || readOnly}
             onClick={save}
           >
@@ -376,7 +376,12 @@ export function DaySheet({
             {error}
           </p>
         )}
-        <Button variant="accent" className="h-12! rounded-full!" disabled={readOnly} onClick={save}>
+        <Button
+          variant="primary"
+          className="h-(--sp-btn)! rounded-2xl!"
+          disabled={readOnly}
+          onClick={save}
+        >
           {t("common.save")}
         </Button>
         {canDelete && (
@@ -384,7 +389,7 @@ export function DaySheet({
             <Button
               variant="ghost"
               icon="delete"
-              className="h-12! rounded-full! text-danger!"
+              className="h-(--sp-btn)! rounded-2xl! text-danger!"
               disabled={readOnly}
               onClick={remove}
             >
@@ -451,7 +456,7 @@ export function PlanMenu({
               onChange={(e) => setName(e.target.value)}
             />
             <Button
-              variant="accent"
+              variant="primary"
               disabled={readOnly || !name.trim()}
               onClick={() =>
                 void run("sport.plan.update", {

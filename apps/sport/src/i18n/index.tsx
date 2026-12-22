@@ -27,9 +27,19 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const value = useMemo(() => {
     const dict = dictionaries[locale];
+    const rules = new Intl.PluralRules(locale);
+    // `{n}` — значення; `{n|вправа|вправи|вправ}` — форма слова за числом (en: one|other).
     const t: TFunction = (key, params) =>
-      (dict[key] ?? uk[key]).replace(/\{(\w+)\}/g, (_, name: string) =>
-        String(params?.[name] ?? `{${name}}`),
+      (dict[key] ?? uk[key]).replace(
+        /\{(\w+)((?:\|[^|}]*)*)\}/g,
+        (raw, name: string, forms: string) => {
+          const value = params?.[name];
+          if (value === undefined) return raw;
+          if (!forms) return String(value);
+          const list = forms.slice(1).split("|");
+          const kind = rules.select(Number(value));
+          return (kind === "one" ? list[0] : kind === "few" ? list[1] : list.at(-1)) ?? "";
+        },
       );
     const setLocale = (l: Locale) => {
       globalThis.localStorage?.setItem("sport.locale", l);

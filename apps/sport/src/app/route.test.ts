@@ -21,7 +21,6 @@ describe("route", () => {
       { tab: "analytics", view: "exercises", key: null },
       { tab: "analytics", view: "exercises", key: "fedb:Barbell_Bench_Press_-_Medium_Grip" },
       { tab: "analytics", view: "muscles", key: null },
-      { tab: "analytics", view: "body", key: null },
       { tab: "analytics", view: "records", key: null },
       { tab: "exercises", key: null, muscle: null },
       { tab: "exercises", key: "custom:0193ab12-aaaa", muscle: null },

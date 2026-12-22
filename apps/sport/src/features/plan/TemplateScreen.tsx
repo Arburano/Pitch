@@ -1,11 +1,12 @@
 import { PLAN_GOALS } from "@study/sport-module";
-import { Button, cn, Icon, IconButton, ScreenShell, Skeleton, useLayoutClass } from "@study/ui";
+import { Button, cn, Icon, Skeleton, useLayoutClass } from "@study/ui";
 import { useEffect, useState } from "react";
 import { go } from "../../app/route";
 import { type MessageKey, useI18n } from "../../i18n";
 import { useCommand } from "../../shared/data";
 import { copyText, saveText } from "../../shared/files";
 import { weekdayName } from "../../shared/format";
+import { RoundButton, SheetScreen } from "../../shared/studio";
 import {
   ChoiceChip,
   ErrorCard,
@@ -51,7 +52,7 @@ export function TemplateScreen({ step }: { step: 1 | 2 }) {
   const [ctx, setCtx] = useTemplateContext();
   const [notice, notify] = useNotice();
   const back = (
-    <IconButton
+    <RoundButton
       icon="arrow_back"
       label={t("common.back")}
       onClick={() => go(step === 2 ? { tab: "plan-template", step: 1 } : { tab: "plan-new" })}
@@ -61,8 +62,8 @@ export function TemplateScreen({ step }: { step: 1 | 2 }) {
   if (step === 1) {
     const next = (
       <Button
-        variant="accent"
-        className="h-12! rounded-full!"
+        variant="primary"
+        className="h-(--sp-btn)! rounded-2xl!"
         block
         onClick={() => go({ tab: "plan-template", step: 2 })}
       >
@@ -71,7 +72,7 @@ export function TemplateScreen({ step }: { step: 1 | 2 }) {
     );
     return (
       <>
-        <ScreenShell
+        <SheetScreen
           header={{ title: t("tpl.title"), meta: t("tpl.step1"), back }}
           primary={
             <div className="flex flex-col gap-6">
@@ -86,7 +87,6 @@ export function TemplateScreen({ step }: { step: 1 | 2 }) {
           tertiary={
             layout === "expanded" ? <TemplatePreview ctx={ctx} notify={notify} /> : undefined
           }
-          tabs={{ tertiary: { label: t("tpl.preview"), icon: "description" } }}
         />
         <NoticeBar text={notice} />
       </>
@@ -95,7 +95,7 @@ export function TemplateScreen({ step }: { step: 1 | 2 }) {
 
   return (
     <>
-      <ScreenShell
+      <SheetScreen
         header={{ title: t("tpl.title"), meta: t("tpl.step2"), back }}
         primary={<TemplatePreview ctx={ctx} notify={notify} full />}
       />
@@ -302,19 +302,24 @@ function TemplatePreview({
         <Button
           variant="secondary"
           icon="download"
-          className="h-12! rounded-full!"
+          className="h-(--sp-btn)! rounded-2xl!"
           onClick={download}
         >
           {t("tpl.download")}
         </Button>
-        <Button variant="accent" icon="content_copy" className="h-12! rounded-full!" onClick={copy}>
+        <Button
+          variant="primary"
+          icon="content_copy"
+          className="h-(--sp-btn)! rounded-2xl!"
+          onClick={copy}
+        >
           {t("tpl.copy")}
         </Button>
       </div>
       <Button
         variant="outline"
         icon="auto_awesome"
-        className="h-12! rounded-full!"
+        className="h-(--sp-btn)! rounded-2xl!"
         onClick={() =>
           void copyText(markdown).then((ok) =>
             notify(ok ? t("tpl.agentSoon") : t("tpl.copyFailed")),
@@ -328,7 +333,7 @@ function TemplatePreview({
         <Button
           variant="secondary"
           icon="content_paste"
-          className="h-12! rounded-full!"
+          className="h-(--sp-btn)! rounded-2xl!"
           onClick={() => go({ tab: "plan-import" })}
         >
           {t("tpl.toImport")}

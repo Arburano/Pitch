@@ -28,7 +28,7 @@
 
 ## Стек (коротко)
 
-Tauri v2 (Rust) · React 19 + TypeScript strict + Vite · TanStack Router + Query · Zustand · Tailwind CSS v4 на CSS-змінних токенів · Radix UI + vaul · SQLite (rusqlite-команди, у браузері sql.js) + Drizzle ORM + FTS5 · zod · hls.js · ts-fsrs · Cytoscape.js · three.js/R3F · CodeMirror 6 · avr8js + @wokwi/elements, CircuitJS1 · Google Apps Script + Sheets/Drive (синхронізація) · Syncthing (відео) · Gemini через абстракцію `AiProvider` · pnpm workspaces · Biome · Vitest · Playwright.
+Tauri v2 (Rust) · React 19 + TypeScript strict + Vite · TanStack Router + Query · Zustand · Tailwind CSS v4 на CSS-змінних токенів · Radix UI + vaul · SQLite (rusqlite-команди, у браузері sql.js) + Drizzle ORM + FTS5 · zod · hls.js · ts-fsrs · Cytoscape.js · three.js · CodeMirror 6 · avr8js + @wokwi/elements, CircuitJS1 · Google Apps Script + Sheets/Drive (синхронізація) · Syncthing (відео) · Gemini через абстракцію `AiProvider` · pnpm workspaces · Biome · Vitest · Playwright.
 
 ## Структура
 
@@ -47,6 +47,7 @@ packages/commands    defineCommand, Registry, пропозиції агента,
 packages/ui          дизайн-система: примітиви, ScreenShell, Sheet, useLayoutClass
 packages/core        чиста логіка без React/Tauri: субтитри, токенізація, лематизація,
                      CEFR-аналіз, FSRS, W3C-якорі, розблокування мапи, HLC, bridge-протокол
+packages/body3d      3D-тіло: модель BodyParts3D (CC BY 4.0), пози, рух вправ, постава; React-компоненти в `./view` (ADR 0005)
 packages/db          Drizzle-схема, міграції, репозиторії
 packages/sync        протокол синхронізації (zod), outbox/pull, LWW
 packages/ai          AiProvider, промпти, офлайн-черга, схеми відповідей
@@ -126,7 +127,7 @@ cargo clippy --manifest-path apps/workspace/src-tauri/Cargo.toml -- -D warnings
 node apps/workspace/e2e/screens.mjs       # скріншоти Workspace у 3 в'юпортах + сценарій швидкого додавання (потрібен `pnpm --filter @study/workspace preview`, порт 4450); ONLY=<частини> — лише вибрані сценарії
 pnpm --filter @study/sport dev            # Sport у браузері з mock-базою sql.js і демо-даними: план «Верх/Низ» + 20 тижнів історії (http://localhost:1460)
 pnpm --filter @study/sport preview        # зібраний Sport для скріншотів (порт 4460; спершу `pnpm --filter @study/sport build`)
-node apps/sport/e2e/screens.mjs           # скріншоти Sport у 3 в'юпортах + сценарій сесії (почати → підхід → відпочинок → диски → суперсет → завершення) у artifacts/sport; годинник сторінки закріплений (SPORT_NOW, типово пн 2026-12-14 10:00 Київ); ONLY=train,session,plan-edit,plan-empty,plan-import,sync — частина
+node apps/sport/e2e/screens.mjs           # скріншоти Sport у 3 в'юпортах + сценарій сесії (почати → підхід → відпочинок → диски → суперсет → завершення) у artifacts/sport; годинник сторінки закріплений (SPORT_NOW, типово пн 2026-12-14 10:00 Київ); ONLY=train,session,plan-edit,plan-empty,plan-import,body-flow,sync — частина, VP=compact|landscape|expanded — один розмір (запускай три паралельно)
 pnpm --filter @study/sport tauri dev      # Sport як десктоп-вікно (SQLite: <app data>/sport.sqlite, без демо-даних)
 pnpm --filter @study/sport tauri android build --apk --debug --target aarch64   # APK Sport (gen/android закомічений; потрібні Android SDK + NDK; у CI — джоб sport-android)
 cargo clippy --manifest-path apps/sport/src-tauri/Cargo.toml -- -D warnings

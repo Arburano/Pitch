@@ -5,7 +5,8 @@
 // Шаблон для ШІ → «брудна» відповідь (fixtures/) → помилки → виправлена → зіставлення → активний.
 // Потрібен запущений preview: `pnpm --filter @study/sport build && pnpm --filter @study/sport preview`
 // Запуск (з кореня): BASE_URL=http://localhost:4460 OUT=artifacts/sport node apps/sport/e2e/screens.mjs
-// Playwright — з кореня репозиторію або через NODE_PATH. ONLY=train,session,plan-empty — частина.
+// Playwright — з кореня репозиторію або через NODE_PATH. ONLY=train,session,plan-empty — частина;
+// VP=compact — один в'юпорт (три можна запускати паралельно).
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -20,7 +21,7 @@ const viewports = [
   { name: "compact", width: 390, height: 844, touch: true },
   { name: "landscape", width: 844, height: 390, touch: true },
   { name: "expanded", width: 1440, height: 900, touch: false },
-];
+].filter((v) => !process.env.VP || process.env.VP.split(",").includes(v.name));
 // Годинник сторінки закріплений (понеділок, Київ): демо-історія й сценарій сесії не залежать від
 // дня запуску. Час далі йде сам (таймер відпочинку). SPORT_NOW — інша мить.
 const NOW = new Date(process.env.SPORT_NOW ?? "2026-12-14T10:00:00+02:00");
@@ -31,11 +32,13 @@ const routes = [
   ["analytics", "/#/analytics"],
   ["analytics-exercise", "/#/analytics/exercises"],
   ["analytics-muscles", "/#/analytics/muscles"],
-  ["analytics-body", "/#/analytics/body"],
   ["records", "/#/analytics/records"],
   ["exercises", "/#/exercises"],
   ["exercise-card", `/#/exercises/${BENCH}`],
   ["settings", "/#/settings"],
+  ["body", "/#/body"],
+  ["body-posture", "/#/body/posture"],
+  ["body-feet", "/#/body/feet"],
   ["plan-new", "/#/plan/new"],
   ["plan-template", "/#/plan/template"],
   ["plan-template-2", "/#/plan/template/2"],
@@ -52,6 +55,7 @@ const english = new Set([
   "records",
   "exercises",
   "exercise-card",
+  "body",
   "plan-new",
   "plan-template-2",
 ]);
@@ -67,7 +71,10 @@ const scrolled = new Set([
 ]);
 
 mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch();
+// Без GPU 3D-фігуру малює програмний WebGL (SwiftShader).
+const browser = await chromium.launch({
+  args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
 const errors = [];
 
 function watch(page, tag) {
@@ -141,10 +148,7 @@ for (const vp of viewports) {
     await shot(page, `plan-day.${vp.name}`);
     await page.goto(`${BASE_URL}/?lang=uk#/`, { waitUntil: "networkidle" });
     await ready(page);
-    await page
-      .getByRole("link", { name: /Останнє|Низ B|Верх B/ })
-      .first()
-      .click();
+    await page.locator('a[href*="#/workout/"]').filter({ hasNotText: "пропущено" }).first().click();
     await ready(page);
     await shot(page, `workout.${vp.name}`);
     await page.close();
@@ -250,13 +254,13 @@ for (const vp of viewports) {
     await page.waitForTimeout(300);
     const after = await page.getByRole("timer").getAttribute("aria-label");
     check(before !== after, `[${vp.name} session] +15 s did not change the timer`);
-    await page.getByRole("button", { name: "Далі" }).click();
+    await page.getByRole("button", { name: "Почати зараз" }).click();
     await page.waitForTimeout(400);
 
     // Диски: шторка на телефоні, блок у правій колонці на ПК.
     if (vp.name === "expanded") {
       await page
-        .getByText(/Диски · /)
+        .getByText(/Диски для /)
         .first()
         .waitFor();
     } else {
@@ -285,11 +289,11 @@ for (const vp of viewports) {
     await page.getByRole("radio", { name: "8", exact: true }).click();
     await page.waitForTimeout(400);
     await shot(page, `finish.${vp.name}`);
-    await page.getByRole("button", { name: "Зберегти" }).click();
+    await page.getByRole("button", { name: "Зберегти тренування" }).click();
     await page.waitForURL((u) => !u.hash.includes("session"));
     await ready(page);
     const text = (await page.locator("main").first().textContent()) ?? "";
-    check(!/Продовжити ·/.test(text), `[${vp.name} session] workout is still active after finish`);
+    check(!/Продовжити,/.test(text), `[${vp.name} session] workout is still active after finish`);
     await shot(page, `train-after.${vp.name}`);
     await page.close();
   }
@@ -326,6 +330,48 @@ for (const vp of viewports) {
     await shot(page, `plan-day-edited.${vp.name}`);
     const text = (await page.locator("body").textContent()) ?? "";
     check(/дроп-сет/.test(text), `[${vp.name} plan-edit] technique not saved`);
+    await page.close();
+  }
+
+  // Тіло: вписати свої дуги → підписи змінились; комплекс → сесія з його вправами й дозуванням.
+  if (want("body-flow")) {
+    const page = await context.newPage();
+    watch(page, `${vp.name} body-flow`);
+    await page.goto(`${BASE_URL}/?lang=uk#/body`, { waitUntil: "networkidle" });
+    await ready(page);
+    await page.getByText(/^Приклад\./).waitFor();
+    await page.getByRole("button", { name: "Вписати свої" }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.waitFor();
+    await sheet.getByRole("button", { name: "Кут: більше" }).click();
+    await sheet.getByRole("button", { name: "Додати дугу" }).click();
+    await sheet.getByLabel("Від хребця").nth(1).selectOption("T8");
+    await sheet.getByText(/Дуги накладаються/).waitFor();
+    check(
+      await sheet.getByRole("button", { name: "Зберегти" }).isDisabled(),
+      `[${vp.name} body-flow] overlapping curves can be saved`,
+    );
+    await sheet.getByLabel("Від хребця").nth(1).selectOption("T11");
+    await page.waitForTimeout(400);
+    await shot(page, `body-curves.${vp.name}`);
+    await sheet.getByRole("button", { name: "Зберегти" }).click();
+    await sheet.waitFor({ state: "detached" });
+    await page.getByText("За цифрами твого знімка, вигляд зі спини").waitFor();
+    await page.waitForTimeout(600);
+    const spine = (await page.locator("main").first().textContent()) ?? "";
+    check(/від T5 до T11, управо21°/.test(spine), `[${vp.name} body-flow] curve is not saved`);
+    await shot(page, `body-own.${vp.name}`);
+    await page.getByRole("button", { name: "Вправи для спини" }).click();
+    await page.waitForURL(/#\/body\/posture/);
+    await ready(page);
+    await page.getByRole("button", { name: /^Почати, 12/ }).click();
+    await page.waitForURL(/#\/session/);
+    await ready(page);
+    await page.getByRole("heading", { name: "Підборіддя назад" }).first().waitFor();
+    await page.waitForTimeout(600);
+    await shot(page, `body-session.${vp.name}`);
+    await page.goto(`${BASE_URL}/?lang=uk#/body/feet`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /^Спершу заверши «Випрямитись»/ }).waitFor();
     await page.close();
   }
 

@@ -121,16 +121,6 @@ export function formToPatch(f: ItemForm, unit: WeightUnit) {
   };
 }
 
-/** Новий пункт із бібліотеки: 3 × 8–12, RIR 2, 1:30 (поправити — у шторці вправи). */
-export const NEW_ITEM = {
-  sets: 3,
-  repsMin: 8,
-  repsMax: 12,
-  rirMin: 2,
-  rirMax: 2,
-  restS: 90,
-} as const;
-
 // ── Зіставлення назв (екрани 14–15) ──
 
 export type Choice =

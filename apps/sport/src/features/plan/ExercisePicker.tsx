@@ -3,6 +3,7 @@ import { Input, Sheet, Skeleton } from "@study/ui";
 import { useEffect, useState } from "react";
 import { type MessageKey, useI18n } from "../../i18n";
 import { useCommand } from "../../shared/data";
+import { ExerciseThumb } from "../../shared/Figure";
 import { useNames } from "../../shared/hooks";
 
 /** Пошук у бібліотеці з невеликою затримкою (назва українською чи англійською, синонім). */
@@ -18,7 +19,7 @@ export function useExerciseSearch(q: string, limit = 30) {
   });
 }
 
-/** Підпис вправи: «Barbell Squat · квадрицепс · штанга». */
+/** Підпис вправи: «Barbell Squat, квадрицепс, штанга». */
 export function exerciseCaption(e: ExerciseView, t: (k: MessageKey) => string, locale: string) {
   return [
     locale === "uk" && e.nameUk ? e.name : null,
@@ -26,7 +27,7 @@ export function exerciseCaption(e: ExerciseView, t: (k: MessageKey) => string, l
     e.equipment ? t(`eq.${e.equipment}` as MessageKey) : null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 }
 
 /** Шторка «+ Вправа»: пошук і вибір вправи з бібліотеки. */
@@ -87,11 +88,14 @@ export function ExercisePicker({
                   type="button"
                   disabled={busy}
                   onClick={() => onPick(e)}
-                  className="flex min-h-12 w-full flex-col items-start rounded-md px-2 py-2 text-left transition-state hover:bg-surface-high disabled:opacity-40"
+                  className="flex min-h-16 w-full items-center gap-3 py-2 text-left transition-state hover:opacity-70 disabled:opacity-40"
                 >
-                  <span className="t-body-lg">{ex(e, e.key)}</span>
-                  <span className="t-body-md text-on-surface-variant">
-                    {exerciseCaption(e, t, locale)}
+                  <ExerciseThumb exercise={e} className="size-14" />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="t-title-md">{ex(e, e.key)}</span>
+                    <span className="t-body-md text-on-surface-variant">
+                      {exerciseCaption(e, t, locale)}
+                    </span>
                   </span>
                 </button>
               </li>

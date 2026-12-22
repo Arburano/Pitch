@@ -1,16 +1,25 @@
-import type { AnalyticsExercise, ExerciseView } from "@study/sport-module";
-import { Button, EmptyState, MetaLabel, Sheet, Skeleton } from "@study/ui";
-import { useState } from "react";
-import { go } from "../../app/route";
+import { BodyFigure, type ClipId } from "@study/body3d/view";
+import type { AnalyticsExercise, ExerciseView, MuscleGroup, PlanDetail } from "@study/sport-module";
+import { Button, cn, Sheet, Skeleton, useLayoutClass } from "@study/ui";
+import { useMemo, useState } from "react";
+import { go, href } from "../../app/route";
 import { type MessageKey, useI18n } from "../../i18n";
-import { BodyMap, levelsOf } from "../../shared/BodyMap";
+import { exerciseShot } from "../../shared/clip";
 import { errorMessage, useCommand, useSport } from "../../shared/data";
-import { dayMonth } from "../../shared/format";
-import { ErrorCard, Pill, useSettings, useWeight } from "../../shared/ui";
+import { LegendDot, useStage } from "../../shared/Figure";
+import { capitalize, dayMonth, weekdayFull } from "../../shared/format";
+import { useNames } from "../../shared/hooks";
+import { NEW_ITEM } from "../../shared/plan";
+import { Line, RoundButton, StudioScreen, useTop } from "../../shared/studio";
+import { BigButton, ErrorCard, Section, useSettings, useWeight } from "../../shared/ui";
+import { ExerciseForm } from "./ExerciseForm";
 
-export type ExerciseDetail = ExerciseView & { instructions: string[] };
+/** Статичні пози: фаз немає. */
+const HOLDS = new Set<ClipId>(["plank", "sidePlank", "singleLegBalance"]);
 
-export function useExerciseDetail(key: string | null) {
+type ExerciseDetail = ExerciseView & { instructions: string[] };
+
+function useExerciseDetail(key: string | null) {
   return useCommand<ExerciseDetail>("sport.exercise.get", key ? { key } : null);
 }
 
@@ -28,7 +37,7 @@ function techniqueOf(e: ExerciseDetail, locale: "uk" | "en") {
   return { english: locale === "uk", steps: e.instructions };
 }
 
-/** Робочі підходи тренування рядком: «80 × 8 8 8 7» (однакова вага) або «80×8 · 85×6». */
+/** Робочі підходи тренування рядком: «80 × 8, 8, 8, 7» (однакова вага) або «80 × 8, 85 × 6». */
 function setsLine(
   sets: AnalyticsExercise["recent"][number]["sets"],
   w: (g: number | null) => string,
@@ -37,167 +46,301 @@ function setsLine(
   if (work.length === 0) return "";
   const loads = new Set(work.map((s) => s.loadG));
   if (loads.size === 1)
-    return `${w(work[0]?.loadG ?? null)} × ${work.map((s) => s.reps ?? "–").join(" ")}`;
-  return work.map((s) => `${w(s.loadG)}×${s.reps ?? "–"}`).join(" · ");
+    return `${w(work[0]?.loadG ?? null)} × ${work.map((s) => s.reps ?? "–").join(", ")}`;
+  return work.map((s) => `${w(s.loadG)} × ${s.reps ?? "–"}`).join(", ");
 }
 
-/** Картка вправи (екран 22): карта мʼязів, параметри, техніка, останні тренування. */
-export function ExerciseCardBody({ q }: { q: ReturnType<typeof useExerciseDetail> }) {
+/** Мить руху для трьох фаз: початок, посередині, кінець. */
+const PHASES = [0, 0.25, 0.5];
+
+/** Картка вправи: фігура робить рух, нижче фази, техніка, останні тренування. */
+export function ExerciseCard({ exerciseKey }: { exerciseKey: string }) {
   const { t, locale } = useI18n();
+  const { ex } = useNames();
   const { w, e1, unitLabel } = useWeight();
   const settings = useSettings();
-  const key = q.data?.key ?? null;
-  const stats = useCommand<AnalyticsExercise>(
-    "sport.analytics.exercise",
-    key ? { key, range: "all" } : null,
-  );
-  if (q.status === "error") {
-    return <ErrorCard title={t("card.missing")} message={q.message} onRetry={q.retry} />;
-  }
+  const layout = useLayoutClass();
+  const wide = layout === "expanded";
+  const q = useExerciseDetail(exerciseKey);
   const e = q.data;
+  const stats = useCommand<AnalyticsExercise>("sport.analytics.exercise", {
+    key: exerciseKey,
+    range: "all",
+  });
+  const [menu, setMenu] = useState(false);
+  const [edit, setEdit] = useState(false);
+  const [adding, setAdding] = useState(false);
+  useTop();
+  const muscles = (list: readonly MuscleGroup[]) =>
+    list.map((m) => t(`muscle.${m}` as MessageKey)).join(", ");
+  const name = e ? ex(e) : t("card.title");
+  const shot = useMemo(() => (e ? exerciseShot(e) : null), [e]);
+  const stage = useStage(
+    shot,
+    t("body3d.exerciseAria", { name, list: e ? muscles(e.primary) : "" }),
+  );
+  const back = (
+    <RoundButton
+      icon="arrow_back"
+      label={t("common.back")}
+      onClick={() => go({ tab: "exercises" })}
+    />
+  );
+
   if (!e) {
     return (
-      <div className="flex flex-col gap-4" aria-busy>
-        <Skeleton className="h-80 rounded-xl" />
-        <Skeleton className="h-24" />
-        <Skeleton className="h-32" />
-      </div>
+      <StudioScreen
+        title={name}
+        back={back}
+        busy={q.status === "loading"}
+        sheet={
+          q.status === "error" ? (
+            <ErrorCard title={t("card.missing")} message={q.message} onRetry={q.retry} />
+          ) : (
+            <Skeleton className="h-96" />
+          )
+        }
+      />
     );
   }
-  const levels = levelsOf(e.primary, e.secondary);
+
   const tech = techniqueOf(e, locale);
+  const phases = shot?.clip && !HOLDS.has(shot.clip) ? PHASES : [];
+  // Короткі підказки — просто під фазами; довгі й англійські — списком.
+  const captions =
+    phases.length > 0 && !tech.english && tech.steps.slice(0, 3).every((s) => s.length <= 48)
+      ? tech.steps.slice(0, 3)
+      : [];
+  const steps = tech.steps.slice(captions.length);
   const step = e.incrementG ?? settings.data?.incrementG ?? null;
-  const type = [
-    e.mechanic ? t(e.mechanic === "compound" ? "card.compound" : "card.isolation") : null,
-    e.category && e.category !== "strength" ? e.category : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const info: [string, string, boolean?][] = [
-    [t("card.equipment"), e.equipment ? t(`eq.${e.equipment}` as MessageKey) : "—"],
-    [t("card.type"), type || "—"],
-    [t("card.step"), step ? `${w(step)} ${unitLabel}` : "—"],
+  const info: [string, string][] = [
+    [t("card.equipment"), e.equipment ? capitalize(t(`eq.${e.equipment}` as MessageKey)) : ""],
     [
-      t("card.record"),
-      stats.data?.bestE1rmG ? `${e1(stats.data.bestE1rmG)} ${unitLabel}` : "—",
-      Boolean(stats.data?.bestE1rmG),
+      t("card.type"),
+      e.mechanic ? t(e.mechanic === "compound" ? "card.compound" : "card.isolation") : "",
     ],
+    [t("card.step"), step ? `${w(step)} ${unitLabel}` : ""],
+    [t("card.record"), stats.data?.bestE1rmG ? `${e1(stats.data.bestE1rmG)} ${unitLabel}` : ""],
   ];
   return (
-    <div className="flex flex-col gap-6">
-      <section className="flex flex-col items-center gap-3 rounded-xl bg-surface p-5">
-        <div className="flex justify-center gap-6">
-          {(["front", "back"] as const).map((view) => (
-            <BodyMap
-              key={view}
-              view={view}
-              levels={levels}
-              width={120}
-              label={t("mu.mapAria", { view: t(view === "front" ? "mu.front" : "mu.back") })}
-            />
-          ))}
-        </div>
-        <div className="bodymap flex gap-4 t-body-md text-on-surface-variant">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-3 rounded-[3px] bg-(--c-heat-4)" />
-            {t("card.primary")}
+    <>
+      <StudioScreen
+        title={name}
+        titleBelow
+        sub={
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            {e.primary.length > 0 && (
+              <LegendDot className="bg-load">{muscles(e.primary)}</LegendDot>
+            )}
+            {e.secondary.length > 0 && (
+              <LegendDot className="bg-(--c-heat-2)">{muscles(e.secondary)}</LegendDot>
+            )}
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-3 rounded-[3px] bg-(--c-heat-2)" />
-            {t("card.secondary")}
-          </span>
-        </div>
-        <p className="sr-only">
-          {t("card.primary")}: {e.primary.map((m) => t(`muscle.${m}` as MessageKey)).join(", ")}.{" "}
-          {t("card.secondary")}:{" "}
-          {e.secondary.map((m) => t(`muscle.${m}` as MessageKey)).join(", ") || "—"}.
-        </p>
-      </section>
-
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-        {info.map(([label, value, accent]) => (
-          <div key={label} className="flex min-w-0 flex-col gap-0.5">
-            <dt className="t-body-md text-on-surface-variant">{label}</dt>
-            <dd className={accent ? "t-title-md text-accent" : "t-title-md"}>{value}</dd>
+        }
+        back={back}
+        center={stage.layers}
+        actions={
+          <RoundButton icon="more_horiz" label={t("card.menu")} onClick={() => setMenu(true)} />
+        }
+        stage={
+          <>
+            {stage.view}
+            <div
+              className={cn(
+                "absolute z-10 flex gap-2",
+                wide ? "bottom-8 left-8" : "top-2 right-5 flex-col",
+              )}
+            >
+              {stage.play}
+              {stage.reset}
+              {wide && stage.layers}
+            </div>
+          </>
+        }
+        stageClass="h-[44dvh] min-h-72"
+        sheet={
+          <div className="flex flex-col gap-7">
+            {phases.length > 0 && shot && (
+              <ol className="grid grid-cols-3 gap-2.5" aria-label={t("card.phases")}>
+                {phases.map((p, i) => (
+                  <li key={p} className="min-w-0">
+                    <span className="bg-tile block aspect-[4/5] overflow-hidden rounded-tile">
+                      <BodyFigure className="size-full" shot={{ ...shot, t: p, zoom: 1 }} />
+                    </span>
+                    {captions[i] && (
+                      <span className="t-body-md mt-2 block">
+                        {captions[i].replace(/[.;]$/, "")}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+            <div className="grid grid-cols-2 gap-2.5">
+              <BigButton onClick={() => setAdding(true)}>{t("card.addToPlan")}</BigButton>
+              <BigButton
+                outline
+                onClick={() => go({ tab: "analytics", view: "exercises", key: e.key })}
+              >
+                {t("card.history")}
+              </BigButton>
+            </div>
+            {(steps.length > 0 || tech.steps.length === 0) && (
+              <Section title={t("card.technique")}>
+                {tech.english && steps.length > 0 && (
+                  <p className="t-body-md text-on-surface-variant">{t("card.techniqueEn")}</p>
+                )}
+                {steps.length === 0 ? (
+                  <p className="t-body-md text-on-surface-variant">{t("card.noTechnique")}</p>
+                ) : (
+                  <ol
+                    start={captions.length + 1}
+                    className="t-body-lg flex list-decimal flex-col gap-2 pl-5"
+                    lang={tech.english ? "en" : undefined}
+                  >
+                    {steps.map((s) => (
+                      <li key={s}>{s}</li>
+                    ))}
+                  </ol>
+                )}
+              </Section>
+            )}
+            {e.notes && (
+              <Section title={t("card.notes")}>
+                <p className="t-body-lg whitespace-pre-wrap">{e.notes}</p>
+              </Section>
+            )}
+            <ul className="flex flex-col">
+              {info
+                .filter(([, v]) => v)
+                .map(([label, value]) => (
+                  <Line key={label} title={label} value={value} />
+                ))}
+              {e.aliases.length > 0 && (
+                <Line title={t("card.aliases")} sub={e.aliases.join(", ")} />
+              )}
+            </ul>
+            <Section title={t("card.recent")}>
+              {stats.status === "error" ? (
+                <ErrorCard title={t("state.error")} message={stats.message} onRetry={stats.retry} />
+              ) : !stats.data ? (
+                <Skeleton className="h-24" />
+              ) : stats.data.recent.length === 0 ? (
+                <p className="t-body-md text-on-surface-variant">{t("card.noRecent")}</p>
+              ) : (
+                <ul className="flex flex-col">
+                  {stats.data.recent.map((r) => (
+                    <Line
+                      key={r.workoutId}
+                      href={href({ tab: "workout", id: r.workoutId })}
+                      title={dayMonth(r.date, locale)}
+                      sub={setsLine(r.sets, w)}
+                      value={<span className="t-body-md">{r.title}</span>}
+                    />
+                  ))}
+                </ul>
+              )}
+            </Section>
           </div>
-        ))}
-      </dl>
+        }
+      />
+      <ExerciseMenu
+        exercise={e}
+        open={menu}
+        onClose={() => setMenu(false)}
+        onEdit={() => setEdit(true)}
+      />
+      <ExerciseForm
+        open={edit}
+        onClose={() => setEdit(false)}
+        exercise={e}
+        onSaved={() => setEdit(false)}
+      />
+      <AddToPlan exercise={e} open={adding} onClose={() => setAdding(false)} />
+    </>
+  );
+}
 
-      <section className="flex flex-col gap-2">
-        <MetaLabel>
-          {tech.english && tech.steps.length > 0 ? t("card.techniqueEn") : t("card.technique")}
-        </MetaLabel>
-        {tech.steps.length === 0 ? (
-          <p className="t-body-md text-on-surface-variant">{t("card.noTechnique")}</p>
-        ) : (
-          <ol className="flex list-decimal flex-col gap-2 pl-5 t-body-md text-on-surface">
-            {tech.steps.map((s) => (
-              <li key={s}>{s}</li>
-            ))}
-          </ol>
+/** Вибір дня активного плану, куди додати вправу. */
+function AddToPlan({
+  exercise,
+  open,
+  onClose,
+}: {
+  exercise: ExerciseView;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const { name } = useNames();
+  const { mutate } = useSport();
+  const plan = useCommand<PlanDetail | null>("sport.plan.active", open ? {} : null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const add = (dayId: string) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    mutate("sport.plan.item.add", { dayId, exerciseKey: exercise.key, ...NEW_ITEM })
+      .then(() => {
+        onClose();
+        go({ tab: "plan", dayId });
+      })
+      .catch((e: unknown) => setError(errorMessage(e)))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title={t("card.addToPlan")}
+      description={t("card.addHint")}
+      closeLabel={t("common.close")}
+    >
+      <div className="flex flex-col gap-4">
+        {plan.status === "loading" && <Skeleton className="h-32" />}
+        {plan.status === "error" && (
+          <ErrorCard title={t("state.error")} message={plan.message} onRetry={plan.retry} />
         )}
-      </section>
-
-      {e.notes && (
-        <section className="flex flex-col gap-2">
-          <MetaLabel>{t("card.notes")}</MetaLabel>
-          <p className="t-body-md whitespace-pre-wrap">{e.notes}</p>
-        </section>
-      )}
-      {e.aliases.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <MetaLabel>{t("card.aliases")}</MetaLabel>
-          <div className="flex flex-wrap gap-2">
-            {e.aliases.map((a) => (
-              <Pill key={a}>{a}</Pill>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-3">
-          <MetaLabel>{t("card.recent")}</MetaLabel>
-          <Button
-            variant="ghost"
-            className="text-accent!"
-            onClick={() => go({ tab: "analytics", view: "exercises", key: e.key })}
-          >
-            {t("card.analytics")}
-          </Button>
-        </div>
-        {stats.status === "error" ? (
-          <ErrorCard title={t("state.error")} message={stats.message} onRetry={stats.retry} />
-        ) : !stats.data ? (
-          <Skeleton className="h-24" />
-        ) : stats.data.recent.length === 0 ? (
-          <p className="t-body-md text-on-surface-variant">{t("card.noRecent")}</p>
-        ) : (
-          <ul className="flex flex-col">
-            {stats.data.recent.map((r) => (
-              <li key={r.workoutId}>
-                <a
-                  href={`#/workout/${r.workoutId}`}
-                  className="flex min-h-12 items-center justify-between gap-3 rounded-md py-2 transition-state hover:bg-surface"
-                >
-                  <span className="t-title-md truncate">
-                    {dayMonth(r.date, locale)} · {r.title}
-                  </span>
-                  <span className="t-body-md shrink-0 tabular-nums text-on-surface-variant">
-                    {setsLine(r.sets, w)}
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
+        {plan.status === "ready" && !plan.data && (
+          <>
+            <p className="t-body-lg">{t("card.noPlan")}</p>
+            <BigButton onClick={() => go({ tab: "plan-new" })}>{t("new.title")}</BigButton>
+          </>
         )}
-      </section>
-    </div>
+        <ul className="flex flex-col">
+          {(plan.data?.days ?? []).map((d) => {
+            const has = d.items.some((i) => i.exerciseKey === exercise.key);
+            return (
+              <Line
+                key={d.id}
+                onClick={() => add(d.id)}
+                title={name(d)}
+                sub={[
+                  d.weekday ? capitalize(weekdayFull(d.weekday, locale)) : null,
+                  has ? t("card.alreadyIn") : null,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+                value={
+                  <span className="t-body-md">{t("train.exercises", { n: d.items.length })}</span>
+                }
+              />
+            );
+          })}
+        </ul>
+        {error && (
+          <p role="alert" className="t-body-md text-danger">
+            {error}
+          </p>
+        )}
+      </div>
+    </Sheet>
   );
 }
 
 /** «⋯» картки: змінити, архівувати свою вправу. */
-export function ExerciseMenu({
+function ExerciseMenu({
   exercise,
   open,
   onClose,
@@ -257,9 +400,4 @@ export function ExerciseMenu({
       </div>
     </Sheet>
   );
-}
-
-export function NoExercise() {
-  const { t } = useI18n();
-  return <EmptyState icon="menu_book" title={t("lib.pick")} />;
 }

@@ -57,7 +57,7 @@ export function SyncSection() {
   const failed = configured && state.error !== null && !state.syncing;
   return (
     <Section title={t("sync.title")}>
-      <div className="flex flex-col gap-3 rounded-lg bg-surface p-4">
+      <div className="flex flex-col gap-3">
         <p className="t-title-md flex items-start gap-2" role="status">
           <Icon
             name={failed ? "sync_problem" : configured ? "sync" : "sync_disabled"}

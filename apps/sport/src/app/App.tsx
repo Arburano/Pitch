@@ -3,13 +3,13 @@ import {
   AppShell,
   Button,
   EmptyState,
-  IconButton,
   LayoutProvider,
   type NavLinkProps,
   Skeleton,
   useLayoutClass,
 } from "@study/ui";
 import { AnalyticsScreen } from "../features/analytics/AnalyticsScreen";
+import { BodyScreen } from "../features/body/BodyScreen";
 import { ExercisesScreen } from "../features/exercises/ExercisesScreen";
 import { ImportScreen } from "../features/plan/ImportScreen";
 import { NewPlanScreen } from "../features/plan/NewPlanScreen";
@@ -25,8 +25,8 @@ import { WorkoutScreen } from "../features/train/WorkoutScreen";
 import { I18nProvider, useI18n } from "../i18n";
 import { SportProvider, useCommand, useSport } from "../shared/data";
 import { useNames } from "../shared/hooks";
+import { RoundButton } from "../shared/studio";
 import { SyncLine } from "../shared/syncUi";
-import { DemoBanner } from "../shared/ui";
 import { go, href, tabOf, useRoute } from "./route";
 
 function NavLink({ to, children, ...rest }: NavLinkProps) {
@@ -41,7 +41,7 @@ function NavLink({ to, children, ...rest }: NavLinkProps) {
 function SettingsLink() {
   const { t } = useI18n();
   return (
-    <IconButton icon="tune" label={t("nav.settings")} onClick={() => go({ tab: "settings" })} />
+    <RoundButton icon="tune" label={t("nav.settings")} onClick={() => go({ tab: "settings" })} />
   );
 }
 
@@ -65,7 +65,6 @@ function SidebarFooter() {
         </div>
       )}
       <SyncLine />
-      <span className="t-body-md text-on-surface-muted">{t("library.source")}</span>
     </div>
   );
 }
@@ -76,7 +75,7 @@ function Shell() {
   const route = useRoute();
   const layout = useLayoutClass();
   const tab = tabOf(route);
-  const item = (id: "train" | "plan" | "analytics" | "exercises", icon: string) => ({
+  const item = (id: "train" | "plan" | "analytics" | "exercises" | "body", icon: string) => ({
     id,
     to: href(
       id === "plan"
@@ -89,7 +88,6 @@ function Shell() {
     icon,
     active: tab === id,
   });
-  const inSession = route.tab === "session" || route.tab === "finish";
 
   return (
     <AppShell
@@ -99,9 +97,10 @@ function Shell() {
       LinkComponent={NavLink}
       items={[
         item("train", "fitness_center"),
-        item("plan", "assignment"),
-        item("analytics", "bar_chart"),
+        item("plan", "calendar_month"),
         item("exercises", "menu_book"),
+        item("analytics", "trending_up"),
+        item("body", "accessibility_new"),
       ]}
       footerItems={
         layout === "compact"
@@ -118,7 +117,6 @@ function Shell() {
       }
       sidebarFooter={<SidebarFooter />}
     >
-      {mock && !inSession && <DemoBanner />}
       {readOnly && (
         <p
           role="status"
@@ -151,6 +149,8 @@ function Shell() {
         <AnalyticsScreen view={route.view ?? "overview"} exerciseKey={route.key ?? null} />
       ) : route.tab === "exercises" ? (
         <ExercisesScreen exerciseKey={route.key ?? null} muscle={route.muscle ?? null} />
+      ) : route.tab === "body" ? (
+        <BodyScreen view={route.view ?? "spine"} />
       ) : route.tab === "settings" ? (
         <SettingsScreen />
       ) : (

@@ -1,18 +1,13 @@
-import {
-  type AnalyticsRange,
-  addDays,
-  PR_KINDS,
-  type PrKind,
-  type PrRow,
-} from "@study/sport-module";
-import { Button, EmptyState, MetaLabel, Skeleton } from "@study/ui";
+import { addDays, PR_KINDS, type PrKind, type PrRow } from "@study/sport-module";
+import { EmptyState, Skeleton } from "@study/ui";
 import { href } from "../../app/route";
 import { type MessageKey, useI18n } from "../../i18n";
-import { useCommand } from "../../shared/data";
+import type { useCommand } from "../../shared/data";
 import { dayMonth, monthTitle, todayLocal } from "../../shared/format";
 import { useNames } from "../../shared/hooks";
 import { usePrText } from "../../shared/prs";
-import { ChoiceChips, ErrorCard, IconTile, useStoredChoice, useWeight } from "../../shared/ui";
+import { Line } from "../../shared/studio";
+import { ChoiceChips, ErrorCard, useStoredChoice, useWeight } from "../../shared/ui";
 
 export interface PrList {
   total: number;
@@ -66,35 +61,25 @@ function PrItem({ pr, fresh }: { pr: PrRow; fresh: boolean }) {
             ]
           : [t("rec.volumeLine")];
   return (
-    <li>
-      <a
-        href={href({ tab: "exercises", key: pr.exerciseKey })}
-        className="flex min-h-16 items-center gap-4 rounded-md py-2 transition-state hover:bg-surface"
-      >
-        <IconTile icon="trophy" accent={fresh} />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="t-title-md truncate">{ex(pr, pr.exerciseKey)}</span>
-          <span className="t-body-md truncate text-on-surface-variant">
-            {[...what.filter(Boolean), dayMonth(pr.date, locale)].join(" · ")}
+    <Line
+      href={href({ tab: "exercises", key: pr.exerciseKey })}
+      title={ex(pr, pr.exerciseKey)}
+      sub={[...what.filter(Boolean), dayMonth(pr.date, locale)].join(", ")}
+      value={
+        <>
+          <span className="flex items-center justify-end gap-2">
+            {fresh && <span aria-hidden className="size-2.5 rounded-full bg-load" />}
+            {text.value(pr)}
           </span>
-        </span>
-        <span className="flex shrink-0 flex-col items-end">
-          <span className="t-title-md tabular-nums">{text.value(pr)}</span>
-          <span className="t-body-md tabular-nums text-accent">{text.diff(pr)}</span>
-        </span>
-      </a>
-    </li>
+          <span className="t-body-md text-on-surface-variant">{text.diff(pr)}</span>
+        </>
+      }
+    />
   );
 }
 
-/** Рекорди, згруповані за місяцями; акцент — рекорди за останні 30 днів. */
-export function RecordsList({
-  q,
-  limit,
-}: {
-  q: ReturnType<typeof useCommand<PrList>>;
-  limit?: number;
-}) {
+/** Рекорди, згруповані за місяцями; крапка — рекорди за останні 30 днів. */
+export function RecordsList({ q }: { q: ReturnType<typeof useCommand<PrList>> }) {
   const { t, locale } = useI18n();
   const today = todayLocal();
   const recent = addDays(today, -30);
@@ -110,7 +95,7 @@ export function RecordsList({
       </div>
     );
   }
-  const items = q.data.items.slice(0, limit);
+  const items = q.data.items;
   if (items.length === 0) {
     return <EmptyState icon="trophy" title={t("rec.empty")} description={t("rec.empty.text")} />;
   }
@@ -122,10 +107,12 @@ export function RecordsList({
     else groups.push({ month, items: [pr] });
   }
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       {groups.map((g) => (
         <section key={g.month} className="flex flex-col gap-1">
-          <MetaLabel>{monthTitle(`${g.month}-01`, locale, today.slice(0, 4))}</MetaLabel>
+          <h2 className="t-headline-md">
+            {monthTitle(`${g.month}-01`, locale, today.slice(0, 4))}
+          </h2>
           <ul className="flex flex-col">
             {g.items.map((pr) => (
               <PrItem
@@ -138,35 +125,5 @@ export function RecordsList({
         </section>
       ))}
     </div>
-  );
-}
-
-/** Короткий список рекордів для правої колонки ПК. */
-export function RecordsAside({ range }: { range: AnalyticsRange }) {
-  const { t } = useI18n();
-  const q = useCommand<PrList>("sport.analytics.prs", { range, kind: "all" });
-  return (
-    <section className="flex flex-col gap-3 rounded-xl bg-surface p-5">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="t-title-lg">{t("rec.title")}</h2>
-        {q.data && (
-          <span className="t-body-md text-on-surface-variant">
-            {t("rec.count", { n: q.data.total, range: t(`an.range.${range}.for` as MessageKey) })}
-          </span>
-        )}
-      </div>
-      <RecordsList q={q} limit={8} />
-      {(q.data?.total ?? 0) > 8 && (
-        <Button
-          variant="ghost"
-          className="self-start"
-          onClick={() => {
-            location.hash = href({ tab: "analytics", view: "records" });
-          }}
-        >
-          {t("an.prs.open")}
-        </Button>
-      )}
-    </section>
   );
 }
