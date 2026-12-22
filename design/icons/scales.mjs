@@ -55,10 +55,13 @@ export const variants = (g) => ({
 /** Іконки додатків: сцена gear.ts, напис на табло, токен акценту, висота табло. simple — знак із simple.mjs. Назва без цифри — встановлена, з цифрою — запасна. */
 export const APPS = {
   sport: { scene: "topwhite", text: "61.50", accent: "orange" },
-  finance: { scene: "finance", text: "+1250", accent: "cyan" },
-  workspace: { scene: "workspace", text: "09:30", accent: "green" },
-  app: { scene: "study", text: "C1", accent: "purple" },
+  finance: { simple: "wallet" },
+  workspace: { simple: "spark" },
+  app: { simple: "cap" },
   archive: { simple: "archive" },
+  finance3: { scene: "finance", text: "+1250", accent: "cyan" },
+  workspace3: { scene: "workspace", text: "09:30", accent: "green" },
+  app3: { scene: "study", text: "C1", accent: "purple" },
   finance2: { scene: "finance2", text: "1250", accent: "cyan", y: 205 },
   workspace2: { scene: "workspace2", text: "25:00", accent: "green" },
   app2: { scene: "study2", text: "C1", accent: "purple" },
@@ -83,6 +86,6 @@ export const preview = (app, g, acc, circle = false) =>
 /** Файли для tauri icon: desktop (з тінню довкола), шари адаптивної іконки Android (видно центральні 72 з 108 dp). */
 export const layers = (app, g, acc) => ({
   desktop: `<div style="position:absolute;left:62px;top:50px;width:900px;height:900px;border-radius:202px;filter:drop-shadow(0 14px 22px #0009) drop-shadow(0 0 10px #0007)"><div style="position:relative;width:1024px;height:1024px;transform-origin:0 0;transform:scale(${900 / 1024});border-radius:230px;overflow:hidden">${preview(app, g, acc)}</div></div>`,
-  bg: APPS[app].simple ? layer("transform:scale(1.02)", svg(APPS[app].simple, "bg")) : layer(`background:${GLASS.dark.low}`) + layer(`transform:scale(.68);background:${glassBg(GLASS.dark)}`) + layer(rim(100 / 3)),
-  fg: layer(`transform:scale(${APPS[app].simple ? 0.72 : 0.64})`, APPS[app].simple ? svg(APPS[app].simple, "art") : things(APPS[app], g, acc)),
+  bg: APPS[app].simple ? layer("", svg(APPS[app].simple, "bg").replace('r="66%"', 'r="42%"')) : layer(`background:radial-gradient(60% 54% at 40% 25%,${GLASS.dark.top},${GLASS.dark.low})`) + layer(rim(100 / 3)),
+  fg: layer(`transform:scale(${APPS[app].simple && app !== "workspace" ? 0.72 : 0.64})`, APPS[app].simple ? svg(APPS[app].simple, "art") : things(APPS[app], g, acc)),
 });

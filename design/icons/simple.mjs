@@ -90,6 +90,12 @@ ${both(`<path d="M440 266c-6-46-34-74-72-82" stroke="#7f9ff5" stroke-width="20" 
 ${both(`<path d="M372 560C250 380 150 372 140 446c-8 66 96 150 232 160z" fill="url(#w3)"/><path d="M380 620c-130-10-196 50-172 98 24 46 130 16 196-46z" fill="url(#w3)"/>`)}
 <path d="M596 196c-22 62 8 108 56 164 44 52 70 108 70 176 0 128-92 216-210 216s-210-88-210-212c0-104 62-168 134-226 58-46 106-82 160-118z" fill="url(#p1)" stroke="#dbe6ff" stroke-width="6" stroke-linejoin="round"/>${eyes(512, 556, 80, 54, 104)}`,
   },
+  spark: {
+    bg: NAVY,
+    art: `<defs>${soft("b8", 70)}<radialGradient id="k1" cx="42%" cy="34%" r="78%"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#e3ebff"/><stop offset="1" stop-color="#8ba8ff"/></radialGradient></defs>
+<circle cx="512" cy="512" r="280" fill="#9dbaff" opacity=".6" filter="url(#b8)"/>
+<path d="M512 206c24 0 40 16 50 44 34 98 114 178 212 212 28 10 44 26 44 50s-16 40-44 50c-98 34-178 114-212 212-10 28-26 44-50 44s-40-16-50-44c-34-98-114-178-212-212-28-10-44-26-44-50s16-40 44-50c98-34 178-114 212-212 10-28 26-44 50-44z" fill="url(#k1)" stroke="url(#k1)" stroke-width="60" stroke-linejoin="round"/>${eyes(512, 512, 74, 54, 104)}`,
+  },
   glow: {
     bg: NAVY,
     art: `<defs>${soft("b6", 66)}${soft("b7", 14)}<radialGradient id="s1" cx="42%" cy="32%" r="80%"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#e6edff"/><stop offset="1" stop-color="#86a5ff"/></radialGradient></defs>
