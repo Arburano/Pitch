@@ -1847,6 +1847,25 @@ if (want("review")) {
       await shot(page, `review-plan-week.${vp.name}`);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       ok(!wide, `${vp.name}: no sideways scroll`);
+      // Нова вкладка — згори, «Назад» — там, де були.
+      const top = () => page.evaluate(() => Math.round(scrollY));
+      await page.goto(`${BASE_URL}/#/`);
+      await page.getByText("З інших додатків").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      const was = await top();
+      await page.evaluate(() => {
+        location.hash = "#/review";
+      });
+      await page.getByRole("button", { name: "Попередній період" }).waitFor();
+      await page.waitForTimeout(300);
+      // На ПК «Сьогодні» вміщається без прокрутки.
+      const scrolls = vp.name !== "expanded";
+      ok(was > 0 === scrolls && (await top()) === 0, `${vp.name}: a new tab opens at the top`);
+      await page.goBack();
+      await page.getByText("З інших додатків").waitFor();
+      await page.waitForTimeout(300);
+      const back = await top();
+      ok(back > 0 === scrolls, `${vp.name}: back keeps the position (${was} → ${back})`);
       await context.close();
     }),
   );

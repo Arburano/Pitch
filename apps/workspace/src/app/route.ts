@@ -131,10 +131,24 @@ export function href(route: Route): string {
   }
 }
 
+/**
+ * Новий екран відкривається згори, а не там, де прокрутили попередній. Запис історії позначається,
+ * тож «Назад» (запис уже з позначкою) лишає позицію, яку відновлює браузер.
+ */
+function startAtTop() {
+  if ((history.state as { seen?: boolean } | null)?.seen) return;
+  history.replaceState({ ...history.state, seen: true }, "");
+  scrollTo(0, 0);
+}
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(globalThis.location?.hash ?? ""));
   useEffect(() => {
-    const on = () => setRoute(parseRoute(location.hash));
+    const on = () => {
+      startAtTop();
+      setRoute(parseRoute(location.hash));
+    };
+    startAtTop();
     addEventListener("hashchange", on);
     return () => removeEventListener("hashchange", on);
   }, []);
