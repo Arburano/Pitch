@@ -1,4 +1,5 @@
 import type { SqlExecutor, SqlQuery, SqlResult } from "@study/db";
+import { httpTransport } from "@study/sync";
 import type { VaultFs } from "@study/vault";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { createTauriFocus } from "./focus";
@@ -326,6 +327,10 @@ export async function tauriPlatform(): Promise<WorkspacePlatform> {
     openNotes,
     secrets: tauriSecrets,
     notesFolder,
+    // POST до GAS теж із Rust; scope — script.google.com/macros/s/* і редирект відповіді.
+    syncTransport: (url) =>
+      httpTransport(url, ((input: string, init?: RequestInit) =>
+        http.fetch(input, { ...init, connectTimeout: 15_000 })) as typeof fetch),
     // CORS і CSP оминаються: запит іде з Rust; scope — лише generativelanguage.googleapis.com.
     fetch: (input, init) => http.fetch(input, init),
     browserNotifications: false,

@@ -1,4 +1,5 @@
-import type { SyncRequest, SyncTransport, WireChangeDto } from "@study/sync";
+import type { SyncTransport } from "./client";
+import type { SyncRequest, WireChangeDto } from "./protocol";
 
 /** Ключ демо-конектора (браузер): інший ключ — помилка «unauthorized», щоб показати стан помилки. */
 export const DEMO_SYNC_KEY = "demo-key";

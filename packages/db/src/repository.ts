@@ -1,3 +1,4 @@
+import { seedRev } from "@study/core";
 import { and, eq, type SQL } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { schemaTables } from "./schemaTables";
@@ -43,9 +44,8 @@ export function createRepository<T extends SyncedTable>(store: LocalStore, table
       .all()) as Row<T>[];
   }
 
-  async function insert(values: NewRow<T>): Promise<Row<T>> {
+  async function insertRow(values: NewRow<T>, rev: string, hlc = rev): Promise<Row<T>> {
     const now = store.now();
-    const rev = store.clock.tick();
     const row = {
       ...values,
       id: values.id ?? schemaTables.newId(now),
@@ -58,7 +58,7 @@ export function createRepository<T extends SyncedTable>(store: LocalStore, table
     await db.batch([
       db.insert(t).values(row as never),
       outbox(row.id, rev),
-      setMetaQuery(db, META.hlc, rev),
+      setMetaQuery(db, META.hlc, hlc),
     ]);
     return (await get(row.id)) as Row<T>;
   }
@@ -83,7 +83,29 @@ export function createRepository<T extends SyncedTable>(store: LocalStore, table
     name,
     get,
     list,
-    insert,
+    insert: (values: NewRow<T>) => insertRow(values, store.clock.tick()),
+    /**
+     * Типовий рядок із детермінованим id, який застосунок створює сам на кожному пристрої:
+     * найменший `rev`, тож свіжа установка не затирає правок (чи видалення) з інших пристроїв.
+     */
+    seed: (values: NewRow<T> & { id: string }) =>
+      insertRow(values, seedRev(store.deviceId), store.clock.tick()),
+    /** Те саме для типового рядка, створеного до `seed`, якщо його ще не правили. */
+    async demoteSeed(id: string): Promise<boolean> {
+      const row = await get(id);
+      const rev = seedRev(store.deviceId);
+      if (appendOnly || !row || row.createdAt !== row.updatedAt || row.deviceId !== store.deviceId)
+        return false;
+      if (row.rev === rev) return false;
+      await db.batch([
+        db
+          .update(t)
+          .set({ rev } as never)
+          .where(eq(idCol, id)),
+        outbox(id, rev).onConflictDoNothing(),
+      ]);
+      return true;
+    },
     /** Оновити поля. Повертає undefined, якщо рядка немає. */
     async update(id: string, patch: Patch<T>): Promise<Row<T> | undefined> {
       for (const key of SYNC_KEYS) {

@@ -16,8 +16,9 @@ use keyring_core::{CredentialStore, Entry, Error};
 const SERVICE: &str = "app.lifeos.workspace";
 
 /// Дозволені ключі (whitelist, а не довільні імена з фронтенду).
+/// `gas.key` — ключ власного конектора синхронізації (Google Apps Script).
 /// `groq.key` — необовʼязковий провайдер чату агента (W8a, безкоштовний тариф Groq).
-const KEYS: &[&str] = &["gemini.key", "groq.key"];
+const KEYS: &[&str] = &["gemini.key", "groq.key", "gas.key"];
 
 fn check_key(key: &str) -> Result<(), String> {
     if KEYS.contains(&key) {
@@ -129,6 +130,7 @@ mod tests {
     fn only_known_keys() {
         assert!(check_key("gemini.key").is_ok());
         assert!(check_key("groq.key").is_ok());
+        assert!(check_key("gas.key").is_ok());
         assert!(check_key("openai.key").is_err());
         assert!(check_key("").is_err());
         assert!(check_key("../gemini.key").is_err());

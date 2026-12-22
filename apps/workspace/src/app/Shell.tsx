@@ -9,6 +9,7 @@ import { useCommand } from "../shared/data";
 import { FolderTree, useNotesActions } from "../shared/notes";
 import { folderOf } from "../shared/notesFormat";
 import { useProjectActions } from "../shared/projectActions";
+import { SyncLine } from "../shared/syncUi";
 import { href, type Route, type Tab } from "./route";
 
 interface NavEntry {
@@ -130,7 +131,7 @@ function Rail({ nav, route, footer }: { nav: NavEntry[]; route: Route; footer?: 
       <div className="flex-1" />
       <div className="flex flex-col gap-3 px-1">
         {footer}
-        <p className="t-caption px-2 text-on-surface-muted">{t("nav.sync")}</p>
+        <SyncLine />
       </div>
     </aside>
   );

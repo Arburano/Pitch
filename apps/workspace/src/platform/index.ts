@@ -1,3 +1,4 @@
+import type { SyncTransport } from "@study/sync";
 import type { VaultFs } from "@study/vault";
 import { isTauri } from "@tauri-apps/api/core";
 import type { FocusHost } from "./focus";
@@ -34,7 +35,7 @@ export interface OpenedNotes {
 }
 
 /** Ключі секретів (лише системне сховище ОС, ніколи не SQLite, нотатки чи логи). */
-export type SecretKey = "gemini.key" | "groq.key";
+export type SecretKey = "gemini.key" | "groq.key" | "gas.key";
 
 /** Системне сховище ключів (Keystore / Credential Manager / Secret Service / Keychain). */
 export interface SecretsHost {
@@ -103,6 +104,8 @@ export interface WorkspacePlatform {
   openNotes(): Promise<OpenedNotes>;
   /** `null` — ключ живе лише в пам'яті вкладки (браузер). */
   readonly secrets: SecretsHost | null;
+  /** Транспорт синхронізації: GAS через plugin-http або конектор у пам'яті (браузерне демо). */
+  syncTransport(url: string): SyncTransport;
   /** `null` — тека нотаток не налаштовується (браузерне демо). */
   readonly notesFolder: NotesFolderHost | null;
   /** HTTP для Gemini; `null` — `globalThis.fetch` (браузер). */

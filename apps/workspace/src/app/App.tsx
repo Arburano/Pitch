@@ -16,6 +16,7 @@ import { ProjectsScreen } from "../features/projects/ProjectsScreen";
 import { QuickAddSheet } from "../features/quick/QuickAddSheet";
 import { DayReportScreen } from "../features/review/DayReportScreen";
 import { ReviewScreen } from "../features/review/ReviewScreen";
+import { SyncBridge } from "../features/sync/SyncBridge";
 import { SubtasksConfirm } from "../features/task/SubtasksConfirm";
 import { TaskSheet } from "../features/task/TaskSheet";
 import { MiniBar } from "../features/timer/MiniBar";
@@ -408,6 +409,7 @@ function Shell() {
               <TimerAlerts view={view} onNotice={showNotice} />
               <NotifyBridge inboxFolder={INBOX_FOLDER} onNotice={showNotice} />
               <MirrorBridge onNotice={notify} />
+              <SyncBridge />
               <UsageBridge />
               <FocusBridge />
               <NoticeBar

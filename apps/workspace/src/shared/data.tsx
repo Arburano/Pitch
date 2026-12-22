@@ -2,13 +2,16 @@ import { AgentError, type ProposalView } from "@study/agent-module";
 import { CommandError, Registry } from "@study/commands";
 import { getMeta, openStore, setMeta } from "@study/db";
 import { type NotesCtx, NotesError, notesCommands } from "@study/notes-module";
+import { createSyncController, type SyncController } from "@study/sync";
 import {
+  demoteDefaultTemplates,
   deviceTimeZone,
   MIRROR_FILE,
   type MirrorCtx,
   mirrorKeyOfTask,
   type Project,
   type TaskView,
+  WORKSPACE_SYNC_TABLES,
   type WorkspaceCtx,
   WorkspaceError,
   workspaceCommands,
@@ -88,6 +91,8 @@ export interface Workspace {
   mirror: MirrorHost;
   /** Імпорт використання застосунків (W8j): дозвіл, стан, помилка. */
   usage: UsageSync;
+  /** Синхронізація задач, часу й розмов між пристроями (GAS). */
+  sync: SyncController;
   /** План поверх застосунків на час задачі (W8k): налаштування, стан служби. */
   focus: FocusSync;
 }
@@ -299,6 +304,9 @@ function notesInvoker(platform: WorkspacePlatform): {
     },
   };
 }
+
+/** Адреса конектора на цьому пристрої (`local_meta`, не секрет). */
+export const SYNC_URL_META = "workspace_sync_url";
 
 /** Перемикач дзеркала на цьому пристрої (`local_meta`, не синхронізується): типово увімкнено. */
 export const MIRROR_ENABLED = "workspace.mirror.enabled";
@@ -573,6 +581,39 @@ async function boot(): Promise<Ready> {
       return () => mirrorListeners.delete(fn);
     },
   };
+  // ---------- синхронізація (GAS) ----------
+  if (!sql.readOnly) {
+    await demoteDefaultTemplates(ctx).catch((e: unknown) =>
+      console.warn("workspace: could not prepare the default day templates", e),
+    );
+  }
+  const memory = new Map<string, string>();
+  const sync = createSyncController({
+    app: "workspace",
+    store,
+    urlMeta: SYNC_URL_META,
+    tables: WORKSPACE_SYNC_TABLES,
+    // Браузер: ключ лише в пам'яті вкладки.
+    secrets: platform.secrets ?? {
+      get: async (key) => memory.get(key) ?? null,
+      set: async (key, value) => {
+        if (value) memory.set(key, value);
+        else memory.delete(key);
+      },
+    },
+    transport: (url) => platform.syncTransport(url),
+    readOnly: sql.readOnly,
+  });
+  sync.onPulled(() => {
+    onMirrorChanged();
+    // Чужі зміни — і в Задачі.md (спершу імпорт власних правок файлу, потім експорт).
+    void mirror.syncFromFiles();
+  });
+  await sync
+    .load()
+    .catch((e: unknown) =>
+      console.warn("workspace: could not read sync settings", errorMessage(e)),
+    );
   // Старт: імпорт змінених файлів і експорт усього (не чекаємо — екрани відкриваються одразу).
   if (!sql.readOnly) void mirror.syncFromFiles();
   return {
@@ -592,6 +633,7 @@ async function boot(): Promise<Ready> {
       now: () => Date.now(),
       canWrite: !sql.readOnly,
     }),
+    sync,
     focus: new FocusSync({ host: platform.focus, run: invoke }),
     setMirrorChanged: (fn: () => void) => {
       onMirrorChanged = fn;

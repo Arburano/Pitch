@@ -1647,6 +1647,55 @@ if (want("dayplan")) {
   }
 }
 
+// Синхронізація (GAS): форма, невірний ключ, успіх; конектор — у пам'яті сторінки.
+const syncFlow = [];
+if (want("sync")) {
+  const ok = (cond, what) => syncFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  for (const vp of viewports) {
+    const context = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+      hasTouch: vp.touch,
+      isMobile: vp.touch,
+      timezoneId: "Europe/Kyiv",
+      locale: "uk-UA",
+    });
+    const page = await context.newPage();
+    watch(page, `sync.${vp.name}`);
+    await page.goto(`${BASE_URL}/#/`);
+    await ready(page);
+    await page.getByRole("button", { name: "Налаштування агента" }).first().click();
+    const box = page.getByRole("region", { name: "Синхронізація" });
+    await box.getByText("Синхронізацію не налаштовано").waitFor({ timeout: 5000 });
+    await box.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await shot(page, `sync-form.${vp.name}`);
+    const url = box.getByRole("textbox", { name: /Адреса конектора/ });
+    const key = box.getByLabel("Ключ API");
+    await url.fill("https://example.com/exec");
+    await key.fill("nope");
+    await box.getByRole("button", { name: "Зберегти й синхронізувати" }).click();
+    ok(
+      (await box.getByText(/Потрібна адреса/).count()) > 0,
+      `${vp.name}: a bad address is refused`,
+    );
+    await url.fill("https://script.google.com/macros/s/demo/exec");
+    await box.getByRole("button", { name: "Зберегти й синхронізувати" }).click();
+    await box.getByText("Не синхронізовано: невірний ключ API").waitFor({ timeout: 5000 });
+    await page.waitForTimeout(300);
+    await shot(page, `sync-error.${vp.name}`);
+    await box.getByRole("button", { name: "Змінити" }).click();
+    await key.fill("demo-key");
+    await box.getByRole("button", { name: "Зберегти й синхронізувати" }).click();
+    await box.getByText("Синхронізовано: щойно").waitFor({ timeout: 8000 });
+    const done = await box.getByText(/^Відправлено: \d+, отримано: 0$/).textContent();
+    ok(Number(/\d+/.exec(done)[0]) > 20, `${vp.name}: everything is sent (${done})`);
+    ok((await box.getByText(/Чекають/).count()) === 0, `${vp.name}: the queue is empty`);
+    await page.waitForTimeout(300);
+    await shot(page, `sync-done.${vp.name}`);
+    await context.close();
+  }
+}
+
 // Сповіщення по одній задачі (W8f): що застосунок шле в плагін і як застосовує дії зі шторки.
 // Фейк платформи (`window.__notify` лише з ?notify=debug) записує виклики замість Android.
 const notifyFlow = [];
@@ -2216,6 +2265,7 @@ for (const f of [
   ...modelsFlow,
   ...mirrorFlow,
   ...dayFlow,
+  ...syncFlow,
   ...notifyFlow,
   ...reportFlow,
   ...focusFlow,
@@ -2237,6 +2287,7 @@ if (
     ...modelsFlow,
     ...mirrorFlow,
     ...dayFlow,
+    ...syncFlow,
     ...notifyFlow,
     ...reportFlow,
   ].some((f) => f.startsWith("FAIL"))

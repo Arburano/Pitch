@@ -1,7 +1,7 @@
+import { DEMO_SYNC_KEY } from "@study/sync/demo";
 import { Button, Input, Skeleton } from "@study/ui";
 import { type FormEvent, useId, useState } from "react";
 import { useI18n } from "../../../i18n";
-import { DEMO_SYNC_KEY } from "../../../platform/demoSync";
 import { useFinance } from "../../../shared/data";
 import { ErrorLine, Field } from "../../../shared/form";
 import { isValidSyncUrl, type SyncErrorKind } from "../../../shared/sync";

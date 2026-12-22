@@ -376,6 +376,9 @@ importers:
       '@study/providers':
         specifier: workspace:*
         version: link:../../packages/providers
+      '@study/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@study/ui':
         specifier: workspace:*
         version: link:../../packages/ui

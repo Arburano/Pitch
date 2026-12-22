@@ -1,5 +1,5 @@
+import { createDemoConnector } from "@study/sync/demo";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
-import { createDemoConnector } from "./demoSync";
 import { browserFiles } from "./files";
 import type { FinancePlatform, OpenedSql } from "./index";
 import { memorySecrets } from "./memorySecrets";

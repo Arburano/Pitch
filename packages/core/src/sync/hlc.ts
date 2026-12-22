@@ -19,6 +19,9 @@ export function formatHlc(h: Hlc): string {
   return `${String(h.ms).padStart(13, "0")}-${h.counter.toString(16).padStart(4, "0")}-${h.deviceId}`;
 }
 
+/** Найменша версія: рядок типових даних — будь-яка справжня правка з іншого пристрою новіша. */
+export const seedRev = (deviceId: string): string => formatHlc({ ms: 0, counter: 0, deviceId });
+
 export function parseHlc(rev: string): Hlc {
   const m = /^(\d{13})-([0-9a-f]{4})-(.+)$/.exec(rev);
   if (!m?.[1] || !m[2] || !m[3]) throw new Error(`Invalid HLC: ${rev}`);

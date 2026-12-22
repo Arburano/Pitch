@@ -61,6 +61,7 @@ export * from "./reminders";
 export * from "./repeat";
 export * from "./review";
 export * from "./sortKey";
+export * from "./syncTables";
 export * from "./task";
 export * from "./timer";
 export * from "./today";

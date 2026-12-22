@@ -1,9 +1,9 @@
 import { createRepository, getMeta, openStore, pendingCount, schema } from "@study/db";
+import { createDemoConnector, DEMO_SYNC_KEY } from "@study/sync/demo";
 import initSqlJs from "sql.js";
 import { describe, expect, it, vi } from "vitest";
 import { syncWhen } from "../features/settings/text";
 import type { SecretsHost } from "../platform";
-import { createDemoConnector, DEMO_SYNC_KEY } from "../platform/demoSync";
 import { memorySecrets } from "../platform/memorySecrets";
 import { createPersistedSql } from "../platform/sqlPersist";
 import { createSyncController, isValidSyncUrl, SYNC_URL_META } from "./sync";

@@ -79,7 +79,7 @@ export async function ensureDefaultTemplates(ctx: WorkspaceCtx): Promise<string[
     if (await rawTemplate(ctx, id)) continue;
     if (d.weekdays.some((w) => taken.has(w))) continue;
     try {
-      await repos(ctx).dayTemplates.insert({
+      await repos(ctx).dayTemplates.seed({
         id,
         name: d.name,
         weekdaysJson: JSON.stringify(d.weekdays),
@@ -100,6 +100,16 @@ export async function ensureDefaultTemplates(ctx: WorkspaceCtx): Promise<string[
     created.push(id);
   }
   return created;
+}
+
+/**
+ * Типові шаблони, створені до появи синхронізації й не змінені: найменший `rev`, щоб перший синк
+ * цього пристрою не затер налаштований шаблон з іншого.
+ */
+export async function demoteDefaultTemplates(ctx: WorkspaceCtx): Promise<void> {
+  for (const key of Object.values(DEFAULT_TEMPLATE_KEYS)) {
+    await repos(ctx).dayTemplates.demoteSeed(await uuidv5(key));
+  }
 }
 
 function assertNoOverlap(all: readonly DayTemplateView[], id: string | null, weekdays: number[]) {

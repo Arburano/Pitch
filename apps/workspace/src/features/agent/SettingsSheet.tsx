@@ -13,11 +13,12 @@ import { MirrorSection } from "./MirrorSection";
 import { ModelSettings } from "./ModelSettings";
 import { NotifySection } from "./NotifySection";
 import { SharedFolderSection } from "./SharedFolderSection";
+import { SyncSection } from "./SyncSection";
 import { UsageSection } from "./UsageSection";
 
 /**
  * Налаштування (шестерня в шапці «Сьогодні»): ключ Gemini, тека нотаток (ПК) або спільна тека
- * LifeOS (Android, W8c2), задачі як markdown (W8c2), сповіщення (Android, W7), використання
+ * LifeOS (Android, W8c2), задачі як markdown (W8c2), синхронізація пристроїв, сповіщення (Android, W7), використання
  * застосунків (W8j), план поверх застосунків (W8k) і мова.
  * Ключ (`geminiKeyStore`): у браузері — лише в пам'яті вкладки, на пристрої — ще й у системному
  * сховищі ключів. Поле не має `name`/автозаповнення, значення не пишеться в URL, базу чи логи.
@@ -156,6 +157,7 @@ function SettingsBody({ onModels, onClose }: { onModels(): void; onClose(): void
           <p className="t-meta text-on-surface-muted">{t("settings.free")}</p>
         </form>
       </section>
+      <SyncSection />
       {notesFolder?.host.shared ? (
         <SharedFolderSection folder={notesFolder} shared={notesFolder.host.shared} />
       ) : (

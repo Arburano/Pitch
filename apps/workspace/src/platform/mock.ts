@@ -1,3 +1,4 @@
+import { createDemoConnector } from "@study/sync/demo";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import type { OpenedNotes, OpenedSql, WorkspacePlatform } from "./index";
 import { createFakeFocus, type FakeFocusMode } from "./mockFocus";
@@ -172,6 +173,7 @@ export const mockPlatform: WorkspacePlatform = {
   openNotes: openMockNotes,
   // Ключ Gemini — лише в пам'яті вкладки; тека нотаток — у IndexedDB; HTTP — fetch браузера.
   secrets: null,
+  syncTransport: createDemoConnector(),
   notesFolder: null,
   fetch: null,
   browserNotifications: true,
