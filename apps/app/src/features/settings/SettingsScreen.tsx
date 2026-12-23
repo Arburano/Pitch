@@ -3,11 +3,8 @@ import type { ReactNode } from "react";
 import { platform } from "../../platform";
 import { DictionaryInstall } from "../../shared/dictionary/DictionaryInstall";
 import { LOCALES, useT } from "../../shared/i18n";
-import {
-  type ThemePreference,
-  type TranslationLang,
-  useSettings,
-} from "../../shared/settings/store";
+import { GOAL_OPTIONS, type TranslationLang, useSettings } from "../../shared/settings/store";
+import { IconLink } from "../../shared/ui/ButtonLink";
 import { ServiceKeysSection } from "./ServiceKeysSection";
 import { SyncSection } from "./SyncSection";
 import { UpdateSection } from "./UpdateSection";
@@ -17,11 +14,20 @@ export function SettingsScreen() {
   const t = useT();
   const settings = useSettings();
   // На вузькому екрані контроли під підписом і на всю ширину.
-  const block = useLayoutClass() === "compact";
+  const layout = useLayoutClass();
+  const block = layout === "compact";
 
   return (
     <ScreenShell
-      header={{ title: t("settings.title"), meta: t("settings.meta"), large: true }}
+      header={{
+        title: t("settings.title"),
+        large: true,
+        plain: true,
+        back:
+          layout === "compact" ? (
+            <IconLink to="/" icon="arrow_back" label={t("common.back")} />
+          ) : undefined,
+      }}
       primaryMaxWidth="reading"
       primary={
         <div className="flex flex-col gap-6">
@@ -53,18 +59,17 @@ export function SettingsScreen() {
             </Row>
           </Section>
 
-          <Section title={t("settings.appearance.section")}>
-            <Row label={t("settings.appearance.theme")}>
-              <SegmentedControl<ThemePreference>
+          <Section title={t("goal.title")}>
+            <Row label={t("settings.goal")} hint={t("settings.goalHint")}>
+              <SegmentedControl
                 block={block}
-                label={t("settings.appearance.theme")}
-                value={settings.theme}
-                onChange={settings.setTheme}
-                options={[
-                  { value: "dark", label: t("settings.appearance.dark"), icon: "dark_mode" },
-                  { value: "light", label: t("settings.appearance.light"), icon: "light_mode" },
-                  { value: "system", label: t("settings.appearance.system"), icon: "contrast" },
-                ]}
+                label={t("settings.goal")}
+                value={String(settings.goalMinutes)}
+                onChange={(v) => settings.setGoalMinutes(Number(v))}
+                options={GOAL_OPTIONS.map((m) => ({
+                  value: String(m),
+                  label: t("common.minutesShort", { count: m }),
+                }))}
               />
             </Row>
           </Section>
@@ -101,7 +106,7 @@ export function SettingsScreen() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <MetaLabel>{title}</MetaLabel>
+      <h2 className="t-title-lg">{title}</h2>
       <Card className="flex flex-col divide-y divide-outline-variant py-1">{children}</Card>
     </section>
   );

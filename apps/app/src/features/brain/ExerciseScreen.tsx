@@ -1,13 +1,14 @@
 import { DEFAULT_LEVEL, type ExerciseId, findExercise } from "@study/core";
-import { Button, Card, EmptyState, MetaLabel, ScreenShell } from "@study/ui";
+import { EmptyState, ScreenShell } from "@study/ui";
 import { type ComponentType, useCallback, useEffect, useState } from "react";
 import { useI18n } from "../../shared/i18n";
 import { formatLevel, formatScore } from "../../shared/training/format";
+import { BigButton, BigLink } from "../../shared/ui/Big";
 import { ButtonLink, IconLink } from "../../shared/ui/ButtonLink";
 import { CorsiGame } from "./games/CorsiGame";
 import { DifferencesGame } from "./games/DifferencesGame";
+import { LastnGame } from "./games/LastnGame";
 import { MatrixGame } from "./games/MatrixGame";
-import { NbackGame } from "./games/NbackGame";
 import { SchulteGame } from "./games/SchulteGame";
 import { SeriesGame } from "./games/SeriesGame";
 import { SprintGame } from "./games/SprintGame";
@@ -18,7 +19,7 @@ const GAMES: Record<ExerciseId, ComponentType<GameProps>> = {
   schulte: SchulteGame,
   differences: DifferencesGame,
   corsi: CorsiGame,
-  nback: NbackGame,
+  lastn: LastnGame,
   series: SeriesGame,
   matrix: MatrixGame,
   sprint: SprintGame,
@@ -63,12 +64,12 @@ export function ExerciseScreen({ exerciseId }: { exerciseId: string }) {
   if (!info) {
     return (
       <ScreenShell
-        header={{ title: t("training.notFound") }}
+        header={{ title: t("training.notFound"), plain: true }}
         primary={
           <EmptyState
             icon="search_off"
             title={t("training.notFound")}
-            action={<ButtonLink to="/training">{t("training.backToList")}</ButtonLink>}
+            action={<ButtonLink to="/brain">{t("training.backToList")}</ButtonLink>}
           />
         }
       />
@@ -89,63 +90,77 @@ export function ExerciseScreen({ exerciseId }: { exerciseId: string }) {
       primaryMaxWidth="reading"
       header={{
         title: t(`training.exercises.${info.id}.title`),
-        meta: t(`training.skills.${info.skill}`),
-        back: <IconLink to="/training" icon="arrow_back" label={t("training.backToList")} />,
+        plain: true,
+        back: <IconLink to="/brain" icon="arrow_back" label={t("training.backToList")} />,
       }}
       primary={
         phase.kind === "play" ? (
           <Game key={phase.run} startLevel={level} onFinish={finish} />
         ) : phase.kind === "intro" ? (
-          <Card className="flex flex-col gap-4">
+          <div className="flex flex-col gap-6">
             <p className="t-body-lg">{t(`training.exercises.${info.id}.rules`)}</p>
-            <div className="flex flex-col gap-1">
+            <dl className="flex flex-wrap gap-x-8 gap-y-3">
               {showLevel && (
-                <MetaLabel strong>
-                  {formatLevel(t, info, level)}
-                  {stats?.last ? ` · ${t("training.adaptive")}` : ""}
-                </MetaLabel>
+                <Fact
+                  label={stats?.last ? t("training.adaptive") : t("training.startLevel")}
+                  value={formatLevel(t, info, level)}
+                />
               )}
               {stats?.best !== undefined && (
-                <MetaLabel>
-                  {t("training.best")} · {formatScore(t, locale, info, stats.best)}
-                </MetaLabel>
+                <Fact
+                  label={info.levelled ? t("training.bestAtLevel") : t("training.best")}
+                  value={formatScore(t, locale, info, stats.best)}
+                />
               )}
-            </div>
-            <Button variant="primary" icon="play_arrow" onClick={start} className="self-start">
+            </dl>
+            <BigButton onClick={start} className="w-full compact:w-full mouse:max-w-xs">
               {t("training.start")}
-            </Button>
-          </Card>
+            </BigButton>
+          </div>
         ) : (
-          <Card className="flex flex-col items-center gap-4 py-8 text-center">
-            <MetaLabel>{phase.record ? t("training.newRecord") : t("training.result")}</MetaLabel>
-            <span className="t-display-lg lining-nums tabular-nums">
-              {formatScore(t, locale, info, phase.result.score)}
-            </span>
-            <MetaLabel>
-              {t("training.mistakes")} · {phase.result.mistakes}
-              {stats?.best !== undefined && !phase.record
-                ? ` · ${t("training.best")} · ${formatScore(t, locale, info, stats.best)}`
-                : ""}
-            </MetaLabel>
-            {showLevel && stats && stats.attempts > 0 && !phase.saveFailed && (
-              <span className="t-body-md text-on-surface-variant">
-                {t("training.nextStart", { level: formatLevel(t, info, stats.nextLevel) })}
-              </span>
-            )}
-            {phase.saveFailed && (
-              <span className="t-body-md text-error">{t("training.saveFailed")}</span>
-            )}
-            <div className="flex flex-wrap justify-center gap-2">
-              <ButtonLink to="/training" variant="ghost">
-                {t("training.backToList")}
-              </ButtonLink>
-              <Button variant="primary" icon="replay" onClick={start}>
-                {t("training.again")}
-              </Button>
+          <div className="flex min-h-[60dvh] flex-col justify-center gap-6">
+            <div className="flex flex-col gap-2">
+              <p className="t-title-lg text-accent">
+                {phase.record ? t("training.newRecord") : t("training.result")}
+              </p>
+              <p className="t-display-lg lining-nums tabular-nums">
+                {formatScore(t, locale, info, phase.result.score)}
+              </p>
+              <p className="t-body-md text-on-surface-variant tabular-nums">
+                {t("training.mistakesCount", { count: phase.result.mistakes })}
+              </p>
             </div>
-          </Card>
+            {phase.saveFailed ? (
+              <p className="t-body-md text-error" role="alert">
+                {t("training.saveFailed")}
+              </p>
+            ) : (
+              showLevel &&
+              stats &&
+              stats.attempts > 0 && (
+                <p className="t-body-md text-on-surface-variant">
+                  {t("training.nextStart", { level: formatLevel(t, info, stats.nextLevel) })}
+                </p>
+              )
+            )}
+            <div className="grid grid-cols-2 gap-3 mouse:max-w-md">
+              <BigLink to="/brain" tone="quiet">
+                {t("training.backToList")}
+              </BigLink>
+              <BigButton onClick={start}>{t("training.again")}</BigButton>
+            </div>
+          </div>
         )
       }
     />
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="t-label-sm text-on-surface-variant">{label}</dt>
+      <dd className="t-title-lg tabular-nums">{value}</dd>
+    </div>
   );
 }

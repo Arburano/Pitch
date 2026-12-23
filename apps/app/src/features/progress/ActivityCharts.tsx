@@ -102,7 +102,7 @@ export function ActivityCharts() {
           <EmptyState
             icon="neurology"
             title={t("progress.noTraining")}
-            action={<ButtonLink to="/training">{t("progress.toTraining")}</ButtonLink>}
+            action={<ButtonLink to="/brain">{t("progress.toTraining")}</ButtonLink>}
           />
         ) : (
           <Card className="flex flex-col gap-3">

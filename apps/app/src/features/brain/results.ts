@@ -19,8 +19,10 @@ export interface GameResult {
 }
 
 export interface ExerciseStats {
+  /** Рекорд на рівні наступної спроби (`nextLevel`); для вправ без рівнів — загальний. */
   best?: number;
   last?: LastAttempt;
+  lastAt?: number;
   attempts: number;
   /** Стартовий рівень наступної спроби (адаптивна складність). */
   nextLevel: number;
@@ -42,14 +44,15 @@ export async function loadStats(): Promise<StatsMap> {
   const out = {} as StatsMap;
   for (const info of EXERCISES) {
     const own = rows.filter((r) => r.exercise === info.id);
-    const scores = own.map((r) => r.score);
     const lastRow = own.at(-1);
     const last = lastRow ? { score: lastRow.score, level: lastRow.level } : undefined;
+    const level = nextLevel(info.id, last);
     out[info.id] = {
-      best: bestScore(info, scores),
+      best: bestScore(info, own, level),
       last,
-      attempts: scores.length,
-      nextLevel: nextLevel(info.id, last),
+      lastAt: lastRow?.at,
+      attempts: own.length,
+      nextLevel: level,
     };
   }
   return out;
@@ -60,9 +63,7 @@ export async function saveResult(exercise: ExerciseId, result: GameResult): Prom
   const info = findExercise(exercise);
   if (!info) throw new Error(`Unknown exercise ${exercise}`);
   const { attempts, activity } = await repos();
-  const previous = (await attempts.list())
-    .filter((r) => r.exercise === exercise)
-    .map((r) => r.score);
+  const previous = (await attempts.list()).filter((r) => r.exercise === exercise);
   const at = Date.now();
   await attempts.insert({
     exercise,
@@ -79,5 +80,5 @@ export async function saveResult(exercise: ExerciseId, result: GameResult): Prom
     at,
   });
   activityLogged();
-  return isRecord(info, result.score, previous);
+  return isRecord(info, { score: result.score, level: result.level ?? null }, previous);
 }

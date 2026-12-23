@@ -41,10 +41,10 @@ export function Choices({
             className={cn(
               "relative flex h-16 items-center justify-center rounded-lg border t-headline-md transition-state",
               isAnswer
-                ? "border-on-surface bg-surface-high text-on-surface"
+                ? "border-accent bg-accent text-on-accent"
                 : isWrongPick
                   ? "border-error text-error"
-                  : "border-outline-variant bg-surface text-on-surface hover:bg-surface-high",
+                  : "border-transparent bg-surface text-on-surface hover:bg-surface-high",
               disabled && !reveal && "opacity-40",
             )}
           >

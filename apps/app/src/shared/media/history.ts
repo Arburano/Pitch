@@ -1,7 +1,7 @@
 import { isFinished, resumePosition } from "@study/core";
 import { createRepository, schema } from "@study/db";
-import { getLocalStore } from "../../shared/data/localStore";
-import { activityLogged } from "../../shared/sync/useAutoSync";
+import { getLocalStore } from "../data/localStore";
+import { activityLogged } from "../sync/useAutoSync";
 import { mediaRef, type VideoSource } from "./sourceStore";
 
 /**

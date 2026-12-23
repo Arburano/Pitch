@@ -1,27 +1,23 @@
 import { AppShell, MetaLabel, type NavItem, ProgressBar } from "@study/ui";
 import { Outlet, useRouterState } from "@tanstack/react-router";
+import { useEffect, useLayoutEffect } from "react";
 import { useT } from "../shared/i18n";
+import { useSettings } from "../shared/settings/store";
+import { useMinutes } from "../shared/stats/minutes";
 import { useAutoSync } from "../shared/sync/useAutoSync";
 import { RouterLink } from "./RouterLink";
+import { worldOf } from "./worlds";
 
-// П'ять розділів верхнього рівня — кожен відповідає на одне питання (docs/adr/0003-navigation-courses.md):
-// Сьогодні — що робити зараз? Курси — що я вивчаю? Практика — як закріпити?
-// Тренування — розім'яти мозок. Прогрес — що я вже знаю?
+// Розділи верхнього рівня (docs/adr/0006-navigation-worlds.md): кожен відповідає на одне питання.
 const SECTIONS = [
-  { id: "home", to: "/", icon: "today", match: (p: string) => p === "/" },
-  { id: "courses", to: "/courses", icon: "school", match: (p: string) => p.startsWith("/courses") },
+  { id: "home", to: "/", icon: "home", match: (p: string) => p === "/" || p === "/review" },
   {
-    id: "practice",
-    to: "/practice",
-    icon: "exercise",
-    match: (p: string) => p.startsWith("/practice"),
+    id: "languages",
+    to: "/languages",
+    icon: "music_note",
+    match: (p: string) => p.startsWith("/languages"),
   },
-  {
-    id: "training",
-    to: "/training",
-    icon: "neurology",
-    match: (p: string) => p.startsWith("/training"),
-  },
+  { id: "brain", to: "/brain", icon: "neurology", match: (p: string) => p.startsWith("/brain") },
   {
     id: "progress",
     to: "/progress",
@@ -33,7 +29,20 @@ const SECTIONS = [
 export function AppLayout() {
   const t = useT();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const goal = useSettings((s) => s.goalMinutes);
+  const { today, refresh } = useMinutes();
   useAutoSync();
+
+  const world = worldOf(pathname);
+  // До першого кадру нового екрана — інакше він спалахує в кольорі попереднього розділу.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.world = world;
+    const bg = getComputedStyle(document.documentElement).getPropertyValue("--c-bg").trim();
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
+  }, [world]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: перехід між екранами — привід перечитати
+  useEffect(() => void refresh(), [pathname, refresh]);
 
   const items: NavItem[] = SECTIONS.map((s) => ({
     id: s.id,
@@ -51,9 +60,7 @@ export function AppLayout() {
       active: pathname.startsWith("/settings"),
     },
   ];
-
-  // Ціль дня: поки немає даних активності (етап 2) — 0 хв.
-  const goal = { done: 0, total: 45 };
+  const done = Math.round(today);
 
   return (
     <AppShell
@@ -63,19 +70,19 @@ export function AppLayout() {
           {t("app.name")}
         </span>
       }
-      brandBadge={t("app.sectionHub")}
       items={items}
       footerItems={footerItems}
       navLabel={t("nav.label")}
       LinkComponent={RouterLink}
       sidebarFooter={
         <div className="flex flex-col gap-2">
-          <MetaLabel>{t("goal.title")}</MetaLabel>
-          <div className="flex items-baseline justify-between">
-            <span className="t-mono-md">{t("goal.progress", goal)}</span>
-            <MetaLabel>{Math.round((goal.done / goal.total) * 100)}%</MetaLabel>
+          <div className="flex items-baseline justify-between gap-3">
+            <MetaLabel>{t("goal.title")}</MetaLabel>
+            <span className="t-mono-md tabular-nums">
+              {t("goal.progress", { done, total: goal })}
+            </span>
           </div>
-          <ProgressBar value={goal.done / goal.total} label={t("goal.title")} />
+          <ProgressBar value={today / goal} label={t("goal.title")} />
         </div>
       }
     >

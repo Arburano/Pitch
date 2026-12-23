@@ -69,7 +69,7 @@ export function MatrixGame({ startLevel, onFinish }: GameProps) {
                 key={i}
                 className={cn(
                   cellClass,
-                  hidden ? "border-dashed border-on-surface" : "border-outline-variant bg-surface",
+                  hidden ? "border-dashed border-on-surface" : "border-transparent bg-surface",
                 )}
               >
                 <span className="lining-nums tabular-nums">

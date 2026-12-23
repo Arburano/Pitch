@@ -13,9 +13,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@fontsource/cormorant-garamond": "^5.3.0",
+    "@fontsource-variable/literata": "^5.3.1",
+    "@fontsource-variable/onest": "^5.3.2",
+    "@fontsource-variable/unbounded": "^5.3.1",
     "@fontsource/pt-mono": "^5.3.0",
-    "@fontsource/pt-sans": "^5.3.0",
     "material-symbols": "^0.50.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

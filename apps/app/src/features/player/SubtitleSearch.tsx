@@ -11,9 +11,9 @@ import { Button, Icon, Input, MetaLabel } from "@study/ui";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { platform } from "../../platform";
 import { useT } from "../../shared/i18n";
+import { usePlayerSource } from "../../shared/media/sourceStore";
 import { getServiceKey } from "../../shared/services/keys";
 import { ButtonLink } from "../../shared/ui/ButtonLink";
-import { usePlayerSource } from "./sourceStore";
 
 type Step =
   | { kind: "query" }

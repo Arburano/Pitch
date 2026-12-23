@@ -3,7 +3,6 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { platform } from "../../platform";
 import type { Locale } from "../i18n/types";
 
-export type ThemePreference = "dark" | "light" | "system";
 /** Мова перекладу в інспекторі слова: українська або англійські тлумачення. */
 export type TranslationLang = "uk" | "en";
 
@@ -12,15 +11,19 @@ export interface SubtitlePosition {
   x: number;
   y: number;
 }
+/** Варіанти цілі дня, хв. */
+export const GOAL_OPTIONS = [15, 30, 45, 60] as const;
+
 export const DEFAULT_SUBTITLE_POSITION: SubtitlePosition = { x: 50, y: 90 };
 
 export interface SettingsState {
   uiLocale: Locale;
   translationLang: TranslationLang;
-  theme: ThemePreference;
   setUiLocale: (locale: Locale) => void;
   setTranslationLang: (lang: TranslationLang) => void;
-  setTheme: (theme: ThemePreference) => void;
+  /** Ціль дня, хв. */
+  goalMinutes: number;
+  setGoalMinutes: (minutes: number) => void;
   /** Плеєр: автопауза після кожної репліки. */
   autopause: boolean;
   setAutopause: (on: boolean) => void;
@@ -33,10 +36,10 @@ export const useSettings = create<SettingsState>()(
     (set) => ({
       uiLocale: "uk",
       translationLang: "uk",
-      theme: "dark",
       setUiLocale: (uiLocale) => set({ uiLocale }),
       setTranslationLang: (translationLang) => set({ translationLang }),
-      setTheme: (theme) => set({ theme }),
+      goalMinutes: 30,
+      setGoalMinutes: (goalMinutes) => set({ goalMinutes }),
       autopause: false,
       setAutopause: (autopause) => set({ autopause }),
       subtitlePosition: DEFAULT_SUBTITLE_POSITION,
@@ -50,10 +53,10 @@ export const useSettings = create<SettingsState>()(
         setItem: (key, value) => platform.kv.set(key, value),
         removeItem: (key) => platform.kv.remove(key),
       })),
-      partialize: ({ uiLocale, translationLang, theme, autopause, subtitlePosition }) => ({
+      partialize: ({ uiLocale, translationLang, goalMinutes, autopause, subtitlePosition }) => ({
         uiLocale,
         translationLang,
-        theme,
+        goalMinutes,
         autopause,
         subtitlePosition,
       }),

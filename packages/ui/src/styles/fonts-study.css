@@ -1,8 +1,4 @@
-/* Шрифти Study (OFL): Cormorant Garamond — заголовки, PT Sans — текст, PT Mono — метадані. */
-@import "@fontsource/cormorant-garamond/cyrillic-600.css";
-@import "@fontsource/cormorant-garamond/latin-600.css";
-@import "@fontsource/pt-sans/cyrillic-400.css";
-@import "@fontsource/pt-sans/latin-400.css";
-@import "@fontsource/pt-sans/cyrillic-700.css";
-@import "@fontsource/pt-sans/latin-700.css";
-@import "./fonts-mono.css";
+/* Шрифти Study (OFL): Unbounded — заголовки й слова, Onest — інтерфейс, Literata — читання. */
+@import "@fontsource-variable/unbounded/index.css";
+@import "@fontsource-variable/onest/index.css";
+@import "@fontsource-variable/literata/index.css";

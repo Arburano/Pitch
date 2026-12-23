@@ -94,9 +94,6 @@
 [data-app="archive"] {
   --c-accent: var(--c-accent-blue);
 }
-[data-app="study"] {
-  --c-accent: var(--c-accent-purple);
-}
 [data-app="finance"] {
   --c-accent: var(--c-accent-cyan);
 }
@@ -546,4 +543,107 @@
   color-scheme: light;
   background-color: var(--c-bg);
   color: var(--c-on-surface);
+}
+
+/*
+ * ── Study: «Колірні світи» вночі (docs/study/PLAN.md §3, макет design/study/v4) ──
+ * Розділ = один колір: книги й «Сьогодні» — синій, мови — червоний, мозок — жовтий. Тло — дуже
+ * темний відтінок того ж кольору. Світ ставить AppLayout (`data-world` на <html>). Лише темна тема.
+ */
+[data-app="study"] {
+  --ff-display: "Unbounded Variable", "Onest Variable", system-ui, sans-serif;
+  --ff-ui: "Onest Variable", system-ui, sans-serif;
+  --ff-mono: "Onest Variable", system-ui, sans-serif; /* числа — tabular-nums, без моноширинного */
+  --ff-read: "Literata Variable", Georgia, serif;
+
+  --t-display-lg: 800 38px / 44px var(--ff-display);
+  --t-display-lg-m: 800 27px / 31px var(--ff-display);
+  --t-headline-lg: 800 30px / 36px var(--ff-display);
+  --t-headline-lg-m: 700 23px / 29px var(--ff-display);
+  --t-headline-md: 700 21px / 27px var(--ff-display);
+  --t-title-lg: 700 19px / 24px var(--ff-display);
+  --t-title-md: 600 16px / 22px var(--ff-ui);
+  --t-body-lg: 400 17px / 26px var(--ff-ui);
+  --t-body-md: 400 15px / 21px var(--ff-ui);
+  --t-label-lg: 700 15px / 20px var(--ff-ui);
+  --t-label-sm: 500 13px / 18px var(--ff-ui);
+  --t-mono-md: 500 13px / 18px var(--ff-ui);
+  --t-subtitle: 700 21px / 30px var(--ff-display);
+  --t-subtitle-lg: 700 21px / 30px var(--ff-display);
+  --t-subtitle-xl: 700 32px / 43px var(--ff-display);
+  --t-st-read: 400 19px / 31px var(--ff-read); /* текст книги */
+  --t-st-stat: 800 31px / 36px var(--ff-display); /* число на плитці */
+
+  --r-sm: 8px;
+  --r-md: 16px; /* рядки, іконки-кнопки */
+  --r-lg: 24px; /* картки */
+  --r-xl: 34px; /* нижній аркуш */
+  --r-st-btn: 20px; /* велика кнопка */
+  --r-st-tile: 26px; /* плитка з картинкою */
+  --r-st-play: 28px;
+  --st-btn: 54px;
+  --shell-sidebar-w: 232px;
+  --shell-bottomnav-h: 72px;
+
+  --c-surface-lowest: color-mix(in srgb, var(--c-bg) 55%, #000000);
+  --c-surface-low: var(--c-bg);
+  --c-surface-highest: color-mix(in srgb, var(--c-surface-high) 82%, var(--c-on-surface));
+  --c-surface-bright: color-mix(in srgb, var(--c-surface-high) 68%, var(--c-on-surface));
+  --c-on-surface-muted: color-mix(in srgb, var(--c-on-surface-variant) 72%, var(--c-bg));
+  --c-outline: var(--c-on-surface-variant);
+  --c-outline-variant: var(--c-surface-high);
+  --c-primary: var(--c-accent);
+  --c-on-primary: var(--c-on-accent);
+  --c-primary-container: var(--c-surface-high);
+  --c-word-known: var(--c-on-surface);
+  --c-word-unknown: var(--c-word-learning);
+  --c-track: rgba(255, 255, 255, 0.17); /* доріжка шкали часу */
+  --c-danger: #ff8d80;
+  --c-error: #ffb0a6;
+  /* Види виділення в книзі: однакові в усіх світах, щоб колір означав одне й те саме. */
+  --c-mark-thought: #ffd23e;
+  --c-mark-fact: #7fd3ff;
+  --c-mark-term: #ff9bc4;
+  --c-mark-question: #9ce6a0;
+  --c-on-mark: #17162b;
+}
+[data-app="study"],
+[data-app="study"][data-world="blue"] {
+  --c-bg: #0a0e2e;
+  --c-surface: #151b49;
+  --c-surface-high: #232b68;
+  --c-on-surface: #f2f3ff;
+  --c-on-surface-variant: #a5acdc;
+  --c-accent: #ffd23e;
+  --c-on-accent: #1b1c3c;
+  --c-word-learning: #ffd23e;
+  --c-world-deep: #2036c8; /* шапка читалки */
+}
+[data-app="study"][data-world="red"] {
+  --c-bg: #1c0607;
+  --c-surface: #331011;
+  --c-surface-high: #501b1b;
+  --c-on-surface: #fff2ee;
+  --c-on-surface-variant: #d6a59d;
+  --c-accent: #ff5a45;
+  --c-on-accent: #2b0503;
+  --c-word-learning: #ffd23e;
+  --c-world-deep: #a3201a;
+}
+[data-app="study"][data-world="yellow"] {
+  --c-bg: #1b1003;
+  --c-surface: #302008;
+  --c-surface-high: #4a3311;
+  --c-on-surface: #fff6e8;
+  --c-on-surface-variant: #d2b88f;
+  --c-accent: #ffb938;
+  --c-on-accent: #2b1900;
+  --c-word-learning: #ff7ab8;
+  --c-world-deep: #a86400;
+}
+/* Плитки «Сьогодні» ведуть в інший розділ — їхній фон у кольорі того розділу. */
+[data-app="study"] {
+  --c-tile-red: #2a0605;
+  --c-tile-yellow: #2a1700;
+  --c-tile-blue: #0b1040;
 }

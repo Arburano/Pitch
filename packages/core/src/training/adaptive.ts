@@ -3,7 +3,7 @@ import type { ExerciseId } from "./exercises";
 /**
  * Адаптивна складність: стартовий рівень наступної спроби — з останньої.
  * Рівень зберігається в training_attempt.level; значення залежить від вправи
- * (Корсі — початкова довжина, N-back — N, решта — 1…3).
+ * (Корсі — початкова довжина, «Останні N» — N, решта — 1…3).
  */
 export interface LastAttempt {
   score: number;
@@ -16,7 +16,7 @@ export const DEFAULT_LEVEL: Record<ExerciseId, number> = {
   schulte: 1,
   differences: 1,
   corsi: 3,
-  nback: 2,
+  lastn: 2,
   series: 1,
   matrix: 1,
   sprint: 1,
@@ -32,9 +32,9 @@ export function nextLevel(id: ExerciseId, last?: LastAttempt): number {
       return 1; // фіксована 5×5, щоб час був порівнюваним
     case "corsi":
       // починаємо на одну клітинку коротше за останній обсяг
-      return clamp(last.score - 1, 3, 8);
-    case "nback":
-      return step(last.score >= 85, last.score < 60, 1, 4);
+      return clamp(last.score - 1, 2, 8);
+    case "lastn":
+      return step(last.score >= 75, last.score < 40, 1, 4);
     case "series":
       return step(last.score >= 9, last.score <= 4, 1, 3);
     case "matrix":

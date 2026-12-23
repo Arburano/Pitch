@@ -6,7 +6,7 @@
 
 Персональний навчальний додаток **для ПК (Windows/Linux) і Android 13** з однієї кодової бази, офлайн-перший, із синхронізацією між пристроями раз на годину. Не для сторів — APK ставиться вручну, використовує одна людина.
 
-Модулі: **Мови** (плеєр фільмів/серіалів/аніме/YouTube з клікабельними субтитрами, словник, FSRS) · **Курси** (урок + конспект + прогресивна майндмапа + ШІ-наставник у стилі LearnHarness) · **Лабораторія** (симулятори електроніки та Arduino) · **Здоров'я** (3D-тіло, зафарбовування вивченого).
+Розділи: **Сьогодні** · **Книги** (свої документи: читалка, цитати, нотатки) · **Мови** (відео й пісні з клікабельним текстом, словник, FSRS) · **Мозок** (вправи й перевірка здібностей) · **Прогрес**. План і стан — [`docs/study/PLAN.md`](docs/study/PLAN.md).
 
 ## Документація — джерело правди
 
@@ -35,9 +35,7 @@ Tauri v2 (Rust) · React 19 + TypeScript strict + Vite · TanStack Router + Quer
 ```
 apps/app/            Tauri-застосунок: src/ (React), src-tauri/ (Rust, міграції, capabilities)
   src/routes/        тонкі маршрути — тільки склеюють фічі
-  src/features/      вертикальні модулі: home, courses, practice, training, progress, catalog,
-                     player, word-inspector, vocab, review, downloads, lesson, mindmap, body,
-                     lab, settings
+  src/features/      вертикальні модулі: home, languages, player, brain, progress, settings
   src/platform/      адаптери до Tauri (db, fs, media, sync, secrets) + mock-реалізації
 apps/archive/        Archive (перенесений Share-Archive): окремий Tauri-додаток, data-app="archive", порт 1430
 apps/cli/            CLI `life` для агента на ПК: команди всіх модулів з packages/commands
@@ -75,7 +73,7 @@ services/gas-connector      Google Apps Script конектор (TypeScript + cl
 ## Правила UI (обов'язково)
 
 1. **Тільки токени.** Жодних сирих hex, px-шрифтів чи `box-shadow` у компонентах. Кольори/шрифти/радіуси — з `tokens.css` через Tailwind-тему.
-2. **Колір — лише для сигналів і акценту додатка:** статуси слів (`--c-word-learning` жовтий, `--c-word-unknown` синій + підкреслення), свіжість вузлів мапи 1/2/3, прогрес тіла, а також `--c-accent` (основна дія, активний стан, діаграми). Акцент залежить від `data-app` на `<html>` (Study — фіолетовий, див. `docs/ECOSYSTEM.md`). Увесь інший UI — монохромний.
+2. **Колір — лише для сигналів і акценту додатка:** статуси слів (`--c-word-learning` жовтий, `--c-word-unknown` синій + підкреслення), свіжість вузлів мапи 1/2/3, прогрес тіла, а також `--c-accent` (основна дія, активний стан, діаграми). Акцент залежить від `data-app` на `<html>` (див. `docs/ECOSYSTEM.md`), а в Study — ще й від розділу (`data-world`: синій, червоний або жовтий світ, ADR 0006). Увесь інший UI — монохромний.
 3. **Кожен екран — у трьох режимах.** Перед реалізацією екрана відкрий його розділ у `docs/SCREENS.md`. Екран збирається з `ScreenShell` і слотів (`header`, `context`, `primary`, `secondary`, `tertiary`); shell сам розкладає їх для `compact` / `compact-landscape` / `medium` / `expanded`. Не роби окремі «мобільні» копії компонентів.
 4. **Структура layout — у JS** (`useLayoutClass`), дрібні стилі — CSS-варіантами (`compact:`, `landscape:`, `expanded:`, `touch:`). Не рендери кілька layout-ів з `display:none`.
 5. **Тимчасові панелі** (інспектор слова, деталі вузла/органу) — через `Sheet`: колонка (expanded) → side sheet (medium / landscape) → bottom sheet (compact). Шторка ніколи не перекриває відео повністю.

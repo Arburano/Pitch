@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { logWatchTime, openMedia, saveProgress } from "./history";
+import { logWatchTime, openMedia, saveProgress } from "../../shared/media/history";
+import type { VideoSource } from "../../shared/media/sourceStore";
 import type { MediaController } from "./media";
-import type { VideoSource } from "./sourceStore";
 
 const SAVE_EVERY_MS = 10_000;
 /** Хвилини перегляду пишуться в журнал порціями, щоб не плодити рядки. */

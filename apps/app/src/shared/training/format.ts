@@ -32,8 +32,8 @@ export const SKILL_ICONS = {
 /** Підпис рівня для вправи: «N = 2», «Старт: 5 клітинок», «Рівень 2». */
 export function formatLevel(t: TFunction, info: ExerciseInfo, level: number): string {
   switch (info.id) {
-    case "nback":
-      return t("training.level.nback", { value: level });
+    case "lastn":
+      return t("training.level.lastn", { value: level });
     case "corsi":
       return t("training.level.corsi", { value: level });
     default:

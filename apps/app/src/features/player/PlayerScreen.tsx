@@ -2,7 +2,6 @@ import { formatTimecode } from "@study/core";
 import {
   Button,
   Card,
-  EmptyState,
   IconButton,
   MetaLabel,
   ScreenShell,
@@ -12,43 +11,27 @@ import {
 } from "@study/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { platform } from "../../platform";
-import { courseUrl, findCourse } from "../../shared/courses/catalog";
 import { useT } from "../../shared/i18n";
+import { usePlayerSource } from "../../shared/media/sourceStore";
 import { DEFAULT_SUBTITLE_POSITION, useSettings } from "../../shared/settings/store";
-import { ButtonLink, IconLink } from "../../shared/ui/ButtonLink";
+import { IconLink } from "../../shared/ui/ButtonLink";
 import { Controls } from "./Controls";
 import { MediaView } from "./MediaView";
 import type { MediaController } from "./media";
 import { SourcePicker } from "./SourcePicker";
 import { StageOverlay } from "./StageOverlay";
 import { type SelectedWord, SubtitleLine } from "./SubtitleLine";
-import { usePlayerSource } from "./sourceStore";
 import { usePlayback } from "./usePlayback";
 import { useWatchProgress } from "./useWatchProgress";
 import { WordInspector } from "./WordInspector";
 
-/** Мовний плеєр курсу: вибір джерела → відео з клікабельними субтитрами (docs/SCREENS.md §2). */
-export function PlayerScreen({ courseId }: { courseId: string }) {
+const BACK = "/languages";
+
+/** Плеєр для вивчення мов: вибір джерела → відео з клікабельними субтитрами (docs/SCREENS.md §2). */
+export function PlayerScreen() {
   const t = useT();
-  const course = findCourse(courseId);
   const video = usePlayerSource((s) => s.video);
   const [picking, setPicking] = useState(!video);
-  const back = courseUrl(courseId, "materials");
-
-  if (course?.area !== "languages") {
-    return (
-      <ScreenShell
-        header={{ title: t("courses.notFound") }}
-        primary={
-          <EmptyState
-            icon="search_off"
-            title={t("courses.notFound")}
-            action={<ButtonLink to="/courses">{t("courses.title")}</ButtonLink>}
-          />
-        }
-      />
-    );
-  }
 
   if (picking || !video) {
     return (
@@ -56,20 +39,16 @@ export function PlayerScreen({ courseId }: { courseId: string }) {
         primaryMaxWidth="reading"
         header={{
           title: t("player.title"),
-          meta: t(`courses.list.${course.id}.title`),
-          back: <IconLink to={back} icon="arrow_back" label={t("common.back")} />,
+          plain: true,
+          large: true,
+          back: <IconLink to={BACK} icon="arrow_back" label={t("common.back")} />,
         }}
-        primary={
-          <SourcePicker
-            subtitleLang={course.targetLang ?? "en"}
-            onReady={() => setPicking(false)}
-          />
-        }
+        primary={<SourcePicker subtitleLang="en" onReady={() => setPicking(false)} />}
       />
     );
   }
 
-  return <PlayerView back={back} onPickFiles={() => setPicking(true)} />;
+  return <PlayerView back={BACK} onPickFiles={() => setPicking(true)} />;
 }
 
 function PlayerView({ back, onPickFiles }: { back: string; onPickFiles: () => void }) {

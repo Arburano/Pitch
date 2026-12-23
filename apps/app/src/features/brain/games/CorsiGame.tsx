@@ -110,10 +110,10 @@ export function CorsiGame({ startLevel, onFinish }: GameProps) {
             className={cn(
               "rounded-lg border transition-state",
               lit === cell
-                ? "border-on-surface bg-on-surface"
+                ? "border-accent bg-accent"
                 : feedback === "wrong"
                   ? "border-error bg-surface"
-                  : "border-outline-variant bg-surface",
+                  : "border-transparent bg-surface",
               phase === "input" && "hover:bg-surface-high",
             )}
           />

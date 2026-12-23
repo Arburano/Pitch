@@ -3,7 +3,7 @@ import { Button, Chip, MetaLabel } from "@study/ui";
 import { useEffect, useState } from "react";
 import { type CaptionTrack, platform } from "../../platform";
 import { useT } from "../../shared/i18n";
-import { usePlayerSource } from "./sourceStore";
+import { usePlayerSource } from "../../shared/media/sourceStore";
 
 type State =
   | { kind: "idle" }

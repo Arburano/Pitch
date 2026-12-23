@@ -101,7 +101,7 @@ export function DifferencesGame({ startLevel, onFinish }: GameProps) {
             ? "border-on-surface bg-surface-high"
             : wrong === i && interactive
               ? "border-error"
-              : "border-outline-variant bg-surface",
+              : "border-transparent bg-surface",
         );
         return interactive ? (
           <button

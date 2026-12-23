@@ -1,60 +1,60 @@
-import { createRootRoute, createRoute, createRouter, useParams } from "@tanstack/react-router";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  redirect,
+  useParams,
+} from "@tanstack/react-router";
 import { AppLayout } from "../app/AppLayout";
-import { CourseScreen } from "../features/courses/CourseScreen";
-import { CoursesScreen } from "../features/courses/CoursesScreen";
+import { BrainScreen } from "../features/brain/BrainScreen";
+import { ExerciseScreen } from "../features/brain/ExerciseScreen";
 import { UiKitScreen } from "../features/dev/UiKitScreen";
 import { HomeScreen } from "../features/home/HomeScreen";
+import { LanguagesScreen } from "../features/languages/LanguagesScreen";
 import { PlayerScreen } from "../features/player/PlayerScreen";
-import { PracticeScreen } from "../features/practice/PracticeScreen";
 import { ProgressScreen } from "../features/progress/ProgressScreen";
 import { NotFoundScreen } from "../features/sections/NotFoundScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
-import { ExerciseScreen } from "../features/training/ExerciseScreen";
-import { TrainingScreen } from "../features/training/TrainingScreen";
 
 // Маршрути тонкі: лише зв'язують URL з екранами фіч.
 const rootRoute = createRootRoute({ component: AppLayout, notFoundComponent: NotFoundScreen });
 
+/** Старі адреси (до ADR 0006): закладка чи відкрите вікно після оновлення не має впасти в 404. */
+const moved = (path: string, to: string) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    beforeLoad: () => {
+      throw redirect({ to, replace: true });
+    },
+  });
+
 const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomeScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/courses", component: CoursesScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/languages", component: LanguagesScreen }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/courses/$courseId",
-    component: function CourseOverviewRoute() {
-      const { courseId } = useParams({ from: "/courses/$courseId" });
-      return <CourseScreen courseId={courseId} />;
-    },
+    path: "/languages/watch",
+    component: PlayerScreen,
   }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/brain", component: BrainScreen }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/courses/$courseId/watch",
-    component: function PlayerRoute() {
-      const { courseId } = useParams({ from: "/courses/$courseId/watch" });
-      return <PlayerScreen courseId={courseId} />;
-    },
-  }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/courses/$courseId/$tab",
-    component: function CourseTabRoute() {
-      const { courseId, tab } = useParams({ from: "/courses/$courseId/$tab" });
-      return <CourseScreen courseId={courseId} tab={tab} />;
-    },
-  }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/practice", component: PracticeScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/training", component: TrainingScreen }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/training/$exerciseId",
+    path: "/brain/$exerciseId",
     component: function ExerciseRoute() {
-      const { exerciseId } = useParams({ from: "/training/$exerciseId" });
+      const { exerciseId } = useParams({ from: "/brain/$exerciseId" });
       return <ExerciseScreen exerciseId={exerciseId} />;
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/progress", component: ProgressScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: "/dev/ui", component: UiKitScreen }),
+  moved("/courses", "/languages"),
+  moved("/courses/$courseId", "/languages"),
+  moved("/courses/$courseId/$tab", "/languages"),
+  moved("/practice", "/"),
+  moved("/training", "/brain"),
+  moved("/training/$exerciseId", "/brain"),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });

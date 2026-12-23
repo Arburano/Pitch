@@ -1,14 +1,15 @@
 import {
   createRng,
-  isNbackTarget,
-  NBACK_CELLS,
-  NBACK_TRIALS,
-  nbackScore,
-  nbackSequence,
+  isLastnTarget,
+  LASTN_CELLS,
+  LASTN_TRIALS,
+  lastnScore,
+  lastnSequence,
 } from "@study/core";
-import { Button, cn, Keycap, MetaLabel, useLayoutClass } from "@study/ui";
+import { cn, Keycap, MetaLabel, useLayoutClass } from "@study/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../../shared/i18n";
+import { BigButton } from "../../../shared/ui/Big";
 import { Stat } from "./Stat";
 import type { GameProps } from "./types";
 
@@ -16,15 +17,15 @@ const STEP_MS = 2500;
 const ON_MS = 600;
 
 /**
- * Просторовий N-back (робоча пам'ять): щокроку світиться клітинка; «Збіг» (або пробіл),
- * якщо вона та сама, що N кроків тому. Результат — точність, %.
+ * «Останні N» (робоча пам'ять): щокроку світиться клітинка; «Збіг» (або пробіл),
+ * якщо вона та сама, що N кроків тому. Результат — влучення мінус хибні натискання, %.
  */
-export function NbackGame({ startLevel, onFinish }: GameProps) {
+export function LastnGame({ startLevel, onFinish }: GameProps) {
   const t = useT();
   const n = Math.min(4, Math.max(1, Math.round(startLevel)));
   const landscape = useLayoutClass() === "compact-landscape";
   const size = landscape ? "w-[min(100%,calc(100dvh-8rem))]" : "w-full max-w-[min(100%,50dvh)]";
-  const seq = useMemo(() => nbackSequence(createRng(), n), [n]);
+  const seq = useMemo(() => lastnSequence(createRng(), n), [n]);
   const [step, setStep] = useState(-1);
   const [lit, setLit] = useState(false);
   const [pressedNow, setPressedNow] = useState<"hit" | "false" | null>(null);
@@ -51,9 +52,9 @@ export function NbackGame({ startLevel, onFinish }: GameProps) {
         () => {
           if (done.current) return;
           done.current = true;
-          const s = nbackScore(seq, n, pressed.current);
+          const s = lastnScore(seq, n, pressed.current);
           onFinish({
-            score: s.accuracy,
+            score: s.score,
             level: n,
             mistakes: s.misses + s.falseAlarms,
             durationMs: Math.round(performance.now() - startedAt.current),
@@ -68,7 +69,7 @@ export function NbackGame({ startLevel, onFinish }: GameProps) {
   const press = useCallback(() => {
     if (step < n || pressed.current[step]) return;
     pressed.current[step] = true;
-    setPressedNow(isNbackTarget(seq, n, step) ? "hit" : "false");
+    setPressedNow(isLastnTarget(seq, n, step) ? "hit" : "false");
   }, [step, n, seq]);
 
   useEffect(() => {
@@ -90,22 +91,20 @@ export function NbackGame({ startLevel, onFinish }: GameProps) {
       <Stat label="N" value={n} />
       <MetaLabel strong>
         {step < n
-          ? t("training.nbackWarmup")
-          : t("training.nbackTrial", { n: trial, total: NBACK_TRIALS })}
+          ? t("training.lastnWarmup")
+          : t("training.lastnTrial", { n: trial, total: LASTN_TRIALS })}
       </MetaLabel>
     </div>
   );
   const grid = (
     <div className={cn("grid aspect-square shrink-0 grid-cols-3 gap-3", size)}>
-      {Array.from({ length: NBACK_CELLS }, (_, i) => (
+      {Array.from({ length: LASTN_CELLS }, (_, i) => (
         <div
           // biome-ignore lint/suspicious/noArrayIndexKey: клітинки — фіксовані позиції
           key={i}
           className={cn(
             "rounded-lg border transition-state",
-            lit && cell === i
-              ? "border-on-surface bg-on-surface"
-              : "border-outline-variant bg-surface",
+            lit && cell === i ? "border-accent bg-accent" : "border-transparent bg-surface",
           )}
         />
       ))}
@@ -113,20 +112,20 @@ export function NbackGame({ startLevel, onFinish }: GameProps) {
   );
   const controls = (
     <>
-      <Button
-        variant={pressedNow ? "secondary" : "primary"}
+      <BigButton
+        tone={pressedNow ? "quiet" : "accent"}
         onClick={press}
         disabled={step < n || Boolean(pressedNow)}
         className="w-full"
       >
         {t("training.match")}
         <Keycap className="ml-2">␣</Keycap>
-      </Button>
+      </BigButton>
       <p className="min-h-6 t-body-md text-on-surface-variant" aria-live="polite">
         {pressedNow === "hit"
           ? t("training.correct")
           : pressedNow === "false"
-            ? t("training.nbackNoMatch")
+            ? t("training.lastnNoMatch")
             : ""}
       </p>
     </>

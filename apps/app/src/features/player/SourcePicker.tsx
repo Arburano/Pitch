@@ -2,9 +2,9 @@ import { Button, Card, Icon, Input, MetaLabel } from "@study/ui";
 import { type ChangeEvent, type ReactNode, useId, useState } from "react";
 import { platform } from "../../platform";
 import { useT } from "../../shared/i18n";
+import { isPlayableUrl, usePlayerSource } from "../../shared/media/sourceStore";
 import { RecentList } from "./RecentList";
 import { SubtitleSearch } from "./SubtitleSearch";
-import { isPlayableUrl, usePlayerSource } from "./sourceStore";
 import { YouTubeCaptions } from "./YouTubeCaptions";
 
 /** Вибір відео (файл або пряме посилання) і субтитрів (SRT / VTT / ASS). */
