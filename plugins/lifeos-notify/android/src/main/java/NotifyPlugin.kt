@@ -26,7 +26,8 @@ private const val EVENT = "action"
 
 /**
  * Notification shade for Workspace (docs/workspace/PLAN.md, decision 11). JS pushes what to show
- * (`configure`, `timer`, `today`, `agent_reply`, `quick`, `reminders`); everything is saved in
+ * (`configure`, `timer`, `schedule`, `agent_reply`, `quick`, `checkin`,
+ * `reminders`); everything is saved in
  * [NotifyStore] so [NotifyReceiver] can redraw it and reschedule alarms without the WebView.
  * Actions from the shade come back through the queue (`drain` / `ack`) and the `action` event.
  *
@@ -154,26 +155,44 @@ class NotifyPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve()
     }
 
-    /** `{timer: {entryId, title, plannedMs|null, elapsedMs, at, paused} | null}`. */
+    /** `{timer: {entryId, title, plannedMs|null, elapsedMs, at, paused, taskId|null, taskDone} | null}`. */
     @Command
     fun timer(invoke: Invoke) {
         val t = invoke.getArgs().optJSONObject("timer")
         val s = NotifyStore.update(context) { s -> if (t == null) s.remove("timer") else s.put("timer", t) }
         Notifier.showTimer(context, s)
         Notifier.scheduleTimerEnd(context, s)
+        // «Start» of the task notification depends on the timer.
+        if (s.has("day")) Notifier.refreshDay(context, silent = true)
         invoke.resolve()
     }
 
-    /** `{today: {count, items: [{taskId, text}]} | null}`. */
+    /**
+     * `{day: {timeZone, until, tasks, nudgeGapMs, quiet, slots, mornings, evenings, eveningSeen} | null, visible}` — replaces
+     * the task schedule of the next days (see [DayShade]); `visible` — the app is on screen, so
+     * nothing rings.
+     */
     @Command
-    fun today(invoke: Invoke) {
-        val d = invoke.getArgs().optJSONObject("today")
-        val s = NotifyStore.update(context) { s -> if (d == null) s.remove("today") else s.put("today", d) }
-        Notifier.showToday(context, s)
+    fun schedule(invoke: Invoke) {
+        val args = invoke.getArgs()
+        val day = args.optJSONObject("day")
+        val s = NotifyStore.update(context) { s ->
+            if (day == null) {
+                s.remove("day")
+            } else {
+                s.put("day", day)
+                // JS may have read the database before it applied what was done in the shade.
+                for (id in NotifyStore.pendingDone(context)) DayShade.dropTask(s, id)
+            }
+        }
+        val shown = s.optJSONObject("log")?.optString("evening").orEmpty()
+        if (shown.isNotEmpty() && day?.optString("eveningSeen").orEmpty() >= shown) Notifier.cancelEvening(context)
+        Notifier.refreshDay(context, silent = args.optBoolean("visible"))
         invoke.resolve()
     }
 
-    /** `{threadId, title, messages: [{text, user, at}]}` — the latest messages of the conversation. */
+    /** `{threadId, title, messages: [{text, user, at}], question: {id, options: [{id, label}], other,
+     * expiresAt|null} | null}` — the latest messages of the conversation and its open question. */
     @Command
     fun agentReply(invoke: Invoke) {
         val args = invoke.getArgs()
@@ -188,7 +207,7 @@ class NotifyPlugin(private val activity: Activity) : Plugin(activity) {
             // Keep only a few conversations in the file.
             val keys = agent.keys().asSequence().toList()
             if (keys.size >= 5 && !agent.has(threadId)) agent.remove(keys.first())
-            agent.put(threadId, JSONObject().put("title", args.optString("title", "")).put("messages", JSONArray(messages)))
+            agent.put(threadId, JSONObject().put("title", args.optString("title", "")).put("messages", JSONArray(messages)).put("question", args.optJSONObject("question") ?: JSONObject.NULL))
             s.put("agent", agent)
         }
         Notifier.showAgent(context, s, threadId)
@@ -204,6 +223,22 @@ class NotifyPlugin(private val activity: Activity) : Plugin(activity) {
             s.remove("quickStatus")
         }
         Notifier.showQuick(context, s)
+        invoke.resolve()
+    }
+
+    /**
+     * `{checkin: {kind, text|null, at, until} | null, buttons}` — «What I'm doing» (also a past
+     * state, see [DayShade]) and whether to keep its buttons in the shade.
+     */
+    @Command
+    fun checkin(invoke: Invoke) {
+        val args = invoke.getArgs()
+        val c = args.optJSONObject("checkin")
+        NotifyStore.update(context) { s ->
+            if (c == null) s.remove("checkin") else s.put("checkin", c)
+            s.put("checkinButtons", args.optBoolean("buttons"))
+        }
+        Notifier.refreshDay(context, silent = true)
         invoke.resolve()
     }
 

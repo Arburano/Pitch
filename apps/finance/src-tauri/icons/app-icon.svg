@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" shape-rendering="crispEdges">
-  <title>Finance</title>
-  <!-- Джерело іконок Finance (pnpm tauri icon src-tauri/icons/app-icon.svg у apps/finance):
-       піксельний стовпчиковий графік з public/favicon.svg в акценті cyan (#3ad6ee) на чорному. -->
-  <rect width="1024" height="1024" rx="224" fill="#000000"/>
-  <path fill="#3ad6ee" d="M224 608h128v192H224zM448 416h128v384H448zM672 224h128v576H672z"/>
-</svg>

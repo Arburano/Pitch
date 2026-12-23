@@ -10,14 +10,15 @@ import {
   Spinner,
   Trash,
 } from "@phosphor-icons/react";
-import { enrichReadiness } from "@study/inbox";
+import { enrichReadiness, usesYtDlp } from "@study/inbox";
 import { MissingKey } from "@study/providers";
 import { Sheet, Skeleton } from "@study/ui";
 import type { ItemEntry } from "@study/vault";
 import { useEffect, useState } from "react";
 import { back } from "../../app/route";
 import { type MessageKey, useI18n } from "../../i18n";
-import { useArchive } from "../../shared/data";
+import { useArchive, useCurrentStep } from "../../shared/data";
+import { installCommand, missingTools } from "../../shared/downloader";
 import { TopicSuggestions } from "../../shared/FeedView";
 import { dateLabel, dayLabel, hostOf, timeLabel } from "../../shared/feed";
 import { kindIcon } from "../../shared/icons";
@@ -27,6 +28,7 @@ import {
   missingVideo,
   parseTranslation,
   previewDuplicatesFetched,
+  type StepLine,
   stepLines,
   stepsSummary,
   type TranslationLayer,
@@ -82,6 +84,7 @@ export function ItemScreen({ id }: { id: string }) {
 function Loaded({ entry }: { entry: ItemEntry }) {
   const { t, locale } = useI18n();
   const archive = useArchive();
+  const current = useCurrentStep();
   const { state } = archive;
   const item = entry.item;
   const projects = state.status === "ready" ? state.projects : [];
@@ -180,16 +183,38 @@ function Loaded({ entry }: { entry: ItemEntry }) {
     item.durationSec !== undefined ||
     item.media.some((m) => m.isVideo || m.isAudio);
   const readiness = enrichReadiness(entry);
+  const videoLink =
+    item.url !== undefined && URL.canParse(item.url) && usesYtDlp(new URL(item.url));
+  // Поки йде прохід, файл запису перечитується лише після кроку: «зараз» береться з черги.
+  const working = current?.id === item.id ? current : null;
+  const status = working ? { ...item.status, [working.step]: "running" } : item.status;
   const lines = stepLines({
-    status: item.status,
+    status,
+    ...(working?.percent !== undefined ? { progress: working.percent, cancellable: true } : {}),
+    metered: archive.metered && videoLink && !item.skipVideo && archive.prefs.videoMode === "wifi",
     errors: item.errors,
     url: item.url ?? null,
     readiness: readiness === "waiting_for_transcript" && !hasAv ? undefined : readiness,
     missingVideo: missingVideo(item),
     gotNothing: gotNothing({ url: item.url, fetched: entry.fetched, media: item.media }),
   });
+  /** Кнопка біля рядка кроку. Без yt-dlp «Завантажити відео» пояснює, що встановити. */
+  const act = async ({ step, action }: StepLine) => {
+    setNotice(null);
+    if (action?.kind === "cancel") return archive.cancelDownload();
+    if (action?.kind === "force") {
+      const status = await platform?.downloader.refresh();
+      const command = videoLink && status ? installCommand(status) : null;
+      if (status && command) {
+        setNotice(t("downloader.missing", { tools: missingTools(status).join(", "), command }));
+        return;
+      }
+      return archive.downloadVideo(item.id);
+    }
+    return archive.retry(item.id, step);
+  };
   const factCheck = useItemFactCheck(item.id, priv);
-  const summary = stepsSummary(item.status);
+  const summary = stepsSummary(status);
   const hasSummary = item.aiSummary !== undefined && item.aiSummary !== "";
   const shownSummary = shown?.summary || item.aiSummary || "";
   const shownPoints = shown && shown.keyPoints.length > 0 ? shown.keyPoints : item.keyPoints;
@@ -396,9 +421,7 @@ function Loaded({ entry }: { entry: ItemEntry }) {
                 l.action ? (
                   <button
                     type="button"
-                    onClick={() =>
-                      void archive.retry(item.id, l.step).catch(fail("item.actionFailed"))
-                    }
+                    onClick={() => void act(l).catch(fail("item.actionFailed"))}
                     className="t-label min-h-11 shrink-0 rounded-full px-4 text-on-surface transition-state hover:bg-surface-high"
                   >
                     {t(l.action.key)}

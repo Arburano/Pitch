@@ -108,4 +108,24 @@ describe("demo agent prompts", () => {
     );
     expect(r.toolCalls[0]?.name).toBe("ws__today");
   });
+
+  it("move: reads the day plan, then asks with three options that move the next task", () => {
+    const now = () => new Date("2026-12-21T15:42:00Z");
+    const ask = user("я не встигну — посунь англійську");
+    expect(demoReply(req(ask), now).toolCalls.map((c) => c.name)).toEqual(["ws__day__plan"]);
+    const plan = {
+      items: [
+        { taskId: "past", title: "Минула", endAt: "2026-12-21T10:00:00Z" },
+        { taskId: "t1", title: "Урок: Present Perfect", endAt: "2026-12-21T16:55:00Z" },
+      ],
+    };
+    const second = demoReply(req(ask, result("ws__day__plan", plan)), now);
+    expect(second.toolCalls.map((c) => c.name)).toEqual(["agent__ask"]);
+    const args = second.toolCalls[0]?.args as {
+      options: { id: string; action: { command: string; input: { taskId: string } } }[];
+    };
+    expect(args.options.map((o) => o.id)).toEqual(["later", "tomorrow", "skip"]);
+    expect(args.options.every((o) => o.action.input.taskId === "t1")).toBe(true);
+    expect(demoReply(req(user("Обрано: На завтра")), now).text).toMatch(/план оновлено/);
+  });
 });

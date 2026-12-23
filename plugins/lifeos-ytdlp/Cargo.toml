@@ -1,0 +1,28 @@
+[package]
+name = "tauri-plugin-lifeos-ytdlp"
+version = "0.1.0"
+description = "Runs yt-dlp for LifeOS apps: youtubedl-android in a foreground service, yt-dlp + ffmpeg from the system on desktop"
+edition = "2021"
+rust-version = "1.80"
+publish = false
+links = "tauri-plugin-lifeos-ytdlp"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }
+
+[dependencies]
+tauri = "2"
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+serde_json = "1"
+# The owner picks yt-dlp / ffmpeg in a dialog opened from Rust, so the WebView cannot name a program.
+tauri-plugin-dialog = "2"
+
+[target.'cfg(unix)'.dependencies]
+# kill(2) of the process group: yt-dlp starts ffmpeg, both must stop on cancel.
+libc = "0.2"
+
+[dev-dependencies]
+serde_json = "1"
+tempfile = "3"

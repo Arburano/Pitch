@@ -1,0 +1,12 @@
+{
+ "bitcoin": {
+  "usd": 45160,
+  "usd_24h_change": -3.819433382901427,
+  "last_updated_at": 1797350270
+ },
+ "ethereum": {
+  "usd": 1387.45,
+  "usd_24h_change": -4.792524767211447,
+  "last_updated_at": 1797350270
+ }
+}

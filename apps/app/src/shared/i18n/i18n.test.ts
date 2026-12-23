@@ -32,16 +32,16 @@ describe("i18n dictionaries", () => {
 
 describe("translate", () => {
   it("picks Ukrainian plural forms", () => {
-    const k = "home.stats.streakValue";
-    expect(translate(uk, "uk", k, { count: 1 })).toBe("1 день");
-    expect(translate(uk, "uk", k, { count: 3 })).toBe("3 дні");
-    expect(translate(uk, "uk", k, { count: 14 })).toBe("14 днів");
-    expect(translate(uk, "uk", k, { count: 21 })).toBe("21 день");
+    const k = "home.streak";
+    expect(translate(uk, "uk", k, { count: 1 })).toBe("1 день поспіль");
+    expect(translate(uk, "uk", k, { count: 3 })).toBe("3 дні поспіль");
+    expect(translate(uk, "uk", k, { count: 14 })).toBe("14 днів поспіль");
+    expect(translate(uk, "uk", k, { count: 21 })).toBe("21 день поспіль");
   });
 
   it("picks English plural forms", () => {
-    expect(translate(en, "en", "home.stats.streakValue", { count: 1 })).toBe("1 day");
-    expect(translate(en, "en", "home.stats.streakValue", { count: 14 })).toBe("14 days");
+    expect(translate(en, "en", "home.streak", { count: 1 })).toBe("1 day in a row");
+    expect(translate(en, "en", "home.streak", { count: 14 })).toBe("14 days in a row");
   });
 
   it("interpolates and formats numbers per locale", () => {

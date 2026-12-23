@@ -1,25 +1,24 @@
-import type { Message, Thread } from "@study/agent-module";
+import type { Message, QuestionView, Thread } from "@study/agent-module";
 import {
   addDays,
+  type Checkin,
   elapsedMs,
   localDateOf,
   nextReminders,
   type TaskView,
   type TimerView,
-  type TodayResult,
 } from "@study/workspace-module";
 import type { Locale, TFunction } from "../i18n";
 import type {
   AgentNote,
+  CheckinNote,
   NotifyLabels,
+  QuestionNote,
   ReminderNote,
   TimerNote,
-  TodayNote,
 } from "../platform/notify";
 import { dayMonth } from "./format";
 
-/** Рядків у розгорнутому сповіщенні «Сьогодні» (решта — «ще N»). */
-export const TODAY_LINES = 6;
 /** На скільки вперед планувати нагадування (AlarmManager; оновлюється при кожному відкритті). */
 export const REMINDER_DAYS = 14;
 /** Найбільше будильників нагадувань за раз. */
@@ -52,6 +51,7 @@ export function timerNote(
     elapsedMs: elapsedMs(e, nowMs),
     at: nowMs,
     paused: view.state === "paused",
+    taskId: e.taskId ?? null,
   };
 }
 
@@ -98,22 +98,6 @@ export function applyTimerAction(
   return { ...note, elapsedMs: c.elapsedMs, at: nowMs, paused: kind === "pause" };
 }
 
-/** Задачі на сьогодні → підсумок; `null` — нічого відкритого (сповіщення прибирається). */
-export function todayNote(r: TodayResult, t: TFunction): TodayNote | null {
-  const open = [...r.overdue, ...r.today];
-  if (open.length === 0) return null;
-  const line = (x: TaskView, overdue: boolean) => {
-    const title = clip(x.title, 120);
-    if (overdue) return t("notify.todayOverdue", { title });
-    return x.dueLocalTime ? `${x.dueLocalTime} ${title}` : title;
-  };
-  const items = [
-    ...r.overdue.map((x) => ({ taskId: x.id, text: line(x, true) })),
-    ...r.today.map((x) => ({ taskId: x.id, text: line(x, false) })),
-  ].slice(0, TODAY_LINES);
-  return { count: open.length, items };
-}
-
 /** Нагадування на [now, now + REMINDER_DAYS) з назвою задачі й терміном відносно дня спрацювання. */
 export function reminderNotes(
   tasks: readonly TaskView[],
@@ -151,19 +135,58 @@ export function reminderNotes(
   return out;
 }
 
+/** Кнопок у сповіщенні Android — не більше трьох. */
+export const MAX_ACTIONS = 3;
+
+/**
+ * Відкрите питання розмови → кнопки. Частину варіантів не показуємо: якщо всі не вміщаються
+ * (або можна вибрати кілька), відповідь — у застосунку.
+ */
+export function questionNote(
+  questions: readonly QuestionView[],
+  nowMs: number,
+): QuestionNote | null {
+  const q = questions.findLast((x) => x.status === "open");
+  if (!q) return null;
+  const expiresAt = q.expiresAt ? Date.parse(q.expiresAt) : null;
+  if (expiresAt !== null && expiresAt <= nowMs) return null;
+  const fits = !q.multi && q.options.length <= MAX_ACTIONS;
+  return {
+    id: q.id,
+    text: clip(q.question),
+    options: fits ? q.options.map((o) => ({ id: o.id, label: o.label })) : [],
+    other: q.allowOther && fits && q.options.length < MAX_ACTIONS,
+    expiresAt,
+  };
+}
+
+export const checkinNote = (c: Checkin | null | undefined): CheckinNote | null =>
+  c
+    ? {
+        kind: c.kind,
+        text: c.text ? clip(c.text, 120) : null,
+        at: Date.parse(c.startedAt),
+        until: Date.parse(c.until),
+      }
+    : null;
+
 /** Останні повідомлення розмови для MessagingStyle (без службових `tool`). */
 export function agentNote(
   thread: Thread,
   messages: readonly Message[],
   fallbackTitle: string,
+  question: QuestionNote | null = null,
 ): AgentNote {
+  const list = messages
+    .filter((m) => (m.role === "user" || m.role === "assistant") && m.text.trim())
+    .map((m) => ({ text: clip(m.text.trim()), user: m.role === "user", at: m.createdAt }));
+  // У розмові питання — окрема картка; у шторці — останнє повідомлення агента.
+  if (question) list.push({ text: question.text, user: false, at: list.at(-1)?.at ?? 0 });
   return {
     threadId: thread.id,
     title: thread.title || fallbackTitle,
-    messages: messages
-      .filter((m) => (m.role === "user" || m.role === "assistant") && m.text.trim())
-      .slice(-AGENT_MESSAGES)
-      .map((m) => ({ text: clip(m.text.trim()), user: m.role === "user", at: m.createdAt })),
+    messages: list.slice(-AGENT_MESSAGES),
+    question,
   };
 }
 
@@ -186,8 +209,14 @@ export function notifyLabels(t: TFunction): NotifyLabels {
     pause: t("timer.pause"),
     resume: t("timer.resume"),
     stop: t("timer.stop"),
-    todayTitle: t("notify.todayTitle"),
-    todayMore: t("notify.todayMore"),
+    channelTask: t("notify.ch.task"),
+    channelPlan: t("notify.ch.plan"),
+    taskNext: t("notify.taskNext"),
+    taskNotStarted: t("notify.taskNotStarted"),
+    start: t("notify.start"),
+    later: t("notify.later"),
+    planOk: t("notify.planOk"),
+    planOpen: t("notify.planOpen"),
     done: t("notify.done"),
     snooze: t("notify.snooze"),
     agentName: t("notify.agentName"),
@@ -203,8 +232,23 @@ export function notifyLabels(t: TFunction): NotifyLabels {
     quickNoteHint: t("notify.quickNoteHint"),
     quickTaskHint: t("notify.quickTaskHint"),
     quickAgentHint: t("notify.quickAgentHint"),
+    channelCheckin: t("notify.ch.checkin"),
+    checkinTitle: t("checkin.title"),
+    checkinText: t("notify.checkinText"),
+    checkinWorking: t("checkin.working"),
+    checkinWorkingHint: t("checkin.workingHint"),
+    checkinRest: t("notify.checkinRest"),
+    checkinDnd: t("notify.checkinDnd"),
+    checkinEnd: t("checkin.end"),
+    checkinOnWorking: t("checkin.on.working"),
+    checkinOnRest: t("checkin.on.rest"),
+    checkinOnDnd: t("checkin.on.dnd"),
+    askOther: t("notify.askOther"),
+    privateCheckin: t("checkin.title"),
     privateTimer: t("notify.privateTimer"),
-    privateToday: t("notify.privateToday"),
+    privateTask: t("notify.privateTask"),
+    privatePlan: t("notify.privatePlan"),
+    privateEvening: t("notify.privateEvening"),
     privateAgent: t("notify.privateAgent"),
     privateReminder: t("notify.privateReminder"),
   };

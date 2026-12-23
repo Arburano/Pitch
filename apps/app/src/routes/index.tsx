@@ -1,60 +1,162 @@
-import { createRootRoute, createRoute, createRouter, useParams } from "@tanstack/react-router";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  redirect,
+  useParams,
+  useSearch,
+} from "@tanstack/react-router";
 import { AppLayout } from "../app/AppLayout";
-import { CourseScreen } from "../features/courses/CourseScreen";
-import { CoursesScreen } from "../features/courses/CoursesScreen";
+import { ChapterStudyScreen } from "../features/books/ChapterStudyScreen";
+import { LibraryScreen } from "../features/books/LibraryScreen";
+import { QuotesScreen } from "../features/books/QuotesScreen";
+import { ReaderScreen } from "../features/books/ReaderScreen";
+import { RecallScreen } from "../features/books/RecallScreen";
+import { BrainScreen } from "../features/brain/BrainScreen";
+import { CheckScreen } from "../features/brain/check/CheckScreen";
+import { ExerciseScreen } from "../features/brain/ExerciseScreen";
+import { ReadingExerciseScreen } from "../features/brain/reading/ReadingExerciseScreen";
+import { ReadingScreen } from "../features/brain/reading/ReadingScreen";
+import { SessionScreen } from "../features/brain/SessionScreen";
 import { UiKitScreen } from "../features/dev/UiKitScreen";
 import { HomeScreen } from "../features/home/HomeScreen";
+import { LanguagesScreen } from "../features/languages/LanguagesScreen";
 import { PlayerScreen } from "../features/player/PlayerScreen";
-import { PracticeScreen } from "../features/practice/PracticeScreen";
 import { ProgressScreen } from "../features/progress/ProgressScreen";
+import { ReviewScreen } from "../features/review/ReviewScreen";
 import { NotFoundScreen } from "../features/sections/NotFoundScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
-import { ExerciseScreen } from "../features/training/ExerciseScreen";
-import { TrainingScreen } from "../features/training/TrainingScreen";
+import { SongAddScreen } from "../features/songs/SongAddScreen";
+import { SongScreen } from "../features/songs/SongScreen";
+import { WordsScreen } from "../features/words/WordsScreen";
 
 // Маршрути тонкі: лише зв'язують URL з екранами фіч.
 const rootRoute = createRootRoute({ component: AppLayout, notFoundComponent: NotFoundScreen });
 
+/** Старі адреси (до ADR 0006): закладка чи відкрите вікно після оновлення не має впасти в 404. */
+const moved = (path: string, to: string) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    beforeLoad: () => {
+      throw redirect({ to, replace: true });
+    },
+  });
+
 const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomeScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/courses", component: CoursesScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/library", component: LibraryScreen }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/courses/$courseId",
-    component: function CourseOverviewRoute() {
-      const { courseId } = useParams({ from: "/courses/$courseId" });
-      return <CourseScreen courseId={courseId} />;
+    path: "/library/quotes",
+    component: () => <QuotesScreen />,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/library/$bookId",
+    // Розділ і блок — щоб відкрити саме цитату.
+    validateSearch: (search: Record<string, unknown>): { s?: number; b?: number } => ({
+      s: Number.isInteger(search.s) ? (search.s as number) : undefined,
+      b: Number.isInteger(search.b) ? (search.b as number) : undefined,
+    }),
+    component: function ReaderRoute() {
+      const { bookId } = useParams({ from: "/library/$bookId" });
+      const { s, b } = useSearch({ from: "/library/$bookId" });
+      return (
+        <ReaderScreen
+          key={`${bookId}:${s}:${b}`}
+          bookId={bookId}
+          at={s === undefined ? undefined : { section: s, block: b ?? 0 }}
+        />
+      );
     },
   }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/courses/$courseId/watch",
-    component: function PlayerRoute() {
-      const { courseId } = useParams({ from: "/courses/$courseId/watch" });
-      return <PlayerScreen courseId={courseId} />;
+    path: "/library/$bookId/recall/$section",
+    component: function RecallRoute() {
+      const { bookId, section } = useParams({ from: "/library/$bookId/recall/$section" });
+      return <RecallScreen bookId={bookId} section={Number(section)} />;
     },
   }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/courses/$courseId/$tab",
-    component: function CourseTabRoute() {
-      const { courseId, tab } = useParams({ from: "/courses/$courseId/$tab" });
-      return <CourseScreen courseId={courseId} tab={tab} />;
+    path: "/library/$bookId/study/$section",
+    component: function StudyRoute() {
+      const { bookId, section } = useParams({ from: "/library/$bookId/study/$section" });
+      return <ChapterStudyScreen bookId={bookId} section={Number(section)} />;
     },
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/practice", component: PracticeScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/training", component: TrainingScreen }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/training/$exerciseId",
+    path: "/library/$bookId/quotes",
+    component: function BookQuotesRoute() {
+      const { bookId } = useParams({ from: "/library/$bookId/quotes" });
+      return <QuotesScreen bookId={bookId} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/languages", component: LanguagesScreen }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/languages/watch",
+    component: PlayerScreen,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/languages/words",
+    component: WordsScreen,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/languages/song",
+    component: SongAddScreen,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/languages/song/$songId",
+    component: function SongRoute() {
+      const { songId } = useParams({ from: "/languages/song/$songId" });
+      return <SongScreen key={songId} songId={songId} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/review", component: ReviewScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/brain", component: BrainScreen }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/brain/session",
+    component: SessionScreen,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/brain/reading",
+    component: ReadingScreen,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/brain/reading/$mode",
+    component: function ReadingModeRoute() {
+      const { mode } = useParams({ from: "/brain/reading/$mode" });
+      return <ReadingExerciseScreen key={mode} mode={mode} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/brain/check", component: CheckScreen }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/brain/$exerciseId",
     component: function ExerciseRoute() {
-      const { exerciseId } = useParams({ from: "/training/$exerciseId" });
-      return <ExerciseScreen exerciseId={exerciseId} />;
+      const { exerciseId } = useParams({ from: "/brain/$exerciseId" });
+      return <ExerciseScreen key={exerciseId} exerciseId={exerciseId} />;
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/progress", component: ProgressScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: "/dev/ui", component: UiKitScreen }),
+  moved("/courses", "/languages"),
+  moved("/courses/$courseId", "/languages"),
+  moved("/courses/$courseId/$tab", "/languages"),
+  moved("/practice", "/"),
+  moved("/training", "/brain"),
+  moved("/training/$exerciseId", "/brain"),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });

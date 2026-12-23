@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into the app manifest (plugins/lifeos-archive). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Android 11+ package visibility: only the provider of Archive (RecentItemsProvider). -->
+    <queries>
+        <provider android:authorities="app.lifeos.archive.recent" />
+    </queries>
+</manifest>

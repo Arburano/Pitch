@@ -1,0 +1,21 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = """
+Android shared LifeOS folder (Storage Access Framework): list the folders this app may use,
+open the system folder picker and keep the grant, give a grant back, and read / write / rename /
+remove / create / stat text files and folders inside a granted folder only (paths are relative to
+it; `..` is refused). Outside Android `status` reports unsupported and the other commands fail.
+"""
+permissions = [
+  "allow-status",
+  "allow-pick",
+  "allow-release",
+  "allow-list",
+  "allow-read",
+  "allow-write",
+  "allow-rename",
+  "allow-remove",
+  "allow-mkdir",
+  "allow-stat",
+]

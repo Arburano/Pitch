@@ -1,0 +1,21 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = """
+Download media with yt-dlp: read what is installed, run it for an http(s) link or a file of the
+archive with an allow-listed set of options into `Inbox/.cache/staging`, follow the progress and
+cancel. On desktop the owner picks the programs in a system dialog; on Android the plugin updates
+the bundled yt-dlp and asks for POST_NOTIFICATIONS to show the progress.
+"""
+permissions = [
+  "allow-status",
+  "allow-version",
+  "allow-update",
+  "allow-run",
+  "allow-cancel",
+  "allow-is-metered",
+  "allow-pick",
+  "allow-reset-path",
+  "allow-configure",
+  "allow-request-permission",
+]

@@ -1,0 +1,30 @@
+{
+  "id": "workspace-one-task-notify",
+  "title": "W8f: сповіщення по одній задачі з часом, на який її поставлено",
+  "agent": "worker-hard",
+  "goal": "The owner asked (21 Dec 2026): «Мені потрібно, щоб додаток давав завдання по одному в системному повідомленні, а не купою як зараз. Та писав перед тим, на який час я його поставив». Replace the Android summary «Сьогодні: N задач» (a list in one notification) with ONE current-task notification.\nRules: (1) title starts with the time, then the task: «18:45 · Оплатити інтернет»; a time the owner set (plan_time, or due_local_time) is shown exactly, a time computed by planDay is marked «≈20:45», a task without any time gets no invented time. Second line: end time / project / priority. (2) Exactly one task notification at any moment. The source is the day plan (ws.day.plan items by start time), falling back to today's tasks in order when there is no template. (3) At the task's start the notification alerts (exact alarm, works with the app killed and after reboot). Before that the next task may be shown silently as «Далі о …». (4) Actions: «Виконано», «Почати» (starts the timer), «Пізніше» (snooze 20 min). After «Виконано» Kotlin itself shows the next task without opening the app; actions go through the existing queue so nothing is lost or applied twice. (5) If a task is ignored and the next slot starts, the next one replaces it; the ignored one stays open in the app. (6) An existing reminder for the same task and same time must not produce a second notification. Reminders with other times keep working. (7) Nudge «не почав»: at least 20 min between nudges, no daily cap, only in blocks where the planner emits nudges, never in quiet hours and never while a timer is running. (8) Morning plan notification at morningAt: one short text «План на день: 5 задач. Перша — 09:00 …» with «Гаразд» (accepts the plan) and «Відкрити», NOT a list of tasks. (9) Migrate installed state.json v1 to v2 without crashes and cancel the old summary notification. (10) Settings: toggles for the current task, morning plan and nudges. Tapping opens the task. Several days ahead must be scheduled in state (at least 3) because the app may stay closed. Keep the decision logic in a pure TS function with thorough tests and make the Kotlin a mirror of it. Sport uses the same plugin: its timer notifications must keep working unchanged. Agent questions in the shade, check-in and app usage are NOT part of this card.",
+  "scope": {
+    "write": [
+      "apps/workspace/src/**",
+      "apps/workspace/e2e/**",
+      "apps/workspace/src-tauri/capabilities/**",
+      "plugins/lifeos-notify/**",
+      "docs/workspace/PROACTIVE.md",
+      "docs/workspace/SCREENS.md"
+    ],
+    "read": [
+      "modules/workspace/**",
+      "apps/sport/src/platform/notify.ts",
+      "docs/workspace/**"
+    ]
+  },
+  "check": "pnpm exec biome check apps/workspace && pnpm --filter @study/workspace typecheck && (cd apps/workspace && pnpm vitest run) && pnpm --filter @study/workspace build && cargo clippy --manifest-path apps/workspace/src-tauri/Cargo.toml -- -D warnings",
+  "notes": [
+    "Do not commit. Do not edit БОРГИ.md: put owner checks into notes.md of this task under «Перевірити власнику» (Ukrainian).",
+    "Several agents work in parallel on this machine: run only this card's check and your own e2e parts, not the whole pnpm test / pnpm lint (the orchestrator runs them once at the end). Stop only processes you started.",
+    "No Android SDK here: Kotlin is compiled only by CI, so check every Android API signature carefully and say in the report that Kotlin was not compiled.",
+    "All UI strings in uk.ts and en.ts, only design tokens, three layout classes, loading/empty/error states.",
+    "Finish with task.mjs verify, report.md and notes.md; the report must separate what was verified from what was not."
+  ],
+  "status": "done"
+}

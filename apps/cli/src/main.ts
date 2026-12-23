@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { type AnyCommand, Registry, runCli } from "@study/commands";
 import { RateLimiter } from "@study/core";
+import { type FinanceCtx, financeCommands } from "@study/finance-module";
 import {
   ClassifyRunner,
   DEFAULT_TRANSLATE_PREFS,
@@ -41,8 +42,17 @@ import { nodeBackupIo, nodeFs } from "@study/vault/node";
 import { configPath, loadConfig } from "./config";
 import { FileCounterStore } from "./counters";
 import { FileProposalStore } from "./fileProposals";
+import {
+  FinanceCliError,
+  financeDbPath,
+  financeHelp,
+  type OpenedFinance,
+  openFinance,
+  resolveFinanceNames,
+  unavailableStore,
+} from "./finance";
 
-type Ctx = InboxCtx & MessagesCtx;
+type Ctx = InboxCtx & MessagesCtx & FinanceCtx;
 
 const config = await loadConfig();
 const root = config.inbox.replace(/\\/g, "/");
@@ -111,7 +121,28 @@ const groqLimiterKey = new GroqTranscriber({
   limiter: new RateLimiter({}),
 }).limiterKey;
 
+/**
+ * Finance — власна SQLite-база ПК (`LIFE_FINANCE_DB` або `finance.sqlite` поруч з `config.json`).
+ * Відкривається лише для `life finance …` і `life proposals apply` (пропозиція може бути фінансовою).
+ */
+let finance: OpenedFinance | null = null;
+let financeError: unknown = null;
+const timeZone = process.env.LIFE_TZ?.trim() || undefined;
+let argv = process.argv.slice(2);
+const wantsHelp = argv.includes("--help") || argv[0] === "help";
+if (!wantsHelp && (argv[0] === "finance" || (argv[0] === "proposals" && argv[1] === "apply"))) {
+  try {
+    finance = await openFinance(financeDbPath(), timeZone ? { timeZone } : {});
+  } catch (e) {
+    financeError = e;
+  }
+}
+
 const ctx: Ctx = {
+  // Registry копіює ctx (`{ ...ctx }`), тож без відкритої бази — заглушка, що падає при першому доступі.
+  store: finance?.store ?? unavailableStore(financeError),
+  now: () => new Date(),
+  ...(timeZone ? { timeZone } : {}),
   vault,
   fs: nodeFs,
   backup: backupHost,
@@ -173,11 +204,25 @@ const ctx: Ctx = {
     };
   },
 };
-const commands: AnyCommand<Ctx>[] = [...inboxCommands, ...messagesCommands];
+const commands: AnyCommand<Ctx>[] = [...inboxCommands, ...messagesCommands, ...financeCommands];
 const registry = new Registry(commands, new FileProposalStore(join(config.inbox, "proposals")));
 
-process.exitCode = await runCli(process.argv.slice(2), registry, ctx, {
-  out: (t) => process.stdout.write(`${t}\n`),
-  err: (t) => process.stderr.write(`${t}\n`),
-});
+try {
+  if (argv[0] === "finance" && !wantsHelp) {
+    if (financeError) throw financeError;
+    // Назви рахунків і категорій → id до виклику, тож і пропозиція зберігає id.
+    argv = await resolveFinanceNames(argv, ctx);
+  }
+  process.exitCode = await runCli(argv, registry, ctx, {
+    out: (t) => process.stdout.write(`${t}\n`),
+    err: (t) => process.stderr.write(`${t}\n`),
+  });
+  if (wantsHelp && argv.includes("finance"))
+    process.stdout.write(`${financeHelp(financeDbPath())}\n`);
+} catch (e) {
+  process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
+  process.exitCode = e instanceof FinanceCliError ? 2 : 1;
+} finally {
+  finance?.close();
+}
 await counters.save();

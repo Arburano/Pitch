@@ -1,0 +1,37 @@
+{
+  "id": "workspace-tasks-md-app",
+  "title": "W8c2: wire Задачі.md mirror into apps/workspace; notes + mirror in a user-visible folder on Android",
+  "agent": "worker-hard",
+  "goal": "Per docs/workspace/PROACTIVE.md (owner answer 5: Задачі.md is a durable backup that must survive app loss; on by default on desktop AND Android) and the W8c report (tasks/workspace-tasks-md/report.md 'what the app wiring card must do'): register workspaceMirrorCommands in apps/workspace with the notes fs/root, export (debounced 2 s, serialized queue) after every task/project mutation including agent-applied proposals and notification actions, export all on start, import on start and on app resume (Android) and via a file watcher on desktop (tauri-plugin-fs watch or polling), toasts for conflicts/updated counts, settings section «Задачі як markdown» (on by default, folder shown, 'Експортувати зараз', 'Відновити задачі з файлів' = ws.mirror.rebuild with confirmation), notes.search skips files with front matter lifeos: tasks (small change in modules/notes). Android storage: today notes live in app-private <app data>/Notes which is deleted on uninstall — move the notes vault (and so the mirror) to a user-visible shared folder that survives uninstall: evaluate Storage Access Framework (ACTION_OPEN_DOCUMENT_TREE with persisted URI permission, needs a small Kotlin bridge or an existing Tauri plugin capable of content:// trees) vs app-specific external storage (also deleted on uninstall — not acceptable) vs MANAGE_EXTERNAL_STORAGE (avoid); implement the chosen one with a first-run/settings picker 'Тека LifeOS' (default suggestion Documents/LifeOS), migrate existing private notes into it once (copy, verify, keep the old copy until confirmed), keep the VaultFs interface for the notes module; desktop keeps ~/Documents/LifeOS/Notes. Document decisions in docs/workspace/PLAN.md and PROACTIVE.md; owner checks in БОРГИ.md.",
+  "scope": {
+    "write": [
+      "apps/workspace/**",
+      "modules/notes/**",
+      "plugins/lifeos-notify/**",
+      "plugins/lifeos-files/**",
+      "docs/workspace/PLAN.md",
+      "docs/workspace/SCREENS.md",
+      "БОРГИ.md",
+      "Cargo.lock"
+    ],
+    "read": [
+      "docs/workspace/**",
+      "tasks/workspace-tasks-md/report.md",
+      "modules/workspace/src/mirror*.ts",
+      "modules/notes/**",
+      "apps/workspace/** (platform/tauriFs.ts, src-tauri notes_dir.rs, capabilities)",
+      "plugins/lifeos-notify (Kotlin plugin pattern)",
+      "apps/archive share-target plugin pattern"
+    ]
+  },
+  "check": "pnpm exec biome check apps/workspace modules/notes && (cd modules/notes && pnpm vitest run) && pnpm --filter @study/workspace typecheck && pnpm --filter @study/workspace build && (cd apps/workspace && pnpm vitest run) && cargo clippy --manifest-path apps/workspace/src-tauri/Cargo.toml -- -D warnings",
+  "notes": [
+    "Do not touch modules/workspace or packages/db (parallel task workspace-day-template) or apps/sport/modules/sport.",
+    "Kotlin must compile in CI (gen/android committed); you cannot run Android here — keep the Kotlin small and mirror existing plugin patterns; list device checks in БОРГИ.md.",
+    "Tauri capabilities minimal with comments.",
+    "Screenshots of the settings section and conflict toast in 3 viewports; stop servers you start.",
+    "Finish with node scripts/task.mjs verify workspace-tasks-md-app, pnpm lint, pnpm test and tasks/workspace-tasks-md-app/report.md.",
+    "Document in docs/workspace/PLAN.md (PROACTIVE.md belongs to the parallel task)."
+  ],
+  "status": "done"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "workspace-tasks-md",
+  "status": "PASS",
+  "base": "9a425f8d734664dccbfca90e8740f945744b9200",
+  "changed": [
+    "docs/workspace/PROACTIVE.md",
+    "modules/workspace/src/index.ts",
+    "modules/workspace/src/mirror.test.ts",
+    "modules/workspace/src/mirror.ts",
+    "modules/workspace/src/mirrorFormat.test.ts",
+    "modules/workspace/src/mirrorFormat.ts"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "pnpm exec biome check modules/workspace && pnpm --filter @study/workspace-module typecheck && (cd modules/workspace && pnpm vitest run)",
+    "exit": 0,
+    "seconds": 4.3,
+    "tail": [
+      "",
+      "> @study/workspace-module@0.0.0 typecheck /home/user/Pitch/modules/workspace",
+      "> tsc -p tsconfig.json",
+      "",
+      "",
+      " RUN  v5.1.2 /home/user/Pitch/modules/workspace",
+      "",
+      "",
+      " Test Files  8 passed (8)",
+      "      Tests  246 passed (246)",
+      "   Start at  19:50:26",
+      "   Duration  1.28s (tests 43%, import 40%, transform 16%, worker 1%)",
+      "",
+      "Checked 27 files in 40ms. No fixes applied.",
+      "(node:13407) ExperimentalWarning: SQLite is an experimental feature and might change at any time",
+      "(Use `node --trace-warnings ...` to show where the warning was created)",
+      "(node:13404) ExperimentalWarning: SQLite is an experimental feature and might change at any time",
+      "(Use `node --trace-warnings ...` to show where the warning was created)",
+      "(node:13413) ExperimentalWarning: SQLite is an experimental feature and might change at any time",
+      "(Use `node --trace-warnings ...` to show where the warning was created)"
+    ]
+  },
+  "at": "2026-12-19T19:50:27.454Z"
+}

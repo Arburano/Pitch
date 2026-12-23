@@ -11,9 +11,11 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@study/books": "workspace:*",
     "@study/core": "workspace:*",
     "@study/db": "workspace:*",
     "@study/media-sources": "workspace:*",
+    "@study/providers": "workspace:*",
     "@study/sync": "workspace:*",
     "@study/ui": "workspace:*",
     "@tanstack/react-router": "^1.170.46",

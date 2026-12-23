@@ -67,7 +67,7 @@
 :root {
   --c-accent-blue: #3aa6ff;
   --c-accent-purple: #9b6bff;
-  --c-accent-green: #2fd66b;
+  --c-accent-iskra: #3d66ff; /* Workspace: синій Іскри; білий текст на ньому 4.6:1 */
   --c-accent-pink: #f062c0;
   --c-accent-orange: #ff9a3c;
   --c-accent-cyan: #3ad6ee; /* Finance: яскравий блакитний із референсу власника */
@@ -94,14 +94,12 @@
 [data-app="archive"] {
   --c-accent: var(--c-accent-blue);
 }
-[data-app="study"] {
-  --c-accent: var(--c-accent-purple);
-}
 [data-app="finance"] {
   --c-accent: var(--c-accent-cyan);
 }
 [data-app="workspace"] {
-  --c-accent: var(--c-accent-green); /* Agent — частина Workspace, окремого акценту немає */
+  --c-accent: var(--c-accent-iskra); /* Agent — частина Workspace, окремого акценту немає */
+  --c-on-accent: #ffffff;
 }
 [data-app="sport"] {
   --c-accent: var(--c-accent-orange);
@@ -129,18 +127,6 @@
     var(--c-bg) 100%
   );
   --c-on-hero: var(--c-on-surface);
-}
-
-/* Workspace (темна тема): hero зелений → глибокий зелений → чорний, як у Finance (див. design/workspace). */
-[data-app="workspace"]:not([data-theme="light"]) {
-  --g-hero: linear-gradient(
-    180deg,
-    var(--c-accent) 0%,
-    color-mix(in srgb, var(--c-accent) 55%, var(--c-bg)) 26%,
-    color-mix(in srgb, var(--c-accent) 24%, var(--c-bg)) 56%,
-    var(--c-bg) 100%
-  );
-  --c-on-hero: #ffffff;
 }
 
 [data-theme="light"] {
@@ -321,23 +307,68 @@
 }
 
 /*
- * ── Workspace: родина Archive/Finance (design/workspace/workspace.css) ──
- * Чорне OLED-полотно, сходи сірого, Onest, шкала типографіки й розміри з макета.
+ * ── Workspace: світ Іскри (design/workspace/iskra) ──
+ * Чорне OLED-полотно й нічно-сині поверхні. Синій — головна дія й виконане; світле сяйво
+ * (--c-accent-text) — активні іконки, посилання; червоне — лише прострочене й небезпечне.
  * Світла тема лишає спільні поверхні з [data-theme="light"]; темні — лише під :not(light).
  */
 [data-app="workspace"] {
   --ff-ui: "Onest", system-ui, sans-serif;
   --ff-display: "Onest", system-ui, sans-serif;
-  /* М'який hero картки-брифінгу (пропозиція макета --g-hero-ws): білий текст лишається читабельним. */
-  --g-hero-ws: linear-gradient(
-    165deg,
-    color-mix(in srgb, var(--c-accent) 44%, var(--c-bg)) 0%,
-    color-mix(in srgb, var(--c-accent) 20%, var(--c-bg)) 46%,
-    var(--c-surface) 100%
+  --shell-bottomnav-h: 76px; /* вище за спільну: посередині стоїть Іскра */
+  --shell-rail-w: 84px;
+
+  /* Іскра (design/icons/workspace): однакова в обох темах. */
+  --c-spark-core: #ffffff;
+  --c-spark-mid: #e3ebff;
+  --c-spark-edge: #86a5ff;
+  --c-spark-eye: #0d1540;
+  --c-spark-orb: #cfdcff;
+  --g-spark-glow: radial-gradient(
+    closest-side,
+    rgba(120, 156, 255, 0.62),
+    rgba(70, 108, 255, 0.24) 48%,
+    transparent
   );
+  --ws-spark-nav: 64px;
+  --ws-spark-rail: 54px;
+  --ws-spark-reply: 56px;
+  --ws-spark-stage: clamp(96px, 21dvh, 180px);
+  --ws-spark-dock: 128px;
+  --ws-spark-strip: 40px;
+  --ws-spark-rise: 20px; /* на скільки Іскра виступає над нижнім меню */
+  --ws-say-h: 196px; /* місце під бульбашку Іскри в кінці сторінки */
+  --ws-say-w: 320px;
+  --ws-seg-h: 5px;
+  --ws-square-h: 19px;
+
+  /* Кольори ролей; темна тема перекриває їх нижче. */
+  --c-accent-text: #2a4fe0; /* текст, іконки й посилання акценту */
+  --c-on-danger: #0d0d0e;
+  --c-say: #dfe6ff; /* бульбашка Іскри */
+  --c-say-quiet: color-mix(in srgb, var(--c-accent) 14%, transparent);
+  --c-proposal: #e8edff; /* картка пропозиції */
+  --c-spark-hole: #c3d0ff; /* силует на місці Іскри, поки вона на екрані «Агент» */
+  --c-segment: #d9dcea; /* невиконана поділка */
+  --c-choice: #cdd8ff; /* вибраний варіант перемикача */
+  --g-brief: linear-gradient(165deg, #d3dcff 0%, #e8edff 60%, var(--c-surface) 100%);
+  --g-nav:
+    radial-gradient(130px 84px at 50% 24px, #cdd8ff, rgba(223, 230, 255, 0.6) 55%, transparent),
+    var(--c-surface-low);
+  --g-rail: radial-gradient(76px 90px at 50% 50%, #cdd8ff, var(--c-surface-low));
+  --g-stage: radial-gradient(
+    420px 430px at 50% 238px,
+    #c3d0ff 0,
+    #dfe6ff 42%,
+    #f2f4ff 74%,
+    var(--c-bg) 100%
+  );
+  --g-dock: radial-gradient(420px 380px at 50% 190px, #c3d0ff 0, #dfe6ff 45%, var(--c-bg) 100%);
+  --g-chat: linear-gradient(#e8edff, var(--c-bg) 40%);
 
   /* Типографіка Workspace (розміри з макета). */
   --t-ws-screen: 600 28px / 34px var(--ff-ui);
+  --t-headline-lg: var(--t-ws-screen); /* назва екрана на ПК — та сама, що на телефоні */
   --t-ws-headline: 600 20px / 26px var(--ff-ui);
   --t-ws-title: 600 18px / 24px var(--ff-ui);
   --t-ws-task: 500 16px / 24px var(--ff-ui);
@@ -348,6 +379,10 @@
   --t-ws-nav: 500 11px / 14px var(--ff-ui);
   --t-ws-big: 600 24px / 28px var(--ff-ui);
   --t-ws-hero: 600 40px / 44px var(--ff-ui);
+  --t-ws-count: 600 64px / 64px var(--ff-ui); /* «4 з 18» в огляді */
+  --t-ws-stage: 600 30px / 36px var(--ff-ui); /* «Чим допомогти?» */
+  --t-ws-section: 600 17px / 24px var(--ff-ui);
+  --t-ws-pair: 600 20px / 26px var(--ff-ui); /* друга назва в шапці: «План дня» */
   --t-ws-quick: 500 20px / 28px var(--ff-ui);
   --t-ws-pk: 700 12px / 16px var(--ff-ui);
   --r-ws-card: 20px;
@@ -358,30 +393,257 @@
   --ws-agent-strip: 56px;
   --ws-rail: 232px;
   --ws-panel: 400px;
-  --ws-fab: 56px;
   --ws-line: 1px;
   --ws-line-strong: 1.5px;
   --tracking-ws-tight: -0.6px;
   --tracking-ws-title: -0.3px;
   --tracking-ws-quick: -0.2px;
   --tracking-ws-hero: -1px;
+  --tracking-ws-count: -2.5px;
   --tracking-ws-caps: 0.6px;
   --tracking-ws-pk: 0.2px;
 }
 [data-app="workspace"]:not([data-theme="light"]) {
   --c-bg: #000000;
   --c-surface-lowest: #000000;
-  --c-surface-low: #0a0a0a;
-  --c-surface: #141414;
-  --c-surface-high: #1f1f1f;
-  --c-surface-highest: #2b2b2b;
-  --c-surface-bright: #3a3a3a;
-  --c-on-surface: #ededed;
-  --c-on-surface-variant: #a6a6a6;
-  --c-on-surface-muted: #6f6f6f;
-  --c-outline: #6f6f6f;
-  --c-outline-variant: #2b2b2b;
+  --c-surface-low: #04060f;
+  --c-surface: #0d1122;
+  --c-surface-high: #171d36;
+  --c-surface-highest: #222a4a;
+  --c-surface-bright: #333c62;
+  --c-on-surface: #ffffff;
+  --c-on-surface-variant: #b4bbd2;
+  --c-on-surface-muted: #8088a6;
+  --c-outline: #4a5478;
+  --c-outline-variant: #1c2340;
   --c-primary: #ffffff;
   --c-on-primary: #000000;
-  --c-primary-container: #1f1f1f;
+  --c-primary-container: #171d36;
+  --c-danger: #ff7268;
+
+  --c-accent-text: #8fabff;
+  --c-say: #15235f;
+  --c-say-quiet: rgba(143, 171, 255, 0.14);
+  --c-proposal: #101a45;
+  --c-spark-hole: #1b2c7c;
+  --c-segment: #202849;
+  --c-choice: #24347a;
+  --g-brief: linear-gradient(165deg, #122062 0%, #0b1440 55%, var(--c-surface) 100%);
+  --g-nav:
+    radial-gradient(130px 84px at 50% 24px, #16266f, rgba(11, 20, 64, 0.75) 55%, transparent),
+    #04060f;
+  --g-rail: radial-gradient(76px 90px at 50% 50%, #16266f, #04060f);
+  --g-stage: radial-gradient(
+    420px 430px at 50% 238px,
+    #152672 0,
+    #0b1440 42%,
+    #04071a 74%,
+    #000000 100%
+  );
+  --g-dock: radial-gradient(420px 380px at 50% 190px, #152672 0, #0b1440 45%, #04071a 80%, #02030c);
+  --g-chat: linear-gradient(#070c26, #000000 40%);
+}
+
+/*
+ * ── Sport: анатомічна студія (design/sport/v2) ──
+ * Темний графіт за фігурою («студія») і світлий аркуш («гіпс») із діями. Помаранчевий — лише
+ * навантаження: м'язи, що працюють, зроблені підходи, рекорди, лінія хребта. Головна дія — чорнило.
+ * Заголовки й числа — Fira Sans Extra Condensed, текст — Onest.
+ */
+[data-app="sport"] {
+  --ff-ui: "Onest", system-ui, sans-serif;
+  --ff-display: "Fira Sans Extra Condensed", "Onest", system-ui, sans-serif;
+  --ff-mono: ui-monospace, monospace; /* лише JSON імпорту й шаблон: системний шрифт */
+  --c-ink: #17191c;
+  --c-plaster: #edeeef;
+  --c-load: #ff6410;
+  --c-load-deep: #b83f00; /* рекорд і посилання на гіпсі: контраст 5:1 */
+  --c-tile-0: #5f646b; /* плитка з фігурою */
+  --c-tile-1: #33373b;
+  /* Шкала навантаження: 0 — білий м'яз, 4 — ціль тижня або основний м'яз вправи. */
+  --c-heat-0: #cfcdc8;
+  --c-heat-1: #ffd0b0;
+  --c-heat-2: #ffa06a;
+  --c-heat-3: #ff7f38;
+  --c-heat-4: var(--c-load);
+  --c-body-bone: #ece8dc;
+  --c-body-tendon: #f4f2ee;
+  --c-body-prop: #6d7278;
+  --g-studio: radial-gradient(75% 48% at 50% 30%, #5a5f66 0%, #383c41 45%, #212427 100%);
+  --g-tile: radial-gradient(70% 70% at 50% 45%, var(--c-tile-0), var(--c-tile-1));
+
+  --t-display-lg: 800 64px / 58px var(--ff-display); /* назва екрана на ПК */
+  --t-display-lg-m: 800 46px / 42px var(--ff-display); /* назва екрана на телефоні */
+  --t-headline-lg: 800 38px / 38px var(--ff-display);
+  --t-headline-lg-m: 800 38px / 38px var(--ff-display);
+  --t-headline-md: 700 26px / 30px var(--ff-display);
+  --t-title-lg: 700 24px / 28px var(--ff-display);
+  --t-title-md: 600 15px / 21px var(--ff-ui);
+  --t-body-lg: 400 16px / 23px var(--ff-ui);
+  --t-body-md: 400 14px / 20px var(--ff-ui);
+  --t-label-lg: 600 15px / 20px var(--ff-ui);
+  --t-label-sm: 500 13px / 18px var(--ff-ui);
+  --t-sp-num: 700 23px / 24px var(--ff-display); /* число в рядку й плитці підходу */
+  --t-sp-step: 800 58px / 52px var(--ff-display); /* вага й повтори в степері */
+  --t-sp-step-sm: 800 46px / 52px var(--ff-display); /* п'ять знаків: 102,5 */
+  --t-sp-big: 800 92px / 76px var(--ff-display); /* підсумок тренування */
+  --t-sp-hero: 800 132px / 104px var(--ff-display); /* сума сили */
+  --t-sp-timer: 800 190px / 150px var(--ff-display);
+  --t-sp-timer-sm: 800 120px / 100px var(--ff-display);
+
+  --r-sp-sheet: 26px;
+  --r-sp-tile: 16px;
+  --sp-btn: 58px;
+  --sp-panel: 440px;
+  --shell-sidebar-w: 208px;
+  --shell-bottomnav-h: 72px;
+}
+/* Студія: графіт, білі підписи. Світлої теми Sport не має — світло дає аркуш. */
+[data-app="sport"],
+[data-app="sport"]:not([data-theme="light"]) {
+  --c-bg: #212427;
+  --c-surface-lowest: var(--c-ink);
+  --c-surface-low: var(--c-ink);
+  --c-surface: #3a3e43;
+  --c-surface-high: #474b51;
+  --c-surface-highest: #565b61;
+  --c-surface-bright: #6b7077;
+  --c-on-surface: #f4f3f0;
+  --c-on-surface-variant: #c9cdd1;
+  --c-on-surface-muted: #a9adb3;
+  --c-outline: #a9adb3;
+  --c-outline-variant: #55595f;
+  --c-primary: #f4f3f0;
+  --c-on-primary: var(--c-ink);
+  --c-primary-container: #474b51;
+  --c-accent: var(--c-load);
+  --c-on-accent: var(--c-ink);
+  --c-danger: #ff8f85;
+}
+/* Гіпс: той самий набір ролей у світлому — усередині аркуша, шторки й нижньої навігації. */
+[data-app="sport"] :is(.plaster, [data-vaul-drawer], [data-shell="bottomnav"]) {
+  --c-bg: var(--c-plaster);
+  --c-surface-lowest: #ffffff;
+  --c-surface-low: var(--c-plaster);
+  --c-surface: #e1e3e6;
+  --c-surface-high: #dcdfe2;
+  --c-surface-highest: #cfd2d5;
+  --c-surface-bright: #b9bcc0;
+  --c-on-surface: var(--c-ink);
+  --c-on-surface-variant: #5b6067;
+  --c-on-surface-muted: #5b6067;
+  --c-outline: #8d9299;
+  --c-outline-variant: #cfd2d5;
+  --c-primary: var(--c-ink);
+  --c-on-primary: #ffffff;
+  --c-primary-container: #dcdfe2;
+  --c-accent: var(--c-load-deep);
+  --c-on-accent: #ffffff;
+  --c-danger: #b3261e;
+  color-scheme: light;
+  background-color: var(--c-bg);
+  color: var(--c-on-surface);
+}
+
+/*
+ * ── Study: «Колірні світи» вночі (docs/study/PLAN.md §3, макет design/study/v4) ──
+ * Розділ = один колір: книги й «Сьогодні» — синій, мови — червоний, мозок — жовтий. Тло — дуже
+ * темний відтінок того ж кольору. Світ ставить AppLayout (`data-world` на <html>). Лише темна тема.
+ */
+[data-app="study"] {
+  --ff-display: "Unbounded Variable", "Onest Variable", system-ui, sans-serif;
+  --ff-ui: "Onest Variable", system-ui, sans-serif;
+  --ff-mono: "Onest Variable", system-ui, sans-serif; /* числа — tabular-nums, без моноширинного */
+  --ff-read: "Literata Variable", Georgia, serif;
+
+  --t-display-lg: 800 38px / 44px var(--ff-display);
+  --t-display-lg-m: 800 27px / 31px var(--ff-display);
+  --t-headline-lg: 800 30px / 36px var(--ff-display);
+  --t-headline-lg-m: 700 23px / 29px var(--ff-display);
+  --t-headline-md: 700 21px / 27px var(--ff-display);
+  --t-title-lg: 700 19px / 24px var(--ff-display);
+  --t-title-md: 600 16px / 22px var(--ff-ui);
+  --t-body-lg: 400 17px / 26px var(--ff-ui);
+  --t-body-md: 400 15px / 21px var(--ff-ui);
+  --t-label-lg: 700 15px / 20px var(--ff-ui);
+  --t-label-sm: 500 13px / 18px var(--ff-ui);
+  --t-mono-md: 500 13px / 18px var(--ff-ui);
+  --t-subtitle: 700 21px / 30px var(--ff-display);
+  --t-subtitle-lg: 700 21px / 30px var(--ff-display);
+  --t-subtitle-xl: 700 32px / 43px var(--ff-display);
+  --t-st-read: 400 19px / 31px var(--ff-read); /* текст книги */
+  --t-st-stat: 800 31px / 36px var(--ff-display); /* число на плитці */
+
+  --r-sm: 8px;
+  --r-md: 16px; /* рядки, іконки-кнопки */
+  --r-lg: 24px; /* картки */
+  --r-xl: 34px; /* нижній аркуш */
+  --r-st-btn: 20px; /* велика кнопка */
+  --r-st-tile: 26px; /* плитка з картинкою */
+  --r-st-play: 28px;
+  --st-btn: 54px;
+  --shell-sidebar-w: 232px;
+  --shell-bottomnav-h: 72px;
+
+  --c-surface-lowest: color-mix(in srgb, var(--c-bg) 55%, #000000);
+  --c-surface-low: var(--c-bg);
+  --c-surface-highest: color-mix(in srgb, var(--c-surface-high) 82%, var(--c-on-surface));
+  --c-surface-bright: color-mix(in srgb, var(--c-surface-high) 68%, var(--c-on-surface));
+  --c-on-surface-muted: color-mix(in srgb, var(--c-on-surface-variant) 72%, var(--c-bg));
+  --c-outline: var(--c-on-surface-variant);
+  --c-outline-variant: var(--c-surface-high);
+  --c-primary: var(--c-accent);
+  --c-on-primary: var(--c-on-accent);
+  --c-primary-container: var(--c-surface-high);
+  --c-word-known: var(--c-on-surface);
+  --c-word-unknown: var(--c-word-learning);
+  --c-track: rgba(255, 255, 255, 0.17); /* доріжка шкали часу */
+  --c-danger: #ff8d80;
+  --c-error: #ffb0a6;
+  /* Види виділення в книзі: однакові в усіх світах, щоб колір означав одне й те саме. */
+  --c-mark-thought: #ffd23e;
+  --c-mark-fact: #7fd3ff;
+  --c-mark-term: #ff9bc4;
+  --c-mark-question: #9ce6a0;
+  --c-on-mark: #17162b;
+}
+[data-app="study"],
+[data-app="study"][data-world="blue"] {
+  --c-bg: #0a0e2e;
+  --c-surface: #151b49;
+  --c-surface-high: #232b68;
+  --c-on-surface: #f2f3ff;
+  --c-on-surface-variant: #a5acdc;
+  --c-accent: #ffd23e;
+  --c-on-accent: #1b1c3c;
+  --c-word-learning: #ffd23e;
+  --c-world-deep: #2036c8; /* шапка читалки */
+}
+[data-app="study"][data-world="red"] {
+  --c-bg: #1c0607;
+  --c-surface: #331011;
+  --c-surface-high: #501b1b;
+  --c-on-surface: #fff2ee;
+  --c-on-surface-variant: #d6a59d;
+  --c-accent: #ff5a45;
+  --c-on-accent: #2b0503;
+  --c-word-learning: #ffd23e;
+  --c-world-deep: #a3201a;
+}
+[data-app="study"][data-world="yellow"] {
+  --c-bg: #1b1003;
+  --c-surface: #302008;
+  --c-surface-high: #4a3311;
+  --c-on-surface: #fff6e8;
+  --c-on-surface-variant: #d2b88f;
+  --c-accent: #ffb938;
+  --c-on-accent: #2b1900;
+  --c-word-learning: #ff7ab8;
+  --c-world-deep: #a86400;
+}
+/* Плитки «Сьогодні» ведуть в інший розділ — їхній фон у кольорі того розділу. */
+[data-app="study"] {
+  --c-tile-red: #2a0605;
+  --c-tile-yellow: #2a1700;
+  --c-tile-blue: #0b1040;
 }

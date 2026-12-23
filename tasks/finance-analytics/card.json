@@ -1,0 +1,32 @@
+{
+  "id": "finance-analytics",
+  "title": "F6: Finance analytics and budgets — Аналітика tab (Структура, Динаміка, Підсумок), Бюджет місяця, Історія бюджетів",
+  "agent": "worker-hard",
+  "goal": "modules/finance gets analytics and budget commands and apps/finance gets the screens from the approved design (design/finance/screens: structure.html, dynamics.html, summary.html, budget.html, budhist.html; docs/finance/SCREENS.md), with the cyan accent and smooth gradient charts like Overview/Operations. Commands: finance.analytics.structure {period month|range, kind expense|income} → categories with totals, % (BigInt basis points), tx counts, subcategory-ready shape, and month bars for the selector; finance.analytics.dynamics {range 3m|6m|1y|all, categories?} → monthly series per top category + 'Зросли' list (change vs previous period with sparkline points); finance.analytics.summary {month} → net worth snapshot (sum of account balances in base currency), expenses vs incomes with counts, cumulative balance series by day, stacked bars by category per week; finance.budget.set|list|delete (monthly limit per category or total; fin_budget table, uniqueness month+category resolved on read by newest rev), finance.budget.month {month} → total limit, spent, left, per-day allowance for remaining days, 'Сьогодні' marker position, per-category spent/limit/count, over-limit flags; finance.budget.history {months} → per month % of limit per top categories. Account balances: finance.account.list gains balance_minor per account (opening balance + incomes − expenses ± transfers) if not present. App: bottom nav becomes Огляд · Операції · Аналітика · Бюджет (+ Налаштування later in F9 via header gear), Аналітика has segmented Структура / Динаміка / Підсумок; Бюджет shows the month budget with donut and rows, a 'Налаштувати бюджет' sheet to set limits, and Історія бюджетів below/second segment. Desktop: multi-column dashboard per design. uk+en, three layouts, loading/empty/error.",
+  "scope": {
+    "write": [
+      "modules/finance/**",
+      "apps/finance/**",
+      "docs/finance/PLAN.md",
+      "docs/finance/SCREENS.md",
+      "pnpm-lock.yaml"
+    ],
+    "read": [
+      "design/finance/** (screens + finance.css + dither.js smooth gradients), docs/finance/SCREENS.md, PLAN.md",
+      "modules/finance/** (money BigInt helpers, summary.ts, tx.ts, dates.ts, tests)",
+      "packages/db (fin_budget schema, createRepository)",
+      "apps/finance/** (overview/operations chart components, shell, demo seed, e2e/screenshot script)"
+    ]
+  },
+  "check": "pnpm exec biome check modules/finance apps/finance && pnpm --filter @study/finance-module typecheck && (cd modules/finance && pnpm vitest run) && pnpm --filter @study/finance typecheck && pnpm --filter @study/finance build && (cd apps/finance && pnpm vitest run)",
+  "notes": [
+    "Money math only in integer minor units / BigInt; percentages in basis points; no floats in module outputs (UI may convert for drawing).",
+    "Soft-deleted rows and transfers excluded from expense/income analytics; transfers affect balances only.",
+    "Demo seed: extend to ~6 months of history so Динаміка and Історія are meaningful; budgets for the current and past months.",
+    "Charts: reuse/extend the existing SVG chart components; legend values in text tokens; categories use --c-cat-1..8; over-limit uses --c-danger.",
+    "Screenshots of every new screen in 3 viewports into artifacts/finance/ (extend the existing screenshot/e2e script), no console errors.",
+    "Update SCREENS (implementation status) and PLAN decisions.",
+    "Finish with node scripts/task.mjs verify finance-analytics, pnpm lint, pnpm test, and tasks/finance-analytics/report.md (if blocked, put it in your reply)."
+  ],
+  "status": "done"
+}

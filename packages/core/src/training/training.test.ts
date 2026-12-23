@@ -76,12 +76,25 @@ describe("exercise catalog", () => {
     const schulte = findExercise("schulte");
     const corsi = findExercise("corsi");
     if (!schulte || !corsi) throw new Error();
-    expect(bestScore(schulte, [30, 25, 40])).toBe(25);
-    expect(bestScore(corsi, [4, 6, 5])).toBe(6);
-    expect(bestScore(corsi, [])).toBeUndefined();
-    expect(isRecord(schulte, 24, [25])).toBe(true);
-    expect(isRecord(schulte, 26, [25])).toBe(false);
-    expect(isRecord(corsi, 3, [])).toBe(true);
+    const at = (level: number, ...scores: number[]) => scores.map((score) => ({ score, level }));
+    expect(bestScore(schulte, at(1, 30, 25, 40), 1)).toBe(25);
+    expect(bestScore(corsi, [...at(3, 4, 6), ...at(5, 5)], 5)).toBe(6);
+    expect(bestScore(corsi, [], 3)).toBeUndefined();
+    expect(isRecord(schulte, { score: 24, level: 1 }, at(1, 25))).toBe(true);
+    expect(isRecord(schulte, { score: 26, level: 1 }, at(1, 25))).toBe(false);
+    expect(isRecord(corsi, { score: 3, level: 3 }, [])).toBe(false); // перша спроба
+  });
+
+  it("keeps records separate for each level", () => {
+    const lastn = findExercise("lastn");
+    if (!lastn) throw new Error();
+    const history = [
+      { score: 100, level: 1 },
+      { score: 70, level: 4 },
+    ];
+    expect(bestScore(lastn, history, 4)).toBe(70);
+    expect(isRecord(lastn, { score: 84, level: 4 }, history)).toBe(true);
+    expect(isRecord(lastn, { score: 90, level: 1 }, history)).toBe(false);
   });
 });
 
@@ -129,6 +142,16 @@ describe("corsi", () => {
     s = corsiRound(corsiRound(s, false), false);
     expect(s).toMatchObject({ over: true, span: CORSI_START + 1 });
     expect(corsiRound(s, true)).toBe(s);
+  });
+
+  it("steps down when the start was too long, so only a repeated length counts", () => {
+    let s = corsiStart(6);
+    s = corsiRound(corsiRound(s, false), false);
+    expect(s).toMatchObject({ length: 5, span: 0, over: false });
+    s = corsiRound(s, true);
+    expect(s).toMatchObject({ length: 6, span: 5 });
+    s = corsiRound(corsiRound(s, false), false);
+    expect(s).toMatchObject({ span: 5, over: true });
   });
 });
 

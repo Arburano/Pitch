@@ -1,5 +1,10 @@
+import { createDemoConnector } from "@study/sync/demo";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
+import { browserFiles } from "./files";
 import type { FinancePlatform, OpenedSql } from "./index";
+import { memorySecrets } from "./memorySecrets";
+import { mockMarketHttp } from "./mockMarket";
+import { createFakeNotify } from "./notify";
 import { createPersistedSql, type DbSnapshotStore } from "./sqlPersist";
 
 const IDB_NAME = "lifeos-finance";
@@ -92,8 +97,22 @@ async function openMockSql(): Promise<OpenedSql> {
   return { ...sql, readOnly: !writer };
 }
 
+const fakeNotify = createFakeNotify();
+
 export const mockPlatform: FinancePlatform = {
   mock: true,
   deviceKind: "web",
   openSql: openMockSql,
+  // Демо записує виклики (видно в DevTools: __financeNotify.calls) і нічого не показує.
+  notify: async () => {
+    (globalThis as { __financeNotify?: unknown }).__financeNotify = fakeNotify;
+    return fakeNotify;
+  },
+  // Ринок демо — фікстури у форматі провайдерів (mockMarket.ts), мережі немає. Курси НБУ демо
+  // ті самі, що були фіксованими в F7 (USD 41,50, EUR 45,20).
+  http: mockMarketHttp(),
+  secrets: memorySecrets(),
+  // Синхронізація демо — конектор у пам'яті (demoSync.ts): мережі й справжнього аркуша немає.
+  syncTransport: createDemoConnector(),
+  files: browserFiles,
 };

@@ -1,19 +1,22 @@
-import type { ProposalView } from "@study/agent-module";
 import type { FolderNode } from "@study/notes-module";
 import { cn, Icon, useLayoutClass } from "@study/ui";
 import type { ProjectWithStats } from "@study/workspace-module";
 import type { ReactNode } from "react";
 import { useI18n } from "../i18n";
+import { usePendingProposals } from "../shared/agent";
 import { projectIcon } from "../shared/board";
 import { useCommand } from "../shared/data";
 import { FolderTree, useNotesActions } from "../shared/notes";
 import { folderOf } from "../shared/notesFormat";
 import { useProjectActions } from "../shared/projectActions";
+import { LiveSpark, SparkGlyph } from "../shared/Spark";
+import { SyncLine } from "../shared/syncUi";
 import { href, type Route, type Tab } from "./route";
 
 interface NavEntry {
   tab: Tab;
-  icon: string;
+  /** `null` — Іскра: у меню телефона жива, у рейці ПК силует. */
+  icon: string | null;
   label: string;
 }
 
@@ -22,20 +25,20 @@ function useNav(): NavEntry[] {
   return [
     { tab: "today", icon: "event_available", label: t("nav.today") },
     { tab: "projects", icon: "folder", label: t("nav.projects") },
+    { tab: "agent", icon: null, label: t("nav.agent") },
     { tab: "notes", icon: "description", label: t("nav.notes") },
-    { tab: "agent", icon: "diamond", label: t("nav.agent") },
     { tab: "review", icon: "bar_chart", label: t("nav.review") },
   ];
 }
 
 /**
- * Оболонка Workspace (design/workspace): expanded — рейка 232px з 5 пунктами й активними
- * проєктами + згорнута смуга агента праворуч; medium / compact-landscape — рейка з іконок;
- * compact — нижня панель з 5 вкладок і акцентною «пігулкою» активної.
+ * Оболонка Workspace (design/workspace/iskra): expanded — рейка 232px з 5 пунктами й активними
+ * проєктами, Іскра — у правій панелі; medium / compact-landscape — рейка з іконок з Іскрою
+ * посередині; compact — нижнє меню, посередині якого стоїть Іскра. На вкладці «Агент» вона
+ * перелітає на екран, а в меню лишається її силует.
  */
 export function WsShell({
   route,
-  footer,
   miniBar,
   dock,
   children,
@@ -43,7 +46,6 @@ export function WsShell({
   route: Route;
   /** Агент праворуч (ПК): панель або згорнута смуга. */
   dock?: ReactNode;
-  footer?: ReactNode;
   /** Міні-панель активного таймера: compact — над вкладками, ПК — у підвалі рейки, інакше — зверху. */
   miniBar?: (variant: "bar" | "top" | "rail") => ReactNode;
   children: ReactNode;
@@ -51,25 +53,17 @@ export function WsShell({
   const layout = useLayoutClass();
   const nav = useNav();
   return (
-    <div className="flex min-h-dvh bg-bg text-on-surface">
-      {layout === "expanded" && (
-        <Rail
-          nav={nav}
-          route={route}
-          footer={
-            <>
-              {miniBar?.("rail")}
-              {footer}
-            </>
-          }
-        />
-      )}
+    // Світіння Іскри біля правого краю не розширює сторінку.
+    <div className="flex min-h-dvh overflow-x-clip bg-bg text-on-surface">
+      {layout === "expanded" && <Rail nav={nav} route={route} footer={miniBar?.("rail")} />}
       {(layout === "medium" || layout === "compact-landscape") && (
         <IconRail nav={nav} route={route} />
       )}
       <div
         className={cn(
           "flex min-w-0 flex-1 flex-col",
+          // Розмова — рівно на висоту вікна: гортаються лише повідомлення.
+          sparkOnScreen(route) && "h-dvh",
           layout === "compact" &&
             (miniBar
               ? "pb-[calc(var(--shell-bottomnav-h)+var(--ws-minibar)+var(--safe-bottom))]"
@@ -79,6 +73,9 @@ export function WsShell({
         {(layout === "medium" || layout === "compact-landscape") && miniBar?.("top")}
         {children}
       </div>
+      {layout === "compact" && !sparkOnScreen(route) && (
+        <div className="nav-fade z-10" aria-hidden="true" />
+      )}
       {layout === "expanded" && dock}
       {layout === "compact" && miniBar?.("bar")}
       {layout === "compact" && <BottomNav nav={nav} route={route} />}
@@ -91,12 +88,7 @@ function Rail({ nav, route, footer }: { nav: NavEntry[]; route: Route; footer?: 
   const activeId = route.tab === "projects" ? route.projectId : undefined;
   return (
     <aside className="sticky top-0 flex h-dvh w-(--ws-rail) shrink-0 flex-col gap-1 border-r border-outline-variant bg-surface-low px-3.5 pt-[calc(var(--s-6)+var(--safe-top))] pb-[calc(var(--s-6)+var(--safe-bottom))] pl-[calc(var(--s-3)+var(--safe-left))]">
-      <div className="flex items-center gap-2.5 px-3 pb-5">
-        <span className="flex size-7 items-center justify-center rounded-md bg-accent text-on-accent">
-          <Icon name="check" size={20} />
-        </span>
-        <span className="t-title">{t("app.name")}</span>
-      </div>
+      <p className="t-headline px-3 pb-5">{t("app.name")}</p>
       <nav aria-label={t("nav.label")} className="flex flex-col gap-1">
         {nav.map((item) => {
           const active = route.tab === item.tab && !(item.tab === "projects" && activeId);
@@ -107,14 +99,18 @@ function Rail({ nav, route, footer }: { nav: NavEntry[]; route: Route; footer?: 
               href={href({ tab: item.tab } as Route)}
               aria-current={current ? "page" : undefined}
               className={cn(
-                "t-label flex h-11 items-center gap-3 rounded-lg px-3 transition-state",
+                "t-task flex h-11 items-center gap-3.5 rounded-xl px-3 transition-state",
                 current
                   ? "bg-surface-high text-on-surface"
                   : "text-on-surface-variant hover:bg-surface-high hover:text-on-surface",
               )}
             >
-              <span className={cn("inline-flex", current && "text-accent")}>
-                <Icon name={item.icon} filled={active} size={20} />
+              <span className={cn("inline-flex", (current || !item.icon) && "text-accent")}>
+                {item.icon ? (
+                  <Icon name={item.icon} filled={active} size={20} />
+                ) : (
+                  <SparkGlyph size={20} />
+                )}
               </span>
               <span className="flex-1 truncate">{item.label}</span>
               {item.tab === "agent" && <AgentBadge />}
@@ -130,7 +126,7 @@ function Rail({ nav, route, footer }: { nav: NavEntry[]; route: Route; footer?: 
       <div className="flex-1" />
       <div className="flex flex-col gap-3 px-1">
         {footer}
-        <p className="t-caption px-2 text-on-surface-muted">{t("nav.sync")}</p>
+        <SyncLine />
       </div>
     </aside>
   );
@@ -146,7 +142,7 @@ function RailFolders({ route }: { route: Route }) {
     view?.view === "folder" ? view.folder : view?.view === "note" ? folderOf(view.path) : null;
   return (
     <>
-      <p className="t-caption px-3 pt-5 pb-1.5 tracking-wide text-on-surface-muted uppercase">
+      <p className="t-meta px-3 pt-5 pb-1.5 font-normal text-on-surface-muted">
         {tree.data ? t("notes.railTitle", { n: tree.data.total }) : t("notes.vault")}
       </p>
       <div className="-mx-1.5 min-h-0 overflow-y-auto">
@@ -170,7 +166,7 @@ function ActiveProjects({ activeId }: { activeId: string | undefined }) {
   const projects = useCommand<ProjectWithStats[]>("ws.project.list", { status: "active" });
   return (
     <>
-      <p className="t-caption px-3 pt-5 pb-1.5 tracking-wide text-on-surface-muted uppercase">
+      <p className="t-meta px-3 pt-5 pb-1.5 font-normal text-on-surface-muted">
         {t("nav.activeProjects")}
       </p>
       <ul className="flex min-h-0 flex-col overflow-y-auto">
@@ -227,12 +223,15 @@ function ActiveProjects({ activeId }: { activeId: string | undefined }) {
   );
 }
 
+/** Іскра зараз на екрані «Агент», а не в меню. */
+const sparkOnScreen = (route: Route) => route.tab === "agent" && route.view !== "proposals";
+
 function IconRail({ nav, route }: { nav: NavEntry[]; route: Route }) {
   const { t } = useI18n();
   return (
     <nav
       aria-label={t("nav.label")}
-      className="sticky top-0 flex h-dvh w-[calc(var(--shell-rail-w)+var(--safe-left))] shrink-0 flex-col items-center gap-1 border-r border-outline-variant bg-surface-low px-1 pt-[calc(var(--s-3)+var(--safe-top))] pb-[calc(var(--s-3)+var(--safe-bottom))] pl-[calc(var(--s-1)+var(--safe-left))]"
+      className="bg-rail sticky top-0 z-10 flex h-dvh w-[calc(var(--shell-rail-w)+var(--safe-left))] shrink-0 flex-col items-center justify-center border-r border-outline-variant pt-[calc(var(--s-2)+var(--safe-top))] pb-[calc(var(--s-2)+var(--safe-bottom))] pl-(--safe-left)"
     >
       {nav.map((item) => {
         const current = route.tab === item.tab;
@@ -243,19 +242,18 @@ function IconRail({ nav, route }: { nav: NavEntry[]; route: Route }) {
             aria-current={current ? "page" : undefined}
             title={item.label}
             className={cn(
-              "flex w-full flex-col items-center gap-0.5 py-1 transition-state",
+              "flex min-h-11 w-full flex-1 flex-col items-center justify-center gap-1 transition-state",
+              item.icon ? "max-h-18" : "max-h-32 flex-[2]",
               current ? "text-on-surface" : "text-on-surface-muted hover:text-on-surface",
             )}
           >
-            <span
-              className={cn(
-                "relative flex h-7 w-12 items-center justify-center rounded-full",
-                current && "bg-accent-container text-accent",
-              )}
-            >
-              <Icon name={item.icon} filled={current} size={20} />
-              {item.tab === "agent" && <AgentDot />}
-            </span>
+            {item.icon ? (
+              <span className={cn("inline-flex", current && "text-accent")}>
+                <Icon name={item.icon} filled={current} size={24} />
+              </span>
+            ) : (
+              <SparkSlot route={route} size="rail" />
+            )}
             <span className="t-nav">{item.label}</span>
           </a>
         );
@@ -269,7 +267,7 @@ function BottomNav({ nav, route }: { nav: NavEntry[]; route: Route }) {
   return (
     <nav
       aria-label={t("nav.label")}
-      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-outline-variant bg-bg px-1.5 pb-safe"
+      className="bg-nav fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-outline-variant px-1.5 pb-safe"
     >
       {nav.map((item) => {
         const current = route.tab === item.tab;
@@ -279,19 +277,20 @@ function BottomNav({ nav, route }: { nav: NavEntry[]; route: Route }) {
             href={href({ tab: item.tab } as Route)}
             aria-current={current ? "page" : undefined}
             className={cn(
-              "flex h-(--shell-bottomnav-h) flex-col items-center justify-center gap-1 transition-state",
+              "relative flex h-(--shell-bottomnav-h) flex-col items-center gap-1 transition-state",
+              item.icon ? "justify-center" : "justify-end pb-4",
               current ? "text-on-surface" : "text-on-surface-muted",
             )}
           >
-            <span
-              className={cn(
-                "relative flex h-7.5 w-14 items-center justify-center rounded-full transition-state",
-                current && "bg-accent-container text-accent",
-              )}
-            >
-              <Icon name={item.icon} filled={current} size={20} />
-              {item.tab === "agent" && <AgentDot />}
-            </span>
+            {item.icon ? (
+              <span className={cn("inline-flex", current && "text-accent")}>
+                <Icon name={item.icon} filled={current} size={24} />
+              </span>
+            ) : (
+              <span className="absolute top-[calc(-1*var(--ws-spark-rise))]">
+                <SparkSlot route={route} size="nav" />
+              </span>
+            )}
             <span className="t-nav">{item.label}</span>
           </a>
         );
@@ -300,34 +299,47 @@ function BottomNav({ nav, route }: { nav: NavEntry[]; route: Route }) {
   );
 }
 
-function usePending(): number {
-  return useCommand<ProposalView[]>("agent.proposal.list", { status: "pending" }).data?.length ?? 0;
+/** Місце Іскри в меню: вона сама з лічильником пропозицій або силует, поки вона на екрані. */
+function SparkSlot({ route, size }: { route: Route; size: "nav" | "rail" }) {
+  const { t } = useI18n();
+  const n = usePendingProposals();
+  const away = sparkOnScreen(route);
+  return (
+    <span
+      className={cn(
+        "relative flex items-center justify-center",
+        size === "nav" ? "size-(--ws-spark-nav)" : "size-(--ws-spark-rail)",
+      )}
+    >
+      {away ? (
+        <SparkGlyph size={size === "nav" ? 52 : 44} className="text-(--c-spark-hole)" />
+      ) : (
+        <LiveSpark size={size} />
+      )}
+      {n > 0 && (
+        <span className="absolute -top-0.5 -right-1.5">
+          <Count n={n} label={t("agent.proposalsBadge", { n })} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+function Count({ n, label }: { n: number; label: string }) {
+  return (
+    <span
+      title={label}
+      className="t-meta flex h-5.5 min-w-5.5 items-center justify-center rounded-full bg-on-surface px-1.5 font-bold text-bg tabular-nums"
+    >
+      <span aria-hidden="true">{n}</span>
+      <span className="sr-only">{label}</span>
+    </span>
+  );
 }
 
 /** Лічильник пропозицій біля «Агент» у рейці ПК. */
 function AgentBadge() {
   const { t } = useI18n();
-  const n = usePending();
-  if (n === 0) return null;
-  return (
-    <span
-      title={t("agent.proposalsBadge", { n })}
-      className="t-caption flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 font-semibold text-on-accent tabular-nums"
-    >
-      <span aria-hidden="true">{n}</span>
-      <span className="sr-only">{t("agent.proposalsBadge", { n })}</span>
-    </span>
-  );
-}
-
-/** Крапка «є пропозиції» на іконці «Агент» (нижня панель, рейка з іконок). */
-function AgentDot() {
-  const { t } = useI18n();
-  const n = usePending();
-  if (n === 0) return null;
-  return (
-    <span className="absolute top-0.5 right-2.5 size-2 rounded-full bg-accent">
-      <span className="sr-only">{t("agent.proposalsBadge", { n })}</span>
-    </span>
-  );
+  const n = usePendingProposals();
+  return n > 0 ? <Count n={n} label={t("agent.proposalsBadge", { n })} /> : null;
 }

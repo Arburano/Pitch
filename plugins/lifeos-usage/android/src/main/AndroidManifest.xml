@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into the app manifest (plugins/lifeos-usage, docs/workspace/PLAN.md decision 17). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!--
+        Day report "what I did hour by hour": UsageStatsManager.queryEvents tells which app was on
+        the foreground and when (not what was done in it). Declaring it grants nothing: the owner
+        turns on "Usage access" for this app in system settings and can turn it off there.
+        The data stays on the device (table ws_app_session, never synced).
+        ProtectedPermissions: lint warns that only system apps hold it — here it is the app-op.
+    -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!--
+        Android 11+ package visibility: names and icons of apps with a launcher entry, and which
+        apps are home screens (they are left out). Not QUERY_ALL_PACKAGES.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+</manifest>

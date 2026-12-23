@@ -27,6 +27,8 @@ import {
   boundedJson,
   canonicalJson,
   DbProposalStore,
+  type EveningPost,
+  exposedCommands,
   historyTurns,
   type MessageRow,
   type ProposalView,
@@ -130,7 +132,8 @@ describe("agent.send — read-only tools", () => {
     expect(names).toContain("notes__search");
     expect(names).toContain("ws__task__add");
     expect(names).not.toContain("ws__task__quick");
-    expect(names.some((n) => n.startsWith("agent__"))).toBe(false);
+    // agent.* команди не видно; agent__ask — вбудований інструмент циклу, не команда реєстру.
+    expect(names.filter((n) => n.startsWith("agent__"))).toEqual(["agent__ask"]);
     expect(first.tools.find((t) => t.name === "ws__task__add")?.description).toContain(
       "the user confirms it",
     );
@@ -318,6 +321,64 @@ describe("agent.send — safety", () => {
       "refused",
     ]);
     expect(await h.user<TaskView[]>("ws.task.list")).toEqual([]);
+  });
+
+  it("never shows or runs ws.usage.*; ws.day.report has no apps unless the owner allows it", async () => {
+    const h = await harness([
+      tools(call("ws__usage__day"), call("ws__usage__settings__set", { showToAgent: true })),
+      tools(call("ws__day__report")),
+      answer("Ось день."),
+      tools(call("ws__day__report")),
+      answer("Ось день."),
+    ]);
+    const ids = exposedCommands(new Registry(workspaceCommands)).map((c) => c.id);
+    expect(ids).toContain("ws.day.report");
+    expect(ids.filter((id) => id.startsWith("ws.usage."))).toEqual([]);
+    // Гроші з Finance теж не для моделі.
+    expect(ids.filter((id) => id.startsWith("ws.finance."))).toEqual([]);
+
+    const endMs = h.ctx.now().getTime();
+    const sessions = [
+      { pkg: "com.google.android.youtube", label: "YouTube", startMs: endMs - 600_000, endMs },
+    ];
+    await h.user("ws.usage.import", { sessions });
+    const first = await h.run<SendResult>("agent.send", { text: "Що я робив?" });
+    expect(first.reply.trace.map((t) => ("status" in t ? t.status : t.kind))).toEqual([
+      "refused",
+      "refused",
+      "done",
+    ]);
+    const seen = () => JSON.stringify(h.llm.requests);
+    const names = lastRequest(h.llm).tools.map((t) => t.name);
+    expect(names).toContain("ws__day__report");
+    expect(names.filter((n) => n.startsWith("ws__usage"))).toEqual([]);
+    expect(seen()).not.toMatch(/youtube|appUsage/i);
+
+    await h.user("ws.usage.settings.set", { showToAgent: true });
+    await h.run<SendResult>("agent.send", { text: "А застосунки?" });
+    expect(toolTurnText(lastRequest(h.llm))).toContain("YouTube");
+    expect(seen()).not.toContain("com.google.android.youtube");
+    // Синхронізується розмова, а не дані застосунків: у рядку активності їх немає.
+    const outbox = JSON.stringify(await collectOutbox(h.store));
+    expect(outbox).toContain("Що я робив?");
+    expect(outbox).not.toMatch(/youtube/i);
+  });
+
+  it("never shows or runs ws.focus.*: what to block is only the owner's choice", async () => {
+    const h = await harness([
+      tools(call("ws__focus__get"), call("ws__focus__set", { mode: "off" })),
+      answer("Не можу."),
+    ]);
+    const ids = exposedCommands(new Registry(workspaceCommands)).map((c) => c.id);
+    expect(ids.filter((id) => id.startsWith("ws.focus."))).toEqual([]);
+    await h.user("ws.focus.set", { mode: "plan", apps: ["com.google.android.youtube"] });
+    const r = await h.run<SendResult>("agent.send", { text: "Вимкни блокування" });
+    expect(r.reply.trace.map((t) => ("status" in t ? t.status : t.kind))).toEqual([
+      "refused",
+      "refused",
+    ]);
+    expect(r.proposals).toEqual([]);
+    expect(await h.user("ws.focus.get")).toMatchObject({ mode: "plan" });
   });
 
   it("caps tool rounds", async () => {
@@ -740,5 +801,69 @@ describe("review fixes: dedup, redaction, errors, sizes", () => {
     });
     const view = await store.view("019b1c00-0000-7000-8000-00000000000a");
     expect(view?.result).toMatchObject({ truncated: true });
+  });
+});
+
+describe("agent.evening.post — the agent starts planning tomorrow itself", () => {
+  const post = (date: string, x: Record<string, unknown> = {}) => ({
+    date,
+    text: "Час скласти план на завтра.",
+    threadTitle: "План на завтра",
+    context: `Not done on ${date}: "Стара" (id t1)`,
+    ...x,
+  });
+
+  it("writes one message per evening into one conversation, without the LLM", async () => {
+    const h = await harness();
+    const a = await h.run<EveningPost>("agent.evening.post", post("2026-12-14"));
+    expect(a).toMatchObject({ created: true, thread: { title: "План на завтра" } });
+    expect(a.message.role).toBe("assistant");
+    expect(a.message.trace[0]).toMatchObject({ kind: "evening", date: "2026-12-14" });
+    const same = await h.run<EveningPost>("agent.evening.post", post("2026-12-14"));
+    expect(same).toMatchObject({ created: false, message: { id: a.message.id } });
+    const next = await h.run<EveningPost>("agent.evening.post", post("2026-12-15"));
+    expect(next.thread.id).toBe(a.thread.id);
+    const done = await h.run<EveningPost>(
+      "agent.evening.post",
+      post("2026-12-15", { text: "План складено", done: true }),
+    );
+    expect(done.message).toMatchObject({ role: "tool", threadId: a.thread.id });
+    expect(h.llm.requests).toHaveLength(0);
+  });
+
+  it("gives the same conversation and message on two devices", async () => {
+    const [a, b] = [await harness(), await harness()];
+    const pa = await a.run<EveningPost>("agent.evening.post", post("2026-12-14"));
+    await b.run<EveningPost>("agent.evening.post", post("2026-12-14"));
+    await sync(a.store, b.store);
+    const { messages } = await b.run<{ messages: { id: string }[] }>("agent.thread.get", {
+      id: pa.thread.id,
+    });
+    expect(messages.map((m) => m.id)).toEqual([pa.message.id]);
+  });
+
+  it("does not bring back a deleted evening, but starts anew the next day", async () => {
+    const h = await harness();
+    const a = await h.run<EveningPost>("agent.evening.post", post("2026-12-14"));
+    await h.run("agent.thread.delete", { id: a.thread.id });
+    expect(await h.run("agent.evening.post", post("2026-12-14"))).toBeNull();
+    const next = await h.run<EveningPost>("agent.evening.post", post("2026-12-15"));
+    expect(next.thread.id).not.toBe(a.thread.id);
+    const third = await h.run<EveningPost>("agent.evening.post", post("2026-12-16"));
+    expect(third.thread.id).toBe(next.thread.id);
+  });
+
+  it("keeps the message and its task lists in the model's history", async () => {
+    const h = await harness([answer("Почни зі старої.")]);
+    const a = await h.run<EveningPost>("agent.evening.post", post("2026-12-14"));
+    await h.run<SendResult>("agent.send", { threadId: a.thread.id, text: "Що взяти?" });
+    expect(lastRequest(h.llm).turns).toEqual([
+      { role: "user", text: "<event>evening planning opened</event>" },
+      {
+        role: "assistant",
+        text: 'Час скласти план на завтра.\nNot done on 2026-12-14: "Стара" (id t1)',
+      },
+      { role: "user", text: "Що взяти?" },
+    ]);
   });
 });

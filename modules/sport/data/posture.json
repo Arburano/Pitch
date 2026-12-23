@@ -1,0 +1,125 @@
+{
+  "exercises": [
+    {
+      "key": "own:chin_tuck",
+      "name": "Chin Tuck",
+      "force": "static",
+      "level": "beginner",
+      "mechanic": "isolation",
+      "equipment": "body only",
+      "category": "posture",
+      "primary": ["traps"],
+      "secondary": [],
+      "mode": "reps"
+    },
+    {
+      "key": "own:wall_angel",
+      "name": "Wall Angel",
+      "force": "pull",
+      "level": "beginner",
+      "mechanic": "compound",
+      "equipment": "body only",
+      "category": "posture",
+      "primary": ["traps", "delts"],
+      "secondary": ["lats"],
+      "mode": "reps"
+    },
+    {
+      "key": "own:cat_cow",
+      "name": "Cat Cow",
+      "force": "static",
+      "level": "beginner",
+      "mechanic": "compound",
+      "equipment": "body only",
+      "category": "posture",
+      "primary": ["lowerback"],
+      "secondary": ["abs"],
+      "mode": "reps"
+    },
+    {
+      "key": "own:bird_dog",
+      "name": "Bird Dog",
+      "force": "static",
+      "level": "beginner",
+      "mechanic": "compound",
+      "equipment": "body only",
+      "category": "posture",
+      "primary": ["lowerback", "glutes"],
+      "secondary": ["abs", "delts"],
+      "mode": "reps"
+    },
+    {
+      "key": "own:foot_eversion",
+      "name": "Band Foot Eversion",
+      "force": "push",
+      "level": "beginner",
+      "mechanic": "isolation",
+      "equipment": "bands",
+      "category": "posture",
+      "primary": ["calves"],
+      "secondary": [],
+      "mode": "reps"
+    },
+    {
+      "key": "own:short_foot",
+      "name": "Short Foot",
+      "force": "static",
+      "level": "beginner",
+      "mechanic": "isolation",
+      "equipment": "body only",
+      "category": "posture",
+      "primary": ["calves"],
+      "secondary": [],
+      "mode": "reps"
+    },
+    {
+      "key": "own:single_leg_balance",
+      "name": "Single Leg Balance",
+      "force": "static",
+      "level": "beginner",
+      "mechanic": "compound",
+      "equipment": "body only",
+      "category": "posture",
+      "primary": ["calves", "glutes"],
+      "secondary": [],
+      "mode": "reps"
+    }
+  ],
+  "uk": {
+    "own:chin_tuck": {
+      "name_uk": "Підборіддя назад",
+      "cue_uk": "Сядь або стань рівно, погляд уперед. Відведи підборіддя назад, ніби робиш друге підборіддя, потилиця тягнеться вгору. Затримай 3–5 секунд, голову не нахиляй.",
+      "aliases": ["чін так", "втягування підборіддя", "chin tucks"]
+    },
+    "own:wall_angel": {
+      "name_uk": "Ковзання руками по стіні",
+      "cue_uk": "Стань спиною до стіни: потилиця, лопатки й таз торкаються її. Веди руки вгору й униз уздовж стіни. Поперек не прогинай, підніми руки лише так високо, як виходить без відриву.",
+      "aliases": ["янголи біля стіни", "wall slides"]
+    },
+    "own:cat_cow": {
+      "name_uk": "Кішка",
+      "cue_uk": "Стань рачки, долоні під плечима, коліна під тазом. На видиху повільно вигни спину вгору, на вдиху опусти вниз, хребець за хребцем. Рухайся без болю.",
+      "aliases": ["кішка-корова", "cat camel"]
+    },
+    "own:bird_dog": {
+      "name_uk": "Рука й нога навхрест",
+      "cue_uk": "Стань рачки. Витягни вперед руку й назад протилежну ногу. Таз не хитається, поперек не прогинається. Затримай 5 секунд і зміни бік.",
+      "aliases": ["птах-собака", "пташка-собака", "bird-dog"]
+    },
+    "own:foot_eversion": {
+      "name_uk": "Стопа назовні з гумкою",
+      "cue_uk": "Сядь, петля гумки на передній частині стопи тягне її всередину. Поверни стопу назовні, коліно лишається на місці. Повертайся повільно, без ривка.",
+      "aliases": ["еверсія стопи", "ankle eversion", "band ankle eversion"]
+    },
+    "own:short_foot": {
+      "name_uk": "Коротка стопа",
+      "cue_uk": "Постав стопу рівно. Підтягни основу великого пальця до п’яти, щоб склепіння трохи піднялося. Пальці не підгинай, затримай 5 секунд.",
+      "aliases": ["мала стопа", "foot doming"]
+    },
+    "own:single_leg_balance": {
+      "name_uk": "Баланс на одній нозі",
+      "cue_uk": "Стань на одну ногу біля опори. Розподіли вагу між п’ятою, основою великого й основою малого пальця. Тримай 30 секунд і зміни ногу. Один повтор – одна нога.",
+      "aliases": ["стійка на одній нозі", "single leg stance"]
+    }
+  }
+}

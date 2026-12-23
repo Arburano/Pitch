@@ -1,4 +1,4 @@
-import { type EnrichReadiness, NO_SPEECH } from "@study/inbox";
+import { type EnrichReadiness, NO_SPEECH, STEP_CANCELLED, VIDEO_TOO_LARGE } from "@study/inbox";
 import type { MessageKey } from "../i18n";
 
 /** Швидкості відтворення відео (як у Flutter-версії). */
@@ -37,7 +37,9 @@ export interface VideoProbe {
 /** Посилання на відео, а файла відео немає (режим «Не завантажувати», пропуск, старі записи). */
 export function missingVideo(item: VideoProbe): boolean {
   if (!item.url) return false;
-  if (item.media.some((m) => m.role === "video" || m.isVideo === true)) return false;
+  // Подкаст чи SoundCloud: звук і є тим, що завантажувалось.
+  if (item.media.some((m) => m.role === "video" || m.role === "audio" || m.isVideo === true))
+    return false;
   return item.kind === "video" || item.durationSec !== undefined;
 }
 
@@ -91,8 +93,11 @@ export type ShownStep = (typeof SHOWN_STEPS)[number];
 
 export interface StepLine extends Message {
   step: ShownStep;
-  /** Кнопка біля рядка: повторити крок. */
-  action?: { key: MessageKey; kind: "retry" };
+  /**
+   * Кнопка біля рядка: `retry` — повторити крок, `force` — завантажити відео попри налаштування
+   * й мобільну мережу, `cancel` — зупинити завантаження.
+   */
+  action?: { key: MessageKey; kind: "retry" | "force" | "cancel" };
 }
 
 export interface StepInput {
@@ -101,6 +106,10 @@ export interface StepInput {
   url?: string | null;
   /** Відсотки завантаження; від'ємне — невідомо. */
   progress?: number;
+  /** Зараз працює yt-dlp: його можна зупинити. */
+  cancellable?: boolean;
+  /** Відео чекає Wi-Fi (мобільна мережа, режим «Лише через Wi-Fi»). */
+  metered?: boolean;
   readiness?: EnrichReadiness;
   /** `missingVideo(item)`. */
   missingVideo?: boolean;
@@ -112,13 +121,16 @@ const percent = (p: number | undefined) =>
   p !== undefined && p >= 0 ? ` ${Math.round(Math.min(p, 100))}%` : "";
 
 /**
- * Рядки статусу кроків (лише дані). Загальна гілка: помилки завантаження — завжди
- * «Download failed» (Instagram-вхід і мобільна мережа — лише Android, тут їх немає).
+ * Рядки статусу кроків (лише дані). Помилки завантаження — «Download failed» з текстом причини
+ * (вхід в Instagram не перенесено).
  */
 export function stepLines(input: StepInput): StepLine[] {
   const { status, errors = {} } = input;
   const out: StepLine[] = [];
   const retry = { key: "item.retry", kind: "retry" } as const;
+  const cancel = input.cancellable
+    ? { action: { key: "item.dl.cancel", kind: "cancel" } as const }
+    : {};
 
   const fetch = status.fetch;
   if (fetch === "running") {
@@ -126,9 +138,18 @@ export function stepLines(input: StepInput): StepLine[] {
       step: "fetch",
       key: "item.dl.running",
       params: { percent: percent(input.progress) },
+      ...cancel,
+    });
+  } else if (fetch === "pending" && input.url && input.metered) {
+    out.push({
+      step: "fetch",
+      key: "item.dl.waitWifi",
+      action: { key: "item.dl.now", kind: "force" },
     });
   } else if (fetch === "pending" && input.url) {
     out.push({ step: "fetch", key: "item.dl.queued" });
+  } else if (fetch === "failed" && errors.fetch === STEP_CANCELLED) {
+    out.push({ step: "fetch", key: "item.dl.cancelled", action: retry });
   } else if (fetch === "failed") {
     out.push({
       step: "fetch",
@@ -140,8 +161,8 @@ export function stepLines(input: StepInput): StepLine[] {
     if (input.missingVideo) {
       out.push({
         step: "fetch",
-        key: "item.dl.noVideo",
-        action: { key: "item.downloadVideo", kind: "retry" },
+        key: errors.fetch === VIDEO_TOO_LARGE ? "item.dl.tooLarge" : "item.dl.noVideo",
+        action: { key: "item.downloadVideo", kind: "force" },
       });
     } else if (input.gotNothing) {
       out.push({
@@ -158,9 +179,12 @@ export function stepLines(input: StepInput): StepLine[] {
       step: "transcribe",
       key: "item.tr.running",
       params: { percent: percent(input.progress) },
+      ...cancel,
     });
   } else if (tr === "waiting_quota") {
     out.push({ step: "transcribe", key: "item.tr.quota" });
+  } else if (tr === "failed" && errors.transcribe === STEP_CANCELLED) {
+    out.push({ step: "transcribe", key: "item.tr.cancelled", action: retry });
   } else if (tr === "failed") {
     out.push({
       step: "transcribe",

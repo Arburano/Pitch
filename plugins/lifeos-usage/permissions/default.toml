@@ -1,0 +1,15 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = """
+Android app usage (UsageStatsManager), read-only: whether the owner granted "Usage access", the
+system screen where it is granted, foreground sessions of apps in a time range, and app icons.
+Nothing leaves the device through this plugin. Outside Android `status` reports unsupported and
+the other commands return empty results.
+"""
+permissions = [
+  "allow-status",
+  "allow-open-settings",
+  "allow-sessions",
+  "allow-icons",
+]

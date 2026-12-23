@@ -17,6 +17,8 @@ import {
  *  - «сплануй день» / «plan my day» → `ws.today` → план текстом з `[[посиланням]]`;
  *  - «що я записав про чанки» / «find notes about chunks» → `notes.search` → нотатки з `[[…]]`;
  *  - «огляд за тиждень» / «review of the week» → `ws.review.summary` → текст огляду;
+ *  - «посунь …» / «move …» → `ws.day.plan` → `agent.ask` з варіантами (пізніше / завтра / не
+ *    сьогодні) і діями `ws.day.move` / `ws.day.skip`; відповідь «Обрано: …» → підтвердження;
  *  - «ліміт» / «quota» і «офлайн» / «offline» — помилки квоти й мережі (стани UI);
  *  - інше — пояснення, що вміє демо.
  * Модель без стану: кожен крок вирішується з історії запиту (повідомлення й результати інструментів).
@@ -243,6 +245,40 @@ function planDay(lang: Lang, outputs: ToolOutput[]): ChatReply {
   return say(lines.join("\n"));
 }
 
+/** «Сплануй мій тиждень»: завантаження днів із `ws.review.summary`. */
+function planWeek(text: string, lang: Lang, outputs: ToolOutput[]): ChatReply {
+  const summary = outputs.find((o) => o.name === "ws__review__summary");
+  const date = /\d{4}-\d{2}-\d{2}/.exec(text)?.[0];
+  if (!summary) {
+    return tools(call("ws__review__summary", { period: "week", ...(date ? { date } : {}) }));
+  }
+  const uk = lang === "uk";
+  const num = (v: unknown) => (typeof v === "number" ? v : 0);
+  const days = arr(obj(summary.data).days)
+    .map(obj)
+    .map((d) => ({ date: str(d.date), open: num(d.planned) - num(d.plannedDone) }))
+    .sort((a, b) => b.open - a.open);
+  const left = days.reduce((a, d) => a + d.open, 0);
+  const full = days[0];
+  return say(
+    [
+      uk ? `На цей тиждень лишилося задач: **${left}**.` : `Tasks left for this week: **${left}**.`,
+      ...(full && full.open > 0
+        ? [
+            uk
+              ? `Найбільше — ${full.date} (${full.open}): нових туди краще не ставити.`
+              : `The fullest day is ${full.date} (${full.open}): better keep it as it is.`,
+          ]
+        : []),
+      uk
+        ? "Прострочене розкладіть по вільніших днях."
+        : "Spread the overdue tasks over the freer days.",
+      "",
+      uk ? "_Це демо-модель без ключа Gemini._" : "_Demo model without a Gemini key._",
+    ].join("\n"),
+  );
+}
+
 function findNotes(text: string, lang: Lang, outputs: ToolOutput[]): ChatReply {
   const search = outputs.find((o) => o.name === "notes__search");
   if (!search) {
@@ -287,8 +323,9 @@ const PERIODS: Array<[RegExp, "day" | "week" | "month"]> = [
 function review(text: string, lang: Lang, outputs: ToolOutput[]): ChatReply {
   const lower = text.toLowerCase();
   const period = PERIODS.find(([re]) => re.test(lower))?.[1] ?? "week";
+  const date = /\d{4}-\d{2}-\d{2}/.exec(text)?.[0];
   const summary = outputs.find((o) => o.name === "ws__review__summary");
-  if (!summary) return tools(call("ws__review__summary", { period }));
+  if (!summary) return tools(call("ws__review__summary", { period, ...(date ? { date } : {}) }));
   const s = obj(summary.data);
   const num = (v: unknown) => (typeof v === "number" ? v : 0);
   const planned = num(s.planned);
@@ -311,8 +348,8 @@ function review(text: string, lang: Lang, outputs: ToolOutput[]): ChatReply {
           top.length ? `Найбільше часу пішло на ${top.map((x) => `«${x}»`).join(" і ")}.` : "",
           streak > 0 ? `Серія — ${streak} дн. поспіль із виконаною задачею.` : "",
           planned > done
-            ? "Що далі: перенести незавершене й лишити вечір під одну велику задачу."
-            : "Що далі: тримати темп.",
+            ? "\n\nЩо далі:\n- Перенести незавершене\n- Лишити вечір під одну велику задачу"
+            : "\n\nЩо далі:\n- Спланувати наступний тиждень",
         ]
           .filter(Boolean)
           .join(" ")
@@ -321,8 +358,8 @@ function review(text: string, lang: Lang, outputs: ToolOutput[]): ChatReply {
           top.length ? `Most time went to ${top.join(" and ")}.` : "",
           streak > 0 ? `Streak: ${streak} days in a row with a finished task.` : "",
           planned > done
-            ? "Next: move what is left and keep one evening for a big task."
-            : "Next: keep the pace.",
+            ? "\n\nNext:\n- Move what is left\n- Keep one evening for a big task"
+            : "\n\nNext:\n- Plan the next week",
         ]
           .filter(Boolean)
           .join(" "),
@@ -355,6 +392,60 @@ function help(lang: Lang): ChatReply {
   );
 }
 
+const clip = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1)}…`);
+
+/** «Посунь …»: план дня → питання з трьома варіантами для найближчої задачі плану. */
+function moveAsk(lang: Lang, outputs: ToolOutput[], now: () => Date): ChatReply {
+  const plan = outputs.find((o) => o.name === "ws__day__plan");
+  if (!plan) return tools(call("ws__day__plan", {}));
+  const uk = lang === "uk";
+  const next = arr(obj(plan.data).items)
+    .map(obj)
+    .find((x) => Date.parse(str(x.endAt)) > now().getTime());
+  if (!next) {
+    return say(
+      uk
+        ? "У плані на сьогодні вже немає задач, які можна посунути."
+        : "There is nothing left in today's plan to move.",
+    );
+  }
+  const taskId = str(next.taskId);
+  const title = clip(str(next.title), 60);
+  return {
+    text: uk ? "Є три варіанти. Що обираєш?" : "There are three options. Which one?",
+    toolCalls: [
+      call("agent__ask", {
+        question: uk ? `Як посунути «${title}»?` : `How should I move “${title}”?`,
+        defaultId: "later",
+        options: [
+          {
+            id: "later",
+            label: uk ? "Пізніше сьогодні" : "Later today",
+            detail: uk ? `${title} → приблизно за годину` : `${title} → in about an hour`,
+            action: { command: "ws.day.move", input: { taskId, to: "later" } },
+          },
+          {
+            id: "tomorrow",
+            label: uk ? "На завтра" : "Tomorrow",
+            detail: uk
+              ? `${title} → завтра, термін не змінюється`
+              : `${title} → tomorrow, due date stays`,
+            action: { command: "ws.day.move", input: { taskId, to: "tomorrow" } },
+          },
+          {
+            id: "skip",
+            label: uk ? "Сьогодні без неї" : "Not today",
+            detail: uk
+              ? "Прибрати з плану, задача лишається відкритою"
+              : "Remove from today's plan, the task stays open",
+            action: { command: "ws.day.skip", input: { taskId } },
+          },
+        ],
+      }),
+    ],
+  };
+}
+
 /** Один крок демо-моделі за історією запиту. */
 export function demoReply(req: ChatRequest, now: () => Date = () => new Date()): ChatReply {
   const { text, outputs } = lastExchange(req.turns);
@@ -364,11 +455,29 @@ export function demoReply(req: ChatRequest, now: () => Date = () => new Date()):
     throw new QuotaExceeded("Demo quota", new Date(now().getTime() + 60_000));
   }
   if (/офлайн|offline/.test(lower)) throw new NetworkError("Demo network error");
+  // Відповідь на питання (`agent.answer` → новий хід): «Обрано: …».
+  // Сусідні повідомлення користувача зливаються: дивимось на останній абзац (без службових `[…]`).
+  const tail =
+    lower
+      .split("\n\n")
+      .filter((x) => !x.startsWith("["))
+      .at(-1) ?? lower;
+  if (/^(обрано|chosen|інше|other):/.test(tail)) {
+    return say(
+      lang === "uk" || /^(обрано|інше):/.test(tail)
+        ? "Готово — план оновлено. Подивитись можна в «План дня» на вкладці «Сьогодні»."
+        : "Done, the plan is updated. See «Day plan» on the Today tab.",
+    );
+  }
   if (/(^|\s)(створ\p{L}*|додай|create|add)(\s|$)/u.test(lower) && /(задач|task)/.test(lower)) {
     return createTasks(text, lang, outputs);
   }
   if (/(огляд|підсум|review|summary)/.test(lower)) return review(text, lang, outputs);
+  if (/(сплануй мій тиждень|plan my week)/.test(lower)) return planWeek(text, lang, outputs);
   if (/(план|plan)/.test(lower)) return planDay(lang, outputs);
+  // «Посунь англійську» — без слова «план» (запит «Спланувати день» каже «перенести»).
+  if (/(посун|перенес|зсун|\bmove\b|reschedule)/.test(lower)) return moveAsk(lang, outputs, now);
+
   if (/(чанк|chunk|нотат|note|знайд|find|записав)/.test(lower)) {
     return findNotes(text, lang, outputs);
   }

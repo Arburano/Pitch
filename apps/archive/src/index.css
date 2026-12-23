@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@study/ui/fonts-mono.css";
 @import "@study/ui/styles.css";
 /* Tailwind має бачити класи з пакета ui */
 @source "../../../packages/ui/src";
@@ -15,6 +16,16 @@ body {
   background: var(--c-bg);
   color: var(--c-on-surface);
   font-family: var(--ff-ui);
+}
+
+/*
+ * Текст підлаштовується під екран: довге посилання чи шлях переноситься, а не розсуває сторінку.
+ * `anywhere` (а не `break-word`) — щоб і в flex-рядку такий текст міг стиснутися.
+ */
+@layer base {
+  :is(p, h1, h2, h3, li, blockquote, pre, code, dd, article span) {
+    overflow-wrap: anywhere;
+  }
 }
 
 /* Типографіка Archive (токени — tokens.css, [data-app="archive"]). */
@@ -47,6 +58,15 @@ body {
 }
 @utility px-page {
   padding-inline: var(--page-margin);
+}
+@utility pl-page {
+  padding-left: var(--page-margin);
+}
+@utility pr-page {
+  padding-right: var(--page-margin);
+}
+@utility mx-page {
+  margin-inline: var(--page-margin);
 }
 @utility -mx-page {
   margin-inline: calc(var(--page-margin) * -1);

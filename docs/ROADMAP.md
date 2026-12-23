@@ -74,8 +74,8 @@
 
 ## Етап 7 — 3D-тіло (1–2 тижні)
 
-- [ ] Скрипт підготовки GLB із Z-Anatomy (Blender: decimate, стабільні ID, Draco).
-- [ ] R3F-вʼюер, X-Ray шари, тап по органу, зафарбовування з `body_progress`.
+- [x] GLB із BodyParts3D (м'язи, сухожилля, кістки, кістяк): `packages/body3d/scripts/build_body.py`, ADR 0005. Органів поки немає.
+- [ ] Вʼюер Study на `@study/body3d` (у Sport уже працює), X-Ray шари, тап по органу, зафарбовування з `body_progress`.
 
 ## Пізніше
 

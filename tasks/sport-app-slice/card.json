@@ -1,0 +1,33 @@
+{
+  "id": "sport-app-slice",
+  "title": "S5: apps/sport browser slice — Тренування, guided session, rest timer, finish, План (view + day)",
+  "agent": "worker-hard",
+  "goal": "Create apps/sport (@study/sport) by the pattern of apps/finance: Vite + React 19 + Tailwind tokens, data-app=\"sport\", dev port 1460 / preview 4460, platform/{index,mock}.ts with sql.js + IndexedDB copy ('lifeos-sport'), migrations, Registry with modules/sport commands, i18n uk (default) + en, ScreenShell and Sheet from packages/ui, 3 layouts. Screens per docs/sport/SCREENS.md and design/sport (index.html, shots, sport.css values must become tokens/Tailwind — raw hex not allowed in apps): bottom nav Тренування · План · Аналітика · Вправи (Аналітика and Вправи are placeholders 'скоро' for S7) with gear → settings placeholder; Тренування (hero with today's day from sport.workout.today, Почати/Продовжити, week strip, last workout row, history list → past workout detail); guided Session full-screen (exercise card with prefilled suggestion from sport.set.suggest, kg/reps/RIR steppers, Підхід виконано, PR badge, rest timer with end time stored and +15/−15/skip, supersets and drop sets as in design, plates sheet via the plate calculator, swap exercise, notes, landscape layout L1 and desktop D2); Finish screen (duration, volume, PRs, session RPE, note); План tab (active plan with weeks/days, day detail with items). Use the new body map from design/sport/body/bodymap.mjs (copy it into the app as a typed component with muscle ids) where the design shows muscles. Demo seed: active plan 'Верх/Низ' 4 days and ~20 weeks of realistic history with progression and some PRs. Add apps/sport to the root vitest config and AGENTS.md commands (dev/preview/screens). Playwright screens script apps/sport/e2e/screens.mjs with the main screens and a full session flow in 3 viewports into artifacts/sport/.",
+  "scope": {
+    "write": [
+      "apps/sport/**",
+      "packages/ui/src/styles/tokens.css",
+      "vitest.config.ts",
+      "AGENTS.md",
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml",
+      "docs/sport/SCREENS.md"
+    ],
+    "read": [
+      "apps/finance/** (structure, platform, shell, sheets, e2e)",
+      "modules/sport/**",
+      "design/sport/** (mockups, shots, body map)",
+      "docs/sport/**",
+      "packages/ui"
+    ]
+  },
+  "check": "pnpm exec biome check apps/sport && pnpm --filter @study/sport typecheck && pnpm --filter @study/sport build && (cd apps/sport && pnpm vitest run)",
+  "notes": [
+    "Do not modify modules/sport — another agent works there in parallel; if a command is missing, note it in the report and work around it in the app layer only.",
+    "No Tauri yet (S10): mock platform only, but keep the platform interface ready for it.",
+    "UI rules from AGENTS.md: tokens only, 44px targets, every gesture has a button, t() keys in uk and en, loading/empty/error states.",
+    "Look at the screenshots and fix defects; no console errors.",
+    "Finish with node scripts/task.mjs verify sport-app-slice, pnpm lint, pnpm test and tasks/sport-app-slice/report.md."
+  ],
+  "status": "done"
+}

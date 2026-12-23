@@ -1,0 +1,33 @@
+{
+  "id": "sport-tauri",
+  "title": "S10+S12: Sport on device — src-tauri, SQLite, Android project, rest-timer notification, APK in CI; plus small module gaps",
+  "agent": "worker-hard",
+  "goal": "Make Sport installable like Finance/Workspace: apps/sport/src-tauri (crate lifeos-sport, app.lifeos.sport, productName Sport, icon from favicon in orange on black), SQLite sport.sqlite in app data via the same db.rs pattern as Finance (db_execute/db_batch, SAVEPOINT), platform/tauri.ts with transaction(), no demo seed on device, migrations; plugins/lifeos-notify wired for the rest-timer end notification (exact alarm at rest end, cancelled on skip/next, works with screen off) and a workout-in-progress ongoing notification if cheap; Tauri capabilities minimal with comments; gen/android generated and committed (as Finance), edge-to-edge safe areas; CI job sport-android in .github/workflows/ci.yml by the pattern of finance-android/workspace-android with the Stable signing key step (artifact sport-android-apk); AGENTS.md commands; БОРГИ.md device checks. Module gaps from S6/S7 reports: add sport.plan.create (empty plan) and sport.plan.day.add/delete so 'Порожній план' works in the app (wire the button), and improve logic/nameMatch so plural/abbreviation forms rank the right exercise first (e.g. 'DB Lateral Raises' → Side Lateral Raise / Махи гантелями в сторони; 'Smith Machine Shrug' must not map to squat) with tests; make apps/sport/e2e session scenario independent of the weekday (pin the clock in the mock).",
+  "scope": {
+    "write": [
+      "apps/sport/**",
+      "modules/sport/**",
+      ".github/workflows/ci.yml",
+      "AGENTS.md",
+      "docs/sport/PLAN.md",
+      "docs/sport/SCREENS.md",
+      "pnpm-lock.yaml"
+    ],
+    "read": [
+      "apps/finance/src-tauri/**, apps/finance/src/platform/tauri.ts",
+      "apps/workspace/src-tauri/** (lifeos-notify wiring)",
+      "plugins/lifeos-notify/**",
+      ".github/workflows/ci.yml",
+      "docs/sport/**"
+    ]
+  },
+  "check": "pnpm exec biome check apps/sport modules/sport && pnpm --filter @study/sport-module typecheck && (cd modules/sport && pnpm vitest run) && pnpm --filter @study/sport typecheck && pnpm --filter @study/sport build && (cd apps/sport && pnpm vitest run) && cargo clippy --manifest-path apps/sport/src-tauri/Cargo.toml -- -D warnings",
+  "notes": [
+    "Do not modify plugins/lifeos-notify (parallel task may touch it); if Sport needs a plugin change, describe it in the report.",
+    "Do not touch apps/workspace, modules/workspace, packages/db.",
+    "Android build cannot run here; mirror the Finance gen/android setup exactly; CI will build it.",
+    "Finish with node scripts/task.mjs verify sport-tauri, pnpm lint, pnpm test and tasks/sport-tauri/report.md.",
+    "БОРГИ.md belongs to a parallel task: put owner device checks in tasks/sport-tauri/notes.md «Перевірити власнику»; the orchestrator merges them."
+  ],
+  "status": "done"
+}

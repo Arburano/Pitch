@@ -1,7 +1,11 @@
+import { createDemoConnector } from "@study/sync/demo";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
+import { createFakeArchive } from "./archive";
 import type { OpenedNotes, OpenedSql, WorkspacePlatform } from "./index";
+import { createFakeFocus, type FakeFocusMode } from "./mockFocus";
+import { createFakeUsage, type FakeUsageMode } from "./mockUsage";
 import { asSnapshot, createPersistedVault, type VaultSnapshotStore } from "./notesPersist";
-import { createFakeNotify } from "./notify";
+import { createFakeNotify, type DayNote, type TimerNote } from "./notify";
 import { createPersistedSql, type DbSnapshotStore } from "./sqlPersist";
 
 const IDB_NAME = "lifeos-workspace";
@@ -133,8 +137,38 @@ async function openMockNotes(): Promise<OpenedNotes> {
     seed: (fs) => seedDemoVault(fs, VAULT_ROOT),
   });
   if (writer) flushOnHide(() => void vault.flush());
-  return { fs: vault.fs, root: VAULT_ROOT, readOnly: !writer, flush: vault.flush };
+  return {
+    fs: vault.fs,
+    root: VAULT_ROOT,
+    readOnly: !writer,
+    flush: vault.flush,
+    modifiedAt: vault.modifiedAt,
+  };
 }
+
+const fakeNotify = createFakeNotify();
+// Лише демо в браузері: сценарії e2e дивляться, що йде в плагін, і «натискають» дії шторки.
+if (new URLSearchParams(globalThis.location?.search ?? "").get("notify") === "debug") {
+  Object.assign(globalThis, { __notify: fakeNotify });
+}
+
+// `?usage=denied|unsupported|error` — стани «Звіту дня»; типово — дозвіл є, сеанси вигадані.
+const usageMode = new URLSearchParams(globalThis.location?.search ?? "").get("usage");
+const fakeUsage = createFakeUsage((usageMode ?? "granted") as FakeUsageMode);
+if (usageMode) Object.assign(globalThis, { __usage: fakeUsage });
+
+// `?focus=on|off|stuck|unsupported|error` — стани вікна з планом (типово дозволів немає).
+const focusMode = new URLSearchParams(globalThis.location?.search ?? "").get("focus");
+const fakeFocus = createFakeFocus((focusMode ?? "off") as FakeFocusMode, () => ({
+  day: (fakeNotify.calls.findLast((c) => c.method === "schedule")?.args[0] ??
+    null) as DayNote | null,
+  timer: (fakeNotify.calls.findLast((c) => c.method === "timer")?.args[0] ??
+    null) as TimerNote | null,
+}));
+if (focusMode) Object.assign(globalThis, { __focus: fakeFocus });
+
+// `?archive=none` — Archive на пристрої немає; типово — вигадані записи.
+const archiveMode = new URLSearchParams(globalThis.location?.search ?? "").get("archive");
 
 export const mockPlatform: WorkspacePlatform = {
   mock: true,
@@ -143,9 +177,13 @@ export const mockPlatform: WorkspacePlatform = {
   openNotes: openMockNotes,
   // Ключ Gemini — лише в пам'яті вкладки; тека нотаток — у IndexedDB; HTTP — fetch браузера.
   secrets: null,
+  syncTransport: createDemoConnector(),
   notesFolder: null,
   fetch: null,
   browserNotifications: true,
   // Сповіщень пристрою немає: фейк записує виклики (видно налаштування «Сповіщення» в демо).
-  notify: createFakeNotify(),
+  notify: fakeNotify,
+  usage: fakeUsage,
+  focus: fakeFocus,
+  archive: createFakeArchive(archiveMode === "none"),
 };

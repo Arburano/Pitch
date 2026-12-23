@@ -1,13 +1,5 @@
 import type { NoteSummary } from "@study/notes-module";
-import {
-  cn,
-  Icon,
-  IconButton,
-  ScreenShell,
-  SegmentedControl,
-  Skeleton,
-  useLayoutClass,
-} from "@study/ui";
+import { cn, Icon, IconButton, ScreenShell, Skeleton, useLayoutClass } from "@study/ui";
 import {
   type Project,
   type ProjectWithStats,
@@ -38,7 +30,11 @@ import {
   ActionButton,
   Empty,
   ErrorCard,
+  HeaderAdd,
+  Pills,
   PriorityMark,
+  Segmented,
+  Segments,
   TaskList,
   TaskRow,
   useTaskActions,
@@ -136,7 +132,6 @@ export function ProjectScreen({
   }
   const p = project.data;
   const counts = tasks.data ? filterCounts(roots, today) : null;
-  const pct = p?.counts.total ? Math.round((p.counts.done / p.counts.total) * 100) : 0;
   const openTask = (id: string) => (expanded && !board ? setSelected(id) : actions.open(id));
   const late = p?.dueDate != null && p.dueDate < today && p.status !== "done";
   const next = p?.nextTask ?? null;
@@ -160,12 +155,6 @@ export function ProjectScreen({
     }
   };
 
-  const stat = (label: string, value: ReactNode, danger?: boolean) => (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="t-caption tracking-wide text-on-surface-muted uppercase">{label}</dt>
-      <dd className={cn("t-label truncate tabular-nums", danger && "text-danger")}>{value}</dd>
-    </div>
-  );
   const head = (
     <div className="flex flex-col gap-3.5">
       {p ? (
@@ -199,53 +188,47 @@ export function ProjectScreen({
       ) : (
         <Skeleton className="h-6 w-2/3" />
       )}
-      <div className="flex items-center gap-3">
-        <span
-          role="progressbar"
-          aria-label={p?.name ?? ""}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={pct}
-          className={cn(
-            "h-2 flex-1 overflow-hidden rounded-full bg-surface-high",
-            expanded && "max-w-(--ws-rail)",
-          )}
-        >
-          <span className="block h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
-        </span>
-        {p && (
-          <b className="t-label tabular-nums">
-            {p.counts.done}/{p.counts.total}
-          </b>
-        )}
-      </div>
       {p && (
-        <dl
-          className={cn(
-            "grid gap-x-4 gap-y-2.5 rounded-xl bg-surface px-4 py-3",
-            expanded ? "grid-cols-5" : "grid-cols-2",
-          )}
-        >
-          {stat(t("project.statOpen"), p.counts.open)}
-          {stat(t("project.statOverdue"), p.counts.overdue, p.counts.overdue > 0)}
-          {stat(
-            t("project.statWeek"),
-            week.data ? formatDuration(week.data.totalMs, t) : t("project.statNone"),
-          )}
-          {stat(
-            t("project.statTotal"),
-            total.data ? formatDuration(total.data.totalMs, t) : t("project.statNone"),
-          )}
-          <div className={cn("min-w-0", !expanded && "col-span-2")}>
-            {stat(
-              t("project.statNext"),
-              next?.dueLocalDate
-                ? `${dueLabel(next.dueLocalDate, next.dueLocalTime, today, locale, t)} · ${next.title}`
-                : t("project.statNone"),
-              next !== null && next.dueLocalDate !== null && next.dueLocalDate < today,
-            )}
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center gap-3">
+            <Segments
+              done={p.counts.done}
+              total={p.counts.total}
+              label={p.name}
+              className={cn("flex-1", expanded && "max-w-(--ws-rail)")}
+            />
+            <span className="t-body text-on-surface-variant tabular-nums">
+              {t("count.of", { done: p.counts.done, total: p.counts.total })}
+            </span>
           </div>
-        </dl>
+          {p.counts.overdue > 0 && (
+            <p className="t-body text-danger">{t("project.overdueN", { n: p.counts.overdue })}</p>
+          )}
+          {next?.dueLocalDate && (
+            <p className="t-body flex min-w-0 text-on-surface-muted">
+              <span className="shrink-0 pr-1.5">{t("projects.next")}</span>
+              <span className="truncate font-medium text-on-surface-variant">{next.title}</span>
+              <span className="shrink-0">
+                ,{" "}
+                {dueLabel(
+                  next.dueLocalDate,
+                  next.dueLocalTime,
+                  today,
+                  locale,
+                  t,
+                ).toLocaleLowerCase()}
+              </span>
+            </p>
+          )}
+          {total.data && total.data.totalMs > 0 && (
+            <p className="t-body text-on-surface-muted">
+              {t("project.time", {
+                week: formatDuration(week.data?.totalMs ?? 0, t),
+                total: formatDuration(total.data.totalMs, t),
+              })}
+            </p>
+          )}
+        </div>
       )}
       <div
         role="tablist"
@@ -337,27 +320,6 @@ export function ProjectScreen({
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ViewToggle view={view} onChange={setView} />
-          <fieldset
-            aria-label={t("project.filters")}
-            className="fade-x-end -mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 pr-8 [scrollbar-width:none] expanded:mx-0 expanded:px-0 expanded:pr-0 expanded:[mask-image:none]"
-          >
-            {FILTERS.map((f) => (
-              <button
-                key={f}
-                type="button"
-                aria-pressed={filter === f}
-                onClick={() => setFilter(f)}
-                className={cn(
-                  "t-label h-8 shrink-0 rounded-full px-3 font-medium whitespace-nowrap transition-state touch:h-11",
-                  filter === f
-                    ? "bg-on-surface text-bg"
-                    : "bg-surface-high text-on-surface-variant hover:text-on-surface",
-                )}
-              >
-                {t(`filter.${f}`)} · {counts[f]}
-              </button>
-            ))}
-          </fieldset>
           <label
             htmlFor={sortId}
             className="t-meta flex items-center gap-1.5 text-on-surface-muted"
@@ -378,6 +340,15 @@ export function ProjectScreen({
             </select>
           </label>
         </div>
+        <Pills<TaskFilter>
+          label={t("project.filters")}
+          value={filter}
+          onChange={setFilter}
+          options={FILTERS.map((f) => ({
+            value: f,
+            label: counts[f] > 0 ? `${t(`filter.${f}`)} ${counts[f]}` : t(`filter.${f}`),
+          }))}
+        />
         {roots.length === 0 ? (
           <Empty icon="task_alt" title={t("project.empty")} />
         ) : shown.length === 0 ? (
@@ -410,12 +381,12 @@ export function ProjectScreen({
 
   const primary =
     layout === "compact-landscape" ? (
-      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-6 pb-fab">
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-6">
         <div className="sticky top-4">{head}</div>
         <div>{content}</div>
       </div>
     ) : (
-      <div className={cn("flex flex-col gap-4", !expanded && "pb-fab")}>
+      <div className="flex flex-col gap-4 pb-4">
         {head}
         {content}
       </div>
@@ -467,8 +438,10 @@ export function ProjectScreen({
               icon="timer"
               label={t("timer.startTitle")}
               onClick={() => timer.start({ projectId })}
+              className="rounded-full"
             />
             {menu}
+            <HeaderAdd label={t("today.newTask")} onClick={() => actions.quick(projectId)} />
           </>
         ),
       }}
@@ -498,7 +471,8 @@ export function ProjectScreen({
 function ViewToggle({ view, onChange }: { view: View; onChange(v: View): void }) {
   const { t } = useI18n();
   return (
-    <SegmentedControl
+    <Segmented
+      onPage
       className="self-start"
       label={t("project.view")}
       value={view}

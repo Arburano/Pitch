@@ -15,8 +15,9 @@ import java.util.UUID
  * - `queue.jsonl` — append-only queue of actions taken in the shade, one JSON object per line:
  *   `{id, kind, payload, at}` (`at` — epoch ms). JS reads it with `drain` and removes applied
  *   lines with `ack`; ids make applying idempotent on the JS side.
- * - `state.json` — what the notifications show (config and labels from JS, timer, today, agent
- *   threads, quick capture, reminder schedule), so receivers can redraw them and reschedule
+ * - `state.json` (v2) — what the notifications show (config and labels from JS, timer, the task
+ *   schedule of the next days and its log, see [DayShade], agent threads, quick capture,
+ *   reminder schedule), so receivers can redraw them and reschedule
  *   alarms after a reboot without the WebView.
  *
  * Every read-modify-write happens under the object lock (receivers on the main thread,
@@ -66,6 +67,19 @@ internal object NotifyStore {
         id
     }
 
+    /** Whether an action of this kind with `payload[key] == value` still waits for JS (double tap). */
+    fun isQueued(context: Context, kind: String, key: String, value: String): Boolean =
+        queued(context).any { line ->
+            val o = runCatching { JSONObject(line) }.getOrNull()
+            o != null && o.optString("kind") == kind && o.optJSONObject("payload")?.optString(key) == value
+        }
+
+    /** Tasks completed in the shade that JS has not applied yet. */
+    fun pendingDone(context: Context): List<String> = queued(context).mapNotNull { line ->
+        val o = runCatching { JSONObject(line) }.getOrNull()
+        if (o?.optString("kind") != "task.complete") null else o.optJSONObject("payload")?.optString("taskId")
+    }
+
     /** Every queued line, oldest first (not removed: JS acknowledges what it applied). */
     fun queued(context: Context): List<String> = synchronized(this) {
         readLines(File(dir(context), QUEUE))
@@ -82,14 +96,21 @@ internal object NotifyStore {
         val file = File(dir(context), STATE)
         if (!file.exists()) return@synchronized JSONObject()
         runCatching { JSONObject(file.readText(Charsets.UTF_8)) }.getOrDefault(JSONObject())
+            // Written by an older version of the app: upgraded in memory, saved by the next update.
+            .also { DayShade.migrate(it) }
     }
 
     /** Read-modify-write of `state.json`; returns the saved state. */
-    fun update(context: Context, block: (JSONObject) -> Unit): JSONObject = synchronized(this) {
-        val s = state(context)
-        block(s)
-        writeAtomic(File(dir(context), STATE), s.toString())
-        s
+    fun update(context: Context, block: (JSONObject) -> Unit): JSONObject {
+        val saved = synchronized(this) {
+            val s = state(context)
+            block(s)
+            writeAtomic(File(dir(context), STATE), s.toString())
+            s
+        }
+        // Outside the lock: a listener may read the state.
+        ShadeState.changed()
+        return saved
     }
 }
 
@@ -98,7 +119,9 @@ internal object Labels {
     private val DEFAULTS = mapOf(
         "channelTimer" to "Таймер",
         "channelTimerEnd" to "Кінець помодоро",
-        "channelToday" to "Сьогодні",
+        "channelTask" to "Поточна задача",
+        "channelToday" to "Наступна задача",
+        "channelPlan" to "План дня",
         "channelAgent" to "Агент",
         "channelQuick" to "Швидкий запис",
         "channelReminders" to "Нагадування",
@@ -112,10 +135,27 @@ internal object Labels {
         "pause" to "Пауза",
         "resume" to "Продовжити",
         "stop" to "Стоп",
-        "todayTitle" to "Задачі на сьогодні: {n}",
-        "todayMore" to "ще {n}",
+        "taskNext" to "Далі о {time} · {title}",
+        "taskNotStarted" to "Ще не почато",
+        "start" to "Почати",
+        "later" to "Пізніше",
+        "planOk" to "Гаразд",
+        "planOpen" to "Відкрити",
         "done" to "Виконано",
         "snooze" to "Відкласти 10 хв",
+        "channelCheckin" to "Чим я зайнятий",
+        "checkinTitle" to "Чим я зайнятий",
+        "checkinText" to "Відпочинок і «Не турбувати» вимикають звук",
+        "checkinWorking" to "Працюю над…",
+        "checkinWorkingHint" to "Над чим працюю",
+        "checkinRest" to "Відпочиваю 30 хв",
+        "checkinDnd" to "Не турбувати 1 год",
+        "checkinEnd" to "Завершити",
+        "checkinOnWorking" to "Працюю до {time}",
+        "checkinOnRest" to "Відпочиваю до {time}",
+        "checkinOnDnd" to "Не турбувати до {time}",
+        "askOther" to "Інше…",
+        "privateCheckin" to "Чим я зайнятий",
         "agentName" to "Агент",
         "me" to "Я",
         "reply" to "Відповісти",
@@ -130,7 +170,9 @@ internal object Labels {
         "quickTaskHint" to "Задача: завтра 10:00 #проєкт",
         "quickAgentHint" to "Питання агенту",
         "privateTimer" to "Таймер іде",
-        "privateToday" to "Задачі на сьогодні",
+        "privateTask" to "Поточна задача",
+        "privatePlan" to "План на день готовий",
+        "privateEvening" to "Час скласти план на завтра",
         "privateAgent" to "Нова відповідь агента",
         "privateReminder" to "Нагадування",
     )

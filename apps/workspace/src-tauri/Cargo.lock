@@ -2081,7 +2081,11 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-fs",
  "tauri-plugin-http",
+ "tauri-plugin-lifeos-archive",
+ "tauri-plugin-lifeos-files",
+ "tauri-plugin-lifeos-focus",
  "tauri-plugin-lifeos-notify",
+ "tauri-plugin-lifeos-usage",
  "tempfile",
  "windows-native-keyring-store",
  "zbus-secret-service-keyring-store",
@@ -3969,7 +3973,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauri-plugin-lifeos-archive"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
+]
+
+[[package]]
+name = "tauri-plugin-lifeos-files"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+]
+
+[[package]]
+name = "tauri-plugin-lifeos-focus"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+]
+
+[[package]]
 name = "tauri-plugin-lifeos-notify"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+]
+
+[[package]]
+name = "tauri-plugin-lifeos-usage"
 version = "0.1.0"
 dependencies = [
  "serde",

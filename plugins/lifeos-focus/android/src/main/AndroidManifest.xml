@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into the app manifest (plugins/lifeos-focus, docs/workspace/PROACTIVE.md «W8k»). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!--
+        The window with today's plan over an app the owner chose. Declaring it grants nothing: the
+        owner allows «Display over other apps» in system settings.
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!--
+        Which app is in front while a task is on (UsageStatsManager; also used by lifeos-usage).
+        Only package names, kept in memory. The owner turns «Usage access» on in system settings.
+        Not an accessibility service: Play Protect refuses to install such an APK from a browser.
+    -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- Without a foreground service Android stops the watching soon after Workspace is left. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- The service starts together with the task; after a reboot its alarm is set again. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!--
+        Android 11+ package visibility: apps with a launcher entry (the list to choose from), and
+        which apps are home screens, keyboards and browsers. Not QUERY_ALL_PACKAGES.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
+    <application>
+        <!-- Runs only while a task from the plan (or its timer) is on. -->
+        <service
+            android:name="app.lifeos.focus.FocusService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Shows the owner's plan over apps they chose while a planned task is on" />
+        </service>
+
+        <!-- Not exported: its alarm is explicit; the rest comes from the system. -->
+        <receiver
+            android:name="app.lifeos.focus.FocusReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+            No data: `onCreate` runs at every start of the process, before any receiver, so an
+            action in the notification shade reaches this plugin with Workspace closed.
+        -->
+        <provider
+            android:name="app.lifeos.focus.FocusInit"
+            android:authorities="${applicationId}.lifeos-focus"
+            android:exported="false" />
+    </application>
+</manifest>

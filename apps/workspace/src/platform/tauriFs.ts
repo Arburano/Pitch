@@ -36,3 +36,10 @@ export const tauriNotesFs: VaultFs = {
   },
   sha256: unsupported("sha256"),
 };
+
+/** Час зміни файлу (epoch мс) для дзеркала `Задачі.md`; null — файлу немає або ОС не каже. */
+export async function tauriModifiedAt(path: string): Promise<number | null> {
+  if (!(await fs.exists(path))) return null;
+  const s = await fs.stat(path);
+  return s.mtime ? s.mtime.getTime() : null;
+}

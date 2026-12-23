@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  bpPercent,
   changeLine,
   compareParams,
   dayHeading,
@@ -9,6 +10,7 @@ import {
   monthTitle,
   percent,
   shiftMonth,
+  wholeMoney,
 } from "./format";
 
 const nbsp = (s: string) => s.replace(/[  ]/g, " ");
@@ -54,5 +56,12 @@ describe("format", () => {
       lead: "Thu",
       date: "10 Dec",
     });
+  });
+
+  it("truncates to whole units and formats basis points", () => {
+    expect(nbsp(wholeMoney(120017, "UAH"))).toBe("1 200 ₴");
+    expect(nbsp(wholeMoney(-150, "UAH"))).toBe("-2 ₴");
+    expect(bpPercent(3449)).toBe("34%");
+    expect(bpPercent(10600)).toBe("106%");
   });
 });

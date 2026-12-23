@@ -5,17 +5,41 @@
  * «прибрано з черги» не застосує дію двічі.
  */
 
+import { CHECKIN_KINDS, CHECKIN_MAX_MIN, type CheckinKind, DATE_RE } from "@study/workspace-module";
+
 export type OpenTarget =
   | { target: "today" }
+  | { target: "plan" }
   | { target: "timer" }
   | { target: "app" }
   | { target: "task"; id: string }
-  | { target: "agent"; id: string };
+  | { target: "agent"; id: string }
+  /** Вечірній план дня `id` (YYYY-MM-DD). */
+  | { target: "evening"; id: string };
 
 export type NotifyAction =
   | { id: string; at: number; kind: "timer.pause" | "timer.resume" | "timer.stop"; entryId: string }
   | { id: string; at: number; kind: "task.complete"; taskId: string }
+  | { id: string; at: number; kind: "task.start"; taskId: string; minutes: number }
+  | { id: string; at: number; kind: "plan.accept"; date: string }
   | { id: string; at: number; kind: "agent.reply"; threadId: string; text: string }
+  | {
+      id: string;
+      at: number;
+      kind: "ask.answer";
+      questionId: string;
+      optionId: string | null;
+      other: string | null;
+    }
+  | {
+      id: string;
+      at: number;
+      kind: "checkin.add";
+      checkin: CheckinKind;
+      minutes: number;
+      text: string | null;
+    }
+  | { id: string; at: number; kind: "checkin.clear" }
   | { id: string; at: number; kind: "quick.note" | "quick.task" | "quick.agent"; text: string }
   | { id: string; at: number; kind: "open"; open: OpenTarget };
 
@@ -48,11 +72,44 @@ export function parseQueueLine(line: string): NotifyAction | null {
       const taskId = str(p.taskId);
       return taskId ? { id, at, kind, taskId } : null;
     }
+    case "task.start": {
+      const taskId = str(p.taskId);
+      const minutes = p.minutes;
+      return taskId && typeof minutes === "number" && Number.isInteger(minutes) && minutes > 0
+        ? { id, at, kind, taskId, minutes }
+        : null;
+    }
+    case "plan.accept": {
+      const date = str(p.date);
+      return date && DATE_RE.test(date) ? { id, at, kind, date } : null;
+    }
     case "agent.reply": {
       const threadId = str(p.threadId);
       const text = str(typeof p.text === "string" ? p.text.trim() : null);
       return threadId && text ? { id, at, kind, threadId, text } : null;
     }
+    case "ask.answer": {
+      const questionId = str(p.questionId);
+      const optionId = str(p.optionId);
+      const other = str(typeof p.text === "string" ? p.text.trim() : null);
+      return questionId && (optionId || other)
+        ? { id, at, kind, questionId, optionId, other }
+        : null;
+    }
+    case "checkin.add": {
+      const checkin = CHECKIN_KINDS.find((k) => k === p.kind);
+      const minutes = p.minutes;
+      const text = str(typeof p.text === "string" ? p.text.trim() : null);
+      return checkin &&
+        typeof minutes === "number" &&
+        Number.isInteger(minutes) &&
+        minutes > 0 &&
+        minutes <= CHECKIN_MAX_MIN
+        ? { id, at, kind, checkin, minutes, text }
+        : null;
+    }
+    case "checkin.clear":
+      return { id, at, kind };
     case "quick.note":
     case "quick.task":
     case "quick.agent": {
@@ -61,11 +118,14 @@ export function parseQueueLine(line: string): NotifyAction | null {
     }
     case "open": {
       const target = p.target;
-      if (target === "today" || target === "timer" || target === "app") {
+      if (target === "today" || target === "plan" || target === "timer" || target === "app") {
         return { id, at, kind, open: { target } };
       }
       const ref = str(p.id);
       if ((target === "task" || target === "agent") && ref) {
+        return { id, at, kind, open: { target, id: ref } };
+      }
+      if (target === "evening" && ref && DATE_RE.test(ref)) {
         return { id, at, kind, open: { target, id: ref } };
       }
       return null;
@@ -145,6 +205,38 @@ export function appliedStore(storage: Store | null) {
   };
 }
 
+/** Префікс тимчасового id таймера, запущеного зі шторки. */
+export const SHADE_TIMER = "shade:";
+export const TIMER_IDS_KEY = "workspace.notify.timerIds";
+const TIMER_IDS_CAP = 20;
+
+/** Відповідність `shade:<id>` → id запису; переживає перезапуск між «Почати» і «Стоп». */
+export function timerIdStore(storage: Store | null): ApplyDeps["timerIds"] {
+  let memory: [string, string][] = [];
+  const read = (): [string, string][] => {
+    if (!storage) return memory;
+    try {
+      const v: unknown = JSON.parse(storage.getItem(TIMER_IDS_KEY) ?? "[]");
+      return Array.isArray(v)
+        ? v.filter(
+            (x): x is [string, string] =>
+              Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "string",
+          )
+        : [];
+    } catch {
+      return [];
+    }
+  };
+  return {
+    get: (id) => read().find(([k]) => k === id)?.[1] ?? null,
+    set(id, entryId) {
+      const next = [...read().filter(([k]) => k !== id), [id, entryId] as [string, string]];
+      memory = next.slice(-TIMER_IDS_CAP);
+      storage?.setItem(TIMER_IDS_KEY, JSON.stringify(memory));
+    },
+  };
+}
+
 /** Чим застосувати дію — реалізує міст сповіщень у застосунку (тести — фейк). */
 export interface ApplyDeps {
   /** Команда `ws.*` як користувач з «зараз» = час дії в шторці. */
@@ -153,12 +245,31 @@ export interface ApplyDeps {
   mutate(id: string, input: unknown): Promise<unknown>;
   /** Id запису активного таймера (`ws.timer.current`), null — немає. */
   currentTimerId(): Promise<string | null>;
+  /**
+   * «Почати» зі шторки: помодоро на задачу з «зараз» = `at`. Повертає id запису таймера або
+   * null, якщо задача вже закрита. Таймер на цій задачі вже йде — повертає його id.
+   */
+  startTask(at: number, taskId: string, minutes: number): Promise<string | null>;
+  /**
+   * Kotlin показує таймер одразу, ще не знаючи id запису, — під `shade:<id рядка черги>`.
+   * Тут запам'ятовується, який це запис, щоб «Пауза» / «Стоп» з тієї ж черги влучили в нього.
+   */
+  timerIds: { get(id: string): string | null; set(id: string, entryId: string): void };
   /** Повідомлення агенту; `threadId: null` — нова розмова. */
   sendAgent(threadId: string | null, text: string): Promise<void>;
+  /** Відповідь на питання агента з «зараз» = `at` (термін питання — на момент натискання). */
+  answer(
+    at: number,
+    input: { questionId: string; optionIds: string[]; other?: string },
+  ): Promise<void>;
   /** Нова нотатка у «Вхідні» з тексту. */
   noteInput(text: string): unknown;
   open(target: OpenTarget): void;
 }
+
+/** Межі команд: довший текст зі шторки обрізається, а не губиться. */
+const OTHER_MAX = 2000;
+const CHECKIN_TEXT_MAX = 200;
 
 export type ApplyResult = "applied" | "skipped";
 
@@ -172,7 +283,8 @@ export async function applyAction(a: NotifyAction, deps: ApplyDeps): Promise<App
     case "timer.pause":
     case "timer.resume":
     case "timer.stop": {
-      if ((await deps.currentTimerId()) !== a.entryId) return "skipped";
+      const entryId = a.entryId.startsWith(SHADE_TIMER) ? deps.timerIds.get(a.entryId) : a.entryId;
+      if (!entryId || (await deps.currentTimerId()) !== entryId) return "skipped";
       const command = `ws.${a.kind}`;
       await deps.mutateAt(a.at, command, {});
       return "applied";
@@ -180,8 +292,35 @@ export async function applyAction(a: NotifyAction, deps: ApplyDeps): Promise<App
     case "task.complete":
       await deps.mutateAt(a.at, "ws.task.complete", { id: a.taskId });
       return "applied";
+    case "task.start": {
+      const entryId = await deps.startTask(a.at, a.taskId, a.minutes);
+      if (!entryId) return "skipped";
+      deps.timerIds.set(`${SHADE_TIMER}${a.id}`, entryId);
+      return "applied";
+    }
+    case "plan.accept":
+      await deps.mutateAt(a.at, "ws.day.accept", { date: a.date });
+      return "applied";
     case "agent.reply":
       await deps.sendAgent(a.threadId, a.text);
+      return "applied";
+    case "ask.answer":
+      await deps.answer(a.at, {
+        questionId: a.questionId,
+        optionIds: a.optionId ? [a.optionId] : [],
+        ...(a.other ? { other: a.other.slice(0, OTHER_MAX) } : {}),
+      });
+      return "applied";
+    case "checkin.add":
+      await deps.mutateAt(a.at, "ws.checkin.add", {
+        kind: a.checkin,
+        minutes: a.minutes,
+        ...(a.text ? { text: a.text.slice(0, CHECKIN_TEXT_MAX) } : {}),
+        source: "notification",
+      });
+      return "applied";
+    case "checkin.clear":
+      await deps.mutateAt(a.at, "ws.checkin.clear", { source: "notification" });
       return "applied";
     case "quick.agent":
       await deps.sendAgent(null, a.text);

@@ -14,6 +14,7 @@ import {
 } from "./context";
 import { addDays, DATE_RE, isValidDate, zonedToUtc } from "./dates";
 import { WorkspaceError } from "./errors";
+import { endCheckin } from "./presenceCommands";
 
 export const TIMER_KINDS = ["pomodoro", "stopwatch"] as const;
 export type TimerKind = (typeof TIMER_KINDS)[number];
@@ -179,6 +180,8 @@ export const timerStart = defineCommand({
     for (const e of await activeEntries(ctx)) {
       if (e.deviceId === ctx.store.deviceId) await finish(ctx, e, nowMs);
     }
+    // Почав працювати — відпочинок закінчився; «Не турбувати» діє далі.
+    await endCheckin(ctx, "app", ["rest"]);
     await repos(ctx).timeEntries.insert({
       ...(id ? { id } : {}),
       ...links,

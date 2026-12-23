@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Merged into the app manifest (plugins/lifeos-files, docs/workspace/PLAN.md decision 15).
+    No permissions: the Storage Access Framework grants the one folder the user picks
+    (ACTION_OPEN_DOCUMENT_TREE + takePersistableUriPermission). No MANAGE_EXTERNAL_STORAGE,
+    no READ/WRITE_EXTERNAL_STORAGE.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

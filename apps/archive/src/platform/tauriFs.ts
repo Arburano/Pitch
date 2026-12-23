@@ -1,4 +1,5 @@
 import type { DirEntry, VaultFs } from "@study/vault";
+import { invoke } from "@tauri-apps/api/core";
 import * as fs from "@tauri-apps/plugin-fs";
 
 async function digestHex(data: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -35,5 +36,7 @@ export const tauriFs: VaultFs = {
     return (await fs.readDir(path)).map((e) => ({ name: e.name, isDir: e.isDirectory }));
   },
   size: async (path) => (await fs.stat(path)).size,
-  sha256: async (path) => digestHex(await fs.readFile(path)),
+  // Файли архіву хешує Rust частинами (відео — сотні МБ); решту (вибрані файли) — WebView.
+  sha256: (path) =>
+    invoke<string>("inbox_sha256", { path }).catch(async () => digestHex(await fs.readFile(path))),
 };

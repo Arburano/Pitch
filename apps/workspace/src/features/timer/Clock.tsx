@@ -119,7 +119,7 @@ export function LargeClock({ entry }: { entry: ClockEntry }) {
           >
             {formatClock(s.overrun ? s.elapsedMs : shownMs(s))}
           </span>
-          <span className="t-caption tracking-wide text-on-surface-muted uppercase">{caption}</span>
+          <span className="t-meta font-normal text-on-surface-muted">{caption}</span>
         </div>
       </div>
       {s.overrun && (

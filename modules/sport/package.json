@@ -1,0 +1,27 @@
+{
+  "name": "@study/sport-module",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schedule": "./src/logic/schedule.ts",
+    "./data/exercises.json": "./data/exercises.json",
+    "./data/instructions.json": "./data/instructions.json",
+    "./data/uk.json": "./data/uk.json"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@study/commands": "workspace:*",
+    "@study/core": "workspace:*",
+    "@study/db": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
+  }
+}

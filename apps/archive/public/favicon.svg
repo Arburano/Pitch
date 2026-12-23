@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges">
-  <title>Archive</title>
-  <!-- Піксельна скринька архіву в акценті blue (#3aa6ff). -->
-  <rect width="8" height="8" fill="#131313"/>
-  <path fill="#3aa6ff" d="M1 1h6v2H1zM1 3h1v4H1zM6 3h1v4H6zM2 6h4v1H2zM3 4h2v1H3z"/>
-  <path fill="#1d5a8c" d="M2 3h4v1H2zM2 5h4v1H2z"/>
-</svg>

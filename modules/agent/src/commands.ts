@@ -1,13 +1,46 @@
-import { type AnyCommand, CommandError, defineCommand, isPending, Registry } from "@study/commands";
+import {
+  type AnyCommand,
+  CommandError,
+  defineCommand,
+  isPending,
+  Registry,
+  uuidv5,
+} from "@study/commands";
+import { uuidv7 } from "@study/core";
 import { createRepository, type LocalStore, type Row, schema } from "@study/db";
 import type { ChatTurn } from "@study/providers";
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { z } from "zod";
 import { AgentError, toAgentError } from "./errors";
 import { subjectOf } from "./labels";
-import { exposedCommands, runAgentTurn } from "./loop";
+import { ASK_TOOL_ID, exposedCommands, runAgentTurn } from "./loop";
+import {
+  catalogOf,
+  modelCommands,
+  readModelSettings,
+  resolveModel,
+  switchCandidate,
+} from "./models";
 import { deviceTimeZone, systemPrompt } from "./prompt";
 import { DbProposalStore, type ProposalView } from "./proposals";
+import {
+  type AskInput,
+  answerForModel,
+  answerMessageId,
+  answerText,
+  askSchema,
+  endOfLocalDay,
+  parseAnswer,
+  QUESTION_NAMESPACE,
+  type QuestionAnswer,
+  type QuestionOption,
+  type QuestionView,
+  questionForModel,
+  questionProposalIds,
+  questionView,
+  questionViews,
+  validateAsk,
+} from "./questions";
 import { cleanText } from "./safety";
 import {
   type AgentCtx,
@@ -16,6 +49,7 @@ import {
   type ContextChip,
   chipSchema,
   DEFAULT_LIMITS,
+  type EveningTrace,
   type TraceEntry,
 } from "./types";
 
@@ -31,6 +65,7 @@ export type Message = Omit<MessageRow, "traceJson" | "proposalIdsJson"> & {
 const repos = (store: LocalStore) => ({
   threads: createRepository(store, schema.agentThread),
   messages: createRepository(store, schema.agentMessage),
+  questions: createRepository(store, schema.agentQuestion),
 });
 
 const langOf = (ctx: AgentCtx): AgentLanguage => ctx.language ?? "uk";
@@ -85,22 +120,40 @@ const titleFrom = (text: string) => {
  * Історія для моделі: останні повідомлення без відповідей-помилок; події (`tool`) — як
  * позначені рядки користувача; сусідні рядки однієї ролі зливаються; починається з користувача.
  */
-export function historyTurns(rows: readonly MessageRow[], limits: AgentLimits): ChatTurn[] {
+export function historyTurns(
+  rows: readonly MessageRow[],
+  limits: AgentLimits,
+  questions: readonly QuestionView[] = [],
+): ChatTurn[] {
+  const byMessage = new Map(questions.filter((q) => q.messageId).map((q) => [q.messageId, q]));
   const picked: ChatTurn[] = [];
   let chars = 0;
+  const evening = (m: MessageRow) =>
+    m.role === "assistant"
+      ? parseArray<TraceEntry>(m.traceJson).find((x) => x.kind === "evening")
+      : undefined;
   for (const m of [...rows].reverse()) {
     if (picked.length >= limits.maxHistoryMessages) break;
     if (isErrorReply(m)) continue;
-    const text =
+    const asked = m.role === "assistant" ? byMessage.get(m.id) : undefined;
+    const answer = m.role === "user" && m.answerOf ? parseAnswer(m.answerJson) : null;
+    const plan = evening(m);
+    const text = [
       m.role === "tool"
         ? `<event>${cleanText(m.text, 2000)}</event>`
-        : m.role === "user"
-          ? cleanText(m.text, limits.maxInputChars)
-          : cleanText(m.text, limits.maxInputChars);
+        : cleanText(m.text, limits.maxInputChars),
+      asked ? questionForModel(asked) : "",
+      answer && m.answerOf ? answerForModel(m.answerOf, answer) : "",
+      plan?.kind === "evening" && plan.context ? cleanText(plan.context, 4000) : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
     if (!text) continue;
     chars += text.length;
     if (chars > limits.maxHistoryChars && picked.length > 0) break;
     picked.unshift(m.role === "assistant" ? { role: "assistant", text } : { role: "user", text });
+    // Цю розмову почав застосунок: без ходу користувача перед ним повідомлення відкинулось би.
+    if (plan) picked.unshift({ role: "user", text: "<event>evening planning opened</event>" });
   }
   const merged: ChatTurn[] = [];
   for (const t of picked) {
@@ -140,7 +193,8 @@ export const threadGet = defineCommand({
     const proposals = (await new DbProposalStore(ctx.store).views()).filter(
       (p) => ids.has(p.id) || p.threadId === i.id,
     );
-    return { thread, messages, proposals };
+    const questions = await questionViews(ctx.store, ctx.now(), i.id);
+    return { thread, messages, proposals, questions };
   },
 });
 
@@ -176,6 +230,11 @@ export const threadDelete = defineCommand({
     const r = repos(ctx.store);
     const messages = await threadMessages(ctx.store, i.id);
     for (const m of messages) await r.messages.remove(m.id);
+    // Питання розмови зникають разом з нею; їхні невирішені дії — відхилено.
+    for (const q of await questionViews(ctx.store, ctx.now(), i.id)) {
+      if (q.status === "open") await closeOptionProposals(ctx, q, new Set());
+      await r.questions.remove(q.id);
+    }
     await r.threads.remove(i.id);
     return { deleted: i.id, messages: messages.length };
   },
@@ -189,6 +248,8 @@ export interface SendResult {
   user: Message;
   reply: Message;
   proposals: ProposalView[];
+  /** Питання, яким модель завершила відповідь (`agent.ask`). */
+  question: QuestionView | null;
 }
 
 export const send = defineCommand({
@@ -232,6 +293,8 @@ export const send = defineCommand({
       if (last?.role !== "user") throw new AgentError("conflict", "Nothing to retry");
       user = last;
     } else {
+      // Нове повідомлення користувача закриває відкрите питання розмови (рішення 21).
+      await supersedeOpen(ctx, thread.id);
       user = await r.messages.insert({
         threadId: thread.id,
         role: "user",
@@ -250,14 +313,22 @@ export const send = defineCommand({
       toolNames: exposedCommands(ctx.tools, ctx.policy).map((c) => c.id),
     });
     const created: string[] = [];
+    // Модель: розмова → глобальна → запасна (W8a). Без `models` — завжди `ctx.llm`.
+    const settings = ctx.models ? await readModelSettings(ctx.store) : null;
+    const info = settings ? resolveModel(settings, thread.model, "chat") : null;
+    const llm = ctx.models && info ? ctx.models.llm(info) : ctx.llm;
+    const providerName = info?.provider === "groq" ? "Groq" : "Gemini";
     let reply: MessageRow;
+    // Id відповіді наперед: питання (`agent.ask`) посилається на повідомлення, під яким стоїть.
+    const replyId = uuidv7(ctx.now().getTime());
+    let questionId: string | undefined;
     try {
       const result = await runAgentTurn({
-        llm: ctx.llm,
+        llm,
         registry: ctx.tools,
         toolCtx: ctx.toolCtx,
         system,
-        turns: historyTurns(rows, limits),
+        turns: historyTurns(rows, limits, await questionViews(ctx.store, ctx.now(), thread.id)),
         limits,
         language,
         ...(ctx.policy ? { policy: ctx.policy } : {}),
@@ -266,17 +337,39 @@ export const send = defineCommand({
           // Пропозиція з іншим сховищем у реєстрі — не наша таблиця, прив'язувати нічого.
           if (await proposals.view(id)) await proposals.attachThread(id, thread.id);
         },
+        ask: async (args, reason) => {
+          const q = await createQuestion(ctx, {
+            threadId: thread.id,
+            messageId: replyId,
+            origin: "agent",
+            raw: args,
+            ...(reason ? { reason } : {}),
+          });
+          return q.id;
+        },
       });
+      questionId = result.questionId;
       reply = await r.messages.insert({
+        id: replyId,
         threadId: thread.id,
         role: "assistant",
         text: result.text,
         seq: nextSeq(rows, ctx.now().getTime()),
         traceJson: JSON.stringify(result.trace),
         proposalIdsJson: JSON.stringify(result.proposalIds),
+        model: llm.model,
       });
     } catch (e) {
-      const err = toAgentError(e, language, timeZone, ctx.debug);
+      const err = toAgentError(e, language, timeZone, ctx.debug, providerName);
+      const alt =
+        err.code === "quota" && ctx.models && settings && info
+          ? switchCandidate(
+              catalogOf(settings.cache, settings.experimental),
+              info,
+              ctx.models,
+              ctx.now(),
+            )
+          : null;
       // Відповідь-помилка видна в історії; `retry` її прибере. Пропозиції, створені до помилки, — з нею.
       await r.messages.insert({
         threadId: thread.id,
@@ -289,9 +382,12 @@ export const send = defineCommand({
             code: err.code,
             label: err.message,
             ...(err.retryAt ? { retryAt: err.retryAt.toISOString() } : {}),
+            ...(info ? { model: info.ref } : {}),
+            ...(alt ? { switchTo: { ref: alt.ref, label: alt.label } } : {}),
           } satisfies TraceEntry,
         ]),
         proposalIdsJson: JSON.stringify(created),
+        model: llm.model,
       });
       await r.threads.update(thread.id, { title: thread.title });
       throw new AgentError(err.code, err.message, {
@@ -307,7 +403,14 @@ export const send = defineCommand({
       const view = await proposals.view(id);
       if (view) props.push(view);
     }
-    return { thread: updated, user: toMessage(user), reply: toMessage(reply), proposals: props };
+    const question = questionId ? await questionView(ctx.store, questionId, ctx.now()) : null;
+    return {
+      thread: updated,
+      user: toMessage(user),
+      reply: toMessage(reply),
+      proposals: props,
+      question,
+    };
   },
 });
 
@@ -323,12 +426,19 @@ export const proposalList = defineCommand({
     status: z.enum(STATUS_FILTER).default("pending"),
     threadId: z.string().optional(),
     limit: z.number().int().min(1).max(500).default(100),
+    includeQuestions: z
+      .boolean()
+      .default(false)
+      .describe("also list proposals behind question options (decided by agent.answer)"),
   }),
   run: async (i, ctx: AgentCtx): Promise<ProposalView[]> => {
     const views = await new DbProposalStore(ctx.store).views();
+    const hidden = i.includeQuestions ? new Set<string>() : await questionProposalIds(ctx.store);
     const filtered = views.filter(
       (p) =>
-        (i.status === "all" || p.status === i.status) && (!i.threadId || p.threadId === i.threadId),
+        !hidden.has(p.id) &&
+        (i.status === "all" || p.status === i.status) &&
+        (!i.threadId || p.threadId === i.threadId),
     );
     // Вирішені — найновіші першими (блок «Нещодавно вирішено»).
     if (i.status !== "pending") filtered.reverse();
@@ -383,7 +493,7 @@ const isTypedModuleError = (e: unknown): e is Error & { code: string } =>
 /** Подвійний клік у межах одного сховища — одне застосування й одна подія в розмові. */
 const applying = new WeakMap<LocalStore, Map<string, Promise<unknown>>>();
 
-async function applyOnce(ctx: AgentCtx, id: string) {
+async function applyOnce(ctx: AgentCtx, id: string, record = true) {
   const p = await pendingView(ctx, id);
   const store = new DbProposalStore(ctx.store);
   // Рядок синкається з інших пристроїв і з Sheets: виконуємо лише змінну команду, яку агент
@@ -395,7 +505,7 @@ async function applyOnce(ctx: AgentCtx, id: string) {
       decidedAt: ctx.now().toISOString(),
       note: "policy",
     });
-    await recordDecision(ctx, p, decisionText(langOf(ctx), p, "policy"));
+    if (record) await recordDecision(ctx, p, decisionText(langOf(ctx), p, "policy"));
     throw new AgentError(
       "policy",
       langOf(ctx) === "uk"
@@ -414,7 +524,7 @@ async function applyOnce(ctx: AgentCtx, id: string) {
     }
     throw toAgentError(e, langOf(ctx), ctx.timeZone, ctx.debug);
   }
-  await recordDecision(ctx, p, decisionText(langOf(ctx), p, "applied"));
+  if (record) await recordDecision(ctx, p, decisionText(langOf(ctx), p, "applied"));
   return { proposal: (await store.view(id)) ?? p, result };
 }
 
@@ -455,6 +565,518 @@ export const proposalReject = defineCommand({
   },
 });
 
+// ── Питання агента (agent.ask, W8b) ─────────────────────────────────────
+
+const QUESTION_STATUS_FILTER = ["open", "answered", "expired", "superseded", "all"] as const;
+
+/** Відхилити невирішені пропозиції варіантів, крім `keep` (вибрані). Тихо: без подій у розмові. */
+async function closeOptionProposals(
+  ctx: AgentCtx,
+  q: QuestionView,
+  keep: ReadonlySet<string>,
+): Promise<void> {
+  const store = new DbProposalStore(ctx.store);
+  for (const o of q.options) {
+    if (!o.proposalId || keep.has(o.id)) continue;
+    const view = await store.view(o.proposalId);
+    if (view) {
+      if (isPending(view)) {
+        await store.decide(o.proposalId, {
+          status: "rejected",
+          decidedAt: ctx.now().toISOString(),
+          note: "question",
+        });
+      }
+      continue;
+    }
+    // Пропозиція в іншому сховищі реєстру хоста.
+    const p = await ctx.tools.proposals.get(o.proposalId);
+    if (p && isPending(p)) await ctx.tools.reject(o.proposalId);
+  }
+}
+
+/** Відкрите питання розмови стає `superseded` (нове повідомлення користувача або нове питання). */
+async function supersedeOpen(ctx: AgentCtx, threadId: string): Promise<void> {
+  for (const q of await questionViews(ctx.store, ctx.now(), threadId)) {
+    if (q.status !== "open") continue;
+    await repos(ctx.store).questions.update(q.id, { status: "superseded" });
+    await closeOptionProposals(ctx, q, new Set());
+  }
+}
+
+const prettyIssues = (e: z.ZodError) =>
+  e.issues
+    .slice(0, 5)
+    .map((x) => `${x.path.join(".") || "input"}: ${x.message}`)
+    .join("; ");
+
+/**
+ * Зберегти питання: перевірити вхід, для варіантів з `action` створити пропозиції (через реєстр
+ * з `caller: "agent"` — та сама політика й валідація, що для звичайних змін), закрити попереднє
+ * відкрите питання розмови. Помилка — `AgentError("invalid")` з текстом для моделі.
+ */
+async function createQuestion(
+  ctx: AgentCtx,
+  args: {
+    threadId: string;
+    messageId: string | null;
+    origin: "agent" | "planner";
+    raw: unknown;
+    reason?: string;
+    id?: string;
+  },
+): Promise<QuestionView> {
+  const parsed = askSchema.safeParse(args.raw ?? {});
+  if (!parsed.success) throw new AgentError("invalid", `agent.ask: ${prettyIssues(parsed.error)}`);
+  const input: AskInput = parsed.data;
+  const now = ctx.now();
+  const problem = validateAsk(input, now);
+  if (problem) throw new AgentError("invalid", `agent.ask: ${problem}`);
+
+  const allowed = new Map(exposedCommands(ctx.tools, ctx.policy).map((c) => [c.id, c]));
+  for (const o of input.options) {
+    if (!o.action) continue;
+    if (!allowed.get(o.action.command)?.mutates) {
+      throw new AgentError(
+        "invalid",
+        `agent.ask: option ${o.id}: ${cleanText(o.action.command, 100)} is not a data-changing tool available to the agent`,
+      );
+    }
+  }
+  const proposals = new DbProposalStore(ctx.store);
+  const options: QuestionOption[] = [];
+  const created: string[] = [];
+  try {
+    for (const o of input.options) {
+      const opt: QuestionOption = {
+        id: o.id,
+        label: o.label,
+        ...(o.detail ? { detail: o.detail } : {}),
+      };
+      if (o.action) {
+        opt.action = { command: o.action.command, input: o.action.input };
+        const r = await ctx.tools.invoke(o.action.command, o.action.input, ctx.toolCtx, {
+          caller: "agent",
+          reason: cleanText(args.reason ?? input.question, 300),
+        });
+        if (r.status !== "proposed") throw new AgentError("invalid", "action did not propose");
+        created.push(r.proposal.id);
+        opt.proposalId = r.proposal.id;
+        if (await proposals.view(r.proposal.id))
+          await proposals.attachThread(r.proposal.id, args.threadId);
+      }
+      options.push(opt);
+    }
+  } catch (e) {
+    for (const id of created) {
+      if (await proposals.view(id)) {
+        await proposals.decide(id, {
+          status: "rejected",
+          decidedAt: now.toISOString(),
+          note: "question",
+        });
+      } else await ctx.tools.reject(id).catch(() => undefined);
+    }
+    if (e instanceof AgentError) throw e;
+    throw new AgentError("invalid", `agent.ask: ${cleanText(errorMessage(e), 500)}`, { cause: e });
+  }
+
+  await supersedeOpen(ctx, args.threadId);
+  const row = await repos(ctx.store).questions.insert({
+    ...(args.id ? { id: args.id } : {}),
+    threadId: args.threadId,
+    messageId: args.messageId,
+    question: input.question,
+    optionsJson: JSON.stringify(options),
+    multi: input.multi,
+    allowOther: input.allowOther,
+    expiresAt: input.expiresAt
+      ? new Date(input.expiresAt).toISOString()
+      : endOfLocalDay(now, ctx.timeZone ?? deviceTimeZone()),
+    defaultId: input.defaultId ?? null,
+    origin: args.origin,
+  });
+  return (await questionView(ctx.store, row.id, now)) as QuestionView;
+}
+
+const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export const questionList = defineCommand({
+  id: "agent.question.list",
+  summary: "List agent questions (open by default) with their options and answers",
+  mutates: false,
+  input: z.object({
+    status: z.enum(QUESTION_STATUS_FILTER).default("open"),
+    threadId: z.string().optional(),
+    limit: z.number().int().min(1).max(500).default(100),
+  }),
+  run: async (i, ctx: AgentCtx): Promise<QuestionView[]> => {
+    const views = (await questionViews(ctx.store, ctx.now(), i.threadId)).filter(
+      (q) => i.status === "all" || q.status === i.status,
+    );
+    // Відкриті — від найстаріших; закриті — найновіші першими.
+    if (i.status !== "open") views.reverse();
+    return views.slice(0, i.limit);
+  },
+});
+
+export const questionCreate = defineCommand({
+  id: "agent.question.create",
+  summary:
+    "Ask the user a question with options without the LLM (planner, host): options with an action apply it when chosen",
+  mutates: true,
+  input: askSchema.extend({
+    id: z
+      .string()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe("stable id: the same id returns the existing question"),
+    threadId: z
+      .string()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe("conversation; created with this id if missing"),
+    threadTitle: z.string().trim().min(1).max(200).optional(),
+    text: z.string().trim().max(2000).optional().describe("assistant message above the card"),
+    origin: z.enum(["agent", "planner"]).default("planner"),
+  }),
+  run: async (i, ctx: AgentCtx): Promise<{ thread: Thread; question: QuestionView }> => {
+    const r = repos(ctx.store);
+    if (i.id) {
+      const existing = await questionView(ctx.store, i.id, ctx.now());
+      if (existing)
+        return { thread: await requireThread(ctx.store, existing.threadId), question: existing };
+    }
+    const uk = langOf(ctx) === "uk";
+    let thread = i.threadId ? await r.threads.get(i.threadId) : undefined;
+    thread ??= await r.threads.insert({
+      ...(i.threadId ? { id: i.threadId } : {}),
+      title: i.threadTitle ?? (uk ? "План дня" : "Day plan"),
+    });
+    const { id, threadId: _t, threadTitle: _tt, text, origin, ...ask } = i;
+    const rows = await threadMessages(ctx.store, thread.id);
+    const messageId = uuidv7(ctx.now().getTime());
+    const question = await createQuestion(ctx, {
+      threadId: thread.id,
+      messageId,
+      origin,
+      raw: ask,
+      ...(id ? { id } : {}),
+    });
+    await r.messages.insert({
+      id: messageId,
+      threadId: thread.id,
+      role: "assistant",
+      text: text ?? "",
+      seq: nextSeq(rows, ctx.now().getTime()),
+      traceJson: JSON.stringify([
+        {
+          kind: "tool",
+          command: ASK_TOOL_ID,
+          status: "done",
+          questionId: question.id,
+          label: uk ? "Поставив питання" : "Asked a question",
+        } satisfies TraceEntry,
+      ]),
+    });
+    const updated = (await r.threads.update(thread.id, { title: thread.title })) as Thread;
+    return { thread: updated, question };
+  },
+});
+
+const EVENING_KEY = "agent:evening";
+/** Id вечірнього повідомлення: одне на вечір на всіх пристроях. */
+export const eveningMessageId = (date: string) =>
+  uuidv5(`${EVENING_KEY}:${date}`, QUESTION_NAMESPACE);
+
+const eveningOf = (m: MessageRow): EveningTrace | undefined =>
+  parseArray<TraceEntry>(m.traceJson).find((x): x is EveningTrace => x.kind === "evening");
+
+/** Жива розмова вечірніх планів: де стоїть останнє таке повідомлення. */
+async function eveningThread(store: LocalStore): Promise<Thread | undefined> {
+  const r = repos(store);
+  const last = (await r.messages.list(like(schema.agentMessage.traceJson, '%"kind":"evening"%')))
+    .filter(eveningOf)
+    .sort((a, b) => b.seq - a.seq);
+  for (const m of last) {
+    const thread = await r.threads.get(m.threadId);
+    if (thread) return thread;
+  }
+  return undefined;
+}
+
+export interface EveningPost {
+  thread: Thread;
+  message: Message;
+  /** false — повідомлення за цей вечір уже було. */
+  created: boolean;
+}
+
+export const eveningPost = defineCommand({
+  id: "agent.evening.post",
+  summary:
+    "Start planning the next day without the LLM: one assistant message per evening (or a mark that the plan is made) in the conversation of evening plans",
+  mutates: true,
+  input: z.object({
+    date: z.iso.date().describe("the ending day"),
+    text: z.string().trim().min(1).max(2000),
+    threadTitle: z.string().trim().min(1).max(200).optional(),
+    context: z.string().max(8000).optional().describe("task lists for the model, not shown"),
+    done: z.boolean().default(false).describe("the plan is made: an event line, not a message"),
+  }),
+  run: async (i, ctx: AgentCtx): Promise<EveningPost | null> => {
+    const r = repos(ctx.store);
+    const table = schema.agentMessage;
+    const id = i.done ? undefined : await eveningMessageId(i.date);
+    const posted = async (): Promise<EveningPost | null> => {
+      const m = id ? await r.messages.get(id) : undefined;
+      const thread = m && (await r.threads.get(m.threadId));
+      return m && thread ? { thread, message: toMessage(m), created: false } : null;
+    };
+    if (id) {
+      const row = await ctx.store.db
+        .select({ id: table.id })
+        .from(table)
+        .where(eq(table.id, id))
+        .get();
+      // Розмову цього вечора видалили — не починати її знову.
+      if (row) return posted();
+    }
+    const uk = langOf(ctx) === "uk";
+    let thread = await eveningThread(ctx.store);
+    if (!thread) {
+      const title = i.threadTitle ?? (uk ? "План на завтра" : "Plan for tomorrow");
+      const threadId = await uuidv5(EVENING_KEY, QUESTION_NAMESPACE);
+      try {
+        // Один id на всіх пристроях, щоб після синку розмова була одна.
+        thread = await r.threads.insert({ id: threadId, title });
+      } catch {
+        // Її видалили (id зайнятий) або щойно створив паралельний виклик.
+        thread = (await r.threads.get(threadId)) ?? (await r.threads.insert({ title }));
+      }
+    }
+    const rows = await threadMessages(ctx.store, thread.id);
+    let message: MessageRow;
+    try {
+      message = await r.messages.insert({
+        ...(id ? { id } : {}),
+        threadId: thread.id,
+        role: i.done ? "tool" : "assistant",
+        text: i.text,
+        seq: nextSeq(rows, ctx.now().getTime()),
+        traceJson: JSON.stringify([
+          {
+            kind: "evening",
+            date: i.date,
+            label: thread.title,
+            ...(i.context ? { context: i.context } : {}),
+            ...(i.done ? { done: true } : {}),
+          } satisfies TraceEntry,
+        ]),
+      });
+    } catch (e) {
+      const same = await posted();
+      if (same) return same;
+      throw e;
+    }
+    const updated = (await r.threads.update(thread.id, { title: thread.title })) as Thread;
+    return { thread: updated, message: toMessage(message), created: true };
+  },
+});
+
+export const questionExpire = defineCommand({
+  id: "agent.question.expire",
+  summary: "Close questions past their expiry time and reject their pending option proposals",
+  mutates: true,
+  input: z.object({ threadId: z.string().optional() }),
+  run: async (i, ctx: AgentCtx): Promise<{ expired: string[] }> => {
+    const r = repos(ctx.store);
+    const expired: string[] = [];
+    for (const q of await questionViews(ctx.store, ctx.now(), i.threadId)) {
+      if (q.status !== "expired") continue;
+      const row = await r.questions.get(q.id);
+      if (row && row.status !== "expired" && row.status !== "answered") {
+        await r.questions.update(q.id, { status: "expired" });
+        expired.push(q.id);
+      }
+      await closeOptionProposals(ctx, q, new Set());
+    }
+    return { expired };
+  },
+});
+
+export interface AnswerResult {
+  question: QuestionView;
+  /** Повідомлення користувача «Обрано: …» (`answer_of`). */
+  message: Message;
+  /** Застосовані дії вибраних варіантів. */
+  applied: Array<{ optionId: string; proposalId: string; result: unknown }>;
+  /** Дії, які не вдалося застосувати (пропозиція лишається «очікує» — її видно у «Пропозиціях»). */
+  failed: Array<{ optionId: string; proposalId: string; code: string; message: string }>;
+  /** Новий хід агента (лише `origin: agent` і `continue`). */
+  reply: SendResult | null;
+  /** Хід агента не вдався (офлайн, ліміт): відповідь збережена, «Продовжити» = `agent.send { retry }`. */
+  error: { code: string; message: string; retryAt?: string } | null;
+  /** Ця сама відповідь уже була дана (повторне натискання, інший пристрій). */
+  already: boolean;
+}
+
+const sameAnswer = (a: QuestionAnswer | null, b: QuestionAnswer) =>
+  !!a &&
+  [...a.optionIds].sort().join("\u0000") === [...b.optionIds].sort().join("\u0000") &&
+  (a.other ?? "") === (b.other ?? "");
+
+const answering = new WeakMap<LocalStore, Map<string, Promise<AnswerResult>>>();
+
+async function answerOnce(
+  ctx: AgentCtx,
+  i: {
+    questionId: string;
+    optionIds: string[];
+    other?: string | undefined;
+    via: "app" | "notification";
+    continue: boolean;
+  },
+): Promise<AnswerResult> {
+  const lang = langOf(ctx);
+  const r = repos(ctx.store);
+  const q = await questionView(ctx.store, i.questionId, ctx.now());
+  if (!q) throw new AgentError("not_found", `Question ${i.questionId} not found`);
+  const other = i.other?.trim() ? cleanText(i.other, 500) : undefined;
+  const answer: QuestionAnswer = {
+    optionIds: [...new Set(i.optionIds)],
+    ...(other ? { other } : {}),
+  };
+  if (q.status === "answered") {
+    if (!sameAnswer(q.answer, answer))
+      throw new AgentError("conflict", `Question ${q.id} is already answered`);
+    const msg = q.answerMessageId ? await r.messages.get(q.answerMessageId) : undefined;
+    if (!msg) throw new AgentError("conflict", `Question ${q.id} is already answered`);
+    return {
+      question: q,
+      message: toMessage(msg),
+      applied: [],
+      failed: [],
+      reply: null,
+      error: null,
+      already: true,
+    };
+  }
+  if (q.status !== "open") throw new AgentError("conflict", `Question ${q.id} is ${q.status}`);
+  const known = new Set(q.options.map((o) => o.id));
+  const unknown = answer.optionIds.filter((id) => !known.has(id));
+  if (unknown.length > 0)
+    throw new AgentError("invalid", `Unknown option ${cleanText(unknown.join(", "), 200)}`);
+  if (!q.multi && answer.optionIds.length > 1)
+    throw new AgentError("invalid", "This question takes one option");
+  if (other && !q.allowOther)
+    throw new AgentError("invalid", "This question has no free-text answer");
+  if (answer.optionIds.length === 0 && !other) throw new AgentError("invalid", "Choose an option");
+  if (i.via === "notification") answer.via = "notification";
+
+  const thread = await requireThread(ctx.store, q.threadId);
+  const chosen = q.options.filter((o) => answer.optionIds.includes(o.id));
+  const rows = await threadMessages(ctx.store, thread.id);
+  const answerJson = JSON.stringify(answer);
+  const message = await r.messages.insert({
+    id: await answerMessageId(q.id),
+    threadId: thread.id,
+    role: "user",
+    text: answerText(lang, q, answer),
+    seq: nextSeq(rows, ctx.now().getTime()),
+    answerOf: q.id,
+    answerJson,
+    proposalIdsJson: JSON.stringify(chosen.flatMap((o) => (o.proposalId ? [o.proposalId] : []))),
+  });
+  await r.questions.update(q.id, {
+    status: "answered",
+    answerJson,
+    answeredAt: ctx.now().toISOString(),
+  });
+
+  // Вибір = підтвердження: дії вибраних варіантів застосовуються, решта — відхиляються.
+  const applied: AnswerResult["applied"] = [];
+  const failed: AnswerResult["failed"] = [];
+  const store = new DbProposalStore(ctx.store);
+  for (const o of chosen) {
+    if (!o.proposalId) continue;
+    const view = await store.view(o.proposalId);
+    if (view && view.status === "applied") {
+      applied.push({ optionId: o.id, proposalId: o.proposalId, result: view.result });
+      continue;
+    }
+    try {
+      const done = await applyOnce(ctx, o.proposalId, false);
+      applied.push({ optionId: o.id, proposalId: o.proposalId, result: done.result });
+    } catch (e) {
+      const err = e instanceof AgentError ? e : toAgentError(e, lang, ctx.timeZone, ctx.debug);
+      failed.push({
+        optionId: o.id,
+        proposalId: o.proposalId,
+        code: err.code,
+        message: err.message,
+      });
+    }
+  }
+  await closeOptionProposals(ctx, q, new Set(chosen.map((o) => o.id)));
+  await r.threads.update(thread.id, { title: thread.title });
+
+  let reply: SendResult | null = null;
+  let error: AnswerResult["error"] = null;
+  if (q.origin === "agent" && i.continue) {
+    try {
+      reply = await send.run({ threadId: thread.id, text: "", context: [], retry: true }, ctx);
+    } catch (e) {
+      const err = e instanceof AgentError ? e : toAgentError(e, lang, ctx.timeZone, ctx.debug);
+      error = {
+        code: err.code,
+        message: err.message,
+        ...(err.retryAt ? { retryAt: err.retryAt.toISOString() } : {}),
+      };
+    }
+  }
+  return {
+    question: (await questionView(ctx.store, q.id, ctx.now())) as QuestionView,
+    message: toMessage(message),
+    applied,
+    failed,
+    reply,
+    error,
+    already: false,
+  };
+}
+
+export const answerQuestion = defineCommand({
+  id: "agent.answer",
+  summary:
+    "Answer an agent question: record the choice, apply the chosen options' actions, reject the others and let the agent continue",
+  mutates: true,
+  input: z.object({
+    questionId: z.string().min(1),
+    optionIds: z.array(z.string().min(1).max(40)).max(6).default([]),
+    other: z.string().max(2000).optional().describe("free text for 'Other…'"),
+    via: z.enum(["app", "notification"]).default("app"),
+    continue: z
+      .boolean()
+      .default(true)
+      .describe("run the agent's next turn now (questions from the LLM); false — only record"),
+  }),
+  run: async (i, ctx: AgentCtx): Promise<AnswerResult> => {
+    let map = answering.get(ctx.store);
+    if (!map) {
+      map = new Map();
+      answering.set(ctx.store, map);
+    }
+    const running = map.get(i.questionId);
+    if (running) return running;
+    const task = answerOnce(ctx, i).finally(() => map.delete(i.questionId));
+    map.set(i.questionId, task);
+    return task;
+  },
+});
+
 export const agentCommands: AnyCommand<AgentCtx>[] = [
   threadList,
   threadGet,
@@ -465,6 +1087,12 @@ export const agentCommands: AnyCommand<AgentCtx>[] = [
   proposalList,
   proposalApply,
   proposalReject,
+  questionList,
+  questionCreate,
+  eveningPost,
+  questionExpire,
+  answerQuestion,
+  ...modelCommands,
 ];
 
 /**

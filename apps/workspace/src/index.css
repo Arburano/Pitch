@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@study/ui/fonts-mono.css";
 @import "@study/ui/styles.css";
 /* Tailwind має бачити класи з пакета ui */
 @source "../../../packages/ui/src";
@@ -7,9 +8,11 @@
 @theme inline {
   --radius-2xl: var(--r-ws-card);
   --radius-3xl: var(--r-ws-hero);
+  /* Текст і активні іконки — світле сяйво: насичений синій на чорному тьмяний для дрібного. */
+  --text-color-accent: var(--c-accent-text);
 }
 
-/* Onest (OFL, public/fonts/OFL.txt) — шрифт родини Archive/Finance, у якій намальовано Workspace. */
+/* Onest (OFL, public/fonts/OFL.txt) — шрифт родини додатків LifeOS. */
 @font-face {
   font-family: "Onest";
   src: url("/fonts/Onest-Variable.ttf") format("truetype");
@@ -57,9 +60,24 @@ body {
   font: var(--t-ws-nav);
 }
 @utility t-section {
-  font: var(--t-ws-meta);
-  letter-spacing: var(--tracking-ws-caps);
-  text-transform: uppercase;
+  font: var(--t-ws-section);
+}
+@utility t-pair {
+  font: var(--t-ws-pair);
+  letter-spacing: var(--tracking-ws-title);
+}
+@utility t-say {
+  font: var(--t-ws-section);
+  font-weight: 500;
+}
+@utility t-stage {
+  font: var(--t-ws-stage);
+  letter-spacing: var(--tracking-ws-tight);
+}
+@utility t-count {
+  font: var(--t-ws-count);
+  letter-spacing: var(--tracking-ws-count);
+  font-variant-numeric: proportional-nums;
 }
 @utility t-big {
   font: var(--t-ws-big);
@@ -76,37 +94,15 @@ body {
   letter-spacing: var(--tracking-ws-quick);
 }
 
-/* Hero (Огляд): градієнт акценту згори, білий текст. */
-@utility bg-hero {
-  background: var(--g-hero);
-  color: var(--c-on-hero);
-}
-/* Картка-брифінг: м'який hero + тонкий акцентний контур. */
+/* Картка слів Іскри в «Плані дня»: нічний синій. */
 @utility bg-brief {
-  background: var(--g-hero-ws);
-  color: var(--c-on-hero);
-  outline: var(--ws-line) solid color-mix(in srgb, var(--c-accent) 22%, transparent);
-  outline-offset: calc(-1 * var(--ws-line));
-}
-@utility text-on-hero {
-  color: var(--c-on-hero);
-}
-@utility text-on-hero-muted {
-  color: color-mix(in srgb, var(--c-on-hero) 75%, transparent);
+  background: var(--g-brief);
+  color: var(--c-on-surface);
 }
 /* Вибраний рядок / поле в фокусі: контур акценту без box-shadow. */
 @utility ring-accent {
   outline: var(--ws-line) solid var(--c-accent);
   outline-offset: calc(-1 * var(--ws-line));
-}
-
-/* Стовпці «Виконано / заплановано»: акцент → глибокий акцент. */
-@utility bg-bar-done {
-  background: linear-gradient(
-    180deg,
-    var(--c-accent) 0%,
-    color-mix(in srgb, var(--c-accent) 45%, var(--c-bg)) 100%
-  );
 }
 
 /* Позначки пріоритету P1–P4: лише яскравість і контур, без кольору. */
@@ -159,7 +155,7 @@ body {
 /* Підсвічені розпізнані фрагменти під прозорим полем швидкого додавання. */
 .quick-mirror mark {
   background: var(--c-accent-container);
-  color: var(--c-accent);
+  color: var(--c-accent-text);
   border-radius: var(--r-sm);
 }
 /* Поле з помилкою: контур небезпеки. */
@@ -168,22 +164,18 @@ body {
   outline-offset: calc(-1 * var(--ws-line));
 }
 
-/* Нижній відступ списків на телефоні: FAB «+» не перекриває останній рядок. */
-@utility pb-fab {
-  padding-bottom: calc(var(--ws-fab) + var(--s-6) + var(--s-4));
-}
 /* Горизонтальний ряд чипів, що прокручується: край згасає — видно, що є ще. */
 @utility fade-x-end {
   mask-image: linear-gradient(to right, black calc(100% - var(--s-8)), transparent);
 }
-/* Правий «жолоб» під FAB у compact-landscape. */
-@utility pr-fab {
-  padding-right: calc(var(--ws-fab) + var(--s-4));
-}
-
-/* Висота міні-панелі таймера (compact, над нижньою навігацією) — зі шкали відступів. */
+/*
+ * Міні-панель таймера (compact): «пігулка» над меню. --ws-minibar — скільки місця вона забирає
+ * разом із проміжком, у який виступає Іскра.
+ */
 :root {
-  --ws-minibar: calc(var(--s-12) + var(--s-4));
+  --ws-minibar-h: calc(var(--s-12) + var(--s-3));
+  --ws-float: calc(var(--s-6) + var(--s-3));
+  --ws-minibar: calc(var(--ws-minibar-h) + var(--ws-float));
 }
 /* Великі цифри таймера: дисплейний шрифт, табличні цифри. */
 @utility t-clock {
@@ -314,7 +306,7 @@ body {
 /* Збіг пошуку: акцентний контейнер. */
 .search-hit {
   background: var(--c-accent-container);
-  color: var(--c-accent);
+  color: var(--c-accent-text);
   border-radius: var(--r-sm);
   padding: 0 calc(var(--s-1) / 2);
 }
@@ -344,7 +336,7 @@ body {
 }
 .cm-md-link,
 .cm-md-wikilink {
-  color: var(--c-accent);
+  color: var(--c-accent-text);
 }
 .cm-md-mark,
 .cm-md-list,
@@ -362,34 +354,354 @@ body {
   /* Розгорнута права панель агента на ПК (D1). */
   --ws-agent-panel: 420px;
 }
-/* Картка пропозиції: м'який акцентний контур (макет D1, 07). */
-@utility ring-accent-soft {
-  outline: var(--ws-line) solid color-mix(in srgb, var(--c-accent) 45%, transparent);
-  outline-offset: calc(-1 * var(--ws-line));
+
+/* ---------- План дня і шаблон дня (features/today, W8e) ---------- */
+:root {
+  /* Картка питання агента в landscape — не ширша (SCREENS §23). */
+  --ws-question-w: 560px;
 }
-/* Три крапки «агент думає»: згасання по черзі; без руху при prefers-reduced-motion. */
-.typing-dot {
-  animation: typing-dot 1.2s infinite ease-in-out;
+/* Спортзал: помаранчевий акцент Sport (сигнал іншого додатка, docs/ECOSYSTEM.md). */
+@utility text-sport {
+  color: var(--c-accent-orange);
 }
-.typing-dot:nth-child(2) {
-  animation-delay: 0.15s;
+@utility bg-sport-soft {
+  background: color-mix(in srgb, var(--c-accent-orange) 16%, transparent);
 }
-.typing-dot:nth-child(3) {
-  animation-delay: 0.3s;
+/* Сон / тихі години: діагональне штрихування з токенів поверхні. */
+@utility bg-hatch {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--c-surface) 0 var(--s-2),
+    var(--c-surface-high) var(--s-2) calc(var(--s-2) * 2)
+  );
 }
-@keyframes typing-dot {
+
+/* ---------- Звіт дня (features/review/DayReportScreen, W8j) ---------- */
+/* Застосунок, що відволікає: смуги, а не лише колір. */
+@utility bg-distracting {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--c-danger) 0 var(--s-1),
+    color-mix(in srgb, var(--c-danger) 45%, var(--c-bg)) var(--s-1) calc(var(--s-1) * 2)
+  );
+}
+/* Година звіту: час | задачі | застосунки. */
+@utility grid-hour {
+  display: grid;
+  grid-template-columns: calc(var(--s-12) + var(--s-2)) repeat(2, minmax(0, 1fr));
+  column-gap: var(--s-3);
+}
+/* Без доріжки застосунків (ПК, немає доступу). */
+@utility grid-hour-tasks {
+  display: grid;
+  grid-template-columns: calc(var(--s-12) + var(--s-2)) minmax(0, 1fr);
+  column-gap: var(--s-3);
+}
+
+/* ---------- Іскра (shared/Spark.tsx, design/workspace/iskra) ---------- */
+@utility bg-stage {
+  background: var(--g-stage);
+}
+@utility bg-dock {
+  background: var(--g-dock);
+}
+@utility bg-chat {
+  background: var(--g-chat);
+}
+@utility bg-nav {
+  background: var(--g-nav);
+}
+@utility bg-rail {
+  background: var(--g-rail);
+}
+@utility bg-proposal {
+  background: var(--c-proposal);
+}
+@utility bg-choice {
+  background: var(--c-choice);
+}
+@utility bg-segment {
+  background: var(--c-segment);
+}
+
+/* Вкладка «Агент»: нічне світло навколо Іскри, у розмові — лише відблиск згори. */
+.agent-screen {
+  background: var(--g-chat);
+}
+.agent-screen:has([data-spark="stage"]) {
+  background: var(--g-stage);
+}
+
+/* Повідомлення тануть під шапкою, а не обрізаються по лінії. */
+.chat-fade {
+  mask-image: linear-gradient(to bottom, transparent, black var(--s-4));
+}
+.chat-under-header {
+  margin-top: calc(-1 * var(--shell-topbar-h-compact));
+  padding-top: calc(var(--shell-topbar-h-compact) + var(--s-3));
+  scroll-padding-top: calc(var(--shell-topbar-h-compact) + var(--s-3));
+  mask-image: linear-gradient(
+    to bottom,
+    transparent calc(var(--shell-topbar-h-compact) - var(--s-3)),
+    black calc(var(--shell-topbar-h-compact) + var(--s-2))
+  );
+}
+
+.spark {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--spark-size);
+  height: var(--spark-size);
+  pointer-events: none;
+}
+.spark::before {
+  content: "";
+  position: absolute;
+  inset: -46%;
+  border-radius: var(--r-full);
+  background: var(--g-spark-glow);
+  animation: spark-glow 5s ease-in-out infinite;
+}
+.spark svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.spark .spark-body {
+  position: absolute;
+  inset: 0;
+  animation: spark-float 5s ease-in-out infinite;
+}
+.spark .spark-look {
+  transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.spark .spark-eye {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: spark-blink 5.2s infinite;
+}
+.spark .spark-orb,
+.spark .spark-arc,
+.spark .spark-lid {
+  display: none;
+}
+@keyframes spark-float {
   0%,
-  80%,
   100% {
-    opacity: 0.25;
+    transform: translateY(0) scale(1);
   }
-  40% {
+  50% {
+    transform: translateY(-2.2%) scale(1.02);
+  }
+}
+@keyframes spark-glow {
+  0%,
+  100% {
+    opacity: 0.8;
+  }
+  50% {
     opacity: 1;
   }
 }
+@keyframes spark-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes spark-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes spark-sway {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+@keyframes spark-ponder {
+  0%,
+  40%,
+  100% {
+    transform: translate(-22px, -30px);
+  }
+  50%,
+  90% {
+    transform: translate(24px, -30px);
+  }
+}
+@keyframes spark-hop {
+  0%,
+  62%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  68% {
+    transform: translateY(2%) scale(1.06, 0.93);
+  }
+  77% {
+    transform: translateY(-13%) scale(0.97, 1.04);
+  }
+  87% {
+    transform: translateY(1%) scale(1.04, 0.96);
+  }
+}
+@keyframes spark-cheer {
+  0% {
+    transform: scale(0.86) rotate(-10deg);
+  }
+  45% {
+    transform: scale(1.13) rotate(7deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+/* Слухає: дивиться вниз, на поле вводу. */
+.spark[data-mood="listen"] .spark-look {
+  transform: translate(0, 34px);
+}
+.spark[data-mood="listen"] .spark-body {
+  animation-duration: 3s;
+}
+/* Думає: хитається, навколо кружляють вогники. */
+.spark[data-mood="think"] .spark-body {
+  animation: spark-sway 1.8s ease-in-out infinite;
+}
+.spark[data-mood="think"] .spark-look {
+  animation: spark-ponder 2.6s ease-in-out infinite;
+}
+.spark[data-mood="think"] .spark-orb {
+  display: block;
+  animation: spark-spin 2.6s linear infinite;
+}
+/* Має пропозицію: підстрибує й світить яскравіше. */
+.spark[data-mood="offer"] .spark-body {
+  transform-origin: 50% 90%;
+  animation: spark-hop 2.6s ease-in-out infinite;
+}
+.spark[data-mood="offer"]::before {
+  inset: -62%;
+  animation-duration: 1.3s;
+}
+/* Радіє: один стрибок і очі-дужки. */
+.spark[data-mood="done"] .spark-body {
+  animation: spark-cheer 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.spark[data-mood="done"] .spark-eye,
+.spark[data-mood="sleep"] .spark-eye {
+  display: none;
+}
+.spark[data-mood="done"] .spark-arc,
+.spark[data-mood="sleep"] .spark-lid {
+  display: block;
+}
+/* Спить: немає мережі або вичерпано ліміт. */
+.spark[data-mood="sleep"] .spark-body {
+  opacity: 0.55;
+  animation-duration: 8s;
+}
+.spark[data-mood="sleep"]::before {
+  opacity: 0.25;
+  animation: none;
+}
+/* Копія, що летить між меню й екраном (shared/Spark.tsx). */
+.spark-flight {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  transform-origin: 0 0;
+}
+
+/* Бульбашка Іскри (shared/Say.tsx). */
+.say {
+  position: relative;
+  border-radius: var(--r-ws-hero);
+  background: var(--c-say);
+  color: var(--c-on-surface);
+  padding: var(--s-4) var(--s-4) var(--s-4) calc(var(--s-4) + var(--s-1));
+  animation: say-in 0.35s cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+.say[data-tail]::after {
+  content: "";
+  position: absolute;
+  width: calc(var(--s-4) + var(--s-1));
+  height: calc(var(--s-4) + var(--s-1));
+  background: inherit;
+  border-radius: 0 0 var(--r-sm) 0;
+  transform: rotate(45deg);
+}
+.say[data-tail="down"] {
+  transform-origin: 50% 112%;
+}
+.say[data-tail="down"]::after {
+  left: 50%;
+  bottom: calc(-1 * var(--s-2));
+  margin-left: calc(-1 * var(--s-2) - var(--s-1) / 2);
+}
+.say[data-tail="left"] {
+  transform-origin: 0 50%;
+}
+.say[data-tail="left"]::after {
+  left: calc(-1 * var(--s-2));
+  top: calc(50% - var(--s-2));
+}
+.say[data-tail="right"] {
+  transform-origin: 100% 90%;
+}
+.say[data-tail="right"]::after {
+  right: calc(-1 * var(--s-2));
+  bottom: var(--s-6);
+}
+@utility bg-say-quiet {
+  background: var(--c-say-quiet);
+}
+@keyframes say-in {
+  from {
+    opacity: 0;
+    transform: scale(0.3) translateY(30px);
+  }
+}
+/* Низ телефону: вміст згасає під бульбашкою й меню, а сторінка лишає місце догорнути. */
+.nav-fade {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(var(--shell-bottomnav-h) + var(--safe-bottom));
+  height: calc(var(--s-12) + var(--s-4));
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--c-bg) 90%);
+}
+.nav-fade[data-tall] {
+  height: calc(var(--ws-say-h) + var(--s-12) + var(--s-8));
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--c-bg) 87%, transparent) 30%,
+    var(--c-bg) 60%
+  );
+}
+main:has(.say-fixed) {
+  padding-bottom: var(--ws-say-h);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .typing-dot {
+  /* `:root` — щоб перемогти настрої (`[data-mood]`) без !important. */
+  :root .spark[data-mood],
+  :root .spark[data-mood] *,
+  :root .spark[data-mood]::before,
+  :root .say {
     animation: none;
-    opacity: 0.6;
+    transition: none;
   }
 }

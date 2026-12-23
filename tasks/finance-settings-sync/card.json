@@ -1,0 +1,40 @@
+{
+  "id": "finance-settings-sync",
+  "title": "F9: Finance settings, sync and export — Налаштування (гроші, сповіщення, дані), синхронізація через GAS, експорт CSV/JSON і резервна копія",
+  "agent": "worker-hard",
+  "goal": "apps/finance gets the Налаштування screen from the approved design (design/finance/screens/settings.html; docs/finance/SCREENS.md §11, Archive-style Section/Row list), opened from a header gear on phone and a sidebar item on expanded. Sections: Гроші — base currency (read-only once transactions exist, per decision 11) and FX source (НБУ / Yahoo / manual), accounts (list, add, edit, archive; kinds incl. deposit/broker reuse F8 sheets), categories (icons, colours from --c-cat-*, subcategories, archive; budget limits link to Бюджет); Сповіщення — subscription reminders on/off and default days, a 'без нагадування' option (remind_days_before = -1 or a setting; resolve the F7 open question within fin_setting/fin_subscription without a schema change if possible, document), over-budget alerts on/off; Дані — Синхронізація (GAS URL in fin_setting or app config, API key ONLY in the system keychain via platform secrets: add a secrets adapter like apps/workspace's keyring-based one, with browser mock in memory only), 'Синхронізувати зараз', last sync status «Остання: <час>» / «помилка · Повторити», automatic sync hourly while the app is open and on start; Ринкові дані — provider status, last refresh, clear cache; Експорт — CSV of transactions (date, account, category, amount, currency, base amount, note) and full JSON backup of all fin_* synced tables, plus JSON import/restore that never overwrites newer rows (merge by id + rev). Sync: use @study/sync syncOnce with a table filter so Finance syncs only fin_* tables (PLAN decision 7) — add the filter option to packages/sync (with tests) if it does not exist, keeping Study's behaviour unchanged; local-only fin_market_cache never syncs. Tauri: secrets command (keyring) and http capability for the GAS host (script.google.com and script.googleusercontent.com redirects) with comments; save files via dialog/fs with minimal scope, or a download in the browser. CLI: add `life finance sync` only if trivial; otherwise list it in report. uk+en, three layouts, loading/empty/error states.",
+  "scope": {
+    "write": [
+      "apps/finance/**",
+      "modules/finance/**",
+      "packages/sync/**",
+      "docs/finance/PLAN.md",
+      "docs/finance/SCREENS.md",
+      "docs/ARCHITECTURE.md",
+      "pnpm-lock.yaml",
+      "БОРГИ.md",
+      "AGENTS.md"
+    ],
+    "read": [
+      "design/finance/** (settings.html)",
+      "docs/finance/**",
+      "apps/app/src/shared/sync/syncStore.ts and apps/app/src/platform (how Study syncs and stores the GAS key)",
+      "apps/workspace/src-tauri (secrets.rs keyring) and apps/workspace/src/platform/tauri.ts",
+      "services/gas-connector (APPEND_ONLY, tables)",
+      "packages/sync, packages/db (SYNCED_TABLES, repositories)",
+      "apps/finance/** and modules/finance/**"
+    ]
+  },
+  "check": "pnpm exec biome check apps/finance modules/finance packages/sync && pnpm --filter @study/sync typecheck && (cd packages/sync && pnpm vitest run) && pnpm --filter @study/finance-module typecheck && (cd modules/finance && pnpm vitest run) && pnpm --filter @study/finance typecheck && pnpm --filter @study/finance build && (cd apps/finance && pnpm vitest run)",
+  "notes": [
+    "Secrets: GAS API key never in code, SQLite, logs, sync payloads, exports or commits; exports exclude secrets and the market cache.",
+    "Writes through packages/db repositories; soft delete only; import merges by id keeping the newer rev.",
+    "Sync filter must not change Study app behaviour (its tests stay green); Workspace may adopt the same filter later — note it.",
+    "Tauri capabilities minimal, each new permission with a comment why; cargo clippy -D warnings for apps/finance/src-tauri must pass.",
+    "Owner-only items (GAS URL/key setup on devices, real sync check) → БОРГИ.md.",
+    "Screenshots of settings root, each subsection, sync error state and export in 3 viewports (+en) via apps/finance/e2e/screens.mjs into artifacts/finance/, no console errors; look at them and fix defects.",
+    "Update SCREENS implementation status, PLAN decisions, AGENTS.md commands if you add any.",
+    "Finish with node scripts/task.mjs verify finance-settings-sync, pnpm lint, pnpm test, and tasks/finance-settings-sync/report.md (if blocked, put it in your reply)."
+  ],
+  "status": "done"
+}

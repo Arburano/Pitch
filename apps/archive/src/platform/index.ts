@@ -6,6 +6,7 @@ import {
   Vault,
   type VaultFs,
 } from "@study/vault";
+import { type DownloaderHost, tauriDownloader } from "./downloader";
 import {
   isAndroid,
   type PickedFile,
@@ -64,7 +65,16 @@ export interface ArchivePlatform {
   readonly share: ShareHost;
   /** Діалог «Додати файли»; `null`, де хост не вміє (Android — доки немає плагіна `storage`). */
   readonly pickFiles: (() => Promise<PickedFiles>) | null;
+  /** yt-dlp: відео, субтитри й аудіо за посиланнями. */
+  readonly downloader: DownloaderHost;
 }
+
+export type {
+  DownloaderHost,
+  DownloaderStatus,
+  DownloaderTool,
+  DownloadLabels,
+} from "./downloader";
 
 export type { PickedFile, PickedFiles, SharedFile, ShareHost, SharePayload } from "./shareTarget";
 
@@ -195,6 +205,7 @@ async function tauriPlatform(): Promise<ArchivePlatform> {
     openPath: (path) => opener.openPath(path),
     fileSrc: core.convertFileSrc,
     share: tauriShareHost(core),
+    downloader: await tauriDownloader(core),
     // Android: системний пікер дає content://, які tauri-plugin-fs не читає.
     pickFiles: isAndroid()
       ? null

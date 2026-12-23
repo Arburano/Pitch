@@ -11,9 +11,9 @@ import { Button, Icon, Input, MetaLabel } from "@study/ui";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { platform } from "../../platform";
 import { useT } from "../../shared/i18n";
+import { usePlayerSource } from "../../shared/media/sourceStore";
 import { getServiceKey } from "../../shared/services/keys";
 import { ButtonLink } from "../../shared/ui/ButtonLink";
-import { usePlayerSource } from "./sourceStore";
 
 type Step =
   | { kind: "query" }
@@ -109,7 +109,7 @@ export function SubtitleSearch({ videoName, language }: { videoName: string; lan
   if (!keys) return null;
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-outline-variant p-3">
+    <div className="flex flex-col gap-3 rounded-lg bg-surface p-4.5">
       <span className="t-title-md">{t("player.search.title")}</span>
       {!keys.tmdb || !keys.wyzie ? (
         <>
@@ -123,7 +123,7 @@ export function SubtitleSearch({ videoName, language }: { videoName: string; lan
           <form className="flex gap-2" onSubmit={findTitles}>
             <Input
               icon="search"
-              className="flex-1"
+              className="min-w-0 flex-1"
               aria-label={t("player.search.query")}
               placeholder={t("player.search.query")}
               value={query}
@@ -245,7 +245,7 @@ function ResultButton({
       <Icon name={icon} className="text-on-surface-variant" />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate t-title-md">{title}</span>
-        <MetaLabel>{meta.filter(Boolean).join(" · ")}</MetaLabel>
+        <MetaLabel>{meta.filter(Boolean).join(", ")}</MetaLabel>
       </span>
     </button>
   );

@@ -15,6 +15,7 @@ import { errorMessage, useCommand, useWorkspace } from "../../shared/data";
 import {
   FolderTree,
   Highlight,
+  INBOX_FOLDER,
   MenuButton,
   NoteRow,
   SearchField,
@@ -30,7 +31,7 @@ import {
   pushRecent,
   saveRecentSearches,
 } from "../../shared/notesFormat";
-import { ActionButton, Empty, ErrorCard, SectionTitle } from "../../shared/ui";
+import { ActionButton, Empty, ErrorCard, HeaderAdd, SectionTitle } from "../../shared/ui";
 import { FolderContents, SortSelect } from "./FolderContents";
 import {
   BacklinksSection,
@@ -47,7 +48,6 @@ import {
   saveLabel,
   useAutosave,
 } from "./NoteParts";
-import { INBOX_FOLDER } from "./NotesSheets";
 
 /**
  * Вкладка «Нотатки» (макети 6–11, D3). Телефон і планшет — по одному екрану на маршрут;
@@ -149,7 +149,7 @@ function HomeLists({ tiles }: { tiles: boolean }) {
                   <button
                     type="button"
                     onClick={() => actions.openNote(n.path)}
-                    className="flex min-h-18 w-full flex-col gap-0.5 rounded-xl bg-surface px-3.5 py-3 text-left transition-state hover:bg-surface-high"
+                    className="flex min-h-18 w-full flex-col gap-0.5 rounded-2xl bg-surface px-4 py-3.5 text-left transition-state hover:bg-surface-high"
                   >
                     <span className="flex items-start justify-between gap-2">
                       <span className="t-label truncate font-semibold">{n.title}</span>
@@ -231,24 +231,24 @@ function NotesHome() {
       />
     );
   }
-  const search = <SearchField onOpen={() => actions.search()} />;
+  const search = <SearchField onOpen={() => actions.search()} total={total} />;
   const landscape = layout === "compact-landscape" || layout === "medium";
   return (
     <ScreenShell
       header={{
         title: t("notes.title"),
         large: true,
-        meta:
-          total !== undefined ? (
-            <span className="t-label font-normal tracking-normal text-on-surface-variant normal-case">
-              {t("notes.count", { n: total })} · {t("notes.vault")}
-            </span>
-          ) : undefined,
-        actions: <MenuButton label={t("notes.more")} items={menu} />,
+        plain: true,
+        actions: (
+          <>
+            <MenuButton label={t("notes.more")} items={menu} />
+            <HeaderAdd label={t("notes.new")} onClick={() => actions.newNote(INBOX_FOLDER)} />
+          </>
+        ),
       }}
       primary={
         landscape ? (
-          <div className="grid grid-cols-2 items-start gap-6 pb-fab">
+          <div className="grid grid-cols-2 items-start gap-6 pb-4">
             <div className="flex flex-col gap-1">
               {search}
               <HomeLists tiles={false} />
@@ -259,7 +259,7 @@ function NotesHome() {
             </section>
           </div>
         ) : (
-          <div className="flex flex-col gap-1 pb-fab">
+          <div className="flex flex-col gap-1 pb-4">
             {search}
             <HomeLists tiles />
             <section aria-label={t("notes.folders")}>
@@ -290,11 +290,12 @@ function FolderScreen({ folder }: { folder: string }) {
           <>
             <IconButton icon="search" label={t("notes.search")} onClick={() => actions.search()} />
             <MenuButton label={t("notes.more")} items={menu} />
+            <HeaderAdd label={t("notes.new")} onClick={() => actions.newNote(folder)} />
           </>
         ),
       }}
       primary={
-        <div className="flex flex-col gap-2 pb-fab">
+        <div className="flex flex-col gap-2 pb-4">
           <NoteCrumbs folder={folder} />
           <SortSelect value={sort} onChange={setSort} />
           <FolderContents folder={folder} sort={sort} />

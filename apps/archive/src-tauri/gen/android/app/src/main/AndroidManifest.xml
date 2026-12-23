@@ -51,5 +51,11 @@
             android:name="android.support.FILE_PROVIDER_PATHS"
             android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- What was saved lately, for Workspace only: the class checks the caller and its signature. -->
+        <provider
+          android:name=".RecentItemsProvider"
+          android:authorities="app.lifeos.archive.recent"
+          android:exported="true" />
     </application>
 </manifest>

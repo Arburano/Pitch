@@ -1,45 +1,15 @@
 import type { ProposalView, Thread } from "@study/agent-module";
-import { cn, Icon, IconButton, ScreenHeader, Sheet, Skeleton, useLayoutClass } from "@study/ui";
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { cn, IconButton, ScreenHeader, Sheet, Skeleton, useLayoutClass } from "@study/ui";
+import { type ReactNode, useEffect, useState } from "react";
 import { go } from "../../app/route";
 import { useI18n } from "../../i18n";
-import { useAgentUi } from "../../shared/agent";
-import { geminiKeyStore } from "../../shared/agentHost";
-import { useCommand, useWorkspace } from "../../shared/data";
-import { useTimerActions } from "../../shared/timerActions";
+import { useAgentUi, usePendingProposals } from "../../shared/agent";
+import { useCommand } from "../../shared/data";
 import { Empty, ErrorCard, SectionTitle } from "../../shared/ui";
 import { AgentChat } from "./AgentChat";
+import { ModelStatus } from "./ModelSettings";
 import { ProposalCard } from "./ProposalCard";
 import { ThreadList } from "./ThreadList";
-
-/** Пропозиції, що чекають рішення (бейдж вкладки, «вхідні»). */
-export function usePendingProposals(): number {
-  const q = useCommand<ProposalView[]>("agent.proposal.list", { status: "pending" });
-  return q.data?.length ?? 0;
-}
-
-/** «Gemini · безкоштовно» / «Демо-модель · без ключа» / «Немає ключа». */
-export function ModelStatus({ className }: { className?: string }) {
-  const { t } = useI18n();
-  const { agentLlm } = useWorkspace();
-  const hasKey = useSyncExternalStore(geminiKeyStore.subscribe, geminiKeyStore.has);
-  const label = hasKey
-    ? t("agent.model.gemini")
-    : agentLlm.usesDemo
-      ? t("agent.model.demo")
-      : t("agent.model.noKey");
-  return (
-    <span
-      className={cn("t-caption inline-flex items-center gap-1.5 text-on-surface-muted", className)}
-    >
-      <span
-        aria-hidden="true"
-        className={cn("size-1.5 rounded-full", hasKey ? "bg-accent" : "bg-surface-bright")}
-      />
-      {label}
-    </span>
-  );
-}
 
 /** Іконка «вхідні» з бейджем кількості пропозицій → екран «Пропозиції». */
 export function ProposalsButton() {
@@ -52,11 +22,12 @@ export function ProposalsButton() {
         icon="inbox"
         label={label}
         onClick={() => go({ tab: "agent", view: "proposals" })}
+        className="rounded-full"
       />
       {n > 0 && (
         <span
           aria-hidden="true"
-          className="t-caption pointer-events-none absolute -top-0.5 -right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-accent px-1 font-semibold text-on-accent tabular-nums"
+          className="t-caption pointer-events-none absolute -top-0.5 -right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-on-surface px-1 font-bold text-bg tabular-nums"
         >
           {n}
         </span>
@@ -65,12 +36,14 @@ export function ProposalsButton() {
   );
 }
 
-/** Вкладка «Агент» (13): розмова на всю ширину; на ПК — список розмов ліворуч. */
+/**
+ * Вкладка «Агент» (13): Іскра на весь екран, у розмові — біля останньої відповіді; на ПК — список
+ * розмов ліворуч. Висота рівно на вікно (Shell), прокручуються лише повідомлення.
+ */
 export function AgentScreen({ threadId: routeThread }: { threadId?: string | undefined }) {
   const { t } = useI18n();
   const layout = useLayoutClass();
   const agent = useAgentUi();
-  const timer = useTimerActions();
   const [threadsOpen, setThreadsOpen] = useState(false);
   const expanded = layout === "expanded";
   const { setThreadId } = agent;
@@ -85,30 +58,36 @@ export function AgentScreen({ threadId: routeThread }: { threadId?: string | und
   };
 
   const header = (
-    <ScreenHeader
-      title={t("agent.title")}
-      meta={<ModelStatus className="normal-case tracking-normal" />}
-      actions={
-        <>
-          {!expanded && (
-            <IconButton
-              icon="forum"
-              label={t("agent.threads")}
-              onClick={() => setThreadsOpen(true)}
-            />
-          )}
+    <header className="relative z-10 grid shrink-0 grid-cols-[minmax(--spacing(22),1fr)_minmax(0,auto)_minmax(--spacing(22),1fr)] items-center px-3 pt-[calc(var(--s-2)+var(--safe-top))] landscape:pt-[calc(var(--s-1)+var(--safe-top))]">
+      <h1 className="sr-only">{t("agent.title")}</h1>
+      <span className="flex">
+        {expanded ? (
           <IconButton
-            icon="add_comment"
-            label={t("agent.newThread")}
-            onClick={() => select(null)}
+            icon="settings"
+            label={t("settings.title")}
+            onClick={agent.openSettings}
+            className="rounded-full"
           />
-          <ProposalsButton />
-          {expanded && (
-            <IconButton icon="settings" label={t("settings.title")} onClick={agent.openSettings} />
-          )}
-        </>
-      }
-    />
+        ) : (
+          <IconButton
+            icon="forum"
+            label={t("agent.threads")}
+            onClick={() => setThreadsOpen(true)}
+            className="rounded-full"
+          />
+        )}
+      </span>
+      <ModelStatus threadId={current} />
+      <span className="flex justify-end">
+        <IconButton
+          icon="add_comment"
+          label={t("agent.newThread")}
+          onClick={() => select(null)}
+          className="rounded-full"
+        />
+        <ProposalsButton />
+      </span>
+    </header>
   );
   const chat = (
     <AgentChat
@@ -118,28 +97,21 @@ export function AgentScreen({ threadId: routeThread }: { threadId?: string | und
       onThread={(id) => go({ tab: "agent", threadId: id }, { replace: true })}
     />
   );
-  // Висота екрана фіксована: прокручуються лише повідомлення, шапка й поле вводу на місці.
-  const height =
-    layout === "compact"
-      ? timer.current
-        ? "h-[calc(100dvh-var(--shell-bottomnav-h)-var(--ws-minibar)-var(--safe-bottom))]"
-        : "h-[calc(100dvh-var(--shell-bottomnav-h)-var(--safe-bottom))]"
-      : "h-dvh";
   if (expanded) {
     return (
-      <div className={cn("sticky top-0 flex flex-col", height)}>
-        {header}
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(240px,300px)_minmax(0,1fr)]">
-          <aside className="min-h-0 overflow-y-auto border-r border-outline-variant p-4">
-            <ThreadList selected={current} onSelect={select} />
-          </aside>
-          <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-col">{chat}</div>
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(240px,300px)_minmax(0,1fr)]">
+        <aside className="min-h-0 overflow-y-auto border-r border-outline-variant p-4 pt-6">
+          <ThreadList selected={current} onSelect={select} />
+        </aside>
+        <div className="agent-screen flex min-h-0 flex-col">
+          {header}
+          <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">{chat}</div>
         </div>
       </div>
     );
   }
   return (
-    <div className={cn("sticky top-0 flex flex-col", height)}>
+    <div className="agent-screen flex min-h-0 flex-1 flex-col">
       {header}
       {chat}
       <Sheet
@@ -224,7 +196,7 @@ export function ProposalsScreen() {
             onClick={() => go({ tab: "agent" })}
           />
         }
-        actions={<Icon name="diamond" size={20} className="text-accent" />}
+        plain
       />
       <div className={cn("pb-6", layout === "compact" ? "p-4" : "p-6")}>{body}</div>
     </div>

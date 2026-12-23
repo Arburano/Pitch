@@ -4,7 +4,7 @@ export interface IconProps {
   /** Назва іконки Material Symbols, напр. `play_circle`. */
   name: string;
   filled?: boolean;
-  size?: 16 | 18 | 20 | 24;
+  size?: 16 | 18 | 20 | 24 | 28 | 32 | 40;
   className?: string;
 }
 

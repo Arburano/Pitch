@@ -1,0 +1,3090 @@
+{
+ "cases": [
+  {
+   "name": "a minute before the start",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797871440000,
+   "want": {
+    "task": null,
+    "nextAt": 1797871500000
+   }
+  },
+  {
+   "name": "at the start",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797871500000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "18:45–19:15",
+     "until": 1797873300000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "the last millisecond",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797873299999,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "18:45–19:15",
+     "until": 1797873300000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "at the end",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797873300000,
+   "want": {
+    "task": null,
+    "nextAt": 1797888600000
+   }
+  },
+  {
+   "name": "a calculated time keeps its mark",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "≈18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "≈18:45–19:15",
+     "until": 1797873300000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "a task without a known time never blocks",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": null,
+       "end": null,
+       "time": null,
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": null,
+    "nextAt": 1797888600000
+   }
+  },
+  {
+   "name": "overlap: the task that started last",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      },
+      {
+       "taskId": "b",
+       "start": 1797872400000,
+       "end": 1797874200000,
+       "time": "19:00",
+       "name": "Task b",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797872700000,
+   "want": {
+    "task": {
+     "taskId": "b",
+     "name": "Task b",
+     "byTimer": false,
+     "time": "19:00–19:30",
+     "until": 1797874200000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "overlap: the longer one goes on after it",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797868800000,
+       "end": 1797876000000,
+       "time": "18:00",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      },
+      {
+       "taskId": "b",
+       "start": 1797872400000,
+       "end": 1797874200000,
+       "time": "19:00",
+       "name": "Task b",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797874200000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "18:00–20:00",
+     "until": 1797876000000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797876000000
+   }
+  },
+  {
+   "name": "works on a later day without the app",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1798095600000,
+       "end": 1798099200000,
+       "time": "09:00",
+       "name": "Task a",
+       "text": "",
+       "from": 1798092600000,
+       "until": 1798149600000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1798097400000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "09:00–10:00",
+     "until": 1798099200000,
+     "extraLeft": 3
+    },
+    "nextAt": 1798099200000
+   }
+  },
+  {
+   "name": "done in the shade, not applied yet",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": [
+     "a"
+    ]
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": null,
+    "nextAt": 1797888600000
+   }
+  },
+  {
+   "name": "done one of two: the other goes on",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      },
+      {
+       "taskId": "b",
+       "start": 1797872400000,
+       "end": 1797874200000,
+       "time": "19:00",
+       "name": "Task b",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": [
+     "b"
+    ]
+   },
+   "now": 1797872700000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "18:45–19:15",
+     "until": 1797873300000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "moved or skipped: no slot",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": null,
+    "nextAt": 1797888600000
+   }
+  },
+  {
+   "name": "«Later» lifts until the snooze ends",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {
+      "a": 1797873000000
+     }
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797872100000,
+   "want": {
+    "task": null,
+    "nextAt": 1797873000000
+   }
+  },
+  {
+   "name": "after the snooze it blocks to the planned end",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {
+      "a": 1797873000000
+     }
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797873000000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "18:45–19:15",
+     "until": 1797873300000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "a snooze past the planned end does not extend it",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {
+      "a": 1797873900000
+     }
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797873960000,
+   "want": {
+    "task": null,
+    "nextAt": 1797888600000
+   }
+  },
+  {
+   "name": "the next task blocks although the previous one is snoozed",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      },
+      {
+       "taskId": "b",
+       "start": 1797872400000,
+       "end": 1797874200000,
+       "time": "19:00",
+       "name": "Task b",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {
+      "a": 1797873000000
+     }
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797872700000,
+   "want": {
+    "task": {
+     "taskId": "b",
+     "name": "Task b",
+     "byTimer": false,
+     "time": "19:00–19:30",
+     "until": 1797874200000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "«Later» on the current task does not bring back an older overlapping one",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      },
+      {
+       "taskId": "b",
+       "start": 1797872400000,
+       "end": 1797874200000,
+       "time": "19:00",
+       "name": "Task b",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {
+      "b": 1797873720000
+     }
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797872700000,
+   "want": {
+    "task": null,
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "a running timer blocks outside of the plan",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer z · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797847200000,
+     "paused": false,
+     "taskId": "z"
+    },
+    "done": []
+   },
+   "now": 1797847800000,
+   "want": {
+    "task": {
+     "taskId": "z",
+     "name": "Timer z · Project",
+     "byTimer": true,
+     "time": null,
+     "until": null,
+     "extraLeft": 3
+    },
+    "nextAt": 1797890400000
+   }
+  },
+  {
+   "name": "a timer on a task planned for later keeps its name",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer a · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797847200000,
+     "paused": false,
+     "taskId": "a"
+    },
+    "done": []
+   },
+   "now": 1797847800000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": true,
+     "time": null,
+     "until": null,
+     "extraLeft": 3
+    },
+    "nextAt": 1797871500000
+   }
+  },
+  {
+   "name": "a timer inside the planned time shows it and has no end",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer a · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797871800000,
+     "paused": false,
+     "taskId": "a"
+    },
+    "done": []
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": true,
+     "time": "18:45–19:15",
+     "until": null,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "a timer goes on after the pomodoro and the planned end",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer a · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797871800000,
+     "paused": false,
+     "taskId": "a"
+    },
+    "done": []
+   },
+   "now": 1797876000000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": true,
+     "time": null,
+     "until": null,
+     "extraLeft": 3
+    },
+    "nextAt": 1797915000000
+   }
+  },
+  {
+   "name": "a timer on another task wins over the plan",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer z · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797871800000,
+     "paused": false,
+     "taskId": "z"
+    },
+    "done": []
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": {
+     "taskId": "z",
+     "name": "Timer z · Project",
+     "byTimer": true,
+     "time": null,
+     "until": null,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "a paused timer does not count",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer z · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797847200000,
+     "paused": true,
+     "taskId": "z"
+    },
+    "done": []
+   },
+   "now": 1797847800000,
+   "want": {
+    "task": null,
+    "nextAt": 1797888600000
+   }
+  },
+  {
+   "name": "a paused timer leaves the planned time",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer a · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797871800000,
+     "paused": true,
+     "taskId": "a"
+    },
+    "done": []
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "18:45–19:15",
+     "until": 1797873300000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "a timer without a task does not count",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer null · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797847200000,
+     "paused": false,
+     "taskId": null
+    },
+    "done": []
+   },
+   "now": 1797847800000,
+   "want": {
+    "task": null,
+    "nextAt": 1797888600000
+   }
+  },
+  {
+   "name": "a timer on a task done in the shade",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer a · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797871800000,
+     "paused": false,
+     "taskId": "a"
+    },
+    "done": [
+     "a"
+    ]
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": null,
+    "nextAt": 1797888600000
+   }
+  },
+  {
+   "name": "a timer on a completed task",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer a · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797871800000,
+     "paused": false,
+     "taskId": "a",
+     "taskDone": true
+    },
+    "done": []
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": null,
+    "nextAt": 1797888600000
+   }
+  },
+  {
+   "name": "«Later» pressed while the timer runs lifts too",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {
+      "a": 1797873000000
+     }
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer a · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797871500000,
+     "paused": false,
+     "taskId": "a"
+    },
+    "done": []
+   },
+   "now": 1797872100000,
+   "want": {
+    "task": null,
+    "nextAt": 1797873000000
+   }
+  },
+  {
+   "name": "a timer started after «Later» blocks",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {
+      "a": 1797873000000
+     }
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer a · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797871920000,
+     "paused": false,
+     "taskId": "a"
+    },
+    "done": []
+   },
+   "now": 1797872100000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": true,
+     "time": "18:45–19:15",
+     "until": null,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "the same after the app sent the timer again",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {
+      "a": 1797873000000
+     }
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer a · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 120000,
+     "at": 1797872040000,
+     "paused": false,
+     "taskId": "a"
+    },
+    "done": []
+   },
+   "now": 1797872100000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": true,
+     "time": "18:45–19:15",
+     "until": null,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "a forgotten timer stops blocking after 12 hours",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer z · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797836400000,
+     "paused": false,
+     "taskId": "z"
+    },
+    "done": []
+   },
+   "now": 1797879600000,
+   "want": {
+    "task": null,
+    "nextAt": 1797888600000
+   }
+  },
+  {
+   "name": "…and wakes up exactly then",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer z · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797836400000,
+     "paused": false,
+     "taskId": "z"
+    },
+    "done": []
+   },
+   "now": 1797879540000,
+   "want": {
+    "task": {
+     "taskId": "z",
+     "name": "Timer z · Project",
+     "byTimer": true,
+     "time": null,
+     "until": null,
+     "extraLeft": 3
+    },
+    "nextAt": 1797879600000
+   }
+  },
+  {
+   "name": "never in quiet hours",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797831000000,
+       "end": 1797834600000,
+       "time": "07:30",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797831900000,
+   "want": {
+    "task": null,
+    "nextAt": 1797832800000
+   }
+  },
+  {
+   "name": "after quiet hours the rest of the task",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797831000000,
+       "end": 1797834600000,
+       "time": "07:30",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797832800000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "07:30–08:30",
+     "until": 1797834600000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797834600000
+   }
+  },
+  {
+   "name": "quiet hours start in the middle of a task",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797886800000,
+       "end": 1797889800000,
+       "time": "23:00",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797887400000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "23:00–23:50",
+     "until": 1797889800000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797888600000
+   }
+  },
+  {
+   "name": "a timer works in quiet hours",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer z · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797829200000,
+     "paused": false,
+     "taskId": "z"
+    },
+    "done": []
+   },
+   "now": 1797829800000,
+   "want": {
+    "task": {
+     "taskId": "z",
+     "name": "Timer z · Project",
+     "byTimer": true,
+     "time": null,
+     "until": null,
+     "extraLeft": 3
+    },
+    "nextAt": 1797872400000
+   }
+  },
+  {
+   "name": "«5 more min»",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "local": {
+    "date": "2026-12-21",
+    "extra": {
+     "a": 1
+    },
+    "pause": {
+     "a": 1797872100000
+    }
+   },
+   "now": 1797871920000,
+   "want": {
+    "task": null,
+    "nextAt": 1797872100000
+   }
+  },
+  {
+   "name": "after the 5 minutes, two are left",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "local": {
+    "date": "2026-12-21",
+    "extra": {
+     "a": 1
+    },
+    "pause": {
+     "a": 1797872100000
+    }
+   },
+   "now": 1797872100000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "18:45–19:15",
+     "until": 1797873300000,
+     "extraLeft": 2
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "all three are used",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "local": {
+    "date": "2026-12-21",
+    "extra": {
+     "a": 3
+    },
+    "pause": {
+     "a": 1797872700000
+    }
+   },
+   "now": 1797872760000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "18:45–19:15",
+     "until": 1797873300000,
+     "extraLeft": 0
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "the 5 minutes of one task are not for the next",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      },
+      {
+       "taskId": "b",
+       "start": 1797872400000,
+       "end": 1797874200000,
+       "time": "19:00",
+       "name": "Task b",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "local": {
+    "date": "2026-12-21",
+    "extra": {
+     "a": 1
+    },
+    "pause": {
+     "a": 1797872580000
+    }
+   },
+   "now": 1797872460000,
+   "want": {
+    "task": {
+     "taskId": "b",
+     "name": "Task b",
+     "byTimer": false,
+     "time": "19:00–19:30",
+     "until": 1797874200000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "exceptions of yesterday do not count",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "local": {
+    "date": "2026-12-20",
+    "extra": {
+     "a": 3
+    },
+    "pause": {
+     "a": 1797873000000
+    }
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "18:45–19:15",
+     "until": 1797873300000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "empty state",
+   "state": {},
+   "now": 1797872400000,
+   "want": {
+    "task": null,
+    "nextAt": null
+   }
+  },
+  {
+   "name": "a timer without a schedule",
+   "state": {
+    "timer": {
+     "entryId": "e",
+     "title": "Timer z · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797871800000,
+     "paused": false,
+     "taskId": "z"
+    }
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": null,
+    "nextAt": null
+   }
+  },
+  {
+   "name": "a schedule older than its last day",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer z · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1798149000000,
+     "paused": false,
+     "taskId": "z"
+    },
+    "done": []
+   },
+   "now": 1798149600000,
+   "want": {
+    "task": null,
+    "nextAt": null
+   }
+  },
+  {
+   "name": "a schedule of an old version without its last day",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": null,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": null,
+    "nextAt": null
+   }
+  },
+  {
+   "name": "unknown time zone",
+   "state": {
+    "day": {
+     "timeZone": "Mars/Olympus",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": null,
+    "nextAt": null
+   }
+  },
+  {
+   "name": "no time zone",
+   "state": {
+    "day": {
+     "timeZone": "",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": null,
+    "nextAt": null
+   }
+  },
+  {
+   "name": "damaged fields",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "slots": [
+      null,
+      7,
+      {
+       "taskId": "a",
+       "start": "18:45",
+       "end": 1797873300000
+      },
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797871500000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "quiet": "no"
+    },
+    "log": null,
+    "timer": {
+     "taskId": "z",
+     "at": null,
+     "elapsedMs": 0,
+     "paused": false
+    }
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": null,
+    "nextAt": 1798149600000
+   }
+  },
+  {
+   "name": "the last day ends at midnight",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1798146000000,
+       "end": 1798149000000,
+       "time": "23:00",
+       "name": "Task a",
+       "text": "",
+       "from": 1798092600000,
+       "until": 1798149600000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1798149300000,
+   "want": {
+    "task": null,
+    "nextAt": 1798149600000
+   }
+  },
+  {
+   "name": "another time zone: the planned wall clock",
+   "state": {
+    "day": {
+     "timeZone": "America/New_York",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": null,
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": []
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "11:45–12:15",
+     "until": 1797873300000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "resting: no plan until the end",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": [],
+    "checkin": {
+     "kind": "rest",
+     "text": null,
+     "at": 1797871800000,
+     "until": 1797872700000
+    }
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": null,
+    "nextAt": 1797872700000
+   }
+  },
+  {
+   "name": "the rest is over",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": [],
+    "checkin": {
+     "kind": "rest",
+     "text": null,
+     "at": 1797871800000,
+     "until": 1797872700000
+    }
+   },
+   "now": 1797872700000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "18:45–19:15",
+     "until": 1797873300000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "do not disturb: no plan",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": [],
+    "checkin": {
+     "kind": "dnd",
+     "text": null,
+     "at": 1797871800000,
+     "until": 1797872700000
+    }
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": null,
+    "nextAt": 1797872700000
+   }
+  },
+  {
+   "name": "working on something else: the plan stays",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": [],
+    "checkin": {
+     "kind": "working",
+     "text": null,
+     "at": 1797871800000,
+     "until": 1797875400000
+    }
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "18:45–19:15",
+     "until": 1797873300000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "a rest pressed while the timer runs",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer a · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797871500000,
+     "paused": false,
+     "taskId": "a"
+    },
+    "done": [],
+    "checkin": {
+     "kind": "rest",
+     "text": null,
+     "at": 1797871800000,
+     "until": 1797872700000
+    }
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": null,
+    "nextAt": 1797872700000
+   }
+  },
+  {
+   "name": "a timer started during the rest",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer a · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797872100000,
+     "paused": false,
+     "taskId": "a"
+    },
+    "done": [],
+    "checkin": {
+     "kind": "rest",
+     "text": null,
+     "at": 1797871800000,
+     "until": 1797872700000
+    }
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": true,
+     "time": "18:45–19:15",
+     "until": null,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "do not disturb while the timer runs: the plan stays",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": {
+     "entryId": "e",
+     "title": "Timer a · Project",
+     "plannedMs": 1500000,
+     "elapsedMs": 0,
+     "at": 1797871500000,
+     "paused": false,
+     "taskId": "a"
+    },
+    "done": [],
+    "checkin": {
+     "kind": "dnd",
+     "text": null,
+     "at": 1797871800000,
+     "until": 1797872700000
+    }
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": true,
+     "time": "18:45–19:15",
+     "until": null,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  },
+  {
+   "name": "a damaged state does not hide the plan",
+   "state": {
+    "day": {
+     "timeZone": "Europe/Kyiv",
+     "until": 1798149600000,
+     "tasks": true,
+     "nudgeGapMs": 0,
+     "quiet": [
+      {
+       "from": 1797804000000,
+       "to": 1797832800000
+      },
+      {
+       "from": 1797888600000,
+       "to": 1797919200000
+      }
+     ],
+     "slots": [
+      {
+       "taskId": "a",
+       "start": 1797871500000,
+       "end": 1797873300000,
+       "time": "18:45",
+       "name": "Task a",
+       "text": "",
+       "from": 1797833400000,
+       "until": 1797890400000,
+       "nudgeUntil": null
+      }
+     ],
+     "mornings": []
+    },
+    "log": {
+     "snooze": {}
+    },
+    "timer": null,
+    "done": [],
+    "checkin": {
+     "kind": "rest",
+     "at": 1797871800000
+    }
+   },
+   "now": 1797872400000,
+   "want": {
+    "task": {
+     "taskId": "a",
+     "name": "Task a",
+     "byTimer": false,
+     "time": "18:45–19:15",
+     "until": 1797873300000,
+     "extraLeft": 3
+    },
+    "nextAt": 1797873300000
+   }
+  }
+ ],
+ "local": [
+  {
+   "name": "first 5 minutes",
+   "local": {},
+   "taskId": "a",
+   "date": "2026-12-21",
+   "now": 1797872400000,
+   "want": {
+    "date": "2026-12-21",
+    "extra": {
+     "a": 1
+    },
+    "pause": {
+     "a": 1797872700000
+    }
+   }
+  },
+  {
+   "name": "third 5 minutes",
+   "local": {
+    "date": "2026-12-21",
+    "extra": {
+     "a": 2,
+     "b": 1
+    },
+    "pause": {
+     "a": 1797872100000
+    }
+   },
+   "taskId": "a",
+   "date": "2026-12-21",
+   "now": 1797872400000,
+   "want": {
+    "date": "2026-12-21",
+    "extra": {
+     "a": 3,
+     "b": 1
+    },
+    "pause": {
+     "a": 1797872700000
+    }
+   }
+  },
+  {
+   "name": "a fourth is not given",
+   "local": {
+    "date": "2026-12-21",
+    "extra": {
+     "a": 3
+    },
+    "pause": {
+     "a": 1797872100000
+    }
+   },
+   "taskId": "a",
+   "date": "2026-12-21",
+   "now": 1797872400000,
+   "want": {
+    "date": "2026-12-21",
+    "extra": {
+     "a": 3
+    },
+    "pause": {
+     "a": 1797872100000
+    }
+   }
+  },
+  {
+   "name": "a new day starts from zero",
+   "local": {
+    "date": "2026-12-20",
+    "extra": {
+     "a": 3
+    }
+   },
+   "taskId": "a",
+   "date": "2026-12-21",
+   "now": 1797836400000,
+   "want": {
+    "date": "2026-12-21",
+    "extra": {
+     "a": 1
+    },
+    "pause": {
+     "a": 1797836700000
+    }
+   }
+  }
+ ]
+}

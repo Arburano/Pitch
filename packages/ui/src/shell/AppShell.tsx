@@ -51,7 +51,7 @@ export function AppShell(props: AppShellProps) {
   const showNav = !navHidden;
   return (
     <ShellContext.Provider value={ctx}>
-      <div className="flex min-h-dvh bg-bg text-on-surface">
+      <div data-shell="root" className="flex min-h-dvh bg-bg text-on-surface">
         {showNav && layout === "expanded" && <Sidebar {...props} slotRef={setSidebarSlot} />}
         {showNav && (layout === "medium" || layout === "compact-landscape") && (
           <Rail {...props} withLabels={layout === "medium"} />
@@ -83,7 +83,10 @@ function Sidebar({
   slotRef,
 }: AppShellProps & { slotRef: (el: HTMLElement | null) => void }) {
   return (
-    <aside className="sticky top-0 flex h-dvh w-(--shell-sidebar-w) shrink-0 flex-col border-r border-outline-variant bg-surface-low pt-safe pl-safe">
+    <aside
+      data-shell="sidebar"
+      className="sticky top-0 flex h-dvh w-(--shell-sidebar-w) shrink-0 flex-col border-r border-outline-variant bg-surface-low pt-safe pl-safe"
+    >
       <div className="flex items-center justify-between px-6 pt-6 pb-5">
         <span className="t-headline-md">{brand}</span>
         {brandBadge && <span className="t-label-sm text-on-surface-variant">{brandBadge}</span>}
@@ -163,6 +166,7 @@ function Rail({
   );
   return (
     <nav
+      data-shell="rail"
       aria-label={navLabel}
       className={cn(
         "sticky top-0 flex h-dvh shrink-0 flex-col items-center gap-1 border-r border-outline-variant bg-surface-low px-2 pt-[calc(var(--s-4)+var(--safe-top))] pb-[calc(var(--s-4)+var(--safe-bottom))] pl-[calc(var(--s-2)+var(--safe-left))]",
@@ -181,6 +185,7 @@ function Rail({
 function BottomNav({ items, navLabel, LinkComponent }: AppShellProps) {
   return (
     <nav
+      data-shell="bottomnav"
       aria-label={navLabel}
       className="fixed inset-x-0 bottom-0 z-20 flex border-t border-outline-variant bg-surface-low pb-safe"
     >

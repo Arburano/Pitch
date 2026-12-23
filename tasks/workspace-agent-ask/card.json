@@ -1,0 +1,27 @@
+{
+  "id": "workspace-agent-ask",
+  "title": "W8b (module part): agent.ask decision API — agent_question table, built-in loop tool, agent.answer",
+  "agent": "worker-hard",
+  "goal": "Implement the module/DB part of stage W8b per docs/workspace/PROACTIVE.md (decision API section): migration in packages/db for agent_question (synced, LWW; SYNCED_TABLES; ARCHITECTURE §4), a built-in tool agent.ask {question, options[2–6]{id,label,detail?,action?}, multi?, allowOther?, expiresAt?, defaultId?} inside the modules/agent loop that ends the current turn and stores the question, agent.answer {questionId, optionIds[], other?} as a user command that records the answer as a message and resumes the loop as a new turn (works after restart and from notification actions), options with action become proposals applied on choice (others rejected), expiry/default handling, prompt rules telling the model when to ask vs propose; planner questions without LLM (e.g. 'what to move to tomorrow' from ws.day overflow) can create questions directly through a helper. Tests with ScriptedChatLlm.",
+  "scope": {
+    "write": [
+      "modules/agent/**",
+      "packages/db/**",
+      "docs/ARCHITECTURE.md",
+      "docs/workspace/PROACTIVE.md"
+    ],
+    "read": [
+      "docs/workspace/**",
+      "modules/agent/**",
+      "modules/workspace/src/day.ts, planner.ts",
+      "packages/providers/src/chat.ts"
+    ]
+  },
+  "check": "pnpm exec biome check modules/agent packages/db && (cd packages/db && pnpm vitest run) && pnpm --filter @study/agent-module typecheck && (cd modules/agent && pnpm vitest run)",
+  "notes": [
+    "Do not touch apps/workspace (parallel task), apps/sport, modules/sport.",
+    "Keep existing agent tests green; pnpm test must pass for packages you touch.",
+    "Finish with node scripts/task.mjs verify workspace-agent-ask, pnpm lint, pnpm test and tasks/workspace-agent-ask/report.md including what the UI card needs."
+  ],
+  "status": "done"
+}

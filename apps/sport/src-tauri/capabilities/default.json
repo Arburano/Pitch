@@ -1,0 +1,26 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Мінімальні дозволи головного вікна Sport. core:default — базові події, вікно, шлях і app API Tauri (isTauri, invoke). Власні команди db_execute і db_batch (SQLite у src/db.rs) та export_save (src/files.rs: діалог «Зберегти як» і запис обраного файлу — шаблон для ШІ .md або план .json) зареєстровані в lib.rs і доступні без окремого дозволу, бо це команди застосунку, а не плагіна; дозволів dialog:* і fs:* фронтенд не має (плагіни зареєстровані лише для Rust). lifeos-notify — лише ті команди плагіна (plugins/lifeos-notify), які кличе platform/notify.ts: status — POST_NOTIFICATIONS і точні будильники; request-permission — системний запит дозволу (на першому тренуванні); configure — підписи мовою UI; timer — постійне сповіщення «тренування триває» (секундомір) і відлік відпочинку з точним будильником на його кінець (працює з вимкненим екраном); drain і ack — дії зі шторки («Стоп» на відпочинку = пропустити, дотик = відкрити сесію), які застосунок читає після повернення. today, agent_reply, quick, reminders, open_settings і слухач подій Sport не викликає — їх немає. На ПК status каже supported: false, решта команд відмовляє. secret_get і secret_set (src/secrets.rs) — теж команди застосунку: ключ конектора в системному сховищі. http:default — лише https://script.google.com/macros/s/* і редирект відповіді https://script.googleusercontent.com/macros/echo*: власний конектор синхронізації (services/gas-connector), ключ у тілі запиту; іншої мережі немає (CSP connect-src лише ipc).",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "lifeos-notify:allow-status",
+    "lifeos-notify:allow-request-permission",
+    "lifeos-notify:allow-configure",
+    "lifeos-notify:allow-timer",
+    "lifeos-notify:allow-drain",
+    "lifeos-notify:allow-ack",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://script.google.com/macros/s/*"
+        },
+        {
+          "url": "https://script.googleusercontent.com/macros/echo*"
+        }
+      ]
+    }
+  ]
+}

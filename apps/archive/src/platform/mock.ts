@@ -1,6 +1,7 @@
 import { fetchClient, type HttpClient, type Llm, response } from "@study/providers";
 import { MemoryFs, Vault, type VaultFs } from "@study/vault";
 import type { ArchivePlatform, SecretKey } from "./index";
+import { mockDownloader } from "./mockDownloader";
 import type { PickedFile, PickedFiles, ShareHost, SharePayload } from "./shareTarget";
 
 /**
@@ -76,6 +77,7 @@ export function mockPlatform(): ArchivePlatform {
     mock: true,
     fs,
     share: mockShareHost(fs),
+    downloader: mockDownloader(fs),
     pickFiles: mockPickFiles(fs),
     http: fetchClient(),
     inboxPath: async () => "/Inbox",

@@ -1,0 +1,77 @@
+{
+  "1": {
+    "size": [
+      1024,
+      1024
+    ],
+    "floor": false,
+    "az": 180,
+    "el": 0,
+    "h": 0.52,
+    "at": [
+      0,
+      1.235,
+      0
+    ],
+    "pose": {
+      "arm": {
+        "raise": 24,
+        "plane": 80,
+        "elbow": 10
+      }
+    },
+    "lv": {
+      "lats": 4
+    }
+  },
+  "2": {
+    "size": [
+      1024,
+      1024
+    ],
+    "floor": false,
+    "xray": true,
+    "az": 112,
+    "el": 4,
+    "h": 0.2,
+    "at": [
+      0.028,
+      1.165,
+      0.012
+    ],
+    "only": [
+      "vertebra",
+      "atlas",
+      "axis",
+      "sacrum"
+    ],
+    "bones": [
+      "tenth thoracic"
+    ]
+  },
+  "3": {
+    "size": [
+      1024,
+      1024
+    ],
+    "floor": false,
+    "az": 128,
+    "el": 6,
+    "h": 0.36,
+    "at": [
+      0.13,
+      1.335,
+      -0.02
+    ],
+    "pose": {
+      "arm": {
+        "raise": 14,
+        "plane": 70,
+        "elbow": 30
+      }
+    },
+    "lv": {
+      "delts": 4
+    }
+  }
+}

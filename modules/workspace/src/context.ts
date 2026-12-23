@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { assertTimeZone, deviceTimeZone, isValidDate, zonedToUtc } from "./dates";
 import { WorkspaceError } from "./errors";
+import type { SportDay } from "./planner";
 import { parseReminders } from "./reminders";
 
 export interface WorkspaceCtx {
@@ -18,6 +19,11 @@ export interface WorkspaceCtx {
    * `Registry` не передає caller у `run`, тому це поле контексту.
    */
   caller?: "user" | "agent";
+  /**
+   * Тренування з Sport на дату: планувальник ставить блок `gym` замість шаблонного. Типово —
+   * `readSportDay` (синхронізовані `sp_*`); власна функція — для тестів.
+   */
+  sportDay?(date: string): Promise<SportDay | null>;
 }
 
 export type Project = Row<typeof schema.wsProject>;
@@ -51,6 +57,9 @@ export const repos = (ctx: WorkspaceCtx) => ({
   projects: createRepository(ctx.store, schema.wsProject),
   tasks: createRepository(ctx.store, schema.wsTask),
   timeEntries: createRepository(ctx.store, schema.wsTimeEntry),
+  checkins: createRepository(ctx.store, schema.wsCheckin),
+  dayTemplates: createRepository(ctx.store, schema.wsDayTemplate),
+  dayPlans: createRepository(ctx.store, schema.wsDayPlan),
 });
 
 /**

@@ -25,6 +25,8 @@ export const META = {
   hlc: "hlc_last",
   syncCursor: "sync_cursor",
   lastSyncAt: "last_sync_at",
+  /** JSON: таблиці, які ця база читає з сервера (для курсора — див. `syncOnce`). */
+  syncTables: "sync_tables",
   /** JSON {built, entries, forms} встановленого словника EN → UK. */
   dictionary: "dictionary_en",
 } as const;

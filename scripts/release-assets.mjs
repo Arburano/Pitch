@@ -35,7 +35,11 @@ const assets = [
     platform: "linux-x86_64",
   },
   { from: find(".deb"), name: `study-app_${version}_amd64.deb` },
-  { from: find(".apk"), name: `study-app_${version}_android-arm64.apk` },
+  // Артефакт саме Study: у запуску є ще APK інших додатків.
+  {
+    from: all.find((p) => p.includes("study-app-android-apk") && p.endsWith(".apk")),
+    name: `study-app_${version}_android-arm64.apk`,
+  },
 ];
 
 mkdirSync(output, { recursive: true });

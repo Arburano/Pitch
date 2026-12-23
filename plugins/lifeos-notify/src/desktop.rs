@@ -45,7 +45,7 @@ pub fn timer() -> Unsupported {
 }
 
 #[tauri::command]
-pub fn today() -> Unsupported {
+pub fn schedule() -> Unsupported {
     unsupported()
 }
 
@@ -56,6 +56,11 @@ pub fn agent_reply() -> Unsupported {
 
 #[tauri::command]
 pub fn quick() -> Unsupported {
+    unsupported()
+}
+
+#[tauri::command]
+pub fn checkin() -> Unsupported {
     unsupported()
 }
 

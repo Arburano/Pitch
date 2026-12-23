@@ -1,0 +1,239 @@
+{
+  "format": "lifeos.sport-plan",
+  "version": 1,
+  "name": "Full Body",
+  "nameUk": "Усе тіло",
+  "goal": "general",
+  "units": "kg",
+  "lengthWeeks": 6,
+  "daysPerWeek": 3,
+  "notes": "Три тренування на тиждень на все тіло: базова вправа на початку кожного дня, далі допоміжні. Подвійна прогресія: спершу добери повтори до верху діапазону в усіх підходах, тоді додай вагу. Шостий тиждень — розвантаження.",
+  "progression": {
+    "type": "double",
+    "increment": 2.5
+  },
+  "weeks": [
+    {
+      "week": 1,
+      "label": "Intro",
+      "rirDelta": 1
+    },
+    {
+      "week": 2
+    },
+    {
+      "week": 3
+    },
+    {
+      "week": 4
+    },
+    {
+      "week": 5,
+      "label": "Peak",
+      "rirDelta": -1
+    },
+    {
+      "week": 6,
+      "label": "Deload",
+      "deload": true,
+      "setsFactor": 0.5,
+      "loadFactor": 0.9
+    }
+  ],
+  "days": [
+    {
+      "key": "full-a",
+      "name": "Full Body A",
+      "nameUk": "Усе тіло A",
+      "weekday": 1,
+      "exercises": [
+        {
+          "exercise": "Barbell Squat",
+          "exerciseUk": "Присідання зі штангою",
+          "sets": 3,
+          "reps": {
+            "min": 6,
+            "max": 8
+          },
+          "rir": 2,
+          "restSec": 150,
+          "warmupSets": 2
+        },
+        {
+          "exercise": "Barbell Bench Press - Medium Grip",
+          "exerciseUk": "Жим штанги лежачи",
+          "sets": 3,
+          "reps": {
+            "min": 6,
+            "max": 8
+          },
+          "rir": 2,
+          "restSec": 150,
+          "warmupSets": 2
+        },
+        {
+          "exercise": "Bent Over Barbell Row",
+          "exerciseUk": "Тяга штанги в нахилі",
+          "sets": 3,
+          "reps": {
+            "min": 8,
+            "max": 10
+          },
+          "rir": 2,
+          "restSec": 120
+        },
+        {
+          "exercise": "Plank",
+          "exerciseUk": "Планка",
+          "sets": 3,
+          "durationSec": {
+            "min": 30,
+            "max": 45
+          },
+          "restSec": 60,
+          "load": {
+            "type": "bodyweight"
+          }
+        }
+      ]
+    },
+    {
+      "key": "full-b",
+      "name": "Full Body B",
+      "nameUk": "Усе тіло B",
+      "weekday": 3,
+      "exercises": [
+        {
+          "exercise": "Romanian Deadlift",
+          "exerciseUk": "Румунська тяга",
+          "sets": 3,
+          "reps": {
+            "min": 8,
+            "max": 10
+          },
+          "rir": 2,
+          "restSec": 150,
+          "warmupSets": 2
+        },
+        {
+          "exercise": "Standing Military Press",
+          "exerciseUk": "Жим штанги стоячи",
+          "sets": 3,
+          "reps": {
+            "min": 6,
+            "max": 8
+          },
+          "rir": 2,
+          "restSec": 120,
+          "warmupSets": 1
+        },
+        {
+          "exercise": "Wide-Grip Lat Pulldown",
+          "exerciseUk": "Тяга верхнього блока",
+          "sets": 3,
+          "reps": {
+            "min": 10,
+            "max": 12
+          },
+          "rir": 2,
+          "restSec": 90
+        },
+        {
+          "exercise": "Dumbbell Lunges",
+          "exerciseUk": "Випади з гантелями",
+          "sets": 2,
+          "reps": {
+            "min": 10,
+            "max": 12
+          },
+          "rir": 2,
+          "restSec": 90
+        },
+        {
+          "exercise": "Standing Calf Raises",
+          "exerciseUk": "Підйоми на носки стоячи",
+          "sets": 3,
+          "reps": {
+            "min": 12,
+            "max": 15
+          },
+          "rir": 1,
+          "restSec": 60
+        }
+      ]
+    },
+    {
+      "key": "full-c",
+      "name": "Full Body C",
+      "nameUk": "Усе тіло C",
+      "weekday": 5,
+      "exercises": [
+        {
+          "exercise": "Leg Press",
+          "exerciseUk": "Жим ногами",
+          "sets": 3,
+          "reps": {
+            "min": 10,
+            "max": 12
+          },
+          "rir": 2,
+          "restSec": 120,
+          "progression": {
+            "type": "double",
+            "increment": 5
+          }
+        },
+        {
+          "exercise": "Incline Dumbbell Press",
+          "exerciseUk": "Жим гантелей на похилій",
+          "sets": 3,
+          "reps": {
+            "min": 8,
+            "max": 10
+          },
+          "rir": 2,
+          "restSec": 120,
+          "progression": {
+            "type": "double",
+            "increment": 2
+          }
+        },
+        {
+          "exercise": "Seated Cable Rows",
+          "exerciseUk": "Тяга нижнього блока сидячи",
+          "sets": 3,
+          "reps": {
+            "min": 10,
+            "max": 12
+          },
+          "rir": 2,
+          "restSec": 90
+        },
+        {
+          "exercise": "Barbell Curl",
+          "exerciseUk": "Згинання зі штангою",
+          "group": "A",
+          "sets": 2,
+          "reps": {
+            "min": 10,
+            "max": 12
+          },
+          "rir": 1,
+          "restSec": 0
+        },
+        {
+          "exercise": "Triceps Pushdown",
+          "exerciseUk": "Розгинання на блоці",
+          "group": "A",
+          "sets": 2,
+          "reps": {
+            "min": 10,
+            "max": 12
+          },
+          "rir": 1,
+          "restSec": 75
+        }
+      ]
+    }
+  ]
+}

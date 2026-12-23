@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-icons"
+description = "Enables the icons command without any pre-configured scope."
+commands.allow = ["icons"]
+
+[[permission]]
+identifier = "deny-icons"
+description = "Denies the icons command without any pre-configured scope."
+commands.deny = ["icons"]

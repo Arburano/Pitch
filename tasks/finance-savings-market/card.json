@@ -1,0 +1,41 @@
+{
+  "id": "finance-savings-market",
+  "title": "F8: Finance savings and market — Заощадження й інвестиції (брокер, депозити, крипта), котирування й курси валют",
+  "agent": "worker-hard",
+  "goal": "modules/finance gets holdings, deposits, net worth and market commands, and apps/finance gets the Заощадження screen from the approved design (design/finance/screens/savings.html; docs/finance/SCREENS.md §10; PLAN decisions 5, 11 and the 'Ринок' line). Market: interface MarketData { quote(symbol), history(symbol, range), fxRate(from, to, date) } in modules/finance (no HTTP clients in feature code); providers: NBU official UAH rates (no key) as primary FX, Yahoo (unofficial, no key) for quotes/history and fallback FX, CoinGecko free (no key) or Yahoo for crypto — each result has asOf and source; cache per calendar day in a LOCAL (not synced) table fin_market_cache (new drizzle migration in packages/db, not in SYNCED_TABLES; docs/ARCHITECTURE.md §4 updated); offline/failure → last cached value with honest date and stale flag, never throws into the UI. Wire ctx.rates from this cache so tx/subscriptions/analytics convert foreign currencies (fixes F7's 'no rate in Tauri' gap; subscription settle in USD should work once a rate is cached). Commands: finance.market.quote|history|fx|refresh; finance.holding.add|update|list|delete (fin_holding: quantity decimal string, cost_minor, currency); finance.savings.overview → total value in base currency (BigInt), change for month, value series for range chips, groups: broker positions (ticker, name, qty, value, day change), deposits (account kind deposit: rate, end date, monthly income — store deposit params in account fields or fin_setting per account, document choice), crypto (qty, value in base, change); finance.networth extended to include holdings at market value. Actions: Поповнити/Вивести create a transfer between accounts (reuse tx transfer); Купити adds/updates a holding with optional cash tx. App: Заощадження screen reachable from sidebar/rail and from Огляд (keep 4-tab phone nav; add it to the place F7 used for Підписки), position detail Sheet with price chart and history, pull-to-refresh with a visible Оновити button, footer 'Дані на <дата, час> · <джерело> · кеш на день'. Tauri: add tauri-plugin-http with scope limited to the exact provider hosts (capability with a comment why each host); browser mock uses fixtures only (no network). Desktop: summary+chart on top, three columns below, detail in side panel. uk+en, three layouts, loading/empty/offline/error.",
+  "scope": {
+    "write": [
+      "modules/finance/**",
+      "apps/finance/**",
+      "packages/db/src/schema.ts",
+      "packages/db/drizzle/**",
+      "packages/db/src/**",
+      "docs/ARCHITECTURE.md",
+      "docs/finance/PLAN.md",
+      "docs/finance/SCREENS.md",
+      "pnpm-lock.yaml",
+      "БОРГИ.md"
+    ],
+    "read": [
+      "design/finance/** (savings.html, finance.css)",
+      "docs/finance/**",
+      "modules/finance/** (money, tx transfers, subs, analytics, ctx.rates)",
+      "packages/db (fin_holding, fin_account, migrations, SYNCED_TABLES)",
+      "apps/workspace/src-tauri and apps/finance/src-tauri (how plugins/capabilities are wired)",
+      "apps/finance/** (shell, sheets, charts, demo seed, e2e/screens.mjs)"
+    ]
+  },
+  "check": "pnpm exec biome check modules/finance apps/finance packages/db && pnpm --filter @study/db typecheck && (cd packages/db && pnpm vitest run) && pnpm --filter @study/finance-module typecheck && (cd modules/finance && pnpm vitest run) && pnpm --filter @study/finance typecheck && pnpm --filter @study/finance build && (cd apps/finance && pnpm vitest run)",
+  "notes": [
+    "Free sources only, no API keys required; if a provider needs a key, make it optional via platform secrets and degrade gracefully. Respect rate limits: at most one refresh per symbol per day unless forced.",
+    "Providers tested with recorded fixtures (no real network in tests). Parse defensively with zod; unknown/missing data → stale, not crash.",
+    "Money: integer minor units / BigInt; quantities and prices as decimal strings, multiply with exact decimal BigInt math, round once (banker's) — document rule. Crypto exponent 8.",
+    "Writes through packages/db repositories; fin_market_cache is local-only (excluded from sync and outbox) — document in ARCHITECTURE §4 and PLAN.",
+    "Demo seed: a broker account with 4-5 positions (generic tickers fine), 2 deposits, BTC/ETH; fixtures for quotes/history/FX in the mock.",
+    "cargo clippy -D warnings for apps/finance/src-tauri must pass.",
+    "Owner-only items (real network check on device, provider choice) → БОРГИ.md.",
+    "Screenshots of the new screen, detail sheet and Поповнити flow in 3 viewports (+en) via apps/finance/e2e/screens.mjs into artifacts/finance/, no console errors; look at them and fix defects.",
+    "Finish with node scripts/task.mjs verify finance-savings-market, pnpm lint, pnpm test, and tasks/finance-savings-market/report.md (if blocked, put it in your reply)."
+  ],
+  "status": "done"
+}

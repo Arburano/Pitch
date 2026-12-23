@@ -1,15 +1,25 @@
+import type { Level5 } from "./adaptive";
 import { answerOptions, pick, type Rng, randInt } from "./random";
 
 /**
  * Числові матриці 3×3 (логіка): рядки й стовпці підкоряються одному правилу,
  * права нижня клітинка прихована.
  */
-export type MatrixRule = "rowStep" | "rowSum" | "rowPlusCol" | "rowProduct" | "rowTimesCol";
+export type MatrixRule =
+  | "rowStep"
+  | "rowSum"
+  | "rowPlusCol"
+  | "rowProduct"
+  | "rowTimesCol"
+  | "rowDouble"
+  | "rowLess";
 
-const RULES: Record<1 | 2 | 3, MatrixRule[]> = {
+const RULES: Record<Level5, MatrixRule[]> = {
   1: ["rowStep", "rowSum"],
   2: ["rowSum", "rowPlusCol", "rowProduct"],
   3: ["rowPlusCol", "rowProduct", "rowTimesCol"],
+  4: ["rowTimesCol", "rowDouble"],
+  5: ["rowDouble", "rowLess"],
 };
 
 export interface MatrixQuestion {
@@ -42,6 +52,16 @@ function build(rng: Rng, rule: MatrixRule): number[] {
       }
       return cells;
     }
+    case "rowDouble":
+    case "rowLess": {
+      // третє = подвоєна сума; або добуток без першого
+      for (let r = 0; r < 3; r++) {
+        const a = randInt(rng, 2, 9);
+        const b = randInt(rng, 2, 9);
+        cells.push(a, b, rule === "rowDouble" ? 2 * (a + b) : a * b - a);
+      }
+      return cells;
+    }
     case "rowPlusCol": {
       const rows = [randInt(rng, 1, 9), randInt(rng, 10, 19), randInt(rng, 20, 29)];
       const cols = [0, randInt(rng, 2, 5), randInt(rng, 6, 9)];
@@ -66,7 +86,7 @@ function build(rng: Rng, rule: MatrixRule): number[] {
   }
 }
 
-export function matrixQuestion(rng: Rng, level: 1 | 2 | 3): MatrixQuestion {
+export function matrixQuestion(rng: Rng, level: Level5): MatrixQuestion {
   const rule = pick(rng, RULES[level]);
   const cells = build(rng, rule);
   const answer = cells[8] as number;
@@ -75,7 +95,7 @@ export function matrixQuestion(rng: Rng, level: 1 | 2 | 3): MatrixQuestion {
 
 export const MATRIX_LENGTH = 8;
 
-export function matrixLevel(index: number, start: 1 | 2 | 3 = 1): 1 | 2 | 3 {
+export function matrixLevel(index: number, start: Level5 = 1): Level5 {
   const base = index < 3 ? 1 : index < 6 ? 2 : 3;
-  return Math.max(base, start) as 1 | 2 | 3;
+  return Math.max(base, start) as Level5;
 }

@@ -3,6 +3,7 @@ import {
   CLASSIFY_DISMISSED,
   ClassifyRunner,
   DEFAULT_TRANSLATE_PREFS,
+  DEFAULT_VIDEO_HEIGHT,
   EnrichRunner,
   FetchRunner,
   GeminiFlashClassifier,
@@ -18,6 +19,10 @@ import {
   type TranslateOutcome,
   type TranslatePrefs,
   translatePending,
+  VIDEO_HEIGHTS,
+  type VideoHeight,
+  type VideoMode,
+  YtDlpDownloader,
 } from "@study/inbox";
 import {
   GEMINI_MODELS,
@@ -43,6 +48,10 @@ export interface Prefs {
   translateKeep: string[];
   /** Цільова мова перекладу. */
   translateTo: TranslatePrefs["to"];
+  /** Коли завантажувати сам відеофайл; опис, субтитри й прев'ю зберігаються завжди. */
+  videoMode: VideoMode;
+  /** Найбільша висота відео, пікселів. */
+  videoHeight: VideoHeight;
 }
 
 const PREFS_KEY = "archive.prefs";
@@ -51,7 +60,11 @@ export const DEFAULT_PREFS: Prefs = {
   model: "flash",
   translateKeep: DEFAULT_TRANSLATE_PREFS.keep,
   translateTo: DEFAULT_TRANSLATE_PREFS.to,
+  videoMode: "wifi",
+  videoHeight: DEFAULT_VIDEO_HEIGHT,
 };
+
+const VIDEO_MODES: readonly VideoMode[] = ["always", "wifi", "off"];
 
 export function readPrefs(
   storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage,
@@ -70,6 +83,8 @@ export function readPrefs(
         raw.translateTo === "uk" || raw.translateTo === "en"
           ? raw.translateTo
           : DEFAULT_PREFS.translateTo,
+      videoMode: VIDEO_MODES.find((m) => m === raw.videoMode) ?? DEFAULT_PREFS.videoMode,
+      videoHeight: VIDEO_HEIGHTS.find((h) => h === raw.videoHeight) ?? DEFAULT_PREFS.videoHeight,
     };
   } catch {
     return { ...DEFAULT_PREFS, translateKeep: [...DEFAULT_PREFS.translateKeep] };
@@ -137,8 +152,23 @@ export function makeLlm(p: ArchivePlatform, prefs: Prefs, limiter: RateLimiter =
   });
 }
 
-/** Черги кроків як у CLI: fetch, transcribe (Groq), enrich, classify (Gemini). Відео з посилань — поки без yt-dlp. */
-export function pipeline(p: ArchivePlatform, vault: Vault, prefs: Prefs): StepQueue[] {
+/** Що UI хоче знати про прохід і чим на нього впливає. */
+export interface ProcessHooks {
+  /** Записи, для яких натиснули «Завантажити відео» / «Завантажити зараз». */
+  forced?: ReadonlySet<string>;
+  onStart?: (step: string, id: string) => void;
+  /** 0–100; `-1` — yt-dlp запущено, відсоток невідомий. */
+  onProgress?: (id: string, percent: number) => void;
+  onDone?: (step: string, id: string) => void;
+}
+
+/** Черги кроків: fetch (сторінки, yt-dlp), transcribe (Groq), enrich, classify (Gemini). */
+export function pipeline(
+  p: ArchivePlatform,
+  vault: Vault,
+  prefs: Prefs,
+  hooks: ProcessHooks = {},
+): StepQueue[] {
   const retries = new LocalCounterStore("archive.retries.");
   const limiter = limiterFor(p.http);
   const llm = makeLlm(p, prefs, limiter);
@@ -147,14 +177,40 @@ export function pipeline(p: ArchivePlatform, vault: Vault, prefs: Prefs): StepQu
     limiter,
     apiKey: () => p.secrets.get("groq.key"),
   });
-  const queue = (runner: StepRunner) => new StepQueue({ vault, retries, runner });
+  const videos = new YtDlpDownloader({
+    host: p.downloader,
+    fs: p.fs,
+    maxHeight: prefs.videoHeight,
+  });
+  const { forced, onStart, onProgress, onDone } = hooks;
+  const progress = onProgress ? { onProgress } : {};
+  const queue = (runner: StepRunner) =>
+    new StepQueue({
+      vault,
+      retries,
+      runner,
+      ...(onStart ? { onItemStart: (id: string) => onStart(runner.step, id) } : {}),
+      ...(onDone ? { onItemDone: (id: string) => onDone(runner.step, id) } : {}),
+    });
   return [
-    queue(new FetchRunner({ vault, fs: p.fs, pages: new PageFetcher(p.http) })),
+    queue(
+      new FetchRunner({
+        vault,
+        fs: p.fs,
+        pages: new PageFetcher(p.http),
+        videos,
+        videoMode: prefs.videoMode,
+        ...(forced ? { forced } : {}),
+        ...progress,
+      }),
+    ),
     queue(
       new TranscribeRunner({
         vault,
         fs: p.fs,
         transcriber,
+        videos,
+        ...progress,
         hasKey: async () => Boolean(await p.secrets.get("groq.key")),
       }),
     ),
@@ -170,10 +226,13 @@ export async function processAll(
   p: ArchivePlatform,
   vault: Vault,
   prefs: Prefs,
+  hooks: ProcessHooks = {},
 ): Promise<ProcessResult> {
   await vault.resolveConflicts();
+  // yt-dlp могли встановити чи видалити, поки застосунок відкритий.
+  await p.downloader.refresh().catch((e: unknown) => console.error(e));
   const out: ProcessResult = {};
-  for (const q of pipeline(p, vault, prefs)) out[q.step] = await q.run();
+  for (const q of pipeline(p, vault, prefs, hooks)) out[q.step] = await q.run();
   // Переклад — після черг, якщо вони не зупинились на квоті, ключі чи мережі.
   if (Object.values(out).every((o) => o?.kind === "done")) {
     const llm = makeLlm(p, prefs);

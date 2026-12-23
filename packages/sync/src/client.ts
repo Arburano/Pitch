@@ -5,9 +5,13 @@ import {
   getMeta,
   type LocalStore,
   META,
+  type OutboxBatch,
+  SYNCED_TABLES,
+  type SyncedTableName,
   setMeta,
   type WireChange,
 } from "@study/db";
+import { ackSeqs, collectOutboxFor, outboxFilter, type TableFilter } from "./filter";
 import {
   PROTOCOL_VERSION,
   type SyncErrorCode,
@@ -65,6 +69,14 @@ export interface SyncOptions {
   batchSize?: number;
   /** Запобіжник від нескінченного циклу. */
   maxRounds?: number;
+  /**
+   * Синхронізувати лише ці таблиці (Finance — лише `fin_*`, рішення 7 у docs/finance/PLAN.md).
+   * Відправляються лише їхні зміни з черги (зміни інших таблиць лишаються в черзі), а чужі
+   * таблиці з відповіді сервера не застосовуються. Коли у фільтрі з'являється нова таблиця, усе
+   * читається з початку: курсор сервера спільний і вже минув її рядки.
+   * Без фільтра — як раніше (Study).
+   */
+  tables?: readonly SyncedTableName[] | ((table: string) => boolean);
 }
 
 export interface SyncReport {
@@ -73,6 +85,28 @@ export interface SyncReport {
   rounds: number;
   cursor: number;
   at: number;
+}
+
+/**
+ * Курсор для читання. Нова таблиця у фільтрі — з нуля: її старі рядки сервер віддавав раніше, і
+ * база їх пропустила. Повторне читання безпечне (LWW за rev).
+ */
+async function startCursor(store: LocalStore, filter: TableFilter): Promise<number> {
+  const tables = Object.keys(SYNCED_TABLES).filter(filter).sort();
+  const saved = await getMeta(store.db, META.syncTables);
+  let known: unknown = null;
+  try {
+    known = saved ? JSON.parse(saved) : null;
+  } catch {
+    // Битий запис — як невідомий.
+  }
+  const cursor = Number((await getMeta(store.db, META.syncCursor)) ?? 0);
+  const seen: unknown[] = Array.isArray(known) ? known : [];
+  const grown = tables.some((t) => !seen.includes(t));
+  if (grown) await setMeta(store.db, META.syncCursor, "0");
+  const next = JSON.stringify(tables);
+  if (next !== saved) await setMeta(store.db, META.syncTables, next);
+  return grown ? 0 : cursor;
 }
 
 /**
@@ -87,14 +121,19 @@ export async function syncOnce(
 ): Promise<SyncReport> {
   const batchSize = opts.batchSize ?? 500;
   const maxRounds = opts.maxRounds ?? 50;
-  let cursor = Number((await getMeta(store.db, META.syncCursor)) ?? 0);
+  const filter: TableFilter | null = opts.tables ? outboxFilter(opts.tables) : null;
+  const collect = (limit: number): Promise<OutboxBatch & { seqs?: number[] }> =>
+    filter ? collectOutboxFor(store, filter, limit) : collectOutbox(store, limit);
+  let cursor = filter
+    ? await startCursor(store, filter)
+    : Number((await getMeta(store.db, META.syncCursor)) ?? 0);
   let pushed = 0;
   let pulled = 0;
   let rounds = 0;
 
   while (rounds < maxRounds) {
     rounds++;
-    const batch = await collectOutbox(store, batchSize);
+    const batch = await collect(batchSize);
     const raw = await transport.send({
       v: PROTOCOL_VERSION,
       apiKey: opts.apiKey,
@@ -107,14 +146,16 @@ export async function syncOnce(
     const res: SyncResponse = parsed.data;
     if (!res.ok) throw new SyncError(res.error, res.message);
 
-    await applyRemote(store, res.changes as WireChange[]);
-    if (batch.upToSeq > 0) await ackOutbox(store, batch.upToSeq);
+    const incoming = res.changes as WireChange[];
+    await applyRemote(store, filter ? incoming.filter((c) => filter(c.table)) : incoming);
+    if (batch.seqs) await ackSeqs(store, batch.seqs);
+    else if (batch.upToSeq > 0) await ackOutbox(store, batch.upToSeq);
     cursor = res.cursor;
     await setMeta(store.db, META.syncCursor, String(cursor));
     pushed += batch.changes.length;
-    pulled += res.changes.length;
+    pulled += filter ? incoming.filter((c) => filter(c.table)).length : incoming.length;
 
-    const morePush = batch.changes.length > 0 && (await collectOutbox(store, 1)).changes.length > 0;
+    const morePush = batch.changes.length > 0 && (await collect(1)).changes.length > 0;
     if (!res.hasMore && !morePush) break;
   }
 

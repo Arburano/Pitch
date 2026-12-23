@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./llm": "./src/llm.ts",
+    "./http": "./src/http.ts",
+    "./errors": "./src/errors.ts",
+    "./transcriber": "./src/transcriber.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

@@ -1,0 +1,17 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = """
+Today's plan over apps the owner chose, for the time of a task (Android): what the owner has allowed
+and which task is on; the mode, the list of apps and texts of the native window; the apps that can
+be chosen; the system screens where the owner allows it; how often the window came up on a day and
+when it was closed. Nothing leaves the device through this plugin. Outside Android `status`
+reports unsupported and the other commands do nothing.
+"""
+permissions = [
+  "allow-status",
+  "allow-configure",
+  "allow-apps",
+  "allow-open-settings",
+  "allow-stats",
+]

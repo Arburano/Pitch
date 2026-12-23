@@ -1,0 +1,26 @@
+{
+  "id": "sport-schema",
+  "title": "S1: Sport schema — sp_* tables, migration, SYNCED_TABLES, ARCHITECTURE §4",
+  "agent": "worker-hard",
+  "goal": "Add the Sport tables exactly as specified in docs/sport/PLAN.md 'Модель даних' to packages/db/src/schema.ts (section «Sport», ...syncColumns(), same conventions as fin_*/ws_*: integer grams load_g, value_int, JSON-as-text columns, enums, indexes for workout local_date, set workout_id/exercise_key, plan_day plan_id, plan_item day_id, body_metric kind+local_date). Generate the drizzle migration (pnpm --filter @study/db generate), add all sp_* tables to SYNCED_TABLES (packages/db/src/tables.ts), add sp_body_metric to APPEND_ONLY in services/gas-connector (with its test), update docs/ARCHITECTURE.md §4 and docs/sport/PLAN.md if anything had to change. Tests in packages/db for the new tables (repository insert/update/soft delete, outbox rows).",
+  "scope": {
+    "write": [
+      "packages/db/**",
+      "services/gas-connector/src/**",
+      "docs/ARCHITECTURE.md",
+      "docs/sport/PLAN.md"
+    ],
+    "read": [
+      "docs/sport/PLAN.md",
+      "packages/db (fin_*, ws_* examples, migrations, tests)",
+      "services/gas-connector/src/core.ts"
+    ]
+  },
+  "check": "pnpm exec biome check packages/db services/gas-connector && pnpm --filter @study/db typecheck && (cd packages/db && pnpm vitest run) && (cd services/gas-connector && pnpm vitest run)",
+  "notes": [
+    "Do not edit existing migrations; a new one only.",
+    "Existing apps (Study, Finance, Workspace) keep working: their migrations runners apply the whole folder — check apps/finance and apps/workspace tests still pass (pnpm test).",
+    "Finish with node scripts/task.mjs verify sport-schema, pnpm lint, pnpm test and tasks/sport-schema/report.md."
+  ],
+  "status": "done"
+}

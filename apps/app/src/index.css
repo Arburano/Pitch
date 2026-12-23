@@ -1,4 +1,84 @@
 @import "tailwindcss";
+@import "@study/ui/fonts-study.css";
 @import "@study/ui/styles.css";
 /* Tailwind має бачити класи з пакета ui */
 @source "../../../packages/ui/src";
+
+@theme inline {
+  --color-track: var(--c-track);
+  --color-world-deep: var(--c-world-deep);
+  --color-mark-thought: var(--c-mark-thought);
+  --color-mark-fact: var(--c-mark-fact);
+  --color-mark-term: var(--c-mark-term);
+  --color-mark-question: var(--c-mark-question);
+  --color-on-mark: var(--c-on-mark);
+  --radius-btn: var(--r-st-btn);
+  --radius-tile: var(--r-st-tile);
+  --radius-play: var(--r-st-play);
+}
+
+@utility t-read {
+  font: var(--t-st-read);
+}
+/* Текст книги з розміром і шрифтом із «Вигляду» читалки. */
+@utility t-book {
+  font: var(--t-st-read);
+  font-family: var(--reader-ff, var(--ff-read));
+  font-size: calc(19px * var(--reader-scale, 1));
+  line-height: 1.64;
+}
+@utility t-stat {
+  font: var(--t-st-stat);
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+}
+/* Предмет угорі екрана тане в тло. */
+@utility mask-fade-b {
+  mask-image: linear-gradient(#000 62%, transparent);
+}
+@utility mask-fade-r {
+  mask-image: linear-gradient(to right, #000 70%, transparent);
+}
+
+/* Підписи — звичайним текстом, без великих літер. */
+.t-label-sm {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.t-display-lg,
+.t-display-lg-m,
+.t-headline-lg {
+  letter-spacing: -0.4px;
+}
+
+/* Навігація: без ліній, активний пункт — заливка акцентом. */
+[data-shell="sidebar"],
+[data-shell="rail"],
+[data-shell="bottomnav"] {
+  border-color: transparent;
+}
+[data-shell="sidebar"] a {
+  height: 46px;
+  border-radius: var(--r-md);
+  padding-inline: 14px;
+}
+[data-shell="sidebar"] > div {
+  border-color: transparent;
+}
+[data-shell="rail"] a > span:first-child,
+[data-shell="bottomnav"] a > span:first-child {
+  border-radius: 12px;
+}
+[data-shell="bottomnav"] a > span:last-child,
+[data-shell="rail"] a > span:last-child:not(:first-child) {
+  font: 600 11.5px / 16px var(--ff-ui);
+}
+[data-shell="sidebar"] a[aria-current="page"],
+[data-shell="rail"] a[aria-current="page"] > span:first-child,
+[data-shell="bottomnav"] a[aria-current="page"] > span:first-child {
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+}
+[data-vaul-drawer] {
+  border-color: transparent;
+}

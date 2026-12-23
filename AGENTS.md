@@ -6,7 +6,7 @@
 
 Персональний навчальний додаток **для ПК (Windows/Linux) і Android 13** з однієї кодової бази, офлайн-перший, із синхронізацією між пристроями раз на годину. Не для сторів — APK ставиться вручну, використовує одна людина.
 
-Модулі: **Мови** (плеєр фільмів/серіалів/аніме/YouTube з клікабельними субтитрами, словник, FSRS) · **Курси** (урок + конспект + прогресивна майндмапа + ШІ-наставник у стилі LearnHarness) · **Лабораторія** (симулятори електроніки та Arduino) · **Здоров'я** (3D-тіло, зафарбовування вивченого).
+Розділи: **Сьогодні** · **Книги** (свої документи: читалка, цитати, нотатки) · **Мови** (відео й пісні з клікабельним текстом, словник, FSRS) · **Мозок** (вправи й перевірка здібностей) · **Прогрес**. План і стан — [`docs/study/PLAN.md`](docs/study/PLAN.md).
 
 ## Документація — джерело правди
 
@@ -28,16 +28,14 @@
 
 ## Стек (коротко)
 
-Tauri v2 (Rust) · React 19 + TypeScript strict + Vite · TanStack Router + Query · Zustand · Tailwind CSS v4 на CSS-змінних токенів · Radix UI + vaul · SQLite (rusqlite-команди, у браузері sql.js) + Drizzle ORM + FTS5 · zod · hls.js · ts-fsrs · Cytoscape.js · three.js/R3F · CodeMirror 6 · avr8js + @wokwi/elements, CircuitJS1 · Google Apps Script + Sheets/Drive (синхронізація) · Syncthing (відео) · Gemini через абстракцію `AiProvider` · pnpm workspaces · Biome · Vitest · Playwright.
+Tauri v2 (Rust) · React 19 + TypeScript strict + Vite · TanStack Router + Query · Zustand · Tailwind CSS v4 на CSS-змінних токенів · Radix UI + vaul · SQLite (rusqlite-команди, у браузері sql.js) + Drizzle ORM + FTS5 · zod · hls.js · ts-fsrs · Cytoscape.js · three.js · CodeMirror 6 · avr8js + @wokwi/elements, CircuitJS1 · Google Apps Script + Sheets/Drive (синхронізація) · Syncthing (відео) · Gemini через абстракцію `AiProvider` · pnpm workspaces · Biome · Vitest · Playwright.
 
 ## Структура
 
 ```
 apps/app/            Tauri-застосунок: src/ (React), src-tauri/ (Rust, міграції, capabilities)
   src/routes/        тонкі маршрути — тільки склеюють фічі
-  src/features/      вертикальні модулі: home, courses, practice, training, progress, catalog,
-                     player, word-inspector, vocab, review, downloads, lesson, mindmap, body,
-                     lab, settings
+  src/features/      вертикальні модулі: home, languages, player, brain, progress, settings
   src/platform/      адаптери до Tauri (db, fs, media, sync, secrets) + mock-реалізації
 apps/archive/        Archive (перенесений Share-Archive): окремий Tauri-додаток, data-app="archive", порт 1430
 apps/cli/            CLI `life` для агента на ПК: команди всіх модулів з packages/commands
@@ -47,12 +45,20 @@ packages/commands    defineCommand, Registry, пропозиції агента,
 packages/ui          дизайн-система: примітиви, ScreenShell, Sheet, useLayoutClass
 packages/core        чиста логіка без React/Tauri: субтитри, токенізація, лематизація,
                      CEFR-аналіз, FSRS, W3C-якорі, розблокування мапи, HLC, bridge-протокол
+packages/body3d      3D-тіло: модель BodyParts3D (CC BY 4.0), пози, рух вправ, постава; React-компоненти в `./view` (ADR 0005)
 packages/db          Drizzle-схема, міграції, репозиторії
 packages/sync        протокол синхронізації (zod), outbox/pull, LWW
 packages/ai          AiProvider, промпти, офлайн-черга, схеми відповідей
+packages/books       EPUB, FB2, DOCX, PDF, MD, TXT → розділи з блоків звичайного тексту (формат — packages/core/src/books)
 packages/media-sources  SourceProvider + вбудовані легальні провайдери, субтитри, TMDB/AniList
 sandboxes/*          ізольовані iframe-бандли: circuitjs, avr, gerber, ai-demo
 plugins/tauri-plugin-media  Kotlin (Android): NewPipeExtractor, завантаження, WorkManager
+plugins/lifeos-notify       Android: шторка (таймер, одна поточна задача, нагадування); Workspace і Sport
+plugins/lifeos-files        Android: спільна тека LifeOS через системний вибір теки (SAF)
+plugins/lifeos-usage        Android: сеанси використання застосунків для звіту дня (лише на пристрої)
+plugins/lifeos-focus        Android: план на сьогодні поверх вибраних застосунків на час задачі (вікно + foreground service); лише Workspace
+plugins/lifeos-archive       лише читання: що нового в Archive (Android — RecentItemsProvider в Archive, ПК — тека Inbox); Workspace
+plugins/lifeos-ytdlp        yt-dlp для Archive: ПК — програми з системи, Android — youtubedl-android (GPL-3.0)
 services/gas-connector      Google Apps Script конектор (TypeScript + clasp)
 ```
 
@@ -68,7 +74,7 @@ services/gas-connector      Google Apps Script конектор (TypeScript + cl
 ## Правила UI (обов'язково)
 
 1. **Тільки токени.** Жодних сирих hex, px-шрифтів чи `box-shadow` у компонентах. Кольори/шрифти/радіуси — з `tokens.css` через Tailwind-тему.
-2. **Колір — лише для сигналів і акценту додатка:** статуси слів (`--c-word-learning` жовтий, `--c-word-unknown` синій + підкреслення), свіжість вузлів мапи 1/2/3, прогрес тіла, а також `--c-accent` (основна дія, активний стан, діаграми). Акцент залежить від `data-app` на `<html>` (Study — фіолетовий, див. `docs/ECOSYSTEM.md`). Увесь інший UI — монохромний.
+2. **Колір — лише для сигналів і акценту додатка:** статуси слів (`--c-word-learning` жовтий, `--c-word-unknown` синій + підкреслення), свіжість вузлів мапи 1/2/3, прогрес тіла, а також `--c-accent` (основна дія, активний стан, діаграми). Акцент залежить від `data-app` на `<html>` (див. `docs/ECOSYSTEM.md`), а в Study — ще й від розділу (`data-world`: синій, червоний або жовтий світ, ADR 0006). Увесь інший UI — монохромний.
 3. **Кожен екран — у трьох режимах.** Перед реалізацією екрана відкрий його розділ у `docs/SCREENS.md`. Екран збирається з `ScreenShell` і слотів (`header`, `context`, `primary`, `secondary`, `tertiary`); shell сам розкладає їх для `compact` / `compact-landscape` / `medium` / `expanded`. Не роби окремі «мобільні» копії компонентів.
 4. **Структура layout — у JS** (`useLayoutClass`), дрібні стилі — CSS-варіантами (`compact:`, `landscape:`, `expanded:`, `touch:`). Не рендери кілька layout-ів з `display:none`.
 5. **Тимчасові панелі** (інспектор слова, деталі вузла/органу) — через `Sheet`: колонка (expanded) → side sheet (medium / landscape) → bottom sheet (compact). Шторка ніколи не перекриває відео повністю.
@@ -112,11 +118,18 @@ pnpm --filter @study/archive tauri dev    # Archive як десктоп-вікн
 pnpm --filter @study/finance dev          # Finance у браузері з mock-базою sql.js і демо-даними (http://localhost:1440)
 pnpm --filter @study/finance tauri dev    # Finance як десктоп-вікно (SQLite: <app data>/finance.sqlite)
 pnpm --filter @study/finance tauri android build --apk --debug --target aarch64   # APK Finance (gen/android закомічений; потрібні Android SDK + NDK)
+node apps/finance/e2e/screens.mjs        # скріншоти Finance у 3 в'юпортах + сценарії бюджету, підписок, заощаджень і налаштувань (синхронізація з демо-конектором, експорт); ONLY=settings,settings-flow,ops-flow,transfer-flow,analytics-flow,subs-details,sell-flow — частина (потрібен `pnpm --filter @study/finance preview`, порт 4440)
 pnpm --filter @study/workspace dev        # Workspace у браузері з mock-базою sql.js і демо-проєктами (http://localhost:1450)
 pnpm --filter @study/workspace tauri dev  # Workspace як десктоп-вікно (SQLite: <app data>/workspace.sqlite, нотатки: ~/Documents/LifeOS/Notes, ключ Gemini — системне сховище ключів)
 pnpm --filter @study/workspace tauri android build --apk --debug --target aarch64   # APK Workspace (gen/android закомічений; потрібні Android SDK + NDK)
 cargo clippy --manifest-path apps/workspace/src-tauri/Cargo.toml -- -D warnings
-node apps/workspace/e2e/screens.mjs       # скріншоти Workspace у 3 в'юпортах + сценарій швидкого додавання (потрібен `pnpm --filter @study/workspace preview`, порт 4450)
+node apps/workspace/e2e/screens.mjs       # скріншоти Workspace у 3 в'юпортах + сценарій швидкого додавання (потрібен `pnpm --filter @study/workspace preview`, порт 4450); ONLY=<частини> — лише вибрані сценарії
+pnpm --filter @study/sport dev            # Sport у браузері з mock-базою sql.js і демо-даними: план «Верх/Низ» + 20 тижнів історії (http://localhost:1460)
+pnpm --filter @study/sport preview        # зібраний Sport для скріншотів (порт 4460; спершу `pnpm --filter @study/sport build`)
+node apps/sport/e2e/screens.mjs           # скріншоти Sport у 3 в'юпортах + сценарій сесії (почати → підхід → відпочинок → диски → суперсет → завершення) у artifacts/sport; годинник сторінки закріплений (SPORT_NOW, типово пн 2026-12-14 10:00 Київ); ONLY=train,session,plan-edit,plan-empty,plan-import,body-flow,sync — частина, VP=compact|landscape|expanded — один розмір (запускай три паралельно)
+pnpm --filter @study/sport tauri dev      # Sport як десктоп-вікно (SQLite: <app data>/sport.sqlite, без демо-даних)
+pnpm --filter @study/sport tauri android build --apk --debug --target aarch64   # APK Sport (gen/android закомічений; потрібні Android SDK + NDK; у CI — джоб sport-android)
+cargo clippy --manifest-path apps/sport/src-tauri/Cargo.toml -- -D warnings
 pnpm life help                            # CLI агента; LIFE_INBOX=<тека Inbox> pnpm life inbox list --since today
 LIFE_GEMINI_KEY=… LIFE_GROQ_KEY=… pnpm life inbox process # обробити нові записи на ПК: сторінки → транскрипція (Groq, ключ необов'язковий) → Gemini (підсумок, теми) → переклад; LIFE_TRANSLATE_TO (uk|en, типово uk), LIFE_TRANSLATE_KEEP (мови через кому, типово uk,en,ru); ключі лише в змінних середовища
 LIFE_GEMINI_KEY=… pnpm life inbox translate # лише прохід перекладу записів іншими мовами (ті самі LIFE_TRANSLATE_*)
@@ -131,11 +144,20 @@ pnpm life inbox backup --auto --yes                       # для планув�
 # Windows: schtasks /Create /SC HOURLY /TN LifeBackup /TR "cmd /c cd /d %USERPROFILE%\Pitch && pnpm life inbox backup --auto --yes"
 pnpm life inbox restore --path ~/share-archive.zip         # відновити з zip: нічого не перезаписує
 pnpm life inbox trash list|restore --id <id>|empty [--olderThanDays 30]  # кошик (записи живуть 30 днів)
+pnpm life finance tx add --amount 120 --kind expense --category Продукти --account Картка --yes  # Finance на ПК: власна база ~/.config/lifeos/finance.sqlite (LIFE_FINANCE_DB), міграції й finance.setup при першому відкритті; назви рахунків/категорій без регістру; без --yes — пропозиція; пояс — LIFE_TZ або пристрою
+pnpm life finance tx list --month 2026-12 | summary month | account list | category list | settings get   # читання; `life help finance` — усі команди й прапорці
 pnpm --filter @study/tg-inbox build       # services/tg-inbox/dist/Code.js — бот на Apps Script
 pnpm --filter @study/cli build            # apps/cli/dist/life.mjs — один файл для PATH на ПК
 node scripts/task.mjs new|open|verify|close <id>   # картки задач для субагентів (скіли delegate, port)
+node scripts/build-exercises.mjs [--input <file>]  # бібліотека вправ Sport: закріплений free-exercise-db (sha256) → modules/sport/data/exercises.json + instructions.json; фото не беремо; uk.json пишемо руками
+pnpm --filter @study/sport-module test    # тести модуля Sport (логіка й команди sport.*)
 pnpm --filter @study/db generate          # нова міграція після зміни packages/db/src/schema.ts
 pnpm --filter @study/gas-connector build  # services/gas-connector/dist/Code.js для Apps Script
+node scripts/affected.mjs [all|<app>,…]    # CI: які додатки змінилися після останнього зеленого запуску гілки (збираються лише вони)
+node scripts/android-signing.mjs <app-dir> # CI: підпис release-APK: main — новий ключ, решта гілок — попередній (docs/ARCHITECTURE.md, «Оновлення»)
+node scripts/check-xml.mjs                 # XML Android-плагінів і gen/android: чи добре сформований (частина `pnpm lint`; без нього помилку видно лише у збірці APK)
+node --test scripts/*.test.mjs             # тести цих скриптів
+node design/icons/render.mjs <тека> [сцени…] && node design/icons/build.mjs <тека> [app sport …]  # іконки додатків: 3D-предмети → усі розміри, шари Android, favicon; написи на табло — design/icons/scales.mjs
 node scripts/release-config.mjs           # CI: версія 0.1.<run> і ключ оновлень у tauri.conf.json
 node scripts/release-assets.mjs <in> <out> # CI: файли релізу + latest.json для updater
 # CI (dictionary.yml): пакет словника EN → UK з Kaikki + wordfreq-списку → реліз dict-en
@@ -145,6 +167,7 @@ cargo clippy --manifest-path apps/app/src-tauri/Cargo.toml -- -D warnings
 
 # Скріншоти UI у трьох в'юпортах + помилки консолі (preview має бути запущений):
 pnpm --filter @study/app preview &
+node apps/app/e2e/screens.mjs      # сценарії Study зі скріншотами (потрібні preview і ffmpeg); ONLY=player,songs,books,recall,brain,session,check,reading, VP=compact|landscape|expanded, OUT=…
 pnpm screenshots                   # усі основні маршрути, OUT=artifacts/screens
 UI_LOCALE=en pnpm screenshots /settings
 ```

@@ -43,3 +43,80 @@ describe("agent tables", () => {
     expect(await threads.get(t.id)).toBeUndefined();
   });
 });
+
+describe("agent model selection (W8a)", () => {
+  it("stores the per-thread model override, the reply model and ws_setting rows", async () => {
+    expect(SYNCED_TABLES.ws_setting.mode).toBe("lww");
+    const store = await openStore(createNodeExecutor(), { deviceKind: "pc" });
+    const threads = createRepository(store, schema.agentThread);
+    const messages = createRepository(store, schema.agentMessage);
+    const settings = createRepository(store, schema.wsSetting);
+
+    const t = await threads.insert({ title: "Огляди" });
+    expect(t.model).toBeNull();
+    const moved = await threads.update(t.id, { model: "gemini:gemini-flash-lite-latest" });
+    expect(moved?.model).toBe("gemini:gemini-flash-lite-latest");
+    const m = await messages.insert({ threadId: t.id, role: "assistant", text: "ok" });
+    expect(m.model).toBeNull();
+    const r = await messages.insert({
+      threadId: t.id,
+      role: "assistant",
+      text: "ok",
+      model: "groq:llama-3.3-70b-versatile",
+    });
+    expect(r.model).toBe("groq:llama-3.3-70b-versatile");
+
+    const s = await settings.insert({
+      key: "agent.model",
+      valueJson: '"gemini:gemini-flash-latest"',
+    });
+    expect((await settings.get(s.id))?.valueJson).toBe('"gemini:gemini-flash-latest"');
+  });
+});
+
+describe("agent questions (W8b)", () => {
+  it("stores a question with defaults and an answer message linked to it", async () => {
+    expect(SYNCED_TABLES.agent_question.mode).toBe("lww");
+    const store = await openStore(createNodeExecutor(), { deviceKind: "pc" });
+    const threads = createRepository(store, schema.agentThread);
+    const messages = createRepository(store, schema.agentMessage);
+    const questions = createRepository(store, schema.agentQuestion);
+
+    const t = await threads.insert({ title: "План дня" });
+    const q = await questions.insert({
+      threadId: t.id,
+      question: "Що перенести на завтра?",
+      optionsJson: JSON.stringify([
+        { id: "a", label: "Англійська" },
+        { id: "b", label: "Звіт" },
+      ]),
+    });
+    expect(q).toMatchObject({
+      status: "open",
+      multi: false,
+      allowOther: false,
+      origin: "agent",
+      answerJson: null,
+      expiresAt: null,
+      messageId: null,
+    });
+    const m = await messages.insert({
+      threadId: t.id,
+      role: "user",
+      text: "Обрано: Англійська",
+      answerOf: q.id,
+      answerJson: '{"optionIds":["a"]}',
+    });
+    expect(m).toMatchObject({ answerOf: q.id, answerJson: '{"optionIds":["a"]}' });
+    const plain = await messages.insert({ threadId: t.id, role: "user", text: "ok" });
+    expect(plain).toMatchObject({ answerOf: null, answerJson: null });
+    const done = await questions.update(q.id, {
+      status: "answered",
+      answerJson: '{"optionIds":["a"]}',
+      answeredAt: "2026-12-20T08:00:00.000Z",
+    });
+    expect(done?.status).toBe("answered");
+    const rows = await questions.list(eq(schema.agentQuestion.threadId, t.id));
+    expect(rows).toHaveLength(1);
+  });
+});

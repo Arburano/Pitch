@@ -1,7 +1,7 @@
 ## Default Permission
 
 Android notification shade: read the notification state, ask for POST_NOTIFICATIONS, open the
-system notification / exact-alarm settings, post the timer, today, agent and quick-capture
+system notification / exact-alarm settings, post the timer, the current task with the morning plan, agent and quick-capture
 notifications, schedule task reminders, read and acknowledge actions taken in the shade, and
 listen for the `action` signal. Outside Android `status` reports unsupported, `drain` returns
 nothing and the other commands fail.
@@ -13,9 +13,10 @@ nothing and the other commands fail.
 - `allow-open-settings`
 - `allow-configure`
 - `allow-timer`
-- `allow-today`
+- `allow-schedule`
 - `allow-agent-reply`
 - `allow-quick`
+- `allow-checkin`
 - `allow-reminders`
 - `allow-drain`
 - `allow-ack`
@@ -79,6 +80,32 @@ Enables the agent_reply command without any pre-configured scope.
 <td>
 
 Denies the agent_reply command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`lifeos-notify:allow-checkin`
+
+</td>
+<td>
+
+Enables the checkin command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`lifeos-notify:deny-checkin`
+
+</td>
+<td>
+
+Denies the checkin command without any pre-configured scope.
 
 </td>
 </tr>
@@ -294,6 +321,32 @@ Denies the request_permission command without any pre-configured scope.
 <tr>
 <td>
 
+`lifeos-notify:allow-schedule`
+
+</td>
+<td>
+
+Enables the schedule command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`lifeos-notify:deny-schedule`
+
+</td>
+<td>
+
+Denies the schedule command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `lifeos-notify:allow-status`
 
 </td>
@@ -339,32 +392,6 @@ Enables the timer command without any pre-configured scope.
 <td>
 
 Denies the timer command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`lifeos-notify:allow-today`
-
-</td>
-<td>
-
-Enables the today command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`lifeos-notify:deny-today`
-
-</td>
-<td>
-
-Denies the today command without any pre-configured scope.
 
 </td>
 </tr>

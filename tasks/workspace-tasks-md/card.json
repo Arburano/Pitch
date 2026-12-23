@@ -1,0 +1,25 @@
+{
+  "id": "workspace-tasks-md",
+  "title": "W8c (module part): Задачі.md mirror — generator, parser, export/import/rebuild commands",
+  "agent": "worker-hard",
+  "goal": "Implement the module part of stage W8c from docs/workspace/PROACTIVE.md (variant A: DB is the source of truth, per-project mirror file `<project notes folder>/Задачі.md`, Inbox → `Вхідні/Задачі.md`, Obsidian Tasks syntax with `^ws-<uuid>` block ids exactly as specified there): pure generator and parser functions in modules/workspace with round-trip tests (all statuses, priorities, dates, times, repeat rules, checklist/subtasks if specified, unicode titles, manual user lines and headings preserved, unknown lines kept), stable output (no timestamps; deterministic ordering) so Syncthing/GAS see no spurious diffs; mirror state (ws_mirror or whatever PROACTIVE names — if it needs a table, add it to packages/db with a migration) remembering the last exported line per task for 3-way import; commands ws.mirror.export {projectId?}, ws.mirror.import {path} (field-level merge: newer side wins per field, missing line never deletes a task, new lines without id create tasks with source=user), ws.mirror.rebuild, ws.mirror.status; file access through the same VaultFs interface the notes module uses (NotesCtx fs/root), atomic writes. App wiring (watcher on desktop, toggle in settings, calling export after task mutations) is a follow-up card — expose what the app will need and document it.",
+  "scope": {
+    "write": [
+      "modules/workspace/**",
+      "docs/workspace/PROACTIVE.md"
+    ],
+    "read": [
+      "docs/workspace/**",
+      "modules/workspace/**",
+      "modules/notes/** (VaultFs usage, atomic write)",
+      "packages/vault (VaultFs)",
+      "packages/db (ws_* schema)"
+    ]
+  },
+  "check": "pnpm exec biome check modules/workspace && pnpm --filter @study/workspace-module typecheck && (cd modules/workspace && pnpm vitest run)",
+  "notes": [
+    "Do not touch apps/workspace, modules/agent, packages/providers (parallel task workspace-model-select). If a DB table is required, stop and write in the report what migration is needed instead of editing packages/db (the parallel task owns it); keep mirror state in a JSON sidecar file in the vault's hidden folder (e.g. `.lifeos/mirror.json`) if PROACTIVE allows, and document the choice.",
+    "Finish with node scripts/task.mjs verify workspace-tasks-md, pnpm lint, pnpm test and tasks/workspace-tasks-md/report.md."
+  ],
+  "status": "done"
+}

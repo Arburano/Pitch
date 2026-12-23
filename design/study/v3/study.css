@@ -1,0 +1,49 @@
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#1b1a1f;color:#fff;font:400 15px/1.45 On,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+button:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.i{font-family:Ic;font-weight:400;font-size:24px;line-height:1;font-style:normal;display:inline-block;flex:none;letter-spacing:0}.i.f{font-variation-settings:"FILL" 1}
+main{padding:48px;display:flex;flex-direction:column;gap:64px}
+main h1{font:600 38px/1.1 On;letter-spacing:-.02em}
+section>h2{font:600 28px/1.2 On;margin-bottom:6px}section>p{max-width:70ch;color:#c9c6d2;margin-bottom:26px}
+.set{display:flex;flex-wrap:wrap;gap:32px}figure{display:flex;flex-direction:column;gap:12px}figcaption{font-weight:600;color:#d7d4e0}
+.ph{width:390px;height:844px;border-radius:38px;overflow:hidden;position:relative;display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font-family:var(--ui)}
+.ph.land{width:844px;height:390px;border-radius:32px;flex-direction:row}
+.row{display:flex;align-items:center;gap:12px}.sp{flex:1;min-width:0}.mu{color:var(--mu)}.sm{font-size:13.5px;line-height:1.4}.num{font-variant-numeric:tabular-nums}
+.ib{width:46px;height:46px;border-radius:var(--rr);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:54px;padding:0 22px;border-radius:var(--rb);font-weight:700;background:var(--ac);color:var(--on)}.btn.w{width:100%}.btn.s{background:var(--s2);color:var(--tx)}
+.art{position:absolute;inset:0 0 auto 0;background-size:cover;background-position:center}
+.nav{position:absolute;left:0;right:0;bottom:0;height:84px;display:flex;padding:8px 8px 16px;z-index:4}
+.nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--mu)}.nav button.on{color:var(--ac)}
+.h{font:var(--h);letter-spacing:-.015em}
+.bar{height:6px;border-radius:3px;background:var(--s2);overflow:hidden}.bar i{display:block;height:100%;background:var(--ac);border-radius:3px}
+.rd{font:400 19px/1.62 Li,Georgia,serif}.rd p+p{margin-top:.8em}
+mark{color:inherit;background:var(--mk);border-radius:.45em .2em .55em .25em;padding:0 .16em;margin:0 -.06em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.st1{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px;text-decoration-color:var(--new)}
+.hit{background:var(--ac);color:var(--on);border-radius:.3em;padding:.02em .22em;margin:0 -.1em}
+.ln{display:block;width:100%;text-align:left;transition:none}
+.tl{position:relative;height:28px}.tl:before{content:"";position:absolute;left:0;right:0;top:12px;height:5px;border-radius:3px;background:var(--tr)}.tl i{position:absolute;top:12px;left:0;height:5px;border-radius:3px;background:var(--ac)}.tl b{position:absolute;top:6px;width:16px;height:16px;margin-left:-8px;border-radius:6px;background:var(--ac)}.tl u{position:absolute;top:1px;width:3px;height:7px;border-radius:2px;background:var(--new)}
+.play{width:74px;height:74px;border-radius:var(--rp);background:var(--ac);color:var(--on);display:inline-flex;align-items:center;justify-content:center}.play .i{font-size:40px}
+
+/* ── А. Нічна читальня ── */
+.A{--bg:#062318;--s1:#0d3425;--s2:#175039;--tx:#f7efdc;--mu:#a3bfae;--ac:#f0b850;--on:#2b1a02;--mk:#f5b63c99;--new:#7fe0b0;--tr:#ffffff2e;--ui:On;--h:600 31px/1.14 Li;--rr:50%;--rb:14px;--rp:50%}
+.A .art{height:430px}.A .art:after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(transparent,#062318 96%)}
+.A .nav{background:#04190f}
+.A .tick{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;border-top:1px solid #1c4a36}.A .tick:first-child{border:0}.A .tick .i{color:var(--ac)}
+.A .paper{background:radial-gradient(120% 70% at 70% 0,#fff8e6,#f0e3c6 60%,#d9c7a2);color:#2a2117;flex:1;margin:0 10px;border-radius:6px 6px 0 0;padding:26px 24px;position:relative;overflow:hidden;box-shadow:0 0 60px #f0b85026}
+/* ── Б. Колірні світи ── */
+.B{--ui:On;--h:800 27px/1.12 Un;--rr:16px;--rb:20px;--rp:28px;--tx:#14121c;--mu:#6a6676;--s1:#fff;--s2:#eceaf2;--bg:#fff;--tr:#00000024;--new:#2f55ff}
+.B.blue{--w:#4a5cff;--ac:#ffd23e;--on:#171a4a;--mk:#ffd23e}.B.red{--w:#ff4a3a;--ac:#ff4a3a;--on:#fff;--mk:#ffd23e}.B.yel{--w:#ffb443;--ac:#ff5fa8;--on:#3a0420;--mk:#ffd23e}
+.B{background:var(--w)}.B .art{height:470px}
+.B .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:34px 34px 0 0;padding:24px 22px 96px}
+.B .nav{background:#fff}.B .nav button.on{color:#14121c}.B .nav button.on .i{background:var(--w);color:#fff;border-radius:12px;padding:4px 14px;margin:-4px 0}
+.B .tile{border-radius:26px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;min-height:128px;font-weight:700;background-size:cover;background-position:center;color:#fff}
+/* ── В. Острів ── */
+.C{--bg:#2a1238;--s1:#3a1b4b;--s2:#51296a;--tx:#fff3ea;--mu:#d3aac4;--ac:#ff8a5c;--on:#3a0f14;--mk:#ff8a5c8c;--new:#ffd772;--tr:#ffffff33;--ui:Nu;--h:900 30px/1.12 Nu;--rr:50%;--rb:27px;--rp:50%;font-size:15.5px;font-weight:500}
+.C.sky{background:linear-gradient(#472069 0,#a8407a 24%,#f27766 46%,#ffc08a 66%,#ffd9a8)}
+.C .art{background-repeat:no-repeat;filter:brightness(1.1) saturate(1.12)}
+.C .sheet{position:absolute;left:0;right:0;bottom:0;background:#2a1238;border-radius:36px 36px 0 0;padding:22px 22px 98px}
+.C .nav{background:#21102d}
+.C .pin{position:absolute;z-index:3;background:#fff6ee;color:#4a1b3e;font-weight:800;font-size:13.5px;border-radius:14px;padding:7px 12px;display:flex;gap:6px;align-items:center;box-shadow:0 6px 18px #4a103055}.C .pin:after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;margin-left:-6px;background:inherit;transform:rotate(45deg);border-radius:0 0 4px 0}.C .pin .i{font-size:18px;color:#e4573d}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.ph.pc{width:1440px;height:900px;border-radius:16px;flex-direction:row}

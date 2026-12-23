@@ -80,10 +80,10 @@ export function MiniBar({ view, variant }: { view: TimerView; variant: "bar" | "
     <section
       aria-label={t("timer.mini")}
       className={cn(
-        "flex items-center gap-2 border-outline-variant bg-surface-low",
+        "flex items-center gap-2",
         variant === "bar"
-          ? "fixed inset-x-0 bottom-[calc(var(--shell-bottomnav-h)+var(--safe-bottom))] z-20 h-(--ws-minibar) border-t pr-[calc(var(--s-2)+var(--safe-right))] pl-[calc(var(--s-4)+var(--safe-left))]"
-          : "sticky top-0 z-10 min-h-12 border-b pt-safe pr-[calc(var(--s-4)+var(--safe-right))] pl-6",
+          ? "fixed inset-x-3.5 bottom-[calc(var(--shell-bottomnav-h)+var(--ws-float)+var(--safe-bottom))] z-20 h-(--ws-minibar-h) rounded-full bg-surface-high pr-1.5 pl-5"
+          : "sticky top-0 z-10 min-h-12 border-b border-outline-variant bg-surface-low pt-safe pr-[calc(var(--s-4)+var(--safe-right))] pl-6",
       )}
     >
       {open}

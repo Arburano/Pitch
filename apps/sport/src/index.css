@@ -1,0 +1,168 @@
+@import "tailwindcss";
+@import "@study/ui/styles.css";
+/* Tailwind має бачити класи з пакета ui */
+@source "../../../packages/ui/src";
+
+/* Onest (OFL, public/fonts/OFL.txt) — текст. */
+@font-face {
+  font-family: "Onest";
+  src: url("/fonts/Onest-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+/* Fira Sans Extra Condensed (OFL, public/fonts/FiraSans-OFL.txt) — заголовки й числа. */
+@font-face {
+  font-family: "Fira Sans Extra Condensed";
+  src: url("/fonts/FiraSansExtraCondensed-cyrillic-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Fira Sans Extra Condensed";
+  src: url("/fonts/FiraSansExtraCondensed-latin-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Fira Sans Extra Condensed";
+  src: url("/fonts/FiraSansExtraCondensed-cyrillic-800.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Fira Sans Extra Condensed";
+  src: url("/fonts/FiraSansExtraCondensed-latin-800.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+
+@theme inline {
+  --color-ink: var(--c-ink);
+  --color-plaster: var(--c-plaster);
+  --color-load: var(--c-load);
+  --radius-sheet: var(--r-sp-sheet);
+  --radius-tile: var(--r-sp-tile);
+}
+
+/* Студія стоїть на місці, вміст гортається над нею. */
+body {
+  color: var(--c-on-surface);
+  font-family: var(--ff-ui);
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--g-studio);
+}
+[data-shell="root"] {
+  background: transparent;
+}
+
+/* Підписи — звичайним текстом, без великих літер. */
+.t-label-sm {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.t-display-lg,
+.t-display-lg-m,
+.t-headline-lg {
+  letter-spacing: -0.2px;
+}
+
+/* Навігація: на темній — світла активна пігулка, на гіпсі — чорнило. */
+[data-shell="sidebar"] {
+  border-color: transparent;
+}
+[data-shell="sidebar"] a {
+  height: 48px;
+  border-radius: 12px;
+  padding-inline: 12px;
+}
+[data-shell="sidebar"] a[aria-current="page"] {
+  background: var(--c-on-surface);
+  color: var(--c-ink);
+}
+[data-shell="rail"] a[aria-current="page"] > span:first-child {
+  background: var(--c-on-surface);
+  color: var(--c-ink);
+}
+[data-shell="bottomnav"] a > span:first-child {
+  background: transparent;
+}
+[data-shell="bottomnav"] a > span:last-child {
+  font: var(--t-label-sm);
+}
+[data-shell="bottomnav"] a[aria-current="page"] > span:last-child {
+  font-weight: 700;
+}
+[data-vaul-drawer] {
+  background-color: var(--c-bg) !important;
+}
+
+@utility t-sp-num {
+  font: var(--t-sp-num);
+}
+@utility t-sp-step {
+  font: var(--t-sp-step);
+  letter-spacing: -1px;
+}
+@utility t-sp-step-sm {
+  font: var(--t-sp-step-sm);
+  letter-spacing: -1px;
+}
+@utility t-sp-big {
+  font: var(--t-sp-big);
+  letter-spacing: -1px;
+}
+@utility t-sp-hero {
+  font: var(--t-sp-hero);
+  letter-spacing: -3px;
+}
+@utility t-sp-timer {
+  font: var(--t-sp-timer);
+  letter-spacing: -4px;
+}
+@utility t-sp-timer-sm {
+  font: var(--t-sp-timer-sm);
+  letter-spacing: -2px;
+}
+@utility bg-tile {
+  background: var(--g-tile);
+}
+/* Напівпрозорі елементи поверх студії (кнопки, перемикач). */
+@utility bg-glass {
+  background-color: color-mix(in srgb, var(--c-on-surface) 11%, transparent);
+}
+@utility bg-accent-soft {
+  background-color: color-mix(in srgb, var(--c-load) 22%, var(--c-bg));
+}
+/* Фон картки помилок перевірки (Імпорт плану). */
+@utility bg-danger-soft {
+  background-color: color-mix(in srgb, var(--c-danger) 12%, var(--c-surface));
+}
+/* «Відновлюється»: штрихування навантаженням (смуги, легенда, клітинки). */
+@utility bg-recovering {
+  background: repeating-linear-gradient(45deg, var(--c-load) 0 2px, var(--c-heat-1) 2px 5px);
+}
+/* Нижній край фігури тане перед аркушем. */
+@utility mask-fade-b {
+  mask-image: linear-gradient(#000 82%, transparent);
+}
+
+/* Смуга відпочинку йде плавно між тіками таймера (раз на секунду). */
+.rest-bar {
+  transition: transform 1s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rest-bar {
+    transition: none;
+  }
+}

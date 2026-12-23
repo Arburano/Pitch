@@ -1,20 +1,26 @@
 import {
   AgentError,
   type ContextChip,
+  type EveningPost,
   type ProposalView,
   type SendResult,
   type Thread,
 } from "@study/agent-module";
+import type { NoteSummary } from "@study/notes-module";
 import { useLayoutClass } from "@study/ui";
-import type { ProjectWithStats, ReviewPeriod } from "@study/workspace-module";
+import type { EveningReview, ProjectWithStats } from "@study/workspace-module";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { go, type Route, type Tab } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { type AgentUi, AgentUiContext, type SendOutcome } from "../../shared/agent";
 import { threadTitleFrom } from "../../shared/agentFormat";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
+import { eveningContext, eveningSay, inboxNotes } from "../../shared/evening";
+import { todayLocal } from "../../shared/format";
+import { INBOX_FOLDER } from "../../shared/notes";
 import { titleOfPath } from "../../shared/notesFormat";
 import { emitAgentReply } from "../../shared/notifyEvents";
+import type { NoticeAction } from "../../shared/ui";
 import { ProposalEditSheet } from "./ProposalEditSheet";
 import { SettingsSheet } from "./SettingsSheet";
 
@@ -38,19 +44,20 @@ export function AgentProvider({
   children,
 }: {
   route: Route;
-  onNotice(text: string, action?: { label: string; run(): void }): void;
+  onNotice(text: string, action?: NoticeAction): void;
   children: ReactNode;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { mutate, invoke, refresh } = useWorkspace();
   const layout = useLayoutClass();
   const [threadId, setThreadId] = useState<string | null>(null);
   const [pending, setPending] = useState<Record<string, string>>({});
+  const [asleep, setAsleep] = useState(false);
   /** Вибір користувача (розгорнув / згорнув) діє на всіх вкладках; до нього — за вкладкою. */
   const [dockPref, setDockPref] = useState<boolean | null>(null);
   const dockOpen = dockPref ?? DOCK_DEFAULT[route.tab];
   const [editing, setEditing] = useState<ProposalView | null>(null);
-  const [settings, setSettings] = useState(false);
+  const [settings, setSettings] = useState<null | "main" | "model">(null);
   const projects = useCommand<ProjectWithStats[]>("ws.project.list", { all: true });
 
   // Контекст останнього «предметного» екрана: на вкладці «Агент» лишається той, звідки прийшли.
@@ -84,6 +91,7 @@ export function AgentProvider({
       if (e instanceof AgentError) {
         // Відповідь-помилка вже в розмові — перечитати, картка помилки покаже «Повторити».
         refresh();
+        setAsleep(e.code === "quota" || e.code === "network");
         // Лише код: текст може містити введене користувачем; ключів у ньому немає (cleanText).
         if (e.code === "internal" || e.code === "bad_response") {
           console.warn(`workspace: agent reply failed (${e.code})`);
@@ -119,6 +127,7 @@ export function AgentProvider({
       setPending((p) => ({ ...p, [tid]: text }));
       try {
         const result = await mutate<SendResult>("agent.send", { threadId: tid, text, context });
+        setAsleep(false);
         // Застосунок у фоні — відповідь покаже шторка (W7).
         emitAgentReply(tid);
         return { ok: true, threadId: tid, result };
@@ -136,6 +145,7 @@ export function AgentProvider({
       setPending((p) => ({ ...p, [id]: "" }));
       try {
         const result = await mutate<SendResult>("agent.send", { threadId: id, retry: true });
+        setAsleep(false);
         emitAgentReply(id);
         return { ok: true, threadId: id, result };
       } catch (e) {
@@ -158,24 +168,73 @@ export function AgentProvider({
     [invoke, mutate],
   );
 
-  const planDay = useCallback(async () => {
-    let id: string;
-    try {
-      id = await threadNamed(t("agent.planThread"));
-    } catch (e) {
-      fail(e, null);
-      return;
-    }
-    open(id);
-    await send({
-      threadId: id,
-      text: t("agent.planPrompt"),
-      context: [{ kind: "today", ref: "", title: t("agent.chip.today") }],
-    });
-  }, [threadNamed, open, send, fail, t]);
+  /** Відкрити розмову з назвою `title` і надіслати шаблонний запит. */
+  const askIn = useCallback(
+    async (title: string, text: string) => {
+      let id: string;
+      try {
+        id = await threadNamed(title);
+      } catch (e) {
+        fail(e, null);
+        return;
+      }
+      open(id);
+      await send({
+        threadId: id,
+        text,
+        context: [{ kind: "today", ref: "", title: t("agent.chip.today") }],
+      });
+    },
+    [threadNamed, open, send, fail, t],
+  );
+
+  const planDay = useCallback(
+    () => askIn(t("agent.planThread"), t("agent.planPrompt")),
+    [askIn, t],
+  );
+
+  const postEvening = useCallback<AgentUi["postEvening"]>(
+    async (date) => {
+      const [r, notes] = await Promise.all([
+        invoke<EveningReview>("ws.day.evening", { date }),
+        // Тека нотаток недоступна — повідомлення однаково приходить.
+        invoke<NoteSummary[]>("notes.list", { folder: INBOX_FOLDER, recursive: true }).catch(
+          (): NoteSummary[] => [],
+        ),
+      ]);
+      const count = inboxNotes(notes).length;
+      return mutate<EveningPost | null>("agent.evening.post", {
+        date,
+        text: eveningSay(r, count, todayLocal(), locale, t),
+        threadTitle: t("evening.thread"),
+        context: eveningContext(r, { folder: INBOX_FOLDER, count }),
+      });
+    },
+    [invoke, mutate, locale, t],
+  );
+
+  const openEvening = useCallback<AgentUi["openEvening"]>(
+    async (date) => {
+      try {
+        const r = await postEvening(date);
+        // Розмову цього вечора видалили — просто агент.
+        open(r?.thread.id ?? null);
+      } catch (e) {
+        fail(e, null);
+        open(null);
+      }
+    },
+    [postEvening, open, fail],
+  );
+
+  const planWeek = useCallback<AgentUi["planWeek"]>(
+    (from, to, range) =>
+      askIn(t("agent.planWeekThread"), t("agent.planWeekPrompt", { from, to, range })),
+    [askIn, t],
+  );
 
   const askReview = useCallback<AgentUi["askReview"]>(
-    async (period: ReviewPeriod, range: string) => {
+    async ({ period, from, to }, range) => {
       let id: string;
       try {
         id = await threadNamed(t("agent.reviewThread"));
@@ -184,7 +243,12 @@ export function AgentProvider({
       }
       return send({
         threadId: id,
-        text: t("agent.reviewPrompt", { period: t(`agent.period.${period}`), range }),
+        text: t("agent.reviewPrompt", {
+          period: t(`agent.period.${period}`),
+          range,
+          from,
+          to,
+        }),
         context: [{ kind: "today", ref: "", title: t("agent.chip.today") }],
       });
     },
@@ -196,26 +260,51 @@ export function AgentProvider({
       threadId,
       setThreadId,
       pending,
+      asleep,
       routeChips,
       send,
       retry,
       open,
       planDay,
+      postEvening,
+      openEvening,
+      planWeek,
       askReview,
       edit: setEditing,
-      openSettings: () => setSettings(true),
+      openSettings: () => setSettings("main"),
+      openModels: () => setSettings("model"),
       dockOpen,
       setDockOpen: setDockPref,
       notice: onNotice,
     }),
-    [threadId, pending, routeChips, send, retry, open, planDay, askReview, dockOpen, onNotice],
+    [
+      threadId,
+      pending,
+      asleep,
+      routeChips,
+      send,
+      retry,
+      open,
+      planDay,
+      postEvening,
+      openEvening,
+      planWeek,
+      askReview,
+      dockOpen,
+      onNotice,
+    ],
   );
 
   return (
     <AgentUiContext.Provider value={value}>
       {children}
       <ProposalEditSheet proposal={editing} onClose={() => setEditing(null)} />
-      <SettingsSheet open={settings} onClose={() => setSettings(false)} />
+      <SettingsSheet
+        open={settings !== null}
+        view={settings ?? "main"}
+        onView={(v) => setSettings(v)}
+        onClose={() => setSettings(null)}
+      />
     </AgentUiContext.Provider>
   );
 }

@@ -2,8 +2,8 @@ import { formatTimecode, watchedFraction } from "@study/core";
 import { Icon, MetaLabel, ProgressBar } from "@study/ui";
 import { useEffect, useState } from "react";
 import { useT } from "../../shared/i18n";
-import { type RecentItem, recentMedia } from "./history";
-import { usePlayerSource } from "./sourceStore";
+import { type RecentItem, recentMedia } from "../../shared/media/history";
+import { openRecent } from "../../shared/media/openRecent";
 
 const ICONS: Record<RecentItem["kind"], string> = {
   youtube: "smart_display",
@@ -29,10 +29,7 @@ export function RecentList({ onOpen }: { onOpen: () => void }) {
   if (items.length === 0) return null;
 
   function open(item: RecentItem) {
-    const url = item.kind === "youtube" ? `https://www.youtube.com/watch?v=${item.ref}` : item.ref;
-    if (!usePlayerSource.getState().setVideoUrl(url)) return;
-    usePlayerSource.getState().confirm();
-    onOpen();
+    if (openRecent(item)) onOpen();
   }
 
   return (

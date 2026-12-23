@@ -109,7 +109,7 @@ function NoteDraftForm({
   };
 
   const field = "t-body w-full rounded-xl bg-bg px-4 outline-none focus:ring-accent";
-  const label = "t-caption tracking-wide text-on-surface-muted uppercase";
+  const label = "t-meta font-normal text-on-surface-muted";
   return (
     <form onSubmit={save} className="flex flex-col gap-2 px-1 pb-6">
       <label htmlFor={`${ids}-folder`} className={label}>

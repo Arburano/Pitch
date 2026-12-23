@@ -31,7 +31,11 @@ export const GEMINI_MODELS = {
   flashLite: { id: "gemini-flash-lite-latest", limit: { perMinute: 15, perDay: 1000 } },
 } as const satisfies Record<string, { id: string; limit: RateLimit }>;
 
-export type GeminiModel = (typeof GEMINI_MODELS)[keyof typeof GEMINI_MODELS];
+/** Модель Gemini з лімітами безкоштовного тарифу (вбудована або з `GET v1beta/models`). */
+export interface GeminiModel {
+  readonly id: string;
+  readonly limit: RateLimit;
+}
 
 export const geminiLimiterKey = (m: GeminiModel) => `gemini.${m.id}`;
 

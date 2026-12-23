@@ -1,7 +1,30 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Мінімальні дозволи головного вікна Finance. core:default — базові події, вікно, шлях і app API Tauri (isTauri, invoke). Власні команди db_execute і db_batch (SQLite у src/db.rs) зареєстровані в lib.rs і доступні без окремого дозволу, бо це команди застосунку, а не плагіна. Плагінів fs/http/dialog/opener немає: фронтенд їх поки не використовує (ринок і синхронізація — F8/F9).",
+  "description": "Мінімальні дозволи головного вікна Finance. core:default — базові події, вікно, шлях і app API Tauri (isTauri, invoke). Власні команди db_execute і db_batch (SQLite у src/db.rs), secret_get/secret_set і export_save/import_pick зареєстровані в lib.rs і доступні без окремого дозволу, бо це команди застосунку, а не плагіна. lifeos-notify:default — нагадування про підписки в шторці Android (plugins/lifeos-notify, F7): status — дозвіл POST_NOTIFICATIONS; request_permission — системний запит дозволу (після збереження активної підписки); configure — мова підписів; reminders — розклад нагадувань (AlarmManager, 09:00 за N днів до списання). Інші команди набору default (timer, today, agent_reply, quick, open_settings, drain, ack, register_listener, remove_listener) Finance не викликає — набір той самий, що й у Workspace. На ПК status каже supported: false, решта команд відмовляє. http:default — ринкові дані (F8, modules/finance/src/market), лише GET на три точні хости: https://bank.gov.ua/NBUStatService/* — офіційний курс гривні НБУ (основне джерело курсів, без ключа); https://query1.finance.yahoo.com/v8/finance/chart/* — котирування й історія цін акцій/ETF, запасний курс валют (неофіційний API Yahoo, без ключа); https://api.coingecko.com/api/v3/* — ціни й історія криптовалют (безкоштовний публічний API, без ключа). Синхронізація (F9, @study/sync через platform/tauri.ts) — POST на веб-застосунок Google Apps Script: https://script.google.com/macros/s/* — адреса конектора (/exec), яку власник вводить у Налаштуваннях; https://script.googleusercontent.com/macros/echo* — куди GAS перенаправляє відповідь (302), без нього відповідь не дочитати. Інших хостів немає; ключ конектора йде в тілі запиту й живе лише в системному сховищі (команди secret_get/secret_set, src/secrets.rs, whitelist gas.key). Експорт CSV/JSON і відновлення — власні команди export_save/import_pick (src/files.rs): діалог і запис/читання обраного файлу робить Rust, тому дозволів dialog:* і fs:* фронтенд не має взагалі (плагіни зареєстровані лише для Rust). Плагіна opener немає.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "lifeos-notify:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://bank.gov.ua/NBUStatService/*"
+        },
+        {
+          "url": "https://query1.finance.yahoo.com/v8/finance/chart/*"
+        },
+        {
+          "url": "https://api.coingecko.com/api/v3/*"
+        },
+        {
+          "url": "https://script.google.com/macros/s/*"
+        },
+        {
+          "url": "https://script.googleusercontent.com/macros/echo*"
+        }
+      ]
+    }
+  ]
 }

@@ -50,6 +50,11 @@ impl Allowed {
         self.lock().inbox = Some(real);
     }
 
+    /// Чи лежить (канонічний) файл у поточній теці архіву.
+    pub fn in_inbox(&self, real: &Path) -> bool {
+        self.lock().inside_inbox(real)
+    }
+
     fn snapshot(&self) -> Policy {
         self.lock().clone()
     }

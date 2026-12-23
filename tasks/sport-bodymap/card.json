@@ -1,0 +1,26 @@
+{
+  "id": "sport-bodymap",
+  "title": "S0b: Sport — new body map (front/back) in a smooth anatomical segmented style",
+  "agent": "worker-hard",
+  "goal": "The owner prefers a different body-map style. Reference picture (style ONLY — it is likely from another product, so do not trace, copy or embed it, and do not reproduce its exact shapes): /tmp/claude-0/s/194254705858/scratchpad/bodymap-ref.jpg. Style to achieve: a tall, realistic-proportioned athletic figure (front and back side by side) with a thin light outline of the whole silhouette (head, neck, hands, feet included), and every muscle group as its own smooth rounded organic shape separated by small dark gaps: front — pectorals (two), anterior/side delts, biceps, forearms, six-pack abdominals in 3 rows + obliques, serratus hint, hip flexors, quadriceps (vastus lateralis/medialis/rectus as separate pieces), adductors, tibialis, calves; back — trapezius (upper/mid), rear delts, triceps, forearms, lats, rhomboid/erector spinae, lower back, glutes, hamstrings, calves. Inactive muscles in mid-grey on a dark figure, active ones in the Sport orange accent, with heat steps (accent opacity levels already in tokens: --sp-heat-*/whatever S0 defined) and the hatched 'recovering' pattern kept. Draw it from scratch as SVG paths (bezier, mirrored halves) and make it a reusable asset: design/sport/body/front.svg and back.svg (each muscle path has id/data-muscle matching the muscle groups used in docs/sport/SCREENS.md and the S0 HEAT data: chest, delts, biceps, triceps, forearms, abs, obliques, quads, hamstrings, glutes, calves, traps, lats, lowerback, adductors, etc.), plus a JS module design/sport/body/bodymap.mjs exporting the path data so the future app (apps/sport) can reuse it. Replace muscleMap() in design/sport/build.mjs with the new map everywhere it is used (analytics Мʼязи, exercise card, mini maps, desktop analytics, session), regenerate design/sport/index.html and re-render all affected shots in design/sport/shots/ via shots.mjs; look at them at 2× zoom and iterate until the figure looks anatomically convincing and close in quality to the reference style. Update docs/sport/SCREENS.md and design/sport/README.md (body map section: muscle ids list, colour/heat rules, licence: own work).",
+  "scope": {
+    "write": [
+      "design/sport/**",
+      "docs/sport/SCREENS.md",
+      "docs/sport/PLAN.md"
+    ],
+    "read": [
+      "/tmp/claude-0/s/194254705858/scratchpad/bodymap-ref.jpg (style reference only)",
+      "design/sport/** (build.mjs muscleMap, HEAT_* data, sport.css)",
+      "packages/ui/src/styles/tokens.css ([data-app=sport] heat steps)",
+      "docs/sport/**"
+    ]
+  },
+  "check": "node design/sport/build.mjs && node -e \"const fs=require('fs');for(const f of ['design/sport/body/front.svg','design/sport/body/back.svg']){const s=fs.readFileSync(f,'utf8');const n=(s.match(/data-muscle=/g)||[]).length;if(n<14)throw f+' has '+n+' muscles'}console.log('ok')\"",
+  "notes": [
+    "Colour only: orange accent for active/heat, greys for inactive and outline; raw hex only in sport.css.",
+    "Keep the figure legible at small sizes (mini map ~40-60px): no hairline details that turn to noise.",
+    "Finish with node scripts/task.mjs verify sport-bodymap and tasks/sport-bodymap/report.md (if blocked, put it in your reply)."
+  ],
+  "status": "done"
+}

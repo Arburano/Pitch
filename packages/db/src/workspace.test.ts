@@ -112,4 +112,44 @@ describe("workspace tables", () => {
     expect(await entries.remove(e.id)).toBe(true);
     expect(await entries.list()).toHaveLength(0);
   });
+
+  it("day template, day plan and task plan fields (migration 0010)", async () => {
+    expect(SYNCED_TABLES.ws_day_template.mode).toBe("lww");
+    expect(SYNCED_TABLES.ws_day_plan.mode).toBe("lww");
+    const store = await openStore(createNodeExecutor(), { deviceKind: "pc" });
+    const templates = createRepository(store, schema.wsDayTemplate);
+    const t = await templates.insert({ name: "Будні" });
+    expect(t).toMatchObject({
+      weekdaysJson: "[]",
+      wakeTime: "08:00",
+      sleepTime: "23:30",
+      morningOffsetMin: 10,
+      blocksJson: "[]",
+      quietJson: "{}",
+      nudgeJson: "{}",
+      sortKey: "",
+    });
+    const plans = createRepository(store, schema.wsDayPlan);
+    const p = await plans.insert({ localDate: "2026-12-21" });
+    expect(p).toMatchObject({
+      templateId: null,
+      blocksJson: null,
+      skipJson: "[]",
+      itemsJson: null,
+      status: "draft",
+      acceptedAt: null,
+      summary: null,
+      summaryModel: null,
+    });
+    const task = await createRepository(store, schema.wsTask).insert({
+      title: "x",
+      estimateMin: 45,
+      planDate: "2026-12-21",
+      planTime: "18:00",
+    });
+    expect([task.estimateMin, task.planDate, task.planTime]).toEqual([45, "2026-12-21", "18:00"]);
+    const bare = await createRepository(store, schema.wsTask).insert({ title: "y" });
+    expect([bare.estimateMin, bare.planDate, bare.planTime]).toEqual([null, null, null]);
+    expect(await pendingCount(store)).toBe(4);
+  });
 });

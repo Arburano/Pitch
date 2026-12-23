@@ -1,3 +1,4 @@
+import type { ModelsList } from "@study/agent-module";
 import {
   AgentError,
   exposedCommands,
@@ -8,6 +9,7 @@ import {
 import { Registry } from "@study/commands";
 import { openStore } from "@study/db";
 import { type NotesCtx, notesCommands } from "@study/notes-module";
+import { type ChatModelInfo, findModel } from "@study/providers";
 import { MemoryFs } from "@study/vault";
 import {
   type Project,
@@ -18,12 +20,20 @@ import {
 import initSqlJs from "sql.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createPersistedSql } from "../platform/sqlPersist";
-import { AGENT_POLICY, createAgentHost, geminiKeyStore, setAgentLanguage } from "./agentHost";
+import {
+  AGENT_POLICY,
+  createAgentHost,
+  geminiKeyStore,
+  groqKeyStore,
+  setAgentLanguage,
+} from "./agentHost";
 import { createDemoLlm } from "./demoAgent";
 
 const NOW = Date.parse("2026-12-14T10:00:00Z");
 
-async function harness(opts: { demo?: boolean } = {}) {
+async function harness(
+  opts: { demo?: boolean; fetch?: (url: string, init?: RequestInit) => Promise<Response> } = {},
+) {
   const now = () => new Date(NOW);
   // Той самий sql.js, що й у браузері (mock-платформа), без збереження на диск.
   const SQL = await initSqlJs();
@@ -49,6 +59,7 @@ async function harness(opts: { demo?: boolean } = {}) {
     now,
     notesCtx: async () => notesCtx,
     demo: opts.demo === false ? null : createDemoLlm({ delayMs: 0, now }),
+    ...(opts.fetch ? { fetch: opts.fetch } : {}),
   });
   const project = await user<Project>("ws.project.add", { name: "Minecraft Rust" });
   return { host, user, project };
@@ -61,6 +72,8 @@ afterEach(async () => {
   setAgentLanguage("uk");
   await geminiKeyStore.attach(null);
   geminiKeyStore.set(null);
+  await groqKeyStore.attach(null);
+  groqKeyStore.set(null);
 });
 
 describe("agent host with the demo model", () => {
@@ -254,5 +267,77 @@ describe("agent tool policy", () => {
     expect(ids).not.toContain("ws.task.quick");
     expect(ids).toContain("ws.project.add");
     expect(ids).toContain("ws.task.reorder");
+  });
+});
+
+describe("agent models on the host (W8a)", () => {
+  const model = (ref: string) => findModel([], ref) as ChatModelInfo;
+
+  it("demo answers Gemini models without keys; a Groq model needs its key", async () => {
+    const h = await harness();
+    expect(h.host.models.available("gemini")).toBe(true);
+    expect(h.host.models.available("groq")).toBe(false);
+    const threadId = await threadOf(h);
+    const r = await h.host.run<SendResult>("agent.send", { threadId, text: "hello" });
+    expect(r.reply.model).toBe("demo");
+    await h.host.run("agent.thread.set-model", {
+      threadId,
+      model: "groq:llama-3.3-70b-versatile",
+    });
+    const err = await h.host.run("agent.send", { threadId, text: "ще" }).catch((e: unknown) => e);
+    expect((err as AgentError).code).toBe("missing_key");
+    expect((err as AgentError).message).toContain("Groq");
+  });
+
+  it("the demo quota suggests switching to Flash-Lite and marks Flash blocked", async () => {
+    const h = await harness();
+    const threadId = await threadOf(h);
+    await h.host.run("agent.send", { threadId, text: "перевір ліміт" }).catch(() => {});
+    const thread = await h.host.run<{ messages: Message[] }>("agent.thread.get", { id: threadId });
+    expect(thread.messages.at(-1)?.trace[0]).toMatchObject({
+      code: "quota",
+      switchTo: { ref: "gemini:gemini-flash-lite-latest" },
+    });
+  });
+
+  it("routes Groq models to api.groq.com with the key only in the header", async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const h = await harness({
+      fetch: async (url, init) => {
+        calls.push({ url, ...(init ? { init } : {}) });
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { role: "assistant", content: "Привіт" }, finish_reason: "stop" }],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    groqKeyStore.set("gsk-test");
+    expect(h.host.models.usesDemo).toBe(false);
+    const llm = h.host.models.llm(model("groq:llama-3.1-8b-instant"));
+    expect(llm.model).toBe("groq:llama-3.1-8b-instant");
+    const reply = await llm.chat({ system: "s", tools: [], turns: [{ role: "user", text: "hi" }] });
+    expect(reply.text).toBe("Привіт");
+    expect(calls[0]?.url).toBe("https://api.groq.com/openai/v1/chat/completions");
+    expect(calls[0]?.url).not.toContain("gsk-test");
+    expect(String(calls[0]?.init?.body)).not.toContain("gsk-test");
+    expect(h.host.models.usage(model("groq:llama-3.1-8b-instant")).usedToday).toBe(1);
+    // Gemini without its key: a clear missing-key error, not the demo.
+    await expect(
+      h.host.models.llm(model("gemini:gemini-flash-latest")).chat({
+        system: "s",
+        tools: [],
+        turns: [],
+      }),
+    ).rejects.toMatchObject({ kind: "missing_key" });
+  });
+
+  it("lists the built-in models in the browser without a key", async () => {
+    const h = await harness();
+    const list = await h.host.run<ModelsList>("agent.models.list", { refresh: false });
+    expect(list.source).toBe("builtin");
+    expect(list.keys).toEqual({ gemini: false, groq: false });
+    expect(list.models[0]?.ref).toBe("gemini:gemini-flash-latest");
   });
 });

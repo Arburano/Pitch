@@ -54,6 +54,7 @@ export function describeProposal(
   p: Pick<ProposalView, "command" | "input" | "summary">,
   projectNames: ReadonlyMap<string, string>,
   inboxLabel: string,
+  minutes: (min: number) => string = (min) => `${min} min`,
 ): ProposalLine {
   const i = obj(p.input);
   if (p.command.startsWith("ws.task.")) {
@@ -65,6 +66,7 @@ export function describeProposal(
     if (str(i.dueDate)) details.push(str(i.dueDate));
     if (str(i.dueTime)) details.push(str(i.dueTime));
     if (typeof i.priority === "number" && i.priority < 4) details.push(`P${i.priority}`);
+    if (typeof i.estimateMin === "number") details.push(`≈ ${minutes(i.estimateMin)}`);
     return { kind: "task", title: str(i.title) || p.summary, details };
   }
   if (p.command.startsWith("notes.")) {
@@ -144,4 +146,25 @@ export function clockOf(iso: string | undefined, locale: string): string | null 
     minute: "2-digit",
     hourCycle: "h23",
   }).format(d);
+}
+
+/**
+ * Коли оновлено список моделей: того ж дня — лише час (`{ today: true }`), інакше дата
+ * («19 груд.» / «19 Dec»). Битий рядок — `null`.
+ */
+export function updatedOf(
+  iso: string | null | undefined,
+  locale: string,
+  now: Date,
+): { today: boolean; text: string } | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const tag = locale === "uk" ? "uk-UA" : "en-GB";
+  const day = (x: Date) => new Intl.DateTimeFormat("en-CA").format(x);
+  if (day(d) === day(now)) return { today: true, text: clockOf(iso, locale) ?? "" };
+  return {
+    today: false,
+    text: new Intl.DateTimeFormat(tag, { day: "numeric", month: "short" }).format(d),
+  };
 }

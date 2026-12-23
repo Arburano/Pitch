@@ -43,6 +43,26 @@ export function prevMonth(month: string): string {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 }
 
+/** Зсув місяця YYYY-MM на `delta` (може бути від'ємним). */
+export function addMonths(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const total = y * 12 + (m - 1) + delta;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
+}
+
+/** Місяці від `from` до `to` включно (YYYY-MM), за зростанням. */
+export function monthRange(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let m = from; m <= to; m = addMonths(m, 1)) out.push(m);
+  return out;
+}
+
+/** День тижня дати YYYY-MM-DD: 0 — понеділок … 6 — неділя. */
+export function weekdayOf(date: string): number {
+  const d = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return (d + 6) % 7;
+}
+
 export const dayOf = (month: string, day: number) => `${month}-${String(day).padStart(2, "0")}`;
 
 const wallFormatters = new Map<string, Intl.DateTimeFormat>();
@@ -128,4 +148,29 @@ export function parseWhen(v: string | number, timeZone: string): { ms: number; l
     return { ms, localDate: localDateOf(ms, timeZone) };
   }
   throw bad();
+}
+
+/** Дата YYYY-MM-DD, зсунута на `n` календарних днів (може бути від'ємним). */
+export function addDays(date: string, n: number): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** Різниця в днях `to − from` між датами YYYY-MM-DD. */
+export function daysBetween(from: string, to: string): number {
+  const ms = (s: string) => {
+    const [y, m, d] = s.split("-").map(Number) as [number, number, number];
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((ms(to) - ms(from)) / 86_400_000);
+}
+
+/**
+ * Зсув дати на `n` місяців із притисканням до кінця місяця: 31 січня + 1 → 28/29 лютого,
+ * 29 лютого + 12 → 28 лютого невисокосного року. `anchorDay` — бажаний день (типово — день `date`).
+ */
+export function addMonthsClamped(date: string, n: number, anchorDay?: number): string {
+  const month = addMonths(date.slice(0, 7), n);
+  const day = Math.min(anchorDay ?? Number(date.slice(8, 10)), daysInMonth(month));
+  return dayOf(month, day);
 }

@@ -54,22 +54,22 @@ const hhmm = (d: Date, timeZone: string | undefined) => {
 
 const TEXT = {
   uk: {
-    missing_key: "Додайте ключ Gemini в налаштуваннях.",
-    invalid_key: "Gemini не прийняв ключ. Перевірте його в налаштуваннях.",
+    missing_key: (p: string) => `Додайте ключ ${p} в налаштуваннях.`,
+    invalid_key: (p: string) => `${p} не прийняв ключ. Перевірте його в налаштуваннях.`,
     quota: (at: string) =>
       `Ліміт безкоштовної моделі вичерпано. Відповідь чекає, продовжимо о ${at}.`,
-    network: "Немає зв'язку з Gemini. Спробуйте пізніше.",
-    blocked: "Gemini відмовився відповідати на цей запит.",
-    bad_response: "Gemini відповів незрозуміло. Спробуйте ще раз.",
+    network: (p: string) => `Немає зв'язку з ${p}. Спробуйте пізніше.`,
+    blocked: (p: string) => `${p} відмовився відповідати на цей запит.`,
+    bad_response: (p: string) => `${p} відповів незрозуміло. Спробуйте ще раз.`,
     internal: "Щось пішло не так. Спробуйте ще раз.",
   },
   en: {
-    missing_key: "Add a Gemini key in Settings.",
-    invalid_key: "Gemini rejected the key. Check it in Settings.",
+    missing_key: (p: string) => `Add a ${p} key in Settings.`,
+    invalid_key: (p: string) => `${p} rejected the key. Check it in Settings.`,
     quota: (at: string) => `The free model limit is used up. The reply will wait until ${at}.`,
-    network: "Cannot reach Gemini. Try again later.",
-    blocked: "Gemini refused to answer this request.",
-    bad_response: "Gemini sent an unexpected reply. Try again.",
+    network: (p: string) => `Cannot reach ${p}. Try again later.`,
+    blocked: (p: string) => `${p} refused to answer this request.`,
+    bad_response: (p: string) => `${p} sent an unexpected reply. Try again.`,
     internal: "Something went wrong. Try again.",
   },
 } as const;
@@ -86,6 +86,8 @@ export function toAgentError(
   language: AgentLanguage,
   timeZone: string | undefined,
   debug?: DebugLog,
+  /** Назва провайдера в тексті («Gemini», «Groq»). */
+  provider = "Gemini",
 ): AgentError {
   if (e instanceof AgentError) return e;
   const t = TEXT[language];
@@ -98,15 +100,15 @@ export function toAgentError(
   if (e instanceof ProviderError) {
     switch (e.kind) {
       case "missing_key":
-        return new AgentError("missing_key", t.missing_key, { cause: e });
+        return new AgentError("missing_key", t.missing_key(provider), { cause: e });
       case "invalid_key":
-        return new AgentError("invalid_key", t.invalid_key, { cause: e });
+        return new AgentError("invalid_key", t.invalid_key(provider), { cause: e });
       case "network":
-        return new AgentError("network", t.network, { cause: e });
+        return new AgentError("network", t.network(provider), { cause: e });
       case "blocked":
-        return new AgentError("blocked", t.blocked, { cause: e });
+        return new AgentError("blocked", t.blocked(provider), { cause: e });
       default:
-        return new AgentError("bad_response", t.bad_response, { cause: e });
+        return new AgentError("bad_response", t.bad_response(provider), { cause: e });
     }
   }
   if (e instanceof CommandError) {

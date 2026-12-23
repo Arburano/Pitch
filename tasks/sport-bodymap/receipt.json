@@ -1,0 +1,31 @@
+{
+  "id": "sport-bodymap",
+  "status": "PASS",
+  "base": "4e44c6408ab1c97e64b6d84ef7bed14cec1e5020",
+  "changed": [
+    "design/sport/README.md",
+    "design/sport/body/back.svg",
+    "design/sport/body/bodymap.mjs",
+    "design/sport/body/front.svg",
+    "design/sport/build.mjs",
+    "design/sport/index.html",
+    "design/sport/shots/desk-D3.png",
+    "design/sport/shots/phone-18.png",
+    "design/sport/shots/phone-21.png",
+    "design/sport/shots/phone-22.png",
+    "design/sport/sport.css",
+    "docs/sport/PLAN.md",
+    "docs/sport/SCREENS.md"
+  ],
+  "outOfScope": [],
+  "check": {
+    "command": "node design/sport/build.mjs && node -e \"const fs=require('fs');for(const f of ['design/sport/body/front.svg','design/sport/body/back.svg']){const s=fs.readFileSync(f,'utf8');const n=(s.match(/data-muscle=/g)||[]).length;if(n<14)throw f+' has '+n+' muscles'}console.log('ok')\"",
+    "exit": 0,
+    "seconds": 0.1,
+    "tail": [
+      "index.html: 26 phone, 4 desktop",
+      "ok"
+    ]
+  },
+  "at": "2026-12-16T08:48:54.462Z"
+}

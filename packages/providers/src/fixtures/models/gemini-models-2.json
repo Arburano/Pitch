@@ -1,0 +1,6 @@
+{
+  "models": [
+    { "name": "models/gemini-robotics-er-1.5-preview", "displayName": "Gemini Robotics-ER 1.5 Preview", "supportedGenerationMethods": ["generateContent"] },
+    { "name": "models/learnlm-2.0-flash-experimental", "displayName": "LearnLM 2.0 Flash Experimental", "supportedGenerationMethods": ["generateContent"] }
+  ]
+}

@@ -1,143 +1,115 @@
-import {
-  Button,
-  Card,
-  EmptyState,
-  MetaLabel,
-  ProgressBar,
-  ScreenShell,
-  SectionHeader,
-  StatTile,
-  useLayoutClass,
-} from "@study/ui";
-import { COURSES, courseUrl } from "../../shared/courses/catalog";
+import { formatTimecode } from "@study/core";
+import { MetaLabel, ProgressBar, Skeleton } from "@study/ui";
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { ReviewRow, useDueCards } from "../../shared/cards/ReviewRow";
 import { useI18n } from "../../shared/i18n";
-import { ButtonLink, IconLink } from "../../shared/ui/ButtonLink";
+import { openRecent } from "../../shared/media/openRecent";
+import { useSettings } from "../../shared/settings/store";
+import { useMinutes } from "../../shared/stats/minutes";
+import { CheckRow } from "../../shared/training/CheckRow";
+import { ArtTile, BigButton, BigLink } from "../../shared/ui/Big";
+import { IconLink } from "../../shared/ui/ButtonLink";
+import { HeroScreen } from "../../shared/ui/HeroScreen";
+import { loadToday, type TodayData } from "./data";
 
-/**
- * «Сьогодні» (docs/SCREENS.md §1): що робити зараз, коротко про тиждень, продовжити курс.
- * Детальна статистика — у «Прогресі». Дані активності з'являться з БД на етапі 2.
- */
+/** «Сьогодні»: одне, що робити зараз, і два короткі входи. Лише справжні дані з бази. */
 export function HomeScreen() {
   const { t, locale } = useI18n();
-  const layout = useLayoutClass();
-  const compact = layout === "compact";
+  const navigate = useNavigate();
+  const goal = useSettings((s) => s.goalMinutes);
+  const { today, streak } = useMinutes();
+  const [data, setData] = useState<TodayData | null>(null);
 
-  const stats = { hours: 0, cardsDue: 0, nodes: 0, streak: 0 };
-  const today = new Intl.DateTimeFormat(locale, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  }).format(new Date());
+  useEffect(() => {
+    loadToday()
+      .then(setData)
+      .catch(() => setData({ video: null, book: null, session: [], check: null }));
+  }, []);
 
-  const tiles = compact ? (
-    <div className="grid grid-cols-3 gap-2">
-      <StatTile
-        dense
-        label={t("home.stats.weekShort")}
-        value={t("home.stats.weekValue", { hours: stats.hours })}
-      />
-      <StatTile dense label={t("home.stats.retentionShort")} value="—" />
-      <StatTile dense label={t("home.stats.nodesShort")} value={stats.nodes} />
-    </div>
-  ) : (
-    <div className="grid grid-cols-2 gap-4 expanded:grid-cols-4 landscape:grid-cols-4">
-      <StatTile
-        label={t("home.stats.week")}
-        value={t("home.stats.weekValue", { hours: stats.hours })}
-      />
-      <StatTile
-        label={t("home.stats.retention")}
-        value="—"
-        caption={t("home.stats.cardsDue", { count: stats.cardsDue })}
-      />
-      <StatTile label={t("home.stats.nodes")} value={stats.nodes} />
-      <StatTile
-        label={t("home.stats.streak")}
-        value={t("home.stats.streakValue", { count: stats.streak })}
-      />
-    </div>
-  );
-
-  const schedule = (
-    <section className="flex flex-col gap-3">
-      <SectionHeader title={t("home.schedule")} />
-      <EmptyState
-        icon="event_available"
-        title={t("home.scheduleEmpty")}
-        description={t("home.scheduleEmptyHint")}
-      />
-    </section>
-  );
-
-  const tracks = (
-    <section className="flex flex-col gap-3">
-      <SectionHeader title={t("home.myCourses")} aside={compact ? undefined : t("home.lastDays")} />
-      {COURSES.map((course) => (
-        <Card key={course.id} className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="truncate t-title-md">{t(`courses.list.${course.id}.title`)}</h2>
-            <MetaLabel>0%</MetaLabel>
-          </div>
-          <ProgressBar value={0} label={t(`courses.list.${course.id}.title`)} />
-          <div className="flex items-center justify-between gap-3">
-            <MetaLabel>{t(`courses.list.${course.id}.meta`)}</MetaLabel>
-            <ButtonLink to={courseUrl(course.id)} icon={course.icon}>
-              {t("common.open")}
-            </ButtonLink>
-          </div>
-        </Card>
-      ))}
-      <div className="flex flex-wrap gap-2">
-        <ButtonLink to="/courses" variant="ghost" icon="school">
-          {t("home.allCourses")}
-        </ButtonLink>
-        <ButtonLink to="/progress" variant="ghost" icon="insights">
-          {t("home.weekReport")}
-        </ButtonLink>
-      </div>
-    </section>
-  );
-
-  const body =
-    layout === "expanded" ? (
-      <div className="grid grid-cols-[minmax(0,2fr)_minmax(300px,1fr)] items-start gap-6">
-        {tracks}
-        <Card className="flex flex-col gap-3">{schedule}</Card>
-      </div>
-    ) : layout === "compact-landscape" ? (
-      <div className="grid grid-cols-2 items-start gap-6">
-        {schedule}
-        {tracks}
-      </div>
-    ) : (
-      // Телефон / планшет: спершу «що робити зараз», потім стан навчання.
-      <div className="flex flex-col gap-6">
-        {schedule}
-        {tracks}
-      </div>
-    );
+  const due = useDueCards();
+  const video = data?.video;
+  const book = data?.book;
+  const session = data?.session ?? [];
+  const trained = session.filter((s) => s.done).length;
+  const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
 
   return (
-    <ScreenShell
-      header={{
-        title: compact ? t("home.titleShort") : t("home.title"),
-        meta: compact ? `${today} · ${t("goal.progress", { done: 0, total: 45 })}` : today,
-        large: true,
-        // На телефоні вертикально налаштувань немає в нижній навігації — вхід тут.
-        actions: compact ? (
-          <IconLink to="/settings" icon="settings" label={t("nav.settings")} />
-        ) : (
-          <Button variant="primary" icon="play_arrow" disabled>
-            {t("home.startSession")}
-          </Button>
-        ),
-      }}
-      primary={
-        <div className="flex flex-col gap-6">
-          {tiles}
-          {body}
+    <HeroScreen
+      art="books"
+      title={t("home.title")}
+      actions={<IconLink to="/settings" icon="settings" label={t("nav.settings")} />}
+    >
+      {!data ? (
+        <Skeleton className="h-28 w-full" />
+      ) : book ? (
+        <>
+          <div className="flex flex-col gap-1.5">
+            <h2 className="line-clamp-2 t-title-lg break-words">{book.title}</h2>
+            <p className="line-clamp-1 t-body-md text-on-surface-variant tabular-nums">
+              {[book.author, t("books.read", { value: Math.round(book.progress * 100) })]
+                .filter(Boolean)
+                .join(", ")}
+            </p>
+          </div>
+          <BigLink to={`/library/${book.id}`}>
+            {t(book.lastReadAt ? "books.continue" : "books.start")}
+          </BigLink>
+        </>
+      ) : video ? (
+        <>
+          <div className="flex flex-col gap-1.5">
+            <h2 className="line-clamp-2 t-title-lg break-words">{video.title}</h2>
+            <p className="t-body-md text-on-surface-variant tabular-nums">
+              {t("home.stoppedAt", { time: formatTimecode(video.positionMs) })}
+            </p>
+          </div>
+          <BigButton
+            onClick={() => {
+              openRecent(video);
+              void navigate({ to: "/languages/watch" });
+            }}
+          >
+            {t("home.continueWatching")}
+          </BigButton>
+        </>
+      ) : (
+        <>
+          <div className="flex flex-col gap-1.5">
+            <h2 className="t-title-lg">{t("home.startTitle")}</h2>
+            <p className="t-body-md text-on-surface-variant">{t("home.startHint")}</p>
+          </div>
+          <BigLink to="/library">{t("home.startBook")}</BigLink>
+          <BigLink to="/languages/watch" tone="quiet">
+            {t("home.startAction")}
+          </BigLink>
+        </>
+      )}
+      <ReviewRow count={due} />
+      <CheckRow check={data?.check ?? null} onlyDue />
+      <div className="grid grid-cols-2 gap-3">
+        <ArtTile to="/languages" art="song">
+          {t("home.tileLanguages")}
+        </ArtTile>
+        <ArtTile to="/brain" art="brain">
+          {trained === 0
+            ? t("home.tileBrain")
+            : trained === session.length
+              ? t("home.tileBrainDone")
+              : t("home.tileBrainPart", { done: trained, total: session.length })}
+        </ArtTile>
+      </div>
+      <div className="flex flex-col gap-2.5 rounded-btn bg-surface px-4.5 py-3.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="t-title-md tabular-nums">
+            {t("home.minutesToday", { done: num.format(today), total: goal })}
+          </span>
+          {streak > 0 && (
+            <MetaLabel className="tabular-nums">{t("home.streak", { count: streak })}</MetaLabel>
+          )}
         </div>
-      }
-    />
+        <ProgressBar value={today / goal} label={t("goal.title")} />
+      </div>
+    </HeroScreen>
   );
 }

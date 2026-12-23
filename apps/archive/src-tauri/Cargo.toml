@@ -23,6 +23,10 @@ tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 # Приймання Share з інших додатків на Android (plugins/share-target); на ПК — no-op.
 tauri-plugin-share-target = { path = "../../../plugins/share-target" }
+# yt-dlp: на Android — youtubedl-android у foreground service, на ПК — yt-dlp і ffmpeg із системи.
+tauri-plugin-lifeos-ytdlp = { path = "../../../plugins/lifeos-ytdlp" }
+# SHA-256 файлів запису частинами (inbox_sha256): відео не читається в пам'ять WebView.
+sha2 = "0.11"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Потокові zip-копії `Inbox/` (backup.rs): лише deflate (flate2 + zlib-rs), без zopfli/aes/zstd.

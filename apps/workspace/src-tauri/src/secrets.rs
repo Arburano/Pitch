@@ -1,4 +1,4 @@
-//! Секрети Workspace (поки лише ключ Gemini) — у системному сховищі ОС, а не у файлах:
+//! Секрети Workspace (ключі Gemini і, необовʼязково, Groq) — у системному сховищі ОС, а не у файлах:
 //! Windows Credential Manager, Secret Service (Linux), Keychain (macOS), Android Keystore
 //! (SharedPreferences, зашифровані ключем Keystore). Наступник `apps/app/src-tauri/src/secrets.rs`
 //! з тим самим інтерфейсом (`secret_get` / `secret_set(key, null)`), див. docs/adr/0002 і
@@ -16,7 +16,9 @@ use keyring_core::{CredentialStore, Entry, Error};
 const SERVICE: &str = "app.lifeos.workspace";
 
 /// Дозволені ключі (whitelist, а не довільні імена з фронтенду).
-const KEYS: &[&str] = &["gemini.key"];
+/// `gas.key` — ключ власного конектора синхронізації (Google Apps Script).
+/// `groq.key` — необовʼязковий провайдер чату агента (W8a, безкоштовний тариф Groq).
+const KEYS: &[&str] = &["gemini.key", "groq.key", "gas.key"];
 
 fn check_key(key: &str) -> Result<(), String> {
     if KEYS.contains(&key) {
@@ -127,7 +129,9 @@ mod tests {
     #[test]
     fn only_known_keys() {
         assert!(check_key("gemini.key").is_ok());
-        assert!(check_key("groq.key").is_err());
+        assert!(check_key("groq.key").is_ok());
+        assert!(check_key("gas.key").is_ok());
+        assert!(check_key("openai.key").is_err());
         assert!(check_key("").is_err());
         assert!(check_key("../gemini.key").is_err());
     }

@@ -48,7 +48,7 @@ export function TimeLog({
   const head = (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="flex items-baseline gap-2">
-        <span className="t-section text-on-surface-muted">{t("log.title")}</span>
+        <span className="t-section text-on-surface">{t("log.title")}</span>
         <span className="t-title tabular-nums">{formatDuration(list.data.totalMs, t)}</span>
       </p>
       {!adding && (
@@ -243,7 +243,7 @@ function ManualForm({
   };
 
   const field = "t-label h-11 w-full rounded-lg bg-bg px-3 text-on-surface outline-none";
-  const label = "t-caption tracking-wide text-on-surface-muted uppercase";
+  const label = "t-meta font-normal text-on-surface-muted";
   const open = tasks.filter((x) => x.status !== "cancelled");
   return (
     <form

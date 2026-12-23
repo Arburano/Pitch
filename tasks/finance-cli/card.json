@@ -1,0 +1,31 @@
+{
+  "id": "finance-cli",
+  "title": "F4: life finance … — Finance commands in the PC CLI with its own SQLite",
+  "agent": "worker",
+  "goal": "apps/cli registers financeCommands with a FinanceCtx backed by its own SQLite database (@study/db/node, migrations applied on open) at ~/.config/lifeos/finance.sqlite or LIFE_FINANCE_DB, so `pnpm life finance tx add --amount 120 --kind expense --category Продукти --account Картка`, `life finance tx list --month 2026-12`, `life finance summary month`, `life finance account list`, `life finance category list`, `life finance settings get` work (generated from defineCommand like inbox), finance.setup runs once on first open, mutating commands follow the existing CLI rules (agent calls without --yes become proposals in the file proposal store). Help texts in `life help finance`. Tests with a temp DB.",
+  "scope": {
+    "write": [
+      "apps/cli/**",
+      "AGENTS.md",
+      "docs/finance/PLAN.md",
+      "pnpm-lock.yaml"
+    ],
+    "read": [
+      "apps/cli/src/main.ts, config.ts, fileProposals.ts, cli.test.ts",
+      "packages/commands/src/cli.ts",
+      "modules/finance (financeCommands, FinanceCtx, setup)",
+      "packages/db/src/node.ts (@study/db/node)",
+      "docs/finance/PLAN.md decision 6, 10"
+    ]
+  },
+  "check": "pnpm exec biome check apps/cli && pnpm --filter @study/cli typecheck && (cd apps/cli && pnpm vitest run) && pnpm --filter @study/cli build",
+  "notes": [
+    "Do not touch modules/finance (another agent is changing it); only consume its public exports. If a needed export is missing, note it in report.md.",
+    "Category/account can be given by name (case-insensitive) — resolve to ids in the CLI layer if the command needs ids, with a clear error listing options.",
+    "Time zone: device zone; allow LIFE_TZ override.",
+    "Built single-file bundle (apps/cli/dist/life.mjs) must still work: node:sqlite availability check with a friendly error on old Node.",
+    "Add the commands to AGENTS.md Commands section.",
+    "Finish with node scripts/task.mjs verify finance-cli and tasks/finance-cli/report.md (if blocked, put it in your reply)."
+  ],
+  "status": "done"
+}

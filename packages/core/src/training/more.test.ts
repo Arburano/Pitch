@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  asLevel3,
+  asLevel5,
   CORSI_START,
   corsiStart,
   createRng,
@@ -8,14 +8,15 @@ import {
   DIFF_LEVELS,
   diffRound,
   EXERCISES,
-  isNbackTarget,
+  isLastnTarget,
+  LASTN_TARGETS,
+  LASTN_TRIALS,
+  lastnScore,
+  lastnSequence,
   MATRIX_LENGTH,
   matrixLevel,
   matrixQuestion,
   minutesByDay,
-  NBACK_TRIALS,
-  nbackScore,
-  nbackSequence,
   nextLevel,
   recentScores,
   seriesLevel,
@@ -25,25 +26,36 @@ import {
 
 const seeds = Array.from({ length: 200 }, (_, i) => i + 1);
 
-describe("n-back", () => {
-  it("has targets near the planned share and no accidental matches", () => {
-    let targets = 0;
-    for (const seed of seeds) {
-      const seq = nbackSequence(createRng(seed), 2);
-      expect(seq).toHaveLength(2 + NBACK_TRIALS);
-      for (let i = 2; i < seq.length; i++) if (isNbackTarget(seq, 2, i)) targets++;
+describe("last N", () => {
+  it("has exactly the planned number of targets", () => {
+    for (const n of [1, 2, 3, 4]) {
+      for (const seed of seeds) {
+        const seq = lastnSequence(createRng(seed), n);
+        expect(seq).toHaveLength(n + LASTN_TRIALS);
+        const targets = seq.filter((_, i) => isLastnTarget(seq, n, i)).length;
+        expect(targets).toBe(LASTN_TARGETS);
+      }
     }
-    const share = targets / (seeds.length * NBACK_TRIALS);
-    expect(share).toBeGreaterThan(0.2);
-    expect(share).toBeLessThan(0.4);
   });
 
-  it("scores hits, misses, false alarms", () => {
-    const seq = [1, 2, 1, 2, 3, 4];
-    // targets at i=2,3
-    const res = nbackScore(seq, 2, [false, false, true, false, true, false]);
-    expect(res).toEqual({ hits: 1, misses: 1, falseAlarms: 1, correctRejections: 1, accuracy: 50 });
-    expect(nbackScore(seq, 2, [false, false, true, true, false, false]).accuracy).toBe(100);
+  it("scores hits against false alarms", () => {
+    const seq = [1, 2, 1, 2, 3, 4]; // збіги на кроках 2 і 3
+    expect(lastnScore(seq, 2, [false, false, true, false, true, false])).toEqual({
+      hits: 1,
+      misses: 1,
+      falseAlarms: 1,
+      correctRejections: 1,
+      score: 0,
+    });
+    expect(lastnScore(seq, 2, [false, false, true, true]).score).toBe(100);
+    expect(lastnScore(seq, 2, [false, false, true]).score).toBe(50);
+  });
+
+  it("gives nothing for pressing never or always", () => {
+    const seq = lastnSequence(createRng(7), 2);
+    expect(lastnScore(seq, 2, []).score).toBe(0);
+    const always = seq.map(() => true);
+    expect(lastnScore(seq, 2, always).score).toBe(0);
   });
 });
 
@@ -119,11 +131,11 @@ describe("adaptive level", () => {
   });
 
   it("moves up after a strong run and down after a weak one, within bounds", () => {
-    expect(nextLevel("nback", { score: 90, level: 2 })).toBe(3);
-    expect(nextLevel("nback", { score: 50, level: 2 })).toBe(1);
-    expect(nextLevel("nback", { score: 50, level: 1 })).toBe(1);
-    expect(nextLevel("nback", { score: 95, level: 4 })).toBe(4);
-    expect(nextLevel("series", { score: 10, level: 3 })).toBe(3);
+    expect(nextLevel("lastn", { score: 90, level: 2 })).toBe(3);
+    expect(nextLevel("lastn", { score: 30, level: 2 })).toBe(1);
+    expect(nextLevel("lastn", { score: 30, level: 1 })).toBe(1);
+    expect(nextLevel("lastn", { score: 95, level: 6 })).toBe(6);
+    expect(nextLevel("series", { score: 10, level: 5 })).toBe(5);
     expect(nextLevel("series", { score: 6, level: 2 })).toBe(2);
     expect(nextLevel("sprint", { score: 25, level: null })).toBe(2);
     expect(nextLevel("differences", { score: 20, level: 1 })).toBe(2);
@@ -133,12 +145,10 @@ describe("adaptive level", () => {
 
   it("corsi starts one shorter than the last span", () => {
     expect(nextLevel("corsi", { score: 7, level: 3 })).toBe(6);
-    expect(nextLevel("corsi", { score: 2, level: 3 })).toBe(3);
-    expect(corsiStart(6).length).toBe(6);
-    expect(corsiStart(6).span).toBe(5);
-    expect(corsiStart().span).toBe(0);
+    expect(nextLevel("corsi", { score: 2, level: 3 })).toBe(2);
+    expect(corsiStart(6)).toMatchObject({ length: 6, span: 0 });
     expect(corsiStart().length).toBe(CORSI_START);
-    expect(asLevel3(7)).toBe(3);
+    expect(asLevel5(7)).toBe(5);
   });
 });
 

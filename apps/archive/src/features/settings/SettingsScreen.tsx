@@ -31,6 +31,8 @@ import {
 } from "../../shared/processing";
 import { ScreenTitle } from "../../shared/ui";
 import { BackupSettings } from "./BackupSettings";
+import { OptionSheet } from "./OptionSheet";
+import { VideoSettings } from "./VideoSettings";
 
 const LOCALES: { id: Locale; label: string }[] = [
   { id: "uk", label: "Українська" },
@@ -111,6 +113,7 @@ export function SettingsScreen() {
         </Section>
         <TranslationSettings />
         <Processing hasGemini={Boolean(secrets["gemini.key"])} />
+        {platform && <VideoSettings platform={platform} />}
         <Telegram
           configured={Boolean(secrets["telegram.url"] && secrets["telegram.key"])}
           onEdit={() => setEditing("telegram")}
@@ -142,44 +145,6 @@ export function SettingsScreen() {
         />
       )}
     </>
-  );
-}
-
-/** Малий аркуш з варіантами: рядки з галочкою біля вибраного. */
-function OptionSheet<T extends string>({
-  title,
-  options,
-  selected,
-  onSelect,
-  onClose,
-}: {
-  title: string;
-  options: { id: T; label: string }[];
-  selected: T;
-  onSelect(id: T): void;
-  onClose(): void;
-}) {
-  const { t } = useI18n();
-  return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title={title} closeLabel={t("common.close")}>
-      <div className="-mx-page flex flex-col">
-        {options.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            aria-pressed={o.id === selected}
-            onClick={() => {
-              onSelect(o.id);
-              onClose();
-            }}
-            className="flex min-h-11 items-center gap-4 px-page py-3 text-left transition-state hover:bg-surface"
-          >
-            <span className="t-title flex-1 text-on-surface">{o.label}</span>
-            {o.id === selected && <Check size={24} weight="light" aria-hidden />}
-          </button>
-        ))}
-      </div>
-    </Sheet>
   );
 }
 

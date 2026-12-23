@@ -16,7 +16,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   isTauri: () => true,
 }));
 
-vi.mock("./tauriFs", () => ({ tauriNotesFs: {} }));
+vi.mock("./tauriFs", () => ({ tauriNotesFs: {}, tauriModifiedAt: async () => null }));
 vi.mock("@tauri-apps/plugin-http", () => ({ fetch: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 

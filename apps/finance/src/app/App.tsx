@@ -2,18 +2,27 @@ import {
   AppShell,
   Button,
   EmptyState,
+  IconButton,
   LayoutProvider,
   type NavLinkProps,
   Skeleton,
   useLayoutClass,
 } from "@study/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnalyticsScreen } from "../features/analytics/AnalyticsScreen";
+import { BudgetAlert } from "../features/budget/BudgetAlert";
+import { BudgetScreen } from "../features/budget/BudgetScreen";
 import { OperationsScreen } from "../features/operations/OperationsScreen";
 import { OverviewScreen } from "../features/overview/OverviewScreen";
+import { SavingsScreen } from "../features/savings/SavingsScreen";
+import { SettingsScreen } from "../features/settings/SettingsScreen";
+import { SubsBanner } from "../features/subs/SubsBanner";
+import { SubsScreen } from "../features/subs/SubsScreen";
 import { TxSheet, type TxSheetTarget } from "../features/tx/TxSheet";
 import { I18nProvider, useI18n } from "../i18n";
 import { FinanceProvider, useFinance } from "../shared/data";
 import { Fab, NoticeBar, type TxActions, TxActionsContext } from "../shared/ui";
+import { useReminderSync } from "../shared/useReminderSync";
 import { href, useRoute } from "./route";
 
 function NavLink({ to, children, ...rest }: NavLinkProps) {
@@ -38,6 +47,20 @@ function LanguageToggle() {
   );
 }
 
+/** Шестірня в шапці Огляду (телефон): Налаштування. На ширших екранах — пункт рейки. */
+function SettingsLink() {
+  const { t } = useI18n();
+  return (
+    <IconButton
+      icon="settings"
+      label={t("nav.settings")}
+      onClick={() => {
+        location.hash = href({ tab: "settings", section: null });
+      }}
+    />
+  );
+}
+
 function Shell() {
   const { t } = useI18n();
   const { mock, readOnly } = useFinance();
@@ -54,6 +77,7 @@ function Shell() {
     () => ({
       add: (kind) => setTarget({ mode: "new", kind }),
       edit: (id) => setTarget({ mode: "edit", id }),
+      notice: setNotice,
     }),
     [],
   );
@@ -63,6 +87,36 @@ function Shell() {
     setTimeout(() => setNotice(text), 350);
   }, []);
   const kind = route.tab === "operations" ? route.kind : "expense";
+  // Інший розділ відкривається згори: інакше перехід з Аналітики лишав би стару прокрутку.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: тригер — зміна розділу
+  useEffect(() => {
+    // Без return: у нових Chromium scrollTo повертає Promise, і React прийняв би його за cleanup.
+    window.scrollTo(0, 0);
+  }, [route.tab]);
+  useReminderSync();
+  const subsItem = {
+    id: "subs",
+    to: href({ tab: "subs" }),
+    label: t("nav.subs"),
+    icon: "autorenew",
+    active: route.tab === "subs",
+  };
+
+  const settingsItem = {
+    id: "settings",
+    to: href({ tab: "settings", section: null }),
+    label: t("nav.settings"),
+    icon: "settings",
+    active: route.tab === "settings",
+  };
+
+  const savingsItem = {
+    id: "savings",
+    to: href({ tab: "savings" }),
+    label: t("nav.savings"),
+    icon: "trending_up",
+    active: route.tab === "savings",
+  };
 
   return (
     <TxActionsContext.Provider value={actions}>
@@ -86,6 +140,26 @@ function Shell() {
             icon: "receipt_long",
             active: route.tab === "operations",
           },
+          {
+            id: "analytics",
+            to: href({
+              tab: "analytics",
+              view: route.tab === "analytics" ? route.view : "structure",
+            }),
+            label: t("nav.analytics"),
+            icon: "donut_large",
+            active: route.tab === "analytics",
+          },
+          {
+            id: "budget",
+            to: href({ tab: "budget", view: route.tab === "budget" ? route.view : "month" }),
+            label: t("nav.budget"),
+            icon: "savings",
+            active: route.tab === "budget",
+          },
+          // Нижня панель телефону лишається з 4 пунктів: Підписки й Заощадження — з Огляду.
+          // Налаштування на телефоні — шестірня в шапці Огляду.
+          ...(layout === "compact" ? [] : [subsItem, savingsItem, settingsItem]),
         ]}
       >
         {mock && (
@@ -101,14 +175,32 @@ function Shell() {
             {t("readonly.banner")}
           </p>
         )}
+        {!readOnly && <SubsBanner />}
+        {!readOnly && route.tab !== "settings" && <BudgetAlert />}
         {route.tab === "operations" ? (
-          <OperationsScreen kind={route.kind} />
+          <OperationsScreen kind={route.kind} filter={route.filter} />
+        ) : route.tab === "analytics" ? (
+          <AnalyticsScreen view={route.view} filter={route.filter} />
+        ) : route.tab === "budget" ? (
+          <BudgetScreen view={route.view} />
+        ) : route.tab === "subs" ? (
+          <SubsScreen />
+        ) : route.tab === "savings" ? (
+          <SavingsScreen />
+        ) : route.tab === "settings" ? (
+          <SettingsScreen section={route.section} />
         ) : (
-          <OverviewScreen languageAction={<LanguageToggle />} />
+          <OverviewScreen
+            languageAction={layout === "compact" ? <SettingsLink /> : <LanguageToggle />}
+          />
         )}
       </AppShell>
       {route.tab === "operations" && layout === "compact" && (
-        <Fab label={t("ops.add")} onClick={() => actions.add(kind)} raised={layout === "compact"} />
+        <Fab
+          label={t(kind === "transfer" ? "overview.add.transfer" : "ops.add")}
+          onClick={() => actions.add(kind)}
+          raised={layout === "compact"}
+        />
       )}
       <TxSheet target={target} onClose={close} onNotice={showNotice} />
       {/* Тост — лише коли шторка закрита, щоб не лягав на неї. */}

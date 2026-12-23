@@ -1,0 +1,103 @@
+{
+ "chart": {
+  "result": [
+   {
+    "meta": {
+     "currency": "UAH",
+     "symbol": "USDUAH=X",
+     "exchangeName": "CCY",
+     "isCMEFuture": false,
+     "fullExchangeName": "CCY",
+     "instrumentType": "CURRENCY",
+     "firstTradeDate": 1017615600,
+     "regularMarketTime": 1797348058,
+     "hasPrePostMarketData": false,
+     "gmtoffset": 0,
+     "timezone": "GMT",
+     "exchangeTimezoneName": "Europe/London",
+     "regularMarketPrice": 45.3354,
+     "regularMarketChangePercent": 0.2082,
+     "fulldayPrice": 45.3354,
+     "fulldayChange": 0.0942,
+     "fulldayChangePercent": 0.2082,
+     "fiftyTwoWeekHigh": 45.3354,
+     "fiftyTwoWeekLow": 41.6834,
+     "regularMarketDayHigh": 45.3354,
+     "regularMarketDayLow": 45.2412,
+     "regularMarketVolume": 0,
+     "longName": "USD/UAH",
+     "shortName": "USD/UAH",
+     "chartPreviousClose": 45.2412,
+     "priceHint": 4,
+     "currentTradingPeriod": {
+      "pre": {
+       "timezone": "GMT",
+       "start": 1797292800,
+       "end": 1797292800,
+       "gmtoffset": 0
+      },
+      "regular": {
+       "timezone": "GMT",
+       "start": 1797292800,
+       "end": 1797379140,
+       "gmtoffset": 0
+      },
+      "post": {
+       "timezone": "GMT",
+       "start": 1797379140,
+       "end": 1797379140,
+       "gmtoffset": 0
+      }
+     },
+     "dataGranularity": "1d",
+     "range": "1d",
+     "validRanges": [
+      "1d",
+      "5d",
+      "1mo",
+      "3mo",
+      "6mo",
+      "1y",
+      "2y",
+      "5y",
+      "10y",
+      "ytd",
+      "max"
+     ]
+    },
+    "timestamp": [
+     1797348058
+    ],
+    "indicators": {
+     "quote": [
+      {
+       "low": [
+        45.2411994934082
+       ],
+       "high": [
+        45.33539962768555
+       ],
+       "open": [
+        45.2411994934082
+       ],
+       "close": [
+        45.33539962768555
+       ],
+       "volume": [
+        0
+       ]
+      }
+     ],
+     "adjclose": [
+      {
+       "adjclose": [
+        45.33539962768555
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "error": null
+ }
+}

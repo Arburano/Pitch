@@ -1,3 +1,4 @@
+import { DATE_RE, isValidDate } from "@study/workspace-module";
 import { useEffect, useState } from "react";
 
 export type Tab = "today" | "projects" | "notes" | "agent" | "review";
@@ -9,12 +10,16 @@ export type NotesView =
   | { view: "search"; q?: string; tag?: string }
   | { view: "trash" };
 
+/** Вигляд вкладки «Сьогодні»: список (типово), план дня (W8e) або шаблон дня. */
+export type TodayView = "plan" | "template";
+
 export type Route =
-  | { tab: "today" }
+  | { tab: "today"; view?: TodayView }
   | { tab: "projects"; projectId?: string }
   | { tab: "notes"; notes?: NotesView }
   | { tab: "agent"; threadId?: string; view?: "proposals" }
-  | { tab: "review" };
+  /** `view: "day"` — «Звіт дня» за годинами (W8j); без `date` — сьогодні. */
+  | { tab: "review"; view?: "day"; date?: string };
 
 function parseNotes(rest: string[], query: URLSearchParams): Route {
   const [kind, raw] = rest;
@@ -72,8 +77,15 @@ export function parseRoute(hash: string): Route {
       const id = rest[0] === "t" && rest[1] ? safeDecode(rest[1]) : undefined;
       return id ? { tab: "agent", threadId: id } : { tab: "agent" };
     }
-    case "review":
-      return { tab: head };
+    case "review": {
+      if (rest[0] !== "day") return { tab: "review" };
+      const date = rest[1] ?? "";
+      return DATE_RE.test(date) && isValidDate(date)
+        ? { tab: "review", view: "day", date }
+        : { tab: "review", view: "day" };
+    }
+    case "plan":
+      return { tab: "today", view: rest[0] === "template" ? "template" : "plan" };
     default:
       return { tab: "today" };
   }
@@ -101,7 +113,11 @@ function notesHref(v: NotesView | undefined): string {
 export function href(route: Route): string {
   switch (route.tab) {
     case "today":
-      return "#/";
+      return route.view === "plan"
+        ? "#/plan"
+        : route.view === "template"
+          ? "#/plan/template"
+          : "#/";
     case "projects":
       return route.projectId ? `#/projects/${encodeURIComponent(route.projectId)}` : "#/projects";
     case "notes":
@@ -110,14 +126,29 @@ export function href(route: Route): string {
       if (route.view === "proposals") return "#/agent/proposals";
       return route.threadId ? `#/agent/t/${encodeURIComponent(route.threadId)}` : "#/agent";
     default:
-      return `#/${route.tab}`;
+      if (route.view !== "day") return "#/review";
+      return route.date ? `#/review/day/${route.date}` : "#/review/day";
   }
+}
+
+/**
+ * Новий екран відкривається згори, а не там, де прокрутили попередній. Запис історії позначається,
+ * тож «Назад» (запис уже з позначкою) лишає позицію, яку відновлює браузер.
+ */
+function startAtTop() {
+  if ((history.state as { seen?: boolean } | null)?.seen) return;
+  history.replaceState({ ...history.state, seen: true }, "");
+  scrollTo(0, 0);
 }
 
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(globalThis.location?.hash ?? ""));
   useEffect(() => {
-    const on = () => setRoute(parseRoute(location.hash));
+    const on = () => {
+      startAtTop();
+      setRoute(parseRoute(location.hash));
+    };
+    startAtTop();
     addEventListener("hashchange", on);
     return () => removeEventListener("hashchange", on);
   }, []);

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon: Iskra's silhouette (white; the system tints it). Same path as SparkGlyph. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="724"
+    android:viewportHeight="724">
+    <group
+        android:translateX="-150"
+        android:translateY="-150">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M512 206c24 0 40 16 50 44 34 98 114 178 212 212 28 10 44 26 44 50s-16 40-44 50c-98 34-178 114-212 212-10 28-26 44-50 44s-40-16-50-44c-34-98-114-178-212-212-28-10-44-26-44-50s16-40 44-50c98-34 178-114 212-212 10-28 26-44 50-44z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineJoin="round"
+            android:strokeWidth="60" />
+    </group>
+</vector>

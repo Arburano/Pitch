@@ -1,0 +1,27 @@
+{
+  "id": "workspace-day-template",
+  "title": "W8d (module part): day template, task plan fields, planDay planner, ws.day.* commands",
+  "agent": "worker-hard",
+  "goal": "Implement the module/DB part of stage W8d from docs/workspace/PROACTIVE.md, applying the owner answers at the end of that file (wake 08:00, sport 3×/week every other day Mon/Wed/Fri by default and from Sport later, weekends off, study in free blocks, nudge cool-down 20 min and no daily cap, 'На завтра' moves only the selected task's plan_date): migration in packages/db (ws_day_template, ws_day_plan, task fields estimate_min, plan_date, plan_time — exactly as PROACTIVE 'Модель даних' says; SYNCED_TABLES; ARCHITECTURE §4), default templates Будні / Вихідні seeded by setup with deterministic ids, deterministic pure planner planDay (pinned → candidates → score → greedy fill of focus/work/free blocks, unplaced list, reasons) with thorough tests (overlaps, overdue, estimates missing → default, pinned times, repeat tasks, time zones/DST, quiet hours, templates per weekday), commands ws.day.template.get|set|block.add|update|delete, ws.day.plan {date} (computes + stores snapshot), ws.day.move {taskId, to: tomorrow|date|earlier|later}, ws.day.skip, ws.day.pin, ws.day.summary; agent calls become proposals like other ws.* mutations. Also persist the mirror's ⏳ plan_date now that the column exists (modules/workspace mirror import/export).",
+  "scope": {
+    "write": [
+      "modules/workspace/**",
+      "packages/db/**",
+      "docs/ARCHITECTURE.md",
+      "docs/workspace/PROACTIVE.md"
+    ],
+    "read": [
+      "docs/workspace/**",
+      "modules/workspace/**",
+      "packages/db/**",
+      "modules/agent (policy, proposals)"
+    ]
+  },
+  "check": "pnpm exec biome check modules/workspace packages/db && (cd packages/db && pnpm vitest run) && pnpm --filter @study/workspace-module typecheck && (cd modules/workspace && pnpm vitest run)",
+  "notes": [
+    "Do not touch apps/workspace or modules/notes (parallel task workspace-tasks-md-app); PROACTIVE.md is shared — edit only your W8d section/decisions, append rather than rewrite.",
+    "Existing apps' tests must stay green (pnpm test).",
+    "Finish with node scripts/task.mjs verify workspace-day-template, pnpm lint, pnpm test and tasks/workspace-day-template/report.md."
+  ],
+  "status": "done"
+}

@@ -18,7 +18,11 @@ export const APPEND_ONLY = new Set([
   "assessment_attempt",
   "lab_attempt",
   "training_attempt",
+  "reading_attempt",
+  "benchmark_result",
   "agent_proposal_decision",
+  "sp_body_metric",
+  "ws_checkin",
 ]);
 export const MAX_PULL = 1000;
 const TABLE_RE = /^[a-z][a-z0-9_]{0,62}$/;

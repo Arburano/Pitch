@@ -1,15 +1,20 @@
 /** Каталог тренувань. Нова вправа — сюди + компонент у features/training + рядки i18n. */
-export type Skill = "attention" | "memory" | "logic" | "speed";
-export const SKILLS: readonly Skill[] = ["attention", "memory", "logic", "speed"];
+export type Skill = "attention" | "memory" | "logic" | "speed" | "flexibility";
+export const SKILLS: readonly Skill[] = ["attention", "memory", "logic", "speed", "flexibility"];
 
 export type ExerciseId =
   | "schulte"
   | "differences"
   | "corsi"
-  | "nback"
+  | "lastn"
   | "series"
   | "matrix"
-  | "sprint";
+  | "sprint"
+  | "arrows"
+  | "search"
+  | "backward"
+  | "compare"
+  | "switch";
 
 export interface ExerciseInfo {
   id: ExerciseId;
@@ -17,32 +22,57 @@ export interface ExerciseInfo {
   /** Чи кращий більший результат (span, правильні) чи менший (секунди). */
   better: "higher" | "lower";
   unit: "seconds" | "span" | "correct" | "percent";
+  /**
+   * Чи залежить результат від рівня складності: тоді рекорди рахуються окремо для кожного
+   * рівня (100% на найлегшому не б'є 84% на найважчому). У Корсі результат — сама довжина.
+   */
+  levelled: boolean;
 }
 
 export const EXERCISES: readonly ExerciseInfo[] = [
-  { id: "schulte", skill: "attention", better: "lower", unit: "seconds" },
-  { id: "differences", skill: "attention", better: "lower", unit: "seconds" },
-  { id: "corsi", skill: "memory", better: "higher", unit: "span" },
-  { id: "nback", skill: "memory", better: "higher", unit: "percent" },
-  { id: "series", skill: "logic", better: "higher", unit: "correct" },
-  { id: "matrix", skill: "logic", better: "higher", unit: "correct" },
-  { id: "sprint", skill: "speed", better: "higher", unit: "correct" },
+  { id: "schulte", skill: "attention", better: "lower", unit: "seconds", levelled: false },
+  { id: "differences", skill: "attention", better: "lower", unit: "seconds", levelled: true },
+  { id: "arrows", skill: "attention", better: "higher", unit: "percent", levelled: true },
+  { id: "search", skill: "attention", better: "lower", unit: "seconds", levelled: true },
+  { id: "corsi", skill: "memory", better: "higher", unit: "span", levelled: false },
+  { id: "lastn", skill: "memory", better: "higher", unit: "percent", levelled: true },
+  { id: "backward", skill: "memory", better: "higher", unit: "span", levelled: false },
+  { id: "series", skill: "logic", better: "higher", unit: "correct", levelled: true },
+  { id: "matrix", skill: "logic", better: "higher", unit: "correct", levelled: true },
+  { id: "sprint", skill: "speed", better: "higher", unit: "correct", levelled: true },
+  { id: "compare", skill: "speed", better: "higher", unit: "correct", levelled: true },
+  { id: "switch", skill: "flexibility", better: "higher", unit: "percent", levelled: true },
 ];
 
 export function findExercise(id: string): ExerciseInfo | undefined {
   return EXERCISES.find((e) => e.id === id);
 }
 
-export function bestScore(info: ExerciseInfo, scores: readonly number[]): number | undefined {
+export interface LevelledScore {
+  score: number;
+  level: number | null;
+}
+
+/** Рекорд: для вправ із рівнями — серед спроб цього ж рівня. */
+export function bestScore(
+  info: ExerciseInfo,
+  attempts: readonly LevelledScore[],
+  level: number | null,
+): number | undefined {
+  const scores = attempts.filter((a) => !info.levelled || a.level === level).map((a) => a.score);
   if (scores.length === 0) return undefined;
   return info.better === "higher" ? Math.max(...scores) : Math.min(...scores);
 }
 
-/** Чи новий результат — особистий рекорд (з урахуванням напрямку). */
-export function isRecord(info: ExerciseInfo, score: number, previous: readonly number[]): boolean {
-  const best = bestScore(info, previous);
-  if (best === undefined) return true;
-  return info.better === "higher" ? score > best : score < best;
+/** Чи нова спроба — особистий рекорд свого рівня. Перша спроба рівня рекордом не вважається. */
+export function isRecord(
+  info: ExerciseInfo,
+  attempt: LevelledScore,
+  previous: readonly LevelledScore[],
+): boolean {
+  const best = bestScore(info, previous, attempt.level);
+  if (best === undefined) return false;
+  return info.better === "higher" ? attempt.score > best : attempt.score < best;
 }
 
 export function exercisesOf(skill: Skill): ExerciseInfo[] {

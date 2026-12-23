@@ -1,0 +1,26 @@
+{
+  "id": "finance-gaps",
+  "title": "Finance: переказ і теги у шторці, пошук, переходи з аналітики, Огляд",
+  "agent": "worker-hard",
+  "goal": "Continue the Finance app by closing the gaps listed as «Ще не зроблено» in docs/finance/SCREENS.md, most useful first: (1) transfer between accounts (incl. different currencies) and tags in the add/edit sheet; (2) operations: search by text, filters by account/category/tag/period kept in the route, swipe with a visible button equivalent; (3) analytics: tap on a sector or row opens the operations of that category for that period, account filter, custom period; (4) overview: account carousel, nearest subscription payments, month budget; (5) savings: a separate sell action if possible without a schema change. Details panel on the right in expanded for operations and subscriptions. Update the «Ще не зроблено» lines. No DB schema changes (another task owns packages/db); if something needs one, leave it and describe it in the report. Money maths stays in integer minor units / decimal helpers.",
+  "scope": {
+    "write": [
+      "apps/finance/**",
+      "modules/finance/**",
+      "docs/finance/**"
+    ],
+    "read": [
+      "design/finance/**",
+      "packages/ui/**"
+    ]
+  },
+  "check": "pnpm exec biome check apps/finance modules/finance && pnpm --filter @study/finance typecheck && (cd modules/finance && pnpm vitest run) && (cd apps/finance && pnpm vitest run) && pnpm --filter @study/finance build",
+  "notes": [
+    "Do not commit. Do not edit БОРГИ.md: put owner checks into notes.md of this task under «Перевірити власнику» (Ukrainian).",
+    "Several agents work in parallel on this machine: run only this card's check and your own e2e parts, not the whole pnpm test / pnpm lint (the orchestrator runs them once at the end). Stop only processes you started.",
+    "No Android SDK here: Kotlin is compiled only by CI, so check every Android API signature carefully and say in the report that Kotlin was not compiled.",
+    "All UI strings in uk.ts and en.ts, only design tokens, three layout classes, loading/empty/error states.",
+    "Finish with task.mjs verify, report.md and notes.md; the report must separate what was verified from what was not."
+  ],
+  "status": "done"
+}

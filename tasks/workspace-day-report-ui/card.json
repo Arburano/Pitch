@@ -1,0 +1,27 @@
+{
+  "id": "workspace-day-report-ui",
+  "title": "W8j (екран): звіт дня за годинами — задачі й застосунки",
+  "agent": "worker-hard",
+  "goal": "Owner request (21 Dec 2026): «щоб я міг у звіті за день подивитися, коли що робив, щоб там були задачі та використання застосунків, і було видно, в яку годину що робив». Build it in apps/workspace on top of the committed core (tasks/workspace-usage-core/report.md is the exact API).\n(1) Wire plugins/lifeos-usage: Cargo dependency, plugin init, minimal capability with a comment, platform adapter + browser mock with realistic demo sessions (YouTube, Telegram, browser, IDE). Import on start, on resume, periodically while open and before opening the report: status → sessions from importedToMs → ws.usage.import; errors are shown, not swallowed; one import at a time.\n(2) Screen «Звіт дня» in the «Огляд» tab (day / period switch, or a clear entry — keep the existing period overview): previous/next day and date picker; totals (фокус, застосунки, відволікання в робочий час, виконано з плану, без даних); the main thing is an hour-by-hour vertical timeline where each hour shows tasks/timer in one lane and apps in another with start–end times and minutes, completed tasks marked at their time; tap an hour or app for exact sessions; top apps list. Read the dataviz skill if available for chart rules; monochrome + accent, distracting apps marked by signal AND text/icon, not by colour alone. Gaps say «немає даних», never invented. DST days with duplicate hours must render.\n(3) Permission flow: when not granted, an explanation (what is collected, that it stays on the phone) and a button opening system settings; re-check on return. On PC: tasks and timer are shown with a note that app usage is collected only on Android.\n(4) Settings section «Використання застосунків»: status, category per app (робочий / нейтральний / відволікає), «Показувати агенту використання застосунків» (default off, explain that names and minutes go to Gemini), retention.\n(5) Exclude ws.usage.* from the mirror export in mirrorSync, with a test. Never pass DayReport to the model from the UI.\n(6) Android backup: the database now holds app history. In apps/workspace/src-tauri/gen/android add dataExtractionRules (Android 12+) with cloud-backup disableIfNoEncryptionCapabilities=\"true\" so the base goes to Google only end-to-end encrypted, and fullBackupContent for Android 11 and older that requires clientSideEncryption for the database files; device-to-device transfer stays allowed. Verify attribute names against Android docs.\nScreens in 3 viewports via e2e ONLY=dayreport into artifacts/workspace.",
+  "scope": {
+    "write": [
+      "apps/workspace/**",
+      "docs/workspace/PROACTIVE.md",
+      "docs/workspace/SCREENS.md"
+    ],
+    "read": [
+      "modules/workspace/**",
+      "plugins/lifeos-usage/**",
+      "tasks/workspace-usage-core/**"
+    ]
+  },
+  "check": "pnpm exec biome check apps/workspace && pnpm --filter @study/workspace typecheck && (cd apps/workspace && pnpm vitest run) && pnpm --filter @study/workspace build && cargo clippy --manifest-path apps/workspace/src-tauri/Cargo.toml -- -D warnings",
+  "notes": [
+    "Do not commit. Do not edit БОРГИ.md: put owner checks into notes.md of this task under «Перевірити власнику» (Ukrainian).",
+    "Several agents work in parallel on this machine: run only this card's check and your own e2e parts, not the whole pnpm test / pnpm lint (the orchestrator runs them once at the end). Stop only processes you started.",
+    "No Android SDK here: Kotlin is compiled only by CI, so check every Android API signature carefully and say in the report that Kotlin was not compiled.",
+    "All UI strings in uk.ts and en.ts, only design tokens, three layout classes, loading/empty/error states.",
+    "Finish with task.mjs verify, report.md and notes.md; the report must separate what was verified from what was not."
+  ],
+  "status": "done"
+}

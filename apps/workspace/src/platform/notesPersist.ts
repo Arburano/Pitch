@@ -18,6 +18,8 @@ export interface PersistedVault {
   fs: VaultFs;
   /** Записати відкладене збереження зараз (pagehide, тести). */
   flush(): Promise<void>;
+  /** Час останнього запису файлу в цій вкладці (epoch мс); null — не писався з відкриття. */
+  modifiedAt(path: string): Promise<number | null>;
 }
 
 /** Обійти ФС від `root` і зібрати знімок (файли й порожні теки теж). */
@@ -122,14 +124,25 @@ export async function createPersistedVault(
         schedule();
       }
     };
+  /** Часи змін лише в пам'яті: знімок їх не зберігає (демо). */
+  const mtimes = new Map<string, number>();
+  const touched =
+    <A extends [string, ...unknown[]]>(op: (...args: A) => Promise<void>, at: 0 | 1 = 0) =>
+    async (...args: A) => {
+      await op(...args);
+      mtimes.set(String(args[at]), Date.now());
+    };
 
   const fs: VaultFs = {
     readText: (p) => inner.readText(p),
     readTextPrefix: (p, n) => inner.readTextPrefix(p, n),
     readBytes: (p) => inner.readBytes(p),
-    writeText: changed((p: string, c: string) => inner.writeText(p, c)),
+    writeText: touched(changed((p: string, c: string) => inner.writeText(p, c))),
     writeBytes: changed((p: string, c: Uint8Array) => inner.writeBytes(p, c)),
-    rename: changed((a: string, b: string) => inner.rename(a, b)),
+    rename: touched(
+      changed((a: string, b: string) => inner.rename(a, b)),
+      1,
+    ),
     copy: changed((a: string, b: string) => inner.copy(a, b)),
     remove: changed((p: string, o?: { recursive?: boolean }) => inner.remove(p, o)),
     mkdir: changed((p: string) => inner.mkdir(p)),
@@ -139,5 +152,5 @@ export async function createPersistedVault(
     sha256: (p) => inner.sha256(p),
   };
   if (!saved) await flush();
-  return { fs, flush };
+  return { fs, flush, modifiedAt: async (p) => mtimes.get(p) ?? null };
 }

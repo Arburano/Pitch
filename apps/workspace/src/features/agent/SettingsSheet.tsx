@@ -1,33 +1,83 @@
+import type { ModelsList } from "@study/agent-module";
 import { Icon, Sheet } from "@study/ui";
+import type { DayTemplateView } from "@study/workspace-module";
 import { type FormEvent, useEffect, useId, useState, useSyncExternalStore } from "react";
+import { go } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { geminiKeyStore } from "../../shared/agentHost";
-import { errorMessage, type NotesFolder, useWorkspace } from "../../shared/data";
+import { errorMessage, type NotesFolder, useCommand, useWorkspace } from "../../shared/data";
 import { LanguageToggle } from "../../shared/LanguageToggle";
 import { ActionButton } from "../../shared/ui";
+import { EveningSection } from "./EveningSection";
+import { FocusSection } from "./FocusSection";
+import { MirrorSection } from "./MirrorSection";
+import { ModelSettings } from "./ModelSettings";
 import { NotifySection } from "./NotifySection";
+import { SharedFolderSection } from "./SharedFolderSection";
+import { SyncSection } from "./SyncSection";
+import { UsageSection } from "./UsageSection";
 
 /**
- * Налаштування (шестерня в шапці «Сьогодні»): ключ Gemini, тека нотаток (пристрій), сповіщення
- * (Android, W7) і мова.
+ * Налаштування (шестерня в шапці «Сьогодні»): ключ Gemini, тека нотаток (ПК) або спільна тека
+ * LifeOS (Android, W8c2), задачі як markdown (W8c2), синхронізація пристроїв, сповіщення (Android, W7), використання
+ * застосунків (W8j), план поверх застосунків (W8k) і мова.
  * Ключ (`geminiKeyStore`): у браузері — лише в пам'яті вкладки, на пристрої — ще й у системному
  * сховищі ключів. Поле не має `name`/автозаповнення, значення не пишеться в URL, базу чи логи.
  */
-export function SettingsSheet({ open, onClose }: { open: boolean; onClose(): void }) {
+export function SettingsSheet({
+  open,
+  view = "main",
+  onView,
+  onClose,
+}: {
+  open: boolean;
+  /** `model` — екран «Модель агента» (W8a) усередині тієї ж шторки. */
+  view?: "main" | "model";
+  onView?(view: "main" | "model"): void;
+  onClose(): void;
+}) {
   const { t } = useI18n();
   return (
     <Sheet
       open={open}
       onOpenChange={(o) => !o && onClose()}
-      title={t("settings.title")}
+      title={view === "model" ? t("models.title") : t("settings.title")}
       closeLabel={t("common.close")}
     >
-      {open && <SettingsBody />}
+      {open &&
+        (view === "model" ? (
+          <ModelSettings onBack={() => onView?.("main")} />
+        ) : (
+          <SettingsBody onModels={() => onView?.("model")} onClose={onClose} />
+        ))}
     </Sheet>
   );
 }
 
-function SettingsBody() {
+/** Рядок «Модель агента · Gemini Flash ›» — відкриває екран вибору моделі. */
+function ModelsRow({ onOpen }: { onOpen(): void }) {
+  const { t } = useI18n();
+  const q = useCommand<ModelsList>("agent.models.list", { refresh: false });
+  const current =
+    q.status === "ready" ? q.data.models.find((m) => m.ref === q.data.chatModel)?.label : null;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-surface-high px-4 py-3 text-left transition-state hover:bg-surface-highest"
+    >
+      <Icon name="neurology" size={20} className="shrink-0 text-on-surface-muted" />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="t-body">{t("models.open")}</span>
+        <span className="t-meta text-on-surface-muted">{t("models.subtitle")}</span>
+      </span>
+      {current && <span className="t-label shrink-0 text-on-surface-variant">{current}</span>}
+      <Icon name="chevron_right" size={20} className="shrink-0 text-on-surface-muted" />
+    </button>
+  );
+}
+
+function SettingsBody({ onModels, onClose }: { onModels(): void; onClose(): void }) {
   const { t } = useI18n();
   const { notesFolder, notify } = useWorkspace();
   const ids = useId();
@@ -55,7 +105,8 @@ function SettingsBody() {
   return (
     <div className="flex flex-col gap-5 px-1 pb-6">
       <section className="flex flex-col gap-3">
-        <h3 className="t-section text-on-surface-muted">{t("settings.agent")}</h3>
+        <h3 className="t-section text-on-surface">{t("settings.agent")}</h3>
+        <ModelsRow onOpen={onModels} />
         <form onSubmit={save} className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
           <label htmlFor={`${ids}-key`} className="t-label">
             {t("settings.key")}
@@ -107,13 +158,63 @@ function SettingsBody() {
           <p className="t-meta text-on-surface-muted">{t("settings.free")}</p>
         </form>
       </section>
-      {notesFolder && <NotesFolderSection folder={notesFolder} />}
+      <SyncSection />
+      {notesFolder?.host.shared ? (
+        <SharedFolderSection folder={notesFolder} shared={notesFolder.host.shared} />
+      ) : (
+        notesFolder && <NotesFolderSection folder={notesFolder} />
+      )}
+      <DayPlanSection onClose={onClose} />
+      <MirrorSection />
+      <EveningSection />
       {notify && <NotifySection host={notify} />}
+      <UsageSection />
+      <FocusSection />
       <section className="flex flex-col gap-3">
-        <h3 className="t-section text-on-surface-muted">{t("settings.language")}</h3>
+        <h3 className="t-section text-on-surface">{t("settings.language")}</h3>
         <LanguageToggle />
       </section>
     </div>
+  );
+}
+
+/**
+ * План дня (W8e): шаблон дня і правила підказок (відповідь власника 2: пауза 20 хв між
+ * підказками, ліміту на день немає). Самі підказки — W8f.
+ */
+function DayPlanSection({ onClose }: { onClose(): void }) {
+  const { t } = useI18n();
+  const q = useCommand<DayTemplateView | null>("ws.day.template.get", {});
+  const nudge = q.data?.nudge;
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="t-section text-on-surface">{t("settings.dayPlan")}</h3>
+      <button
+        type="button"
+        onClick={() => {
+          onClose();
+          go({ tab: "today", view: "template" });
+        }}
+        className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-surface-high px-4 py-3 text-left transition-state hover:bg-surface-highest"
+      >
+        <Icon name="view_timeline" size={20} className="shrink-0 text-on-surface-muted" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="t-body">{t("template.title")}</span>
+          <span className="t-meta text-on-surface-muted">
+            {q.data
+              ? `${q.data.name} · ${q.data.wakeTime}–${q.data.sleepTime}`
+              : t("settings.dayPlanNone")}
+          </span>
+        </span>
+        <Icon name="chevron_right" size={20} className="shrink-0 text-on-surface-muted" />
+      </button>
+      <p className="t-meta text-on-surface-muted">
+        {nudge?.maxPerDay
+          ? t("plan.notify.rulesMax", { min: nudge.cooldownMin, n: nudge.maxPerDay })
+          : t("plan.notify.rules", { min: nudge?.cooldownMin ?? 20 })}{" "}
+        {t("settings.dayPlanNudges")}
+      </p>
+    </section>
   );
 }
 
@@ -165,7 +266,7 @@ function NotesFolderSection({ folder }: { folder: NotesFolder }) {
   };
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="t-section text-on-surface-muted">{t("settings.notes")}</h3>
+      <h3 className="t-section text-on-surface">{t("settings.notes")}</h3>
       <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
         <p className="t-label">{t("settings.notesFolder")}</p>
         <p className="t-meta flex items-center gap-2 text-on-surface-variant">

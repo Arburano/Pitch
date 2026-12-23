@@ -1,13 +1,16 @@
+import type { Level5 } from "./adaptive";
 import { type Rng, randInt, shuffle } from "./random";
 
 /** «Знайди відмінності» (увага): дві сітки символів, справа змінено кілька клітинок. */
 export const DIFF_SYMBOLS = 8;
 export const DIFF_ROUNDS = 3;
 
-export const DIFF_LEVELS: Record<1 | 2 | 3, { size: number; diffs: number }> = {
+export const DIFF_LEVELS: Record<Level5, { size: number; diffs: number }> = {
   1: { size: 4, diffs: 3 },
   2: { size: 5, diffs: 4 },
   3: { size: 6, diffs: 5 },
+  4: { size: 7, diffs: 6 },
+  5: { size: 7, diffs: 8 },
 };
 
 export interface DiffRound {
@@ -18,7 +21,7 @@ export interface DiffRound {
   diffs: number[];
 }
 
-export function diffRound(rng: Rng, level: 1 | 2 | 3): DiffRound {
+export function diffRound(rng: Rng, level: Level5): DiffRound {
   const { size, diffs: count } = DIFF_LEVELS[level];
   const left = Array.from({ length: size * size }, () => randInt(rng, 0, DIFF_SYMBOLS - 1));
   const right = [...left];

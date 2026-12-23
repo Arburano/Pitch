@@ -7,12 +7,12 @@ import {
   join,
   type MediaFile,
   parseVtt,
-  prefersYtDlp,
   toVtt,
   type Vault,
   type VaultFs,
 } from "@study/vault";
 import type { StepPlan, StepRunner } from "./stepQueue";
+import { usesYtDlp } from "./ytdlp";
 
 /** Тексти пишуться в `item.json` (`errors.transcribe`), а UI порівнює з ними: не змінювати без `schemaVersion`. */
 export const TRANSCRIBE_NO_KEY = "Add a Groq key in Settings to transcribe";
@@ -29,7 +29,7 @@ export class TranscribeFailed extends Error {
   }
 }
 
-/** Витяг аудіо з посилання (yt-dlp): за інтерфейсом, на цій платформі поки недоступний. */
+/** Витяг аудіо з посилання (yt-dlp): за інтерфейсом; реалізація — `YtDlpDownloader`. */
 export interface VideoSource {
   readonly available: boolean;
   /** `source` — URL або шлях до локального файлу; результат лягає в `dir`. */
@@ -100,7 +100,7 @@ export class TranscribeRunner implements StepRunner {
       url !== undefined &&
       URL.canParse(url) &&
       this.videos.available &&
-      prefersYtDlp(new URL(url)) &&
+      usesYtDlp(new URL(url)) &&
       (kind === "video" || durationSec !== undefined)
     );
   }

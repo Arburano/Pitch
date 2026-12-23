@@ -2,6 +2,10 @@
 //! (`notes_dir.rs`, fs-scope лише на неї) і ключ Gemini у системному сховищі (`secrets.rs`).
 //! Фронтенд кличе команди й плагіни лише з `apps/workspace/src/platform/`.
 //! Сповіщення в шторці Android — плагін `plugins/lifeos-notify` (W7, рішення 11 у PLAN.md).
+//! Спільна тека LifeOS на Android — плагін `plugins/lifeos-files` (W8c2, рішення 15 у PLAN.md).
+//! Блокування застосунків на час задачі — плагін `plugins/lifeos-focus` (W8k).
+//! Використання застосунків на Android — плагін `plugins/lifeos-usage` (W8j, рішення 17).
+//! Нове в Archive — плагін `plugins/lifeos-archive`.
 
 mod db;
 mod notes_dir;
@@ -21,6 +25,17 @@ pub fn run() {
         // Шторка сповіщень Android: таймер, «Сьогодні», агент, швидкий запис, нагадування.
         // На ПК status() каже supported: false — лишаються тости в застосунку.
         .plugin(tauri_plugin_lifeos_notify::init())
+        // Android: спільна тека LifeOS (SAF) для нотаток і Задачі.md — переживає видалення
+        // застосунку. На ПК status() каже supported: false.
+        .plugin(tauri_plugin_lifeos_files::init())
+        // Android: які застосунки й коли були на екрані — для «Звіту дня»; дані лишаються в
+        // локальній базі. На ПК status() каже supported: false.
+        .plugin(tauri_plugin_lifeos_usage::init())
+        // Android: екран із поточною задачею замість застосунків, які вибрав власник; типово
+        // вимкнено. На ПК status() каже supported: false.
+        .plugin(tauri_plugin_lifeos_focus::init())
+        // Що нового в Archive (кількість і останній запис), лише читання, для «З інших додатків».
+        .plugin(tauri_plugin_lifeos_archive::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;

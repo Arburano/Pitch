@@ -1,5 +1,5 @@
-import type { Message, Thread } from "@study/agent-module";
-import type { TaskView, TimerView, TodayResult } from "@study/workspace-module";
+import type { Message, QuestionView, Thread } from "@study/agent-module";
+import type { TaskView, TimerView } from "@study/workspace-module";
 import { describe, expect, it } from "vitest";
 import type { TFunction } from "../i18n";
 import { uk } from "../i18n/uk";
@@ -9,11 +9,10 @@ import {
   applyTimerAction,
   chronometer,
   notifyLabels,
+  questionNote,
   reminderNotes,
-  TODAY_LINES,
   timerNote,
   timerTitle,
-  todayNote,
 } from "./notifyPayload";
 
 const t: TFunction = (key, params) =>
@@ -26,6 +25,7 @@ const view = (over: Partial<TimerView["entry"]> = {}, state: "running" | "paused
   ({
     entry: {
       id: "e1",
+      taskId: "t1",
       kind: "pomodoro",
       plannedMinutes: 25,
       startedAt: new Date(T0 - 10 * MIN).toISOString(),
@@ -55,6 +55,7 @@ describe("timer", () => {
       elapsedMs: 10 * MIN,
       at: T0,
       paused: false,
+      taskId: "t1",
     });
     const sw = timerNote(view({ kind: "stopwatch", plannedMinutes: null }), T0, "Таймер");
     expect(sw?.plannedMs).toBeNull();
@@ -136,34 +137,6 @@ const task = (id: string, over: Partial<TaskView> = {}) =>
     ...over,
   }) as unknown as TaskView;
 
-describe("today", () => {
-  const result = (overdue: TaskView[], today: TaskView[]) =>
-    ({
-      overdue,
-      today,
-      noDate: [],
-      done: [],
-      week: [],
-      date: "2026-12-15",
-      timeZone: "UTC",
-    }) as TodayResult;
-
-  it("is null without open tasks", () => {
-    expect(todayNote(result([], []), t)).toBeNull();
-  });
-
-  it("marks overdue, shows time, caps the lines", () => {
-    const today = Array.from({ length: 7 }, (_, i) =>
-      task(`t${i}`, i === 0 ? { dueLocalTime: "09:30" } : {}),
-    );
-    const n = todayNote(result([task("o", { dueLocalDate: "2026-12-14" })], today), t);
-    expect(n?.count).toBe(8);
-    expect(n?.items).toHaveLength(TODAY_LINES);
-    expect(n?.items[0]).toEqual({ taskId: "o", text: "Прострочено · Task o" });
-    expect(n?.items[1]?.text).toBe("09:30 Task t0");
-  });
-});
-
 describe("reminders", () => {
   it("schedules the next fires with relative day labels", () => {
     const now = Date.parse("2026-12-15T06:00:00Z"); // 08:00 у Києві
@@ -189,9 +162,10 @@ describe("reminders", () => {
 });
 
 describe("agent", () => {
+  const msg = (role: string, text: string, createdAt: number) =>
+    ({ role, text, createdAt }) as unknown as Message;
+
   it("keeps the last user and assistant messages", () => {
-    const msg = (role: string, text: string, createdAt: number) =>
-      ({ role, text, createdAt }) as unknown as Message;
     const n = agentNote(
       { id: "th", title: "" } as Thread,
       [
@@ -209,14 +183,56 @@ describe("agent", () => {
         { text: "hi", user: true, at: 1 },
         { text: "hello", user: false, at: 3 },
       ],
+      question: null,
     });
+  });
+
+  const q = (n: number, over: Partial<QuestionView> = {}) =>
+    ({
+      id: "q",
+      question: "Що далі?",
+      status: "open",
+      multi: false,
+      allowOther: true,
+      expiresAt: new Date(T0).toISOString(),
+      options: Array.from({ length: n }, (_, i) => ({ id: `o${i}`, label: `L${i}` })),
+      ...over,
+    }) as QuestionView;
+
+  it("shows all options as buttons or none; «Other…» only when there is room", () => {
+    const note = (x: QuestionView) => questionNote([x], T0 - 1);
+    expect(note(q(2))).toEqual({
+      id: "q",
+      text: "Що далі?",
+      options: [
+        { id: "o0", label: "L0" },
+        { id: "o1", label: "L1" },
+      ],
+      other: true,
+      expiresAt: T0,
+    });
+    expect(note(q(3))).toMatchObject({ options: { length: 3 }, other: false });
+    expect(note(q(4))).toMatchObject({ options: [], other: false });
+    expect(note(q(2, { multi: true }))).toMatchObject({ options: [], other: false });
+    expect(note(q(2, { status: "answered" }))).toBeNull();
+    expect(questionNote([q(2)], T0)).toBeNull();
+  });
+
+  it("the open question is the last message of the agent", () => {
+    const n = agentNote(
+      { id: "th", title: "T" } as Thread,
+      [msg("user", "hi", 1)],
+      "",
+      questionNote([q(2)], T0 - 1),
+    );
+    expect(n.messages.at(-1)).toEqual({ text: "Що далі?", user: false, at: 1 });
   });
 });
 
 describe("labels", () => {
   it("keep the placeholders Kotlin fills in", () => {
     const l = notifyLabels(t);
-    expect(l.todayTitle).toBe("Задачі на сьогодні: {n}");
+    expect(l.taskNext).toBe("Далі о {time} · {title}");
     expect(l.timerPaused).toContain("{time}");
     expect(l.timerEndText).toContain("{title}");
     expect(Object.values(l).every((v) => v.length > 0)).toBe(true);

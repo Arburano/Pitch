@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { deviceTimeZone } from "./dates";
 import { FinanceError } from "./errors";
+import { FX_SOURCES, type FxSource, type MarketData } from "./market/types";
 import { isCurrency } from "./money";
 import { setupKeys, uuidv5 } from "./uuid";
 
@@ -13,6 +14,11 @@ export interface FinanceCtx {
   store: LocalStore;
   now(): Date;
   rates?: RatesLookup;
+  /**
+   * Котирування й курси з кешем на день (`createMarketData`). Немає — позиції оцінюються за
+   * собівартістю, команди `finance.market.*` відповідають `{ ok: false, error: "unsupported" }`.
+   */
+  market?: MarketData;
   /** IANA-пояс для `local_date`; типово — пояс пристрою. Тести передають явно. */
   timeZone?: string;
 }
@@ -20,12 +26,18 @@ export interface FinanceCtx {
 export type Account = Row<typeof schema.finAccount>;
 export type Category = Row<typeof schema.finCategory>;
 export type Tx = Row<typeof schema.finTx>;
+export type Budget = Row<typeof schema.finBudget>;
+export type Subscription = Row<typeof schema.finSubscription>;
+export type Holding = Row<typeof schema.finHolding>;
 
 export const repos = (ctx: FinanceCtx) => ({
   accounts: createRepository(ctx.store, schema.finAccount),
   categories: createRepository(ctx.store, schema.finCategory),
   txs: createRepository(ctx.store, schema.finTx),
   settings: createRepository(ctx.store, schema.finSetting),
+  budgets: createRepository(ctx.store, schema.finBudget),
+  subs: createRepository(ctx.store, schema.finSubscription),
+  holdings: createRepository(ctx.store, schema.finHolding),
 });
 
 export const timeZoneOf = (ctx: FinanceCtx) => ctx.timeZone ?? deviceTimeZone();
@@ -35,11 +47,22 @@ export const currencySchema = z
   .transform((s) => s.trim().toUpperCase())
   .refine(isCurrency, "unknown currency code");
 
+/** `remind_days_before` підписки без нагадування (схема не змінюється — рішення 20 у PLAN.md). */
+export const NO_REMINDER = -1;
+
 /** Налаштування Finance: ключ → схема значення (у `fin_setting.value` — JSON). */
 export const SETTINGS = {
   baseCurrency: currencySchema,
   locale: z.string().min(2).max(35),
   defaultAccountId: z.string().nullable(),
+  /** F9: звідки брати курси (`ctx.rates` у додатку). */
+  fxSource: z.enum(FX_SOURCES),
+  /** F9: нагадування про підписки на цьому й інших пристроях (вимкнено — розклад порожній). */
+  remindersEnabled: z.boolean(),
+  /** F9: «Нагадати» для нової підписки; -1 — без нагадування. */
+  remindDaysDefault: z.number().int().min(NO_REMINDER).max(30),
+  /** F9: банер «Перевищено ліміт» при запуску. */
+  budgetAlerts: z.boolean(),
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS;
@@ -47,12 +70,20 @@ export interface FinanceSettings {
   baseCurrency: string;
   locale: string;
   defaultAccountId: string | null;
+  fxSource: FxSource;
+  remindersEnabled: boolean;
+  remindDaysDefault: number;
+  budgetAlerts: boolean;
 }
 
 export const DEFAULT_SETTINGS: FinanceSettings = {
   baseCurrency: "UAH",
   locale: "uk-UA",
   defaultAccountId: null,
+  fxSource: "nbu",
+  remindersEnabled: true,
+  remindDaysDefault: 1,
+  budgetAlerts: true,
 };
 
 /** Найновіший (за rev) живий рядок кожного ключа — унікальність ключа на читанні (LWW). */
@@ -118,6 +149,9 @@ const TABLES = {
   account: schema.finAccount,
   category: schema.finCategory,
   setting: schema.finSetting,
+  tx: schema.finTx,
+  subscription: schema.finSubscription,
+  holding: schema.finHolding,
 } as const;
 
 /** Чи є рядок із цим id, разом із м'яко видаленими (репозиторій їх приховує). */

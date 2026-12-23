@@ -1,3 +1,4 @@
+import { formatMoney } from "@study/finance-module";
 import {
   addDays,
   daysBetween,
@@ -13,6 +14,10 @@ import type { Locale, TFunction } from "../i18n";
 
 /** Сьогоднішня дата (YYYY-MM-DD) у поясі пристрою. */
 export const todayLocal = (now: number = Date.now()) => localDateOf(now, deviceTimeZone());
+
+/** Гроші — завжди в локалі Finance, незалежно від мови інтерфейсу. */
+export const money = (minor: number, currency: string) =>
+  formatMoney(minor, currency, { locale: "uk-UA", trimZeroFraction: true });
 
 const tags: Record<Locale, string> = { uk: "uk-UA", en: "en-GB" };
 

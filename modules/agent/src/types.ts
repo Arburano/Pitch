@@ -1,6 +1,6 @@
 import type { Registry } from "@study/commands";
 import type { LocalStore } from "@study/db";
-import type { ChatLlm } from "@study/providers";
+import type { ApiModel, ChatLlm, ChatModelInfo, ModelProvider } from "@study/providers";
 import { z } from "zod";
 
 export type AgentLanguage = "uk" | "en";
@@ -23,6 +23,20 @@ export interface TraceRef {
 }
 
 /**
+ * Агент сам почав складати план на завтра (вечірнє повідомлення): UI малює під ним картку
+ * задач. `done` — позначка, що план за вечір `date` уже складено.
+ */
+export interface EveningTrace {
+  kind: "evening";
+  /** Вечір якого дня (YYYY-MM-DD). */
+  date: string;
+  label: string;
+  /** Що було в картці — для моделі, якщо користувач відповість текстом. */
+  context?: string;
+  done?: boolean;
+}
+
+/**
  * Рядок активності під відповіддю. `label` — готовий текст мовою розмови; UI може
  * будувати власний за `command`/`count`/`status`.
  */
@@ -34,11 +48,23 @@ export type TraceEntry =
       label: string;
       count?: number;
       proposalId?: string;
+      /** `agent.ask`: id рядка agent_question. */
+      questionId?: string;
       error?: string;
       refs?: TraceRef[];
     }
   | { kind: "limit"; label: string }
-  | { kind: "error"; code: string; label: string; retryAt?: string };
+  | EveningTrace
+  | {
+      kind: "error";
+      code: string;
+      label: string;
+      retryAt?: string;
+      /** Модель, на якій сталася помилка (`gemini:<id>`). */
+      model?: string;
+      /** Квоту вичерпано — безкоштовна модель, на яку можна перемкнути розмову. */
+      switchTo?: { ref: string; label: string };
+    };
 
 export interface AgentLimits {
   /** Скільки разів модель може попросити інструменти за одну відповідь. */
@@ -76,7 +102,31 @@ export const DEFAULT_POLICY: ToolPolicy = {
   allow: ["ws.", "notes."],
   // Швидке додавання — лише з UI (агент: ws.task.parse → ws.task.add); rebuild — службове;
   // видалення/відновлення проєкту — лише дія користувача, навіть як пропозиція.
-  deny: ["ws.task.quick", "notes.rebuild", "ws.project.delete", "ws.project.restore"],
+  deny: [
+    "ws.task.quick",
+    "notes.rebuild",
+    "ws.project.delete",
+    "ws.project.restore",
+    // План дня: налаштування, прийняття й підсумок — дії користувача, агент їх не пропонує.
+    "ws.day.setup",
+    "ws.day.accept",
+    "ws.day.summary",
+    // Склад дня цілком обирає користувач у вечірній картці; агент пропонує ws.day.move по задачі.
+    "ws.day.compose",
+    // Спільні налаштування змінює лише власник у «Налаштуваннях».
+    "ws.settings.",
+    // Дзеркало Задачі.md — службове: імпорт/відновлення з файлів запускає лише користувач.
+    "ws.mirror.import",
+    "ws.mirror.rebuild",
+    // Використання застосунків — приватне: агент бачить лише те, що віддає ws.day.report (W8j).
+    "ws.usage.",
+    // Гроші не йдуть у модель: рядок Finance у «Сьогодні» — лише для екрана.
+    "ws.finance.",
+    // Що блокувати на власному телефоні, вирішує лише власник (W8k).
+    "ws.focus.",
+    // «Чим я зайнятий» каже лише власник; агент читає ws.day.presence.
+    "ws.checkin.",
+  ],
 };
 
 /** Контекст команд `agent.*`. `C` — контекст модулів, які агент викликає як інструменти. */
@@ -88,7 +138,10 @@ export interface AgentCtx<C = unknown> {
   timeZone?: string;
   /** Мова за замовчуванням (мова UI); агент відповідає мовою користувача. */
   language?: AgentLanguage;
+  /** Модель за замовчуванням (коли немає `models` — завжди вона). */
   llm: ChatLlm;
+  /** Вибір моделі (W8a): каталог, ключі, лімітер хоста. Немає — лише `llm`. */
+  models?: AgentModelHost;
   /** Реєстр модулів (ws.*, notes.*, …) з `DbProposalStore`, щоб пропозиції зберігались у БД. */
   tools: Registry<C>;
   toolCtx: C;
@@ -96,4 +149,22 @@ export interface AgentCtx<C = unknown> {
   limits?: Partial<AgentLimits>;
   /** Журнал налагодження (сирі тексти невідомих помилок, вже без ключів); типово — нікуди. */
   debug?: (message: string) => void;
+}
+
+/**
+ * Те, що хост дає для вибору моделі (W8a): ключі живуть у хості (системне сховище або пам'ять
+ * вкладки), модуль бачить лише «є / немає». Списки з API кидають `ProviderError`.
+ */
+export interface AgentModelHost {
+  hasKey(provider: ModelProvider): boolean;
+  /** Чи відповість модель цього провайдера зараз (ключ або демо-модель); типово — `hasKey`. */
+  available?(provider: ModelProvider): boolean;
+  /** `GET v1beta/models`, уже відфільтрований allowlist-ом (`listGeminiModels`). */
+  fetchGemini(): Promise<Array<ApiModel & { class: "free" | "experimental" }>>;
+  /** `GET /openai/v1/models` ∩ `GROQ_MODELS` (`listGroqModels`). */
+  fetchGroq(): Promise<ApiModel[]>;
+  /** `ChatLlm` для моделі; `model` відповіді пишеться в `agent_message.model`. */
+  llm(model: ChatModelInfo): ChatLlm;
+  /** Запити сьогодні й блокування після 429 (лімітер хоста, ключ на модель). */
+  usage(model: ChatModelInfo): { usedToday: number; blockedUntil: Date | null };
 }

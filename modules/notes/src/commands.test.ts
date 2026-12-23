@@ -500,6 +500,47 @@ describe("notes.search", () => {
     expect(await q("фарбу")).toEqual([]);
   });
 
+  it("skips the Задачі.md task mirror (front matter lifeos: tasks) but still lists it", async () => {
+    const fs = new MemoryFs();
+    const mirror = (title: string) =>
+      `---\nlifeos: tasks\nschemaVersion: 1\nproject: inbox\n---\n# Вхідні — задачі\n\n- [ ] ${title} ^ws-0190a000-0000-7000-8000-000000000001\n`;
+    await fs.seed(`${ROOT}/Вхідні/Задачі.md`, mirror("Купити плитку"));
+    await fs.seed(`${ROOT}/Вхідні/Плитка.md`, "Купити плитку в суботу");
+    const h = harness(fs);
+    const q = async (query: string) =>
+      (await h.run<SearchResult>("notes.search", { query })).hits.map((x) => x.path);
+    expect(await q("плитку")).toEqual(["Вхідні/Плитка.md"]);
+    expect(await q("")).toEqual(["Вхідні/Плитка.md"]);
+    const listed = await h.run<NoteSummary[]>("notes.list", { folder: "Вхідні" });
+    expect(listed.map((n) => n.path).sort()).toEqual(["Вхідні/Задачі.md", "Вхідні/Плитка.md"]);
+  });
+
+  it("refreshes single files written outside the commands", async () => {
+    const fs = new MemoryFs();
+    await fs.seed(`${ROOT}/A.md`, "old words");
+    const h = harness(fs);
+    const q = async (query: string) =>
+      (await h.run<SearchResult>("notes.search", { query })).hits.map((x) => x.path);
+    expect(await q("old")).toEqual(["A.md"]);
+    await fs.writeText(`${ROOT}/A.md`, "fresh words");
+    await fs.seed(`${ROOT}/F/B.md`, "fresh too");
+    expect(await q("fresh")).toEqual([]);
+    expect(await h.run("notes.refresh", { paths: ["A.md", "F/B", "Gone.md"] })).toEqual({
+      refreshed: ["A.md", "F/B.md"],
+      removed: [],
+    });
+    expect((await q("fresh")).sort()).toEqual(["A.md", "F/B.md"]);
+    await fs.remove(`${ROOT}/A.md`);
+    expect(await h.run("notes.refresh", { paths: ["A.md"] })).toEqual({
+      refreshed: [],
+      removed: ["A.md"],
+    });
+    expect(await q("fresh")).toEqual(["F/B.md"]);
+    await expect(h.run("notes.refresh", { paths: [".trash/A.md"] })).rejects.toMatchObject({
+      code: "invalid",
+    });
+  });
+
   it("indexes 2000 notes × 2 KB in about a second", async () => {
     const fs = new MemoryFs();
     const words = "rust chunk world пам'ять генерація світу кухня плитка tokio async серце".split(
