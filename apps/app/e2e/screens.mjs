@@ -68,6 +68,50 @@ const LYRICS = [
   "[00:26.0]",
   "[00:30.0]Every lighthouse has a keeper",
 ].join("\n");
+// EPUB з власним текстом: два розділи, цитата, список, картинка.
+const { strToU8, zipSync } = createRequire(
+  new URL("../../../packages/books/package.json", import.meta.url),
+)("fflate");
+const page1 = `<h1>Згадувати, а не перечитувати</h1>
+<p>Коли текст перечитують, він стає знайомим. Знайоме легко сплутати з вивченим: очі біжать рядком, усе зрозуміло, і здається, що на іспиті буде так само.</p>
+<p>Насправді на іспиті тексту перед очима немає. Там треба <b>дістати думку з пам'яті</b>, а цього перечитування не тренує. Тренує спроба згадати: закрити книгу і сказати своїми словами, про що був розділ.</p>
+<p>Спроба може бути невдалою, і це нормально. Помилка показує, чого саме бракує, а повернутися до тексту після неї набагато корисніше, ніж прочитати його ще раз від початку.</p>
+<h2>Три прості правила</h2>
+<ul><li>Після кожного розділу закрий книгу на хвилину.</li><li>Запиши дві чи три головні думки.</li><li>Повернись до них завтра і через тиждень.</li></ul>
+<blockquote><p>Пам'ять росте там, де їй доводиться працювати.</p></blockquote>
+<p>Найлегше почати з малого. Одне речення наприкінці сторінки вже краще, ніж жодного, бо воно змушує вибрати головне.</p>`.repeat(
+  1,
+);
+const page2 = `<h1>Інтервали</h1>${Array.from(
+  { length: 14 },
+  (_, i) =>
+    `<p>Проміжок між повтореннями має рости. Перший раз варто повернутися наступного дня, потім через кілька днів, а далі через тижні. Абзац номер ${i + 1}.</p>`,
+).join("")}`;
+const page3 = `<h1>The Keeper</h1><p>Every lighthouse has a keeper. Nobody has seen the harbor like this, she wrote, and closed the notebook.</p><p>You can't give up now, not after all of this. The ferry left before dawn.</p>`;
+const xhtml = (body) =>
+  strToU8(`<html xmlns="http://www.w3.org/1999/xhtml"><body>${body}</body></html>`);
+const epub = (file, title, author, lang, pages) => {
+  const items = pages.map((p, i) => [`p${i}`, /<h1>(.*?)<\/h1>/.exec(p)[1], p]);
+  const path = join(tmp, file);
+  writeFileSync(
+    path,
+    zipSync({
+      "META-INF/container.xml": strToU8(
+        '<container><rootfiles><rootfile full-path="b.opf"/></rootfiles></container>',
+      ),
+      "b.opf": strToU8(
+        `<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>${title}</dc:title><dc:creator>${author}</dc:creator><dc:language>${lang}</dc:language></metadata><manifest><item id="nav" properties="nav" href="nav.xhtml" media-type="application/xhtml+xml"/>${items.map(([id]) => `<item id="${id}" href="${id}.xhtml" media-type="application/xhtml+xml"/>`).join("")}</manifest><spine>${items.map(([id]) => `<itemref idref="${id}"/>`).join("")}</spine></package>`,
+      ),
+      "nav.xhtml": xhtml(
+        `<nav><ol>${items.map(([id, name]) => `<li><a href="${id}.xhtml">${name}</a></li>`).join("")}</ol></nav>`,
+      ),
+      ...Object.fromEntries(items.map(([id, , p]) => [`${id}.xhtml`, xhtml(p)])),
+    }),
+  );
+  return path;
+};
+const EPUB = epub("memory.epub", "Як учитися надовго", "Проба Пера", "uk", [page1, page2]);
+const EPUB_EN = epub("keeper.epub", "The Keeper", "Nobody", "en", [page3]);
 const DICT = gzipSync(
   [
     { v: 1, source: "test", built: "2026-12-01T00:00:00Z" },
@@ -147,7 +191,9 @@ const DICT = gzipSync(
 
 const browser = await chromium.launch();
 let errors = 0;
-for (const name of names) {
+const scenarios = ["player", "songs", "books"].filter((s) => !only || only.includes(s));
+// Кожен сценарій — у новій вкладці з порожньою базою.
+for (const [name, scenario] of names.flatMap((n) => scenarios.map((s) => [n, s]))) {
   const vp = VIEWPORTS[name];
   const context = await browser.newContext({
     viewport: { width: vp.width, height: vp.height },
@@ -201,9 +247,10 @@ for (const name of names) {
     console.error(name, m.text());
   });
   const shot = (n) => page.screenshot({ path: join(OUT, `${n}.${name}.png`) });
-  const on = (n) => !only || only.includes(n);
   const button = (label) =>
     page.getByRole("button", { name: label, exact: typeof label === "string" });
+
+  const back = () => page.getByRole("link", { name: "Назад" });
 
   // База mock-платформи живе в пам'яті вкладки: між екранами переходимо без перезавантаження.
   const go = (path) =>
@@ -212,10 +259,13 @@ for (const name of names) {
       dispatchEvent(new PopStateEvent("popstate"));
     }, path);
   await page.goto(`${BASE}/settings`);
-
-  if (on("player")) {
+  const dictionary = async () => {
     await page.getByRole("button", { name: /Завантажити словник/ }).click();
     await page.getByText(/Встановлено:/).waitFor();
+  };
+
+  if (scenario === "player") {
+    await dictionary();
     await go("/languages/watch");
     await page.getByLabel("Вибрати відеофайл").setInputFiles(VIDEO);
     await page.getByLabel(/Вибрати субтитри/).setInputFiles(SRT);
@@ -275,9 +325,8 @@ for (const name of names) {
     await shot("words-details");
   }
 
-  if (on("songs")) {
-    await page.getByRole("button", { name: /Завантажити словник/ }).click();
-    await page.getByText(/Встановлено:/).waitFor();
+  if (scenario === "songs") {
+    await dictionary();
     await go("/languages/song");
     await page.getByLabel("Вибрати аудіофайл").setInputFiles(AUDIO);
     await page.getByText("Nobody - The Lighthouse.wav").waitFor();
@@ -336,6 +385,117 @@ for (const name of names) {
     await button("Послухати рядок пісні").click();
     await page.waitForTimeout(300);
     await shot("review-song");
+  }
+
+  if (scenario === "books") {
+    await dictionary();
+    // PDF малює сам Chromium — справжній файл для pdf.js.
+    const PDF = join(tmp, `report-${name}.pdf`);
+    const printer = await (await browser.newContext()).newPage();
+    await printer.setContent(`<h1>Звіт</h1>${page1}${page2}`);
+    await printer.pdf({ path: PDF, format: "A5" });
+    await printer.context().close();
+    await go("/library");
+    await page.waitForTimeout(400);
+    await shot("library-empty");
+    const add = () => page.getByLabel(/Додати книгу/);
+    await add().setInputFiles(EPUB);
+    await page.getByRole("heading", { name: "Згадувати, а не перечитувати" }).waitFor();
+    await page.waitForTimeout(400);
+    await shot("reader");
+    /** Виділити текст, як це робить палець: Selection API → той самий selectionchange. */
+    const select = (needle) =>
+      page.evaluate((text) => {
+        const walker = document.createTreeWalker(
+          document.querySelector("article"),
+          NodeFilter.SHOW_TEXT,
+        );
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const at = n.data.indexOf(text);
+          if (at >= 0) return getSelection().setBaseAndExtent(n, at, n, at + text.length);
+        }
+        throw new Error(`немає тексту: ${text}`);
+      }, needle);
+    await select("Знайоме легко сплутати з вивченим");
+    await button("Факт").waitFor();
+    await page.waitForTimeout(200);
+    await shot("reader-select");
+    await button("Факт").click();
+    await button("Прибрати виділення").waitFor();
+    await button("Закрити").click();
+    await select("закрити книгу і сказати своїми словами");
+    await button("Нотатка").first().click();
+    await page
+      .getByLabel("Нотатка", { exact: true })
+      .fill("Спробувати сьогодні з розділом про інтервали");
+    await button("Зберегти").click();
+    await button("Зробити картку").waitFor();
+    await page.waitForTimeout(300);
+    await shot("reader-note");
+    await button("Зробити картку").click();
+    await page.getByLabel("Питання", { exact: true }).fill("Що робити замість перечитування?");
+    await shot("reader-card");
+    await button("Додати картку").click();
+    await page.getByText("У картках").waitFor();
+    await button("Закрити").click();
+    await button("Вигляд").last().click();
+    await page.waitForTimeout(500);
+    await shot("reader-look");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    await button("Зміст").last().click();
+    await page.waitForTimeout(400);
+    await shot("reader-toc");
+    await page.getByLabel("Шукати в книзі").fill("проміжок");
+    await page.getByText("Проміжок").nth(3).waitFor();
+    await shot("reader-search");
+    await page
+      .getByRole("button", { name: /Абзац|Проміжок/ })
+      .nth(8)
+      .click();
+    await page.waitForTimeout(700);
+    await page.mouse.wheel(0, -120);
+    await page.waitForTimeout(500);
+    await shot("reader-place");
+    await back().last().click();
+    await page.getByText("Цитати й нотатки").waitFor();
+    // Англійська книга: торкання слова → та сама картка, що й у відео.
+    await add().setInputFiles(EPUB_EN);
+    await page.getByRole("heading", { name: "The Keeper" }).waitFor();
+    await page.waitForTimeout(300);
+    const box = await page.evaluate(() => {
+      const node = document.querySelector("article [data-b]").firstChild;
+      const range = document.createRange();
+      const at = node.data.indexOf("harbor");
+      range.setStart(node, at);
+      range.setEnd(node, at + 6);
+      const r = range.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    });
+    await page.mouse.click(...box);
+    await button("Додати слово").click();
+    await button("Прибрати").waitFor();
+    await page.waitForTimeout(200);
+    await shot("reader-word");
+    await back().last().click();
+    await add().setInputFiles(PDF);
+    await page.getByText("Звіт").first().waitFor();
+    await page.waitForTimeout(500);
+    await shot("reader-pdf");
+    await back().last().click();
+    await page.getByText("Цитати й нотатки").waitFor();
+    await page.waitForTimeout(300);
+    await shot("library");
+    await page.getByText("Цитати й нотатки").click();
+    await page.getByText("Знайоме легко сплутати").waitFor();
+    await shot("quotes");
+    await page.getByText("закрити книгу і сказати").click();
+    await page.getByRole("heading", { name: "Згадувати, а не перечитувати" }).waitFor();
+    await go("/");
+    await page.waitForTimeout(400);
+    await shot("home-book");
+    await go("/review");
+    await page.getByText("Що робити замість перечитування?").waitFor();
   }
   await context.close();
 }

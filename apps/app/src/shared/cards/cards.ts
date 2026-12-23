@@ -176,6 +176,11 @@ export async function addTextCard(card: {
 
 export const removeCardsOf = removeCards;
 
+/** Картка цитати, якщо її вже зроблено. */
+export async function cardOf(refId: string): Promise<CardRow | null> {
+  return (await (await repos()).cards.list()).find((c) => c.wordId === refId) ?? null;
+}
+
 /** Картка з усім, що потрібно для показу. */
 export interface ReviewItem {
   card: CardRow;

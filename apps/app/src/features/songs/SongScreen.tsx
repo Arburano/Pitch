@@ -22,6 +22,7 @@ import {
   type Song,
   youtubeOf,
 } from "../../shared/songs/store";
+import { useTimeLog } from "../../shared/stats/useTimeLog";
 import { BigButton, BigLink } from "../../shared/ui/Big";
 import { IconLink } from "../../shared/ui/ButtonLink";
 import { HeroScreen } from "../../shared/ui/HeroScreen";
@@ -30,7 +31,6 @@ import { type StatusOf, useWordStatuses } from "../../shared/words/store";
 import { TextButton } from "../../shared/words/WordCard";
 import { SongGaps } from "./SongGaps";
 import { SongPlayer } from "./SongPlayer";
-import { useListening } from "./useListening";
 
 /** Пісня: перед слуханням → слухання з розбором → впиши пропущене. */
 export function SongScreen({ songId }: { songId: string }) {
@@ -74,7 +74,7 @@ function SongView({ song }: { song: Song }) {
   const after: AfterCue = stage === "gaps" ? "pause" : loop ? "loop" : "continue";
   const cues = song.timed ? song.lines : NO_LINES;
   const playback = usePlayback(media, cues, 0, after);
-  useListening(playback.playing, song.id);
+  useTimeLog("song", song.id, playback.playing);
   const texts = useMemo(() => song.lines.map((l) => l.text), [song.lines]);
   const statusOf = useWordStatuses(texts);
 

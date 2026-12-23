@@ -34,6 +34,11 @@ export interface SettingsState {
   /** Скільки найчастіших слів уже знаєш: решта підкреслюється як нова. */
   knownTop: number;
   setKnownTop: (top: number) => void;
+  /** Читалка: у скільки разів більший текст і з засічками чи без. */
+  readerScale: number;
+  setReaderScale: (scale: number) => void;
+  readerFont: "serif" | "sans";
+  setReaderFont: (font: "serif" | "sans") => void;
   /** Прочитано, що саме надсилається в Gemini. */
   aiNoticeSeen: boolean;
   setAiNoticeSeen: (seen: boolean) => void;
@@ -56,6 +61,10 @@ export const useSettings = create<SettingsState>()(
       setLineTranslation: (lineTranslation) => set({ lineTranslation }),
       knownTop: DEFAULT_KNOWN_TOP,
       setKnownTop: (knownTop) => set({ knownTop }),
+      readerScale: 1,
+      setReaderScale: (readerScale) => set({ readerScale }),
+      readerFont: "serif",
+      setReaderFont: (readerFont) => set({ readerFont }),
       aiNoticeSeen: false,
       setAiNoticeSeen: (aiNoticeSeen) => set({ aiNoticeSeen }),
       subtitlePosition: DEFAULT_SUBTITLE_POSITION,
@@ -76,6 +85,8 @@ export const useSettings = create<SettingsState>()(
         autopause,
         lineTranslation,
         knownTop,
+        readerScale,
+        readerFont,
         aiNoticeSeen,
         subtitlePosition,
       }) => ({
@@ -85,6 +96,8 @@ export const useSettings = create<SettingsState>()(
         autopause,
         lineTranslation,
         knownTop,
+        readerScale,
+        readerFont,
         aiNoticeSeen,
         subtitlePosition,
       }),

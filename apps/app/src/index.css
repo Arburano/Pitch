@@ -20,6 +20,13 @@
 @utility t-read {
   font: var(--t-st-read);
 }
+/* Текст книги з розміром і шрифтом із «Вигляду» читалки. */
+@utility t-book {
+  font: var(--t-st-read);
+  font-family: var(--reader-ff, var(--ff-read));
+  font-size: calc(19px * var(--reader-scale, 1));
+  line-height: 1.64;
+}
 @utility t-stat {
   font: var(--t-st-stat);
   letter-spacing: -0.5px;

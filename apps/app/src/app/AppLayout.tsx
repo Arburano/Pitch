@@ -13,6 +13,12 @@ import { worldOf } from "./worlds";
 const SECTIONS = [
   { id: "home", to: "/", icon: "home", match: (p: string) => p === "/" || p === "/review" },
   {
+    id: "library",
+    to: "/library",
+    icon: "menu_book",
+    match: (p: string) => p.startsWith("/library"),
+  },
+  {
     id: "languages",
     to: "/languages",
     icon: "music_note",

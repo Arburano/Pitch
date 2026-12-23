@@ -4,8 +4,12 @@ import {
   createRouter,
   redirect,
   useParams,
+  useSearch,
 } from "@tanstack/react-router";
 import { AppLayout } from "../app/AppLayout";
+import { LibraryScreen } from "../features/books/LibraryScreen";
+import { QuotesScreen } from "../features/books/QuotesScreen";
+import { ReaderScreen } from "../features/books/ReaderScreen";
 import { BrainScreen } from "../features/brain/BrainScreen";
 import { ExerciseScreen } from "../features/brain/ExerciseScreen";
 import { UiKitScreen } from "../features/dev/UiKitScreen";
@@ -35,6 +39,40 @@ const moved = (path: string, to: string) =>
 
 const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomeScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/library", component: LibraryScreen }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/library/quotes",
+    component: () => <QuotesScreen />,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/library/$bookId",
+    // Розділ і блок — щоб відкрити саме цитату.
+    validateSearch: (search: Record<string, unknown>): { s?: number; b?: number } => ({
+      s: Number.isInteger(search.s) ? (search.s as number) : undefined,
+      b: Number.isInteger(search.b) ? (search.b as number) : undefined,
+    }),
+    component: function ReaderRoute() {
+      const { bookId } = useParams({ from: "/library/$bookId" });
+      const { s, b } = useSearch({ from: "/library/$bookId" });
+      return (
+        <ReaderScreen
+          key={`${bookId}:${s}:${b}`}
+          bookId={bookId}
+          at={s === undefined ? undefined : { section: s, block: b ?? 0 }}
+        />
+      );
+    },
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/library/$bookId/quotes",
+    component: function BookQuotesRoute() {
+      const { bookId } = useParams({ from: "/library/$bookId/quotes" });
+      return <QuotesScreen bookId={bookId} />;
+    },
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/languages", component: LanguagesScreen }),
   createRoute({
     getParentRoute: () => rootRoute,

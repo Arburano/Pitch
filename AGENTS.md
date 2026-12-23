@@ -49,6 +49,7 @@ packages/body3d      3D-тіло: модель BodyParts3D (CC BY 4.0), пози
 packages/db          Drizzle-схема, міграції, репозиторії
 packages/sync        протокол синхронізації (zod), outbox/pull, LWW
 packages/ai          AiProvider, промпти, офлайн-черга, схеми відповідей
+packages/books       EPUB, FB2, DOCX, PDF, MD, TXT → розділи з блоків звичайного тексту (формат — packages/core/src/books)
 packages/media-sources  SourceProvider + вбудовані легальні провайдери, субтитри, TMDB/AniList
 sandboxes/*          ізольовані iframe-бандли: circuitjs, avr, gerber, ai-demo
 plugins/tauri-plugin-media  Kotlin (Android): NewPipeExtractor, завантаження, WorkManager
@@ -166,6 +167,7 @@ cargo clippy --manifest-path apps/app/src-tauri/Cargo.toml -- -D warnings
 
 # Скріншоти UI у трьох в'юпортах + помилки консолі (preview має бути запущений):
 pnpm --filter @study/app preview &
+node apps/app/e2e/screens.mjs      # сценарії Study зі скріншотами (потрібні preview і ffmpeg); ONLY=player,songs,books, VP=compact|landscape|expanded, OUT=…
 pnpm screenshots                   # усі основні маршрути, OUT=artifacts/screens
 UI_LOCALE=en pnpm screenshots /settings
 ```

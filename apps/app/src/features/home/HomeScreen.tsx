@@ -23,11 +23,12 @@ export function HomeScreen() {
   useEffect(() => {
     loadToday()
       .then(setData)
-      .catch(() => setData({ video: null, trainedToday: 0 }));
+      .catch(() => setData({ video: null, book: null, trainedToday: 0 }));
   }, []);
 
   const due = useDueCards();
   const video = data?.video;
+  const book = data?.book;
   const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
 
   return (
@@ -38,6 +39,20 @@ export function HomeScreen() {
     >
       {!data ? (
         <Skeleton className="h-28 w-full" />
+      ) : book ? (
+        <>
+          <div className="flex flex-col gap-1.5">
+            <h2 className="line-clamp-2 t-title-lg break-words">{book.title}</h2>
+            <p className="line-clamp-1 t-body-md text-on-surface-variant tabular-nums">
+              {[book.author, t("books.read", { value: Math.round(book.progress * 100) })]
+                .filter(Boolean)
+                .join(", ")}
+            </p>
+          </div>
+          <BigLink to={`/library/${book.id}`}>
+            {t(book.lastReadAt ? "books.continue" : "books.start")}
+          </BigLink>
+        </>
       ) : video ? (
         <>
           <div className="flex flex-col gap-1.5">
@@ -61,7 +76,10 @@ export function HomeScreen() {
             <h2 className="t-title-lg">{t("home.startTitle")}</h2>
             <p className="t-body-md text-on-surface-variant">{t("home.startHint")}</p>
           </div>
-          <BigLink to="/languages/watch">{t("home.startAction")}</BigLink>
+          <BigLink to="/library">{t("home.startBook")}</BigLink>
+          <BigLink to="/languages/watch" tone="quiet">
+            {t("home.startAction")}
+          </BigLink>
         </>
       )}
       <ReviewRow count={due} />

@@ -11,6 +11,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@study/books": "workspace:*",
     "@study/core": "workspace:*",
     "@study/db": "workspace:*",
     "@study/media-sources": "workspace:*",
