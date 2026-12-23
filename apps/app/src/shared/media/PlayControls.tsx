@@ -13,6 +13,7 @@ export function PlayControls({
   onRate,
   hasLines,
   dense = false,
+  loop,
   className,
 }: {
   playback: Playback;
@@ -21,6 +22,8 @@ export function PlayControls({
   hasLines: boolean;
   /** Телефон горизонтально: нижчі кнопки. */
   dense?: boolean;
+  /** Повтор рядка по колу замість «ще раз» (пісні). */
+  loop?: { on: boolean; toggle: () => void };
   className?: string;
 }) {
   const { t, locale } = useI18n();
@@ -62,9 +65,21 @@ export function PlayControls({
       >
         <Icon name={hasLines ? "skip_next" : "forward_10"} filled size={28} />
       </Side>
-      <Side label={t("player.repeat")} onClick={playback.repeat} disabled={!hasLines}>
-        <Icon name="replay" size={24} />
-      </Side>
+      {loop ? (
+        <Side
+          label={t("player.loop")}
+          onClick={loop.toggle}
+          active={loop.on}
+          pressed={loop.on}
+          disabled={!hasLines}
+        >
+          <Icon name="repeat_one" size={28} />
+        </Side>
+      ) : (
+        <Side label={t("player.repeat")} onClick={playback.repeat} disabled={!hasLines}>
+          <Icon name="replay" size={24} />
+        </Side>
+      )}
     </div>
   );
 }
@@ -73,12 +88,14 @@ function Side({
   label,
   onClick,
   active,
+  pressed,
   disabled,
   children,
 }: {
   label: string;
   onClick: () => void;
   active?: boolean;
+  pressed?: boolean;
   disabled?: boolean;
   children: ReactNode;
 }) {
@@ -87,6 +104,7 @@ function Side({
       type="button"
       aria-label={label}
       title={label}
+      aria-pressed={pressed}
       onClick={onClick}
       disabled={disabled}
       className={cn(

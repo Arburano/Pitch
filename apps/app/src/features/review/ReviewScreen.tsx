@@ -1,5 +1,5 @@
 import { type Grade, gapSentence, previewCard, sameAnswer } from "@study/core";
-import { cn, IconButton, ProgressBar, Skeleton, useLayoutClass, useShell } from "@study/ui";
+import { cn, Icon, IconButton, ProgressBar, Skeleton, useLayoutClass, useShell } from "@study/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -11,6 +11,7 @@ import {
 } from "../../shared/cards/cards";
 import { useFileUrl } from "../../shared/data/useFileUrl";
 import { type MessageKey, useI18n } from "../../shared/i18n";
+import { playSongSlice } from "../../shared/songs/slice";
 import { canSpeak, speak } from "../../shared/speech";
 import { BigButton, BigLink } from "../../shared/ui/Big";
 import { IconLink } from "../../shared/ui/ButtonLink";
@@ -197,6 +198,23 @@ function ReviewCard({ item, onGrade }: { item: ReviewItem; onGrade: (g: Grade) =
                 open && "landscape:hidden",
               )}
             />
+          )}
+          {context?.sourceKind === "song" && context.sourceId && context.startMs !== null && (
+            <button
+              type="button"
+              aria-label={t("songs.hearLine")}
+              onClick={() => {
+                const { sourceId, startMs, endMs, sentence } = context;
+                if (!sourceId || startMs === null) return;
+                void playSongSlice(sourceId, startMs, endMs ?? startMs + 4000).then((ok) => {
+                  // Пісня лишилась на іншому пристрої — рядок прочитає системний голос.
+                  if (!ok) speak(sentence, word?.lang);
+                });
+              }}
+              className="flex size-16 items-center justify-center rounded-play bg-accent text-on-accent"
+            >
+              <Icon name="music_note" filled size={32} />
+            </button>
           )}
           {word ? (
             recall && gap ? (

@@ -1,19 +1,23 @@
 import { type Cue, formatTimecode } from "@study/core";
 import { cn } from "@study/ui";
 import { memo, useEffect, useRef } from "react";
-import { useT } from "../../shared/i18n";
+import { useT } from "../i18n";
 
 /** Усі репліки поруч із відео (ПК): поточна тримається в полі зору, клік — перейти до неї. */
 export const CueList = memo(function CueList({
   cues,
   current,
-  offsetMs,
+  offsetMs = 0,
   onPick,
+  lang = "en",
+  title,
 }: {
   cues: readonly Cue[];
   current: number;
-  offsetMs: number;
+  offsetMs?: number;
   onPick: (cue: Cue) => void;
+  lang?: string;
+  title?: string;
 }) {
   const t = useT();
   const list = useRef<HTMLOListElement>(null);
@@ -29,7 +33,7 @@ export const CueList = memo(function CueList({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-3">
-      <h2 className="t-title-lg">{t("player.cues")}</h2>
+      <h2 className="t-title-lg">{title ?? t("player.cues")}</h2>
       {cues.length === 0 ? (
         <p className="t-body-md text-on-surface-variant">{t("player.noSubtitles")}</p>
       ) : (
@@ -48,7 +52,7 @@ export const CueList = memo(function CueList({
                 <span className="w-11 shrink-0 t-mono-md leading-[21px] text-on-surface-variant tabular-nums">
                   {formatTimecode(cue.start + offsetMs)}
                 </span>
-                <span className="min-w-0 t-body-md" lang="en">
+                <span className="min-w-0 t-body-md" lang={lang}>
                   {cue.text}
                 </span>
               </button>

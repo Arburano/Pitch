@@ -51,6 +51,23 @@ writeFileSync(
     return `${i + 1}\n${ts(2 + i * 5)} --> ${ts(6 + i * 5)}\n${text}\n`;
   }).join("\n"),
 );
+const AUDIO = join(tmp, "Nobody - The Lighthouse.wav");
+if (!existsSync(AUDIO))
+  execFileSync("ffmpeg", [
+    ..."-loglevel error -y -f lavfi -i sine=frequency=330:duration=40 -ar 8000 -ac 1".split(" "),
+    AUDIO,
+  ]);
+// Рядки власні: тексти справжніх пісень у репозиторій не кладемо.
+const LYRICS = [
+  "[00:01.0]Row the tin boat to the harbor",
+  "[00:05.0]Every lighthouse has a keeper",
+  "[00:09.0]Nobody has seen the harbor like this",
+  "[00:13.0]I should have warned them",
+  "[00:17.0]You can't give up now",
+  "[00:21.0]She caught the last ferry at dawn",
+  "[00:26.0]",
+  "[00:30.0]Every lighthouse has a keeper",
+].join("\n");
 const DICT = gzipSync(
   [
     { v: 1, source: "test", built: "2026-12-01T00:00:00Z" },
@@ -142,6 +159,37 @@ for (const name of names) {
   await context.route("**/en-uk.jsonl.gz", (r) =>
     r.fulfill({ body: DICT, contentType: "application/gzip" }),
   );
+  await context.route("https://lrclib.net/**", (r) =>
+    r.fulfill({
+      json: [
+        {
+          id: 1,
+          trackName: "The Lighthouse",
+          artistName: "Nobody",
+          duration: 40,
+          syncedLyrics: LYRICS,
+        },
+        {
+          id: 2,
+          trackName: "The Lighthouse (live)",
+          artistName: "Nobody",
+          duration: 95,
+          plainLyrics: "Row the tin boat",
+        },
+      ],
+    }),
+  );
+  await context.route("https://generativelanguage.googleapis.com/**", (r) => {
+    const prompt = r.request().postDataJSON().contents[0].parts[0].text;
+    const lines = [...prompt.matchAll(/^\d+\. (.*)$/gm)].map(([, text]) => ({
+      translation: "Тільки не здавайся тепер",
+      expressions: text.includes("give up")
+        ? [{ text: "give up", meaning: "здаватися", note: "У співі звучить злито: «гівап»." }]
+        : [],
+    }));
+    const text = JSON.stringify({ lines });
+    return r.fulfill({ json: { candidates: [{ content: { parts: [{ text }] } }] } });
+  });
   const page = await context.newPage();
   page.on("pageerror", (e) => {
     errors++;
@@ -225,6 +273,69 @@ for (const name of names) {
     await button(/give up/).click();
     await page.waitForTimeout(400);
     await shot("words-details");
+  }
+
+  if (on("songs")) {
+    await page.getByRole("button", { name: /Завантажити словник/ }).click();
+    await page.getByText(/Встановлено:/).waitFor();
+    await go("/languages/song");
+    await page.getByLabel("Вибрати аудіофайл").setInputFiles(AUDIO);
+    await page.getByText("Nobody - The Lighthouse.wav").waitFor();
+    await button("Знайти текст").click();
+    await page
+      .getByText(/з часом рядків/)
+      .first()
+      .waitFor();
+    await shot("song-add");
+    await page
+      .getByText(/з часом рядків/)
+      .first()
+      .click();
+    await button("Зберегти пісню").click();
+    await button("Слухати").waitFor();
+    await page.waitForTimeout(600);
+    await shot("song-before");
+    await button("Слухати").click();
+    await page.getByLabel("Позиція у відео").fill("9");
+    await page.waitForTimeout(500);
+    await shot("song-listen");
+    await button("harbor").first().click();
+    await button("Додати слово").click();
+    await button("Прибрати").waitFor();
+    await page.waitForTimeout(200);
+    await shot("song-word");
+    await button("Згорнути").click();
+    // Розбір висловів: ключ → пояснення, що надсилається → відповідь (підмінена) → картка вислову.
+    await go("/settings");
+    await page.getByPlaceholder("AIza…").fill("test-key");
+    await button("Зберегти ключі").click();
+    await go("/languages");
+    await button("Відкрити пісню").click();
+    await button("Розібрати вислови").click();
+    await page.waitForTimeout(400);
+    await shot("ai-notice");
+    await button("Зрозуміло, надсилати").click();
+    await page.getByText(/Розібрано: 1/).waitFor();
+    await button("Слухати").click();
+    await page.getByLabel("Позиція у відео").fill("18");
+    await button("Додати вислів").click();
+    await page.waitForTimeout(400);
+    await shot("song-expression");
+    await button("Згорнути").click();
+    await button("Вписати пропущене").click();
+    await page.getByLabel("Яке слово ти чуєш?").fill("harbor");
+    await page.waitForTimeout(300);
+    await shot("song-gaps");
+    await button("Перевірити").click();
+    await shot("song-gaps-checked");
+    await page.getByRole("button", { name: "До пісні" }).click();
+    await go("/languages");
+    await page.waitForTimeout(500);
+    await shot("languages-song");
+    await go("/review");
+    await button("Послухати рядок пісні").click();
+    await page.waitForTimeout(300);
+    await shot("review-song");
   }
   await context.close();
 }

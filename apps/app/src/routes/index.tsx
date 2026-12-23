@@ -16,6 +16,8 @@ import { ProgressScreen } from "../features/progress/ProgressScreen";
 import { ReviewScreen } from "../features/review/ReviewScreen";
 import { NotFoundScreen } from "../features/sections/NotFoundScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
+import { SongAddScreen } from "../features/songs/SongAddScreen";
+import { SongScreen } from "../features/songs/SongScreen";
 import { WordsScreen } from "../features/words/WordsScreen";
 
 // Маршрути тонкі: лише зв'язують URL з екранами фіч.
@@ -43,6 +45,19 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: "/languages/words",
     component: WordsScreen,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/languages/song",
+    component: SongAddScreen,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/languages/song/$songId",
+    component: function SongRoute() {
+      const { songId } = useParams({ from: "/languages/song/$songId" });
+      return <SongScreen key={songId} songId={songId} />;
+    },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/review", component: ReviewScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: "/brain", component: BrainScreen }),
