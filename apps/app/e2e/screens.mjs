@@ -234,6 +234,8 @@ const scenarios = [
   "player",
   "songs",
   "books",
+  "courses",
+  "demos",
   "recall",
   "brain",
   "session",
@@ -589,6 +591,67 @@ for (const [name, scenario] of names.flatMap((n) => scenarios.map((s) => [n, s])
     await page.getByText("Що робити замість перечитування?").waitFor();
   }
 
+  // Курс: каталог → план → урок → питання → картки → наступний урок.
+  if (scenario === "courses") {
+    await page.goto(`${BASE}/courses`);
+    await page.getByRole("heading", { name: "Усі курси" }).waitFor();
+    await page.waitForTimeout(400);
+    await shot("courses");
+    await page
+      .getByRole("link", { name: /Як працюють LLM|LLM/ })
+      .first()
+      .click();
+    await page.getByRole("link", { name: "Почати курс" }).waitFor();
+    await shot("course");
+    await page.getByRole("link", { name: "Почати курс" }).click();
+    await button(/^Перевірити себе/).waitFor();
+    await shot("lesson");
+    await button(/^Перевірити себе/).click();
+    for (let i = 0; ; i++) {
+      await page.locator("button[data-right]").waitFor();
+      if (i === 0) await page.locator("li button:not([data-right])").first().click();
+      else await page.locator("button[data-right]").click();
+      if (i === 0) await shot("lesson-quiz");
+      const finish = button("Завершити");
+      const next = button("Далі");
+      await finish.or(next).waitFor();
+      if (await finish.isVisible()) {
+        await finish.click();
+        break;
+      }
+      await next.click();
+    }
+    await page.getByText("Урок пройдено").waitFor();
+    await button(/^Додати \d+ карт/).click();
+    await page.getByText("Картки вже в повторенні").waitFor();
+    await shot("lesson-done");
+    await go("/courses");
+    await page.getByRole("link", { name: /урок 2 з/ }).waitFor();
+    await go("/");
+    await page.getByRole("link", { name: /урок 2 з/ }).waitFor();
+    await page.waitForTimeout(400);
+    await shot("home-course", { fullPage: true });
+    await go("/progress");
+    await page.waitForTimeout(400);
+  }
+  // Кожен інтерактив: знаходимо його в уроках і знімаємо, головні ще й крутимо.
+  if (scenario === "demos") {
+    const list = JSON.parse(process.env.DEMO_LESSONS ?? "[]").concat(["llm/tokens", "llm/vram"]);
+    for (const path of [...new Set(list)]) {
+      await page.goto(`${BASE}/courses/${path}`);
+      await button(/^Перевірити себе/).waitFor();
+      await page.addStyleTag({ content: "nav { display: none !important }" });
+      const demos = page.locator("section[aria-label]");
+      for (let i = 0; i < (await demos.count()); i++) {
+        const demo = demos.nth(i);
+        await demo.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(path.startsWith("anatomy") ? 6000 : 250);
+        await demo.screenshot({
+          path: join(OUT, `demo-${path.replace("/", "-")}-${i}.${name}.png`),
+        });
+      }
+    }
+  }
   if (scenario === "recall") {
     await page.getByPlaceholder("AIza…").fill("test-key");
     await button("Зберегти ключі").click();

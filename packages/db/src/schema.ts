@@ -167,6 +167,20 @@ export const trainingAttempt = sqliteTable(
   (t) => [index("training_attempt_exercise_idx").on(t.exercise, t.at)],
 );
 
+/** Append-only: пройдені тести уроків. Самі уроки — у @study/courses, у базі лише id. */
+export const lessonAttempt = sqliteTable(
+  "lesson_attempt",
+  {
+    ...syncColumns(),
+    course: text("course").notNull(),
+    lesson: text("lesson").notNull(),
+    correct: integer("correct").notNull(),
+    total: integer("total").notNull(),
+    at: integer("at").notNull(),
+  },
+  (t) => [index("lesson_attempt_course_idx").on(t.course, t.lesson)],
+);
+
 // ── Книги ────────────────────────────────────────────────────────────────
 
 /** Книга чи документ. Сам текст — лише на пристрої (`book_section`); файл впізнаємо за хешем. */

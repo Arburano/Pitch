@@ -633,9 +633,30 @@
   --c-word-learning: #ff7ab8;
   --c-world-deep: #a86400;
 }
+[data-app="study"][data-world="green"] {
+  --c-bg: #04170f;
+  --c-surface: #0b2a1d;
+  --c-surface-high: #14402d;
+  --c-on-surface: #eefff6;
+  --c-on-surface-variant: #98c9b1;
+  --c-accent: #2fe39b;
+  --c-on-accent: #032015;
+  --c-word-learning: #ffd23e;
+  --c-world-deep: #0c7a50;
+  /* 3D-тіло в уроках анатомії: м'яз, про який мова, — жовтий, решта гіпсові. */
+  --c-heat-0: #cfd6d1;
+  --c-heat-1: #ffeeb0;
+  --c-heat-2: #ffe07a;
+  --c-heat-3: #ffd23e;
+  --c-heat-4: #ffc400;
+  --c-body-bone: #ece8dc;
+  --c-body-tendon: #f4f2ee;
+  --c-body-prop: #5c6f66;
+}
 /* Плитки «Сьогодні» ведуть в інший розділ — їхній фон у кольорі того розділу. */
 [data-app="study"] {
   --c-tile-red: #2a0605;
   --c-tile-yellow: #2a1700;
   --c-tile-blue: #0b1040;
+  --c-tile-green: #03251a;
 }

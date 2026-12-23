@@ -19,18 +19,18 @@ const SECTIONS = [
     match: (p: string) => p.startsWith("/library"),
   },
   {
+    id: "courses",
+    to: "/courses",
+    icon: "school",
+    match: (p: string) => p.startsWith("/courses"),
+  },
+  {
     id: "languages",
     to: "/languages",
     icon: "music_note",
     match: (p: string) => p.startsWith("/languages"),
   },
   { id: "brain", to: "/brain", icon: "neurology", match: (p: string) => p.startsWith("/brain") },
-  {
-    id: "progress",
-    to: "/progress",
-    icon: "insights",
-    match: (p: string) => p.startsWith("/progress"),
-  },
 ] as const;
 
 export function AppLayout() {
@@ -58,7 +58,15 @@ export function AppLayout() {
     label: t(`nav.${s.id}`),
     active: s.match(pathname),
   }));
+  // На телефоні в нижній панелі п'ять місць: прогрес відкривається з «Сьогодні».
   const footerItems: NavItem[] = [
+    {
+      id: "progress",
+      to: "/progress",
+      icon: "insights",
+      label: t("nav.progress"),
+      active: pathname.startsWith("/progress"),
+    },
     {
       id: "settings",
       to: "/settings",

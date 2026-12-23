@@ -26,6 +26,7 @@ describe("study v2 tables", () => {
     const synced = Object.keys(SYNCED_TABLES);
     for (const local of ["book_section", "song", "ai_cache"]) expect(synced).not.toContain(local);
     expect(SYNCED_TABLES.reading_attempt.mode).toBe("append");
+    expect(SYNCED_TABLES.lesson_attempt.mode).toBe("append");
     expect(SYNCED_TABLES.benchmark_result.mode).toBe("append");
     expect(SYNCED_TABLES.book_mark.mode).toBe("lww");
   });

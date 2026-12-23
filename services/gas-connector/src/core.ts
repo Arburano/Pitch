@@ -18,6 +18,7 @@ export const APPEND_ONLY = new Set([
   "assessment_attempt",
   "lab_attempt",
   "training_attempt",
+  "lesson_attempt",
   "reading_attempt",
   "benchmark_result",
   "agent_proposal_decision",

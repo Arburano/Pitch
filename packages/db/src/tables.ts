@@ -16,6 +16,7 @@ export const SYNCED_TABLES = {
   srs_review_log: { table: s.srsReviewLog, mode: "append" },
   activity_log: { table: s.activityLog, mode: "append" },
   training_attempt: { table: s.trainingAttempt, mode: "append" },
+  lesson_attempt: { table: s.lessonAttempt, mode: "append" },
   book: { table: s.book, mode: "lww" },
   book_mark: { table: s.bookMark, mode: "lww" },
   reading_attempt: { table: s.readingAttempt, mode: "append" },

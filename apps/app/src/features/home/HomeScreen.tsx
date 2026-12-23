@@ -1,6 +1,6 @@
 import { formatTimecode } from "@study/core";
 import { MetaLabel, ProgressBar, Skeleton } from "@study/ui";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ReviewRow, useDueCards } from "../../shared/cards/ReviewRow";
 import { useI18n } from "../../shared/i18n";
@@ -24,7 +24,7 @@ export function HomeScreen() {
   useEffect(() => {
     loadToday()
       .then(setData)
-      .catch(() => setData({ video: null, book: null, session: [], check: null }));
+      .catch(() => setData({ video: null, book: null, session: [], check: null, course: null }));
   }, []);
 
   const due = useDueCards();
@@ -88,6 +88,11 @@ export function HomeScreen() {
       <ReviewRow count={due} />
       <CheckRow check={data?.check ?? null} onlyDue />
       <div className="grid grid-cols-2 gap-3">
+        <div className="col-span-2 grid">
+          <ArtTile to={data?.course?.to ?? "/courses"} art="courses" short>
+            {data?.course ? t("home.tileCourse", data.course) : t("home.tileCourses")}
+          </ArtTile>
+        </div>
         <ArtTile to="/languages" art="song">
           {t("home.tileLanguages")}
         </ArtTile>
@@ -99,7 +104,10 @@ export function HomeScreen() {
               : t("home.tileBrainPart", { done: trained, total: session.length })}
         </ArtTile>
       </div>
-      <div className="flex flex-col gap-2.5 rounded-btn bg-surface px-4.5 py-3.5">
+      <Link
+        to="/progress"
+        className="flex flex-col gap-2.5 rounded-btn bg-surface px-4.5 py-3.5 transition-state mouse:hover:bg-surface-high"
+      >
         <div className="flex items-baseline justify-between gap-3">
           <span className="t-title-md tabular-nums">
             {t("home.minutesToday", { done: num.format(today), total: goal })}
@@ -109,7 +117,7 @@ export function HomeScreen() {
           )}
         </div>
         <ProgressBar value={today / goal} label={t("goal.title")} />
-      </div>
+      </Link>
     </HeroScreen>
   );
 }
