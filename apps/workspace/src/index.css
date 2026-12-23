@@ -417,6 +417,9 @@ body {
 @utility bg-proposal {
   background: var(--c-proposal);
 }
+@utility bg-choice {
+  background: var(--c-choice);
+}
 @utility bg-segment {
   background: var(--c-segment);
 }
@@ -436,6 +439,7 @@ body {
 .chat-under-header {
   margin-top: calc(-1 * var(--shell-topbar-h-compact));
   padding-top: calc(var(--shell-topbar-h-compact) + var(--s-3));
+  scroll-padding-top: calc(var(--shell-topbar-h-compact) + var(--s-3));
   mask-image: linear-gradient(
     to bottom,
     transparent calc(var(--shell-topbar-h-compact) - var(--s-3)),

@@ -27,7 +27,7 @@ import {
 } from "../../shared/dayPlan";
 import { todayLocal, weekdayShort } from "../../shared/format";
 import { formatMinutes } from "../../shared/timer";
-import { ActionButton, Empty, ErrorCard } from "../../shared/ui";
+import { ActionButton, choiceTone, Empty, ErrorCard, Segmented } from "../../shared/ui";
 import { BlockCard } from "./DayPlanScreen";
 
 /** Понеділок — від нього рахуються підписи днів тижня 1…7. */
@@ -302,32 +302,21 @@ function TemplatePicker({
   const { t } = useI18n();
   const { readOnly } = useWorkspace();
   return (
-    <div className="flex items-center gap-1 rounded-md border border-outline-variant bg-surface-lowest p-1">
-      <div role="radiogroup" aria-label={t("template.list")} className="flex min-w-0 flex-1 gap-1">
-        {list.map((x) => (
-          // biome-ignore lint/a11y/useSemanticElements: стилізована радіогрупа, стан через aria-checked
-          <button
-            key={x.id}
-            type="button"
-            role="radio"
-            aria-checked={x.id === value}
-            onClick={() => onPick(x.id)}
-            className={cn(
-              "t-label-lg h-8 min-w-0 flex-1 truncate rounded-sm px-3 transition-state touch:h-10",
-              x.id === value
-                ? "bg-surface-high text-on-surface"
-                : "text-on-surface-variant hover:text-on-surface",
-            )}
-          >
-            {x.name}
-          </button>
-        ))}
-      </div>
+    <div className="flex items-center gap-2">
+      <Segmented
+        block
+        onPage
+        className="min-w-0 flex-1"
+        label={t("template.list")}
+        value={value}
+        onChange={onPick}
+        options={list.map((x) => ({ value: x.id, label: x.name }))}
+      />
       <button
         type="button"
         disabled={readOnly}
         onClick={onAdd}
-        className="t-label-lg h-8 shrink-0 rounded-sm px-3 text-on-surface-variant transition-state hover:text-on-surface disabled:opacity-50 touch:h-10"
+        className="t-label h-11 shrink-0 rounded-full px-3 text-accent transition-state hover:brightness-125 disabled:opacity-50"
       >
         {t("template.add")}
       </button>
@@ -670,7 +659,7 @@ function BlockEditor({
   const chip = (on: boolean) =>
     cn(
       "t-label inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 transition-state touch:h-11",
-      on ? "bg-on-surface text-bg" : "bg-bg text-on-surface hover:bg-surface-high",
+      choiceTone(on, "bg-bg text-on-surface-variant"),
     );
   return (
     <form
@@ -821,32 +810,16 @@ function BlockEditor({
       {canToday && (
         <fieldset className="flex flex-col gap-2">
           <legend className="t-section pb-2 text-on-surface">{t("template.apply")}</legend>
-          <div
-            role="radiogroup"
-            aria-label={t("template.apply")}
-            className="grid grid-cols-2 gap-1 rounded-xl bg-bg p-1"
-          >
-            {(["template", "today"] as const).map((s) => (
-              // biome-ignore lint/a11y/useSemanticElements: стилізована радіогрупа, стан через aria-checked
-              <button
-                key={s}
-                type="button"
-                role="radio"
-                aria-checked={scope === s}
-                onClick={() => setScope(s)}
-                className={cn(
-                  "t-label h-10 truncate rounded-lg px-2 transition-state touch:h-11",
-                  scope === s
-                    ? "bg-on-surface text-bg"
-                    : "text-on-surface-variant hover:text-on-surface",
-                )}
-              >
-                {s === "template"
-                  ? t("template.inTemplate", { name: template.name })
-                  : t("template.onlyToday")}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            block
+            label={t("template.apply")}
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: "template", label: t("template.inTemplate", { name: template.name }) },
+              { value: "today", label: t("template.onlyToday") },
+            ]}
+          />
         </fieldset>
       )}
       {error && (
@@ -974,7 +947,7 @@ function TemplateEditor({
                 }
                 className={cn(
                   "t-label h-9 min-w-11 rounded-full px-2 transition-state touch:h-11",
-                  on ? "bg-on-surface text-bg" : "bg-bg hover:bg-surface-high",
+                  choiceTone(on, "bg-bg text-on-surface-variant"),
                 )}
               >
                 {weekdayLabel(d, locale)}

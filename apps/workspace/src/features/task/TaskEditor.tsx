@@ -30,7 +30,14 @@ import { customReminder, REMINDER_UNITS, type ReminderUnit } from "../../shared/
 import { draftFromTask, savePlan, type TaskDraft } from "../../shared/taskForm";
 import { formatMinutes } from "../../shared/timer";
 import { useTimerActions } from "../../shared/timerActions";
-import { ActionButton, AgentMark, ErrorCard, TaskCheck, useTaskActions } from "../../shared/ui";
+import {
+  ActionButton,
+  AgentMark,
+  ErrorCard,
+  Segmented,
+  TaskCheck,
+  useTaskActions,
+} from "../../shared/ui";
 import { SubtasksChoice } from "./SubtasksConfirm";
 
 /**
@@ -516,30 +523,13 @@ function TaskForm({
       )}
 
       <Label>{t("task.priority")}</Label>
-      <div
-        role="radiogroup"
-        aria-label={t("task.priority")}
-        className="grid grid-cols-4 gap-1 rounded-xl bg-bg p-1"
-      >
-        {[1, 2, 3, 4].map((p) => (
-          // biome-ignore lint/a11y/useSemanticElements: стилізована радіогрупа, стан через aria-checked
-          <button
-            key={p}
-            type="button"
-            role="radio"
-            aria-checked={draft.priority === p}
-            onClick={() => set({ priority: p })}
-            className={cn(
-              "t-label h-10 rounded-lg transition-state touch:h-11",
-              draft.priority === p
-                ? "bg-on-surface text-bg"
-                : "text-on-surface-variant hover:text-on-surface",
-            )}
-          >
-            P{p}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        block
+        label={t("task.priority")}
+        value={draft.priority}
+        onChange={(priority) => set({ priority })}
+        options={[1, 2, 3, 4].map((p) => ({ value: p, label: `P${p}` }))}
+      />
       <p className="t-meta pt-2 text-on-surface-muted">
         {t(`prio.hint.${draft.priority}` as "prio.hint.1")}
       </p>

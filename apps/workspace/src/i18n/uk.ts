@@ -631,6 +631,9 @@ export const uk = {
   "evening.say.nothing": "На {day} ще нічого немає",
   "evening.say.left": "не зроблено — {n}",
   "evening.say.inbox": "у «Вхідних» — {n}",
+  "evening.say.notes": "нотаток у «Вхідних» — {n}",
+  "evening.say.notesToo": "нотаток там — {n}",
+  "evening.notes": "Нотаток у «Вхідних»: {n}",
   "evening.say.pick": "Познач, що беремо, і я розкладу за часом.",
   "evening.say.write": "Додай задачу або напиши мені, що маєш зробити.",
   "evening.short.tomorrow": "на завтра {n}",
@@ -666,6 +669,8 @@ export const uk = {
   "settings.eveningNote":
     "Іскра сама напише, що вже є на завтра, що не зроблено і що лежить у «Вхідних».",
   "settings.eveningTime": "О котрій",
+  "settings.eveningTimeNote": "Час спільний для всіх твоїх пристроїв.",
+  "settings.eveningTimeFailed": "Час не збережено: {message}",
   "agent.planWeekThread": "План тижня",
   "agent.planWeekPrompt":
     "Сплануй мій тиждень {range} (дати {from}…{to}): що варто розкласти по днях із простроченого й без дати, де забагато, а де вільно. Зміни запропонуй.",

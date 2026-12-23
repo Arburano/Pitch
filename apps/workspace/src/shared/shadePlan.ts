@@ -38,8 +38,8 @@ export interface ShadePlanInput {
   /** Плани послідовних днів, перший — сьогодні. */
   plans: readonly DayPlanResult[];
   tasks: readonly { id: string; priority: number }[];
-  /** Вечірній план: час, останній відкритий у застосунку й усі відкриті задачі; null — вимкнено. */
-  evening?: { time: string; seen: string; tasks: readonly TaskView[] } | null;
+  /** Вечірній план: час, останній відкритий у застосунку, усі відкриті задачі й нотатки «Вхідних»; null — вимкнено. */
+  evening?: { time: string; seen: string; tasks: readonly TaskView[]; notes: number } | null;
   projects: readonly { id: string; name: string }[];
   now: number;
   t: TFunction;
@@ -210,6 +210,7 @@ export function buildDayNote(input: ShadePlanInput): DayNote | null {
       ? eveningNotes({
           days: plans,
           tasks: evening.tasks,
+          notes: evening.notes,
           time: evening.time,
           timeZone: tz,
           now,

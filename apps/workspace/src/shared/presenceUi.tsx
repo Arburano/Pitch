@@ -16,7 +16,7 @@ import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "./data";
 import { blockTitle } from "./dayPlan";
 import { formatMinutes } from "./timer";
 import { useTimerActions } from "./timerActions";
-import { ActionButton } from "./ui";
+import { ActionButton, choiceTone } from "./ui";
 
 const ICON: Record<CheckinKind, string> = {
   working: "edit",
@@ -178,9 +178,7 @@ function CheckinForm({ onSubmit }: { onSubmit(input: unknown): Promise<void> }) 
               onClick={() => setMinutes(m)}
               className={cn(
                 "t-label h-10 rounded-full px-4 whitespace-nowrap tabular-nums transition-state touch:h-11",
-                minutes === m
-                  ? "bg-on-surface text-bg"
-                  : "bg-surface-high text-on-surface-variant hover:text-on-surface",
+                choiceTone(minutes === m, "bg-surface-high text-on-surface-variant"),
               )}
             >
               {formatMinutes(m, t)}

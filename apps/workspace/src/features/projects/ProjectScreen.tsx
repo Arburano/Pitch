@@ -1,13 +1,5 @@
 import type { NoteSummary } from "@study/notes-module";
-import {
-  cn,
-  Icon,
-  IconButton,
-  ScreenShell,
-  SegmentedControl,
-  Skeleton,
-  useLayoutClass,
-} from "@study/ui";
+import { cn, Icon, IconButton, ScreenShell, Skeleton, useLayoutClass } from "@study/ui";
 import {
   type Project,
   type ProjectWithStats,
@@ -41,6 +33,7 @@ import {
   HeaderAdd,
   Pills,
   PriorityMark,
+  Segmented,
   Segments,
   TaskList,
   TaskRow,
@@ -478,7 +471,8 @@ export function ProjectScreen({
 function ViewToggle({ view, onChange }: { view: View; onChange(v: View): void }) {
   const { t } = useI18n();
   return (
-    <SegmentedControl
+    <Segmented
+      onPage
       className="self-start"
       label={t("project.view")}
       value={view}

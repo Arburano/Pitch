@@ -9,6 +9,7 @@ import {
   eveningNotes,
   eveningPicks,
   eveningSay,
+  inboxNotes,
 } from "./evening";
 import { eveningText } from "./shadeDay";
 
@@ -67,6 +68,7 @@ describe("eveningNotes", () => {
     const notes = eveningNotes({
       days,
       tasks,
+      notes: 3,
       time: "21:30",
       timeZone: TZ,
       now: at("12:00"),
@@ -82,34 +84,42 @@ describe("eveningNotes", () => {
       "На завтра (1): 10:00 Task meeting",
       "Не зроблено (2): Task today, Task old",
       "Вхідні (2): Task urgent, Task idea",
+      "Нотаток у «Вхідних»: 3",
     ]);
     // Застосунок наступного дня не відкривали: завтрашня зустріч уже серед незробленого.
     expect(second?.lines[0]).toBe("На завтра ще нічого немає");
     expect(second?.lines[1]).toContain("Task meeting");
     // Час сьогоднішнього вечора минув — лишається завтрашній.
-    const late = { days, tasks, time: "21:30", timeZone: TZ, now: at("21:30"), t };
+    const late = { days, tasks, notes: 0, time: "21:30", timeZone: TZ, now: at("21:30"), t };
     expect(eveningNotes(late).map((n) => n.date)).toEqual([NEXT]);
   });
 });
 
 describe("eveningSay", () => {
   it("says what there is to plan from", () => {
-    expect(eveningSay(review, D, "uk", t)).toBe(
+    expect(eveningSay(review, 0, D, "uk", t)).toBe(
       "Час скласти план на завтра. На завтра вже є 1 задача, не зроблено — 2, у «Вхідних» — 2. Познач, що беремо, і я розкладу за часом.",
     );
     const none = { ...review, tomorrow: [], left: [], inbox: [] };
-    expect(eveningSay(none, D, "uk", t)).toBe(
+    expect(eveningSay(none, 0, D, "uk", t)).toBe(
       "Час скласти план на завтра. На завтра ще нічого немає. Додай задачу або напиши мені, що маєш зробити.",
     );
     // Відкрито після півночі.
-    expect(eveningSay(none, NEXT, "uk", t)).toContain("план на сьогодні");
+    expect(eveningSay(review, 2, D, "uk", t)).toContain("у «Вхідних» — 2, нотаток там — 2.");
+    expect(eveningSay(none, 0, NEXT, "uk", t)).toContain("план на сьогодні");
   });
 
   it("gives the model ids to act on", () => {
-    const text = eveningContext(review);
+    const text = eveningContext(review, { folder: "Вхідні", count: 2 });
+    expect(text).toContain('Inbox notes: 2 (notes.list {folder: "Вхідні"})');
     expect(text).toContain(`Already on ${NEXT}: "Task meeting" (id meeting, P4)`);
     expect(text).toContain(`to: "${NEXT}"`);
   });
+});
+
+it("does not count the task mirror as a note", () => {
+  const notes = [{ path: "Вхідні/Ідея.md" }, { path: "Вхідні/Задачі.md" }];
+  expect(inboxNotes(notes)).toEqual([{ path: "Вхідні/Ідея.md" }]);
 });
 
 describe("picks", () => {

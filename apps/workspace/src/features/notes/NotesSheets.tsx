@@ -8,6 +8,7 @@ import { activeElement, returnFocus } from "../../shared/focus";
 import {
   createPendingSaves,
   FolderTree,
+  INBOX_FOLDER,
   type NoteRef,
   type NotesActions,
   NotesActionsContext,
@@ -15,9 +16,6 @@ import {
 } from "../../shared/notes";
 import { flattenFolders, folderOf } from "../../shared/notesFormat";
 import { ActionButton, ErrorCard, type NoticeAction } from "../../shared/ui";
-
-/** Тека нових нотаток за замовчуванням (макет: «Вхідні»). */
-export const INBOX_FOLDER = "Вхідні";
 
 type SheetState =
   | { kind: "new"; folder: string; title: string }

@@ -18,6 +18,7 @@ import {
 } from "./project";
 import { reviewSummary } from "./review";
 import { reviewApps } from "./reviewApps";
+import { settingsCommands } from "./settings";
 import { sportToday } from "./sportCommand";
 import { studyToday } from "./studyCommand";
 import {
@@ -70,6 +71,7 @@ export * from "./reminders";
 export * from "./repeat";
 export * from "./review";
 export * from "./reviewApps";
+export * from "./settings";
 export * from "./sortKey";
 export * from "./sport";
 export * from "./sportCommand";
@@ -116,6 +118,7 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   timerAdd,
   ...dayCommands,
   dayEvening,
+  ...settingsCommands,
   dayReport,
   ...usageCommands,
   ...presenceCommands,

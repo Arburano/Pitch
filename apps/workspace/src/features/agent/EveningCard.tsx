@@ -1,3 +1,4 @@
+import type { NoteSummary } from "@study/notes-module";
 import { Icon, Skeleton } from "@study/ui";
 import {
   type DayPlanResult,
@@ -7,12 +8,13 @@ import {
   type TaskView,
   timeOn,
 } from "@study/workspace-module";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useI18n } from "../../i18n";
 import { useAgentUi } from "../../shared/agent";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
-import { composeInput, eveningPicks } from "../../shared/evening";
+import { composeInput, eveningPicks, inboxNotes } from "../../shared/evening";
 import { dayMonth, dueLabel, longDate, todayLocal } from "../../shared/format";
+import { INBOX_FOLDER, useNotesActions } from "../../shared/notes";
 import { notifyPrefs } from "../../shared/notifyPrefs";
 import { useSpark } from "../../shared/Spark";
 import { counted } from "../../shared/sayText";
@@ -78,10 +80,14 @@ function EveningPicker({
   const agent = useAgentUi();
   const tasks = useTaskActions();
   const { celebrate } = useSpark();
+  const notes = useNotesActions();
+  const list = useCommand<NoteSummary[]>("notes.list", { folder: INBOX_FOLDER, recursive: true });
+  const notesCount = list.status === "ready" ? inboxNotes(list.data).length : 0;
   /** Лише те, що власник змінив: нова задача на завтра з'являється одразу позначеною. */
   const [changed, setChanged] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [allInbox, setAllInbox] = useState(false);
   const [busy, setBusy] = useState(false);
+  const card = useRef<HTMLElement>(null);
   const base = eveningPicks(r);
   const isPicked = (id: string) => changed.get(id) ?? base.has(id);
   const every = [...r.tomorrow, ...r.left, ...r.inbox];
@@ -104,6 +110,8 @@ function EveningPicker({
         }),
       });
       celebrate();
+      // Кнопка внизу довгої картки: складений план читають з початку.
+      card.current?.closest("li")?.scrollIntoView({ block: "start" });
       onDone();
     } catch (e) {
       console.error("workspace: composing the day plan failed", e);
@@ -151,6 +159,7 @@ function EveningPicker({
 
   return (
     <section
+      ref={card}
       aria-label={t("evening.card", { date: day })}
       className="flex flex-col gap-4 rounded-3xl bg-proposal p-4.5"
     >
@@ -197,7 +206,7 @@ function EveningPicker({
           {r.left.map(row)}
         </Group>
       )}
-      {r.inbox.length > 0 && (
+      {r.inbox.length + notesCount > 0 && (
         <Group title={t("evening.inbox")} count={r.inbox.length}>
           {inbox.map(row)}
           {inbox.length < r.inbox.length && (
@@ -208,6 +217,23 @@ function EveningPicker({
                 className="t-label h-10 text-on-surface-variant transition-state hover:text-on-surface touch:h-11"
               >
                 {t("evening.more", { n: r.inbox.length - inbox.length })}
+              </button>
+            </li>
+          )}
+          {notesCount > 0 && (
+            <li>
+              <button
+                type="button"
+                onClick={() => notes.openFolder(INBOX_FOLDER)}
+                className="flex min-h-11 w-full items-center gap-3 rounded-lg text-left text-on-surface-variant transition-state hover:text-on-surface"
+              >
+                <span className="flex size-6 shrink-0 items-center justify-center">
+                  <Icon name="description" size={20} className="text-on-surface-muted" />
+                </span>
+                <span className="t-task flex-1 font-normal">
+                  {t("evening.notes", { n: notesCount })}
+                </span>
+                <Icon name="chevron_right" size={20} className="shrink-0 text-on-surface-muted" />
               </button>
             </li>
           )}

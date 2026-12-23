@@ -1,5 +1,12 @@
 import { defineCommand, uuidv5 } from "@study/commands";
-import { createRepository, type LocalStore, type Row, schema } from "@study/db";
+import {
+  createRepository,
+  type LocalStore,
+  readWsSettings,
+  schema,
+  type WsSettingRow,
+  writeWsSetting,
+} from "@study/db";
 import {
   type ApiModel,
   buildCatalog,
@@ -10,7 +17,6 @@ import {
   type ModelProvider,
   ProviderError,
 } from "@study/providers";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { AgentError } from "./errors";
 import type { AgentCtx, AgentModelHost } from "./types";
@@ -51,20 +57,7 @@ const KEYS = {
 } as const;
 type SettingKey = (typeof KEYS)[keyof typeof KEYS];
 
-type SettingRow = Row<typeof schema.wsSetting>;
-
-async function latestRows(store: LocalStore): Promise<Map<string, SettingRow>> {
-  const rows = await createRepository(store, schema.wsSetting).list();
-  const out = new Map<string, SettingRow>();
-  // Два пристрої могли створити рядок з різними id — береться найновіший rev.
-  for (const r of rows) {
-    const cur = out.get(r.key);
-    if (!cur || r.rev > cur.rev) out.set(r.key, r);
-  }
-  return out;
-}
-
-function parse<T>(row: SettingRow | undefined, s: z.ZodType<T>): T | undefined {
+function parse<T>(row: WsSettingRow | undefined, s: z.ZodType<T>): T | undefined {
   if (!row) return undefined;
   try {
     const p = s.safeParse(JSON.parse(row.valueJson));
@@ -76,7 +69,7 @@ function parse<T>(row: SettingRow | undefined, s: z.ZodType<T>): T | undefined {
 }
 
 export async function readModelSettings(store: LocalStore): Promise<AgentModelSettings> {
-  const rows = await latestRows(store);
+  const rows = await readWsSettings(store);
   return {
     chatModel: parse(rows.get(KEYS.chatModel), z.string()) ?? DEFAULT_CHAT_MODEL,
     backgroundModel: parse(rows.get(KEYS.backgroundModel), z.string()) ?? DEFAULT_BACKGROUND_MODEL,
@@ -85,20 +78,8 @@ export async function readModelSettings(store: LocalStore): Promise<AgentModelSe
   };
 }
 
-async function writeSetting(store: LocalStore, key: SettingKey, value: unknown): Promise<void> {
-  const repo = createRepository(store, schema.wsSetting);
-  const json = JSON.stringify(value);
-  const existing = (await latestRows(store)).get(key);
-  if (existing) {
-    if (existing.valueJson !== json) await repo.update(existing.id, { valueJson: json });
-    return;
-  }
-  const id = await wsSettingId(key);
-  // Рядок із цим id (навіть м'яко видалений) уже є — новий отримує випадковий id.
-  const t = schema.wsSetting;
-  const taken = await store.db.select({ id: t.id }).from(t).where(eq(t.id, id)).get();
-  await repo.insert({ ...(taken ? {} : { id }), key, valueJson: json });
-}
+const writeSetting = async (store: LocalStore, key: SettingKey, value: unknown) =>
+  writeWsSetting(store, await wsSettingId(key), key, value);
 
 /** Каталог із кешу (без мережі). `experimental` — показати й експериментальні. */
 export function catalogOf(cache: ModelsCache | null, experimental: boolean): ChatModelInfo[] {

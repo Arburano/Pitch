@@ -9,7 +9,7 @@ import { EveningPoster } from "../features/agent/EveningPoster";
 import { FocusBridge } from "../features/focus/FocusBridge";
 import { MirrorBridge } from "../features/mirror/MirrorBridge";
 import { NotesScreen } from "../features/notes/NotesScreen";
-import { INBOX_FOLDER, NotesProvider } from "../features/notes/NotesSheets";
+import { NotesProvider } from "../features/notes/NotesSheets";
 import { NotifyBridge } from "../features/notify/NotifyBridge";
 import { ProjectScreen } from "../features/projects/ProjectScreen";
 import { ProjectSheet } from "../features/projects/ProjectSheet";
@@ -36,6 +36,7 @@ import {
   WorkspaceProvider,
 } from "../shared/data";
 import { activeElement, returnFocus } from "../shared/focus";
+import { INBOX_FOLDER } from "../shared/notes";
 import {
   type ProjectActions,
   ProjectActionsContext,

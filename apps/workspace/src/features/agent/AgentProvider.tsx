@@ -6,6 +6,7 @@ import {
   type SendResult,
   type Thread,
 } from "@study/agent-module";
+import type { NoteSummary } from "@study/notes-module";
 import { useLayoutClass } from "@study/ui";
 import type { EveningReview, ProjectWithStats } from "@study/workspace-module";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
@@ -14,8 +15,9 @@ import { useI18n } from "../../i18n";
 import { type AgentUi, AgentUiContext, type SendOutcome } from "../../shared/agent";
 import { threadTitleFrom } from "../../shared/agentFormat";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
-import { eveningContext, eveningSay } from "../../shared/evening";
+import { eveningContext, eveningSay, inboxNotes } from "../../shared/evening";
 import { todayLocal } from "../../shared/format";
+import { INBOX_FOLDER } from "../../shared/notes";
 import { titleOfPath } from "../../shared/notesFormat";
 import { emitAgentReply } from "../../shared/notifyEvents";
 import type { NoticeAction } from "../../shared/ui";
@@ -193,12 +195,19 @@ export function AgentProvider({
 
   const postEvening = useCallback<AgentUi["postEvening"]>(
     async (date) => {
-      const r = await invoke<EveningReview>("ws.day.evening", { date });
+      const [r, notes] = await Promise.all([
+        invoke<EveningReview>("ws.day.evening", { date }),
+        // Тека нотаток недоступна — повідомлення однаково приходить.
+        invoke<NoteSummary[]>("notes.list", { folder: INBOX_FOLDER, recursive: true }).catch(
+          (): NoteSummary[] => [],
+        ),
+      ]);
+      const count = inboxNotes(notes).length;
       return mutate<EveningPost | null>("agent.evening.post", {
         date,
-        text: eveningSay(r, todayLocal(), locale, t),
+        text: eveningSay(r, count, todayLocal(), locale, t),
         threadTitle: t("evening.thread"),
-        context: eveningContext(r),
+        context: eveningContext(r, { folder: INBOX_FOLDER, count }),
       });
     },
     [invoke, mutate, locale, t],

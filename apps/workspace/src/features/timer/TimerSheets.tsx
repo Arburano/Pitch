@@ -5,7 +5,7 @@ import { useI18n } from "../../i18n";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
 import { startInput, TIMER_MODES, type TimerMode } from "../../shared/timer";
 import { type TimerTarget, useTimerActions } from "../../shared/timerActions";
-import { ActionButton, Empty, ErrorCard } from "../../shared/ui";
+import { ActionButton, Empty, ErrorCard, Segmented } from "../../shared/ui";
 import { LargeClock } from "./Clock";
 
 function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
@@ -119,30 +119,13 @@ function StartForm({
     <form onSubmit={submit} className="flex min-h-full flex-col">
       <div className="flex-1 px-1">
         <Label>{t("timer.mode")}</Label>
-        <div
-          role="radiogroup"
-          aria-label={t("timer.mode")}
-          className="grid grid-cols-2 gap-1 rounded-xl bg-bg p-1"
-        >
-          {TIMER_MODES.map((m) => (
-            // biome-ignore lint/a11y/useSemanticElements: стилізована радіогрупа, стан через aria-checked
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={mode === m}
-              onClick={() => setMode(m)}
-              className={cn(
-                "t-label h-10 rounded-lg whitespace-nowrap transition-state touch:h-11",
-                mode === m
-                  ? "bg-on-surface text-bg"
-                  : "text-on-surface-variant hover:text-on-surface",
-              )}
-            >
-              {t(`timer.mode.${m}`)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          block
+          label={t("timer.mode")}
+          value={mode}
+          onChange={setMode}
+          options={TIMER_MODES.map((m) => ({ value: m, label: t(`timer.mode.${m}`) }))}
+        />
         {mode === "custom" && (
           <div className="flex flex-col gap-1.5 pt-3">
             <label htmlFor={`${ids}-min`} className="t-meta text-on-surface-variant">

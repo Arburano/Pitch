@@ -1,10 +1,15 @@
-import { deviceTimeZone, localDateOf, zonedToUtc } from "@study/workspace-module";
+import {
+  deviceTimeZone,
+  localDateOf,
+  type WorkspaceSettings,
+  zonedToUtc,
+} from "@study/workspace-module";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useI18n } from "../../i18n";
 import { useAgentUi } from "../../shared/agent";
-import { useWorkspace } from "../../shared/data";
+import { useCommand, useWorkspace } from "../../shared/data";
 import { eveningDue } from "../../shared/evening";
-import { notifyPrefs } from "../../shared/notifyPrefs";
+import { DEFAULT_NOTIFY_PREFS, notifyPrefs } from "../../shared/notifyPrefs";
 
 /** `setTimeout` довший за добу не потрібен: ефект перезапускається щогодини. */
 const HOUR = 60 * 60_000;
@@ -18,9 +23,11 @@ const OPENING_MS = 2000;
  */
 export function EveningPoster() {
   const { t } = useI18n();
-  const { readOnly } = useWorkspace();
+  const { readOnly, mutate } = useWorkspace();
   const agent = useAgentUi();
   const { evening, eveningTime } = useSyncExternalStore(notifyPrefs.subscribe, notifyPrefs.get);
+  const shared = useCommand<WorkspaceSettings>("ws.settings.get", {});
+  const sharedTime = shared.status === "ready" ? shared.data.eveningTime : undefined;
   const [tick, setTick] = useState(0);
   /** Вечір, повідомлення якого вже точно є: не читати задачі після кожного повернення. */
   const posted = useRef("");
@@ -34,6 +41,20 @@ export function EveningPoster() {
     document.addEventListener("visibilitychange", on);
     return () => document.removeEventListener("visibilitychange", on);
   }, []);
+
+  // Час змінили на іншому пристрої — він прийшов із синхронізацією. Ще ніде не збережений час,
+  // змінений лише тут (до появи спільного), стає спільним.
+  useEffect(() => {
+    if (sharedTime === undefined) return;
+    const local = notifyPrefs.get().eveningTime;
+    if (sharedTime) {
+      if (sharedTime !== local) notifyPrefs.set({ eveningTime: sharedTime });
+    } else if (!readOnly && local !== DEFAULT_NOTIFY_PREFS.eveningTime) {
+      mutate("ws.settings.set", { eveningTime: local }).catch((e: unknown) =>
+        console.warn("workspace: could not share the evening time", e),
+      );
+    }
+  }, [sharedTime, readOnly, mutate]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick — перерахунок за часом і поверненням
   useEffect(() => {

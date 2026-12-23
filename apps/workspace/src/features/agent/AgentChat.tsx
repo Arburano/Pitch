@@ -14,6 +14,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -34,11 +35,10 @@ import {
   wikiIndex,
 } from "../../shared/agentFormat";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
-import { useNotesActions } from "../../shared/notes";
+import { INBOX_FOLDER, useNotesActions } from "../../shared/notes";
 import { LiveSpark, SparkGlyph, useSpark } from "../../shared/Spark";
 import { useTaskActions } from "../../shared/ui";
 import { Markdown, type MarkdownHandlers } from "../notes/Markdown";
-import { INBOX_FOLDER } from "../notes/NotesSheets";
 import { EveningCard } from "./EveningCard";
 import { ProposalCard } from "./ProposalCard";
 import { QuestionCard } from "./QuestionCard";
@@ -98,15 +98,46 @@ export function AgentChat({
     const el = scroller.current;
     if (el) stick.current = nearBottom(el.scrollTop, el.clientHeight, el.scrollHeight);
   };
+  /** Розмову щойно відкрито: картки ще довантажуються й зсувають місце, доки не торкнулись. */
+  const settling = useRef(true);
+  const settled = () => {
+    settling.current = false;
+  };
+  const place = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    // Вечірній план читають від повідомлення Іскри, а не від кнопок під довгою карткою.
+    const start = el.querySelector("[data-start]");
+    if (!start) {
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
+    const top = start.getBoundingClientRect().top - el.getBoundingClientRect().top;
+    el.scrollTop += top - Number.parseFloat(getComputedStyle(el).paddingTop);
+  }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: нова розмова — знову до низу
-  useEffect(() => {
+  useLayoutEffect(() => {
     stick.current = true;
+    settling.current = true;
   }, [threadId]);
+  // Своє повідомлення видно завжди, хоч би де була прокрутка.
+  useLayoutEffect(() => {
+    if (waiting) stick.current = true;
+  }, [waiting]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: тримати низ, коли додаються повідомлення
   useLayoutEffect(() => {
-    const el = scroller.current;
-    if (el && stick.current) el.scrollTop = el.scrollHeight;
+    if (stick.current) place();
   }, [messages.length, waiting, showSent, data.data]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: вміст змінюється разом із розмовою
+  useEffect(() => {
+    const content = scroller.current?.firstElementChild;
+    if (!content) return;
+    const o = new ResizeObserver(() => {
+      if (settling.current) place();
+    });
+    o.observe(content);
+    return () => o.disconnect();
+  }, [threadId, messages.length > 0, place]);
 
   // Нова відповідь агента — для скрінрідера (aria-live polite), без читання всієї історії.
   const announced = useRef<string | null>(null);
@@ -181,6 +212,9 @@ export function AgentChat({
       <section
         ref={scroller}
         onScroll={onScroll}
+        onPointerDown={settled}
+        onWheel={settled}
+        onKeyDown={settled}
         aria-label={t("agent.messages")}
         className={cn(
           "flex min-h-0 flex-1 flex-col overflow-y-auto",
@@ -327,6 +361,9 @@ function Messages({
       return e?.done ? [e.date] : [];
     }),
   );
+  // Розмова закінчується вечірнім планом (рядки-події не рахуються) — читати її з повідомлення.
+  const end = waiting || sent ? undefined : messages.findLast((m) => m.role !== "tool");
+  const startId = end && eveningOf(end) ? end.id : null;
   let day = "";
   for (const m of messages) {
     const d = dayOf(m.createdAt);
@@ -363,6 +400,7 @@ function Messages({
           questions={questions.filter((q) => q.messageId === m.id)}
           find={find}
           planned={planned}
+          start={m.id === startId}
         />,
       );
     }
@@ -506,6 +544,7 @@ function AssistantMessage({
   questions,
   find,
   planned,
+  start,
 }: {
   threadId: string;
   m: Message;
@@ -516,6 +555,8 @@ function AssistantMessage({
   questions: QuestionView[];
   find: (target: string) => string[];
   planned: ReadonlySet<string>;
+  /** Розмову відкривають із цього повідомлення, а не з низу. */
+  start: boolean;
 }) {
   const { t } = useI18n();
   const notes = useNotesActions();
@@ -584,7 +625,7 @@ function AssistantMessage({
   );
   const beside = spark && (err !== null || besideSpark(m.text));
   return (
-    <li className="flex flex-col gap-3">
+    <li data-start={start || undefined} className="flex flex-col gap-3">
       {/* Коротка відповідь — поруч з Іскрою (кроки агента над нею), довга — під нею. */}
       {beside && activity}
       {spark ? (

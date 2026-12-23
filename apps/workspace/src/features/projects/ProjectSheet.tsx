@@ -1,4 +1,4 @@
-import { cn, Icon, SegmentedControl, Sheet, Skeleton } from "@study/ui";
+import { cn, Icon, Sheet, Skeleton } from "@study/ui";
 import {
   PROJECT_STATUSES,
   type Project,
@@ -13,7 +13,7 @@ import { PROJECT_ICONS } from "../../shared/board";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
 import { dateFieldLabel, todayLocal } from "../../shared/format";
 import type { ProjectSheetState } from "../../shared/projectActions";
-import { ActionButton, ErrorCard, type NoticeAction } from "../../shared/ui";
+import { ActionButton, choiceTone, ErrorCard, type NoticeAction, Segmented } from "../../shared/ui";
 
 type Status = (typeof PROJECT_STATUSES)[number];
 
@@ -438,9 +438,7 @@ function ProjectForm({
               onClick={() => setIcon(name)}
               className={cn(
                 "flex h-11 items-center justify-center rounded-lg transition-state",
-                selected
-                  ? "bg-on-surface text-bg"
-                  : "bg-bg text-on-surface-variant hover:text-on-surface",
+                choiceTone(selected, "bg-bg text-on-surface-variant"),
               )}
             >
               <Icon name={name ?? "block"} size={20} />
@@ -450,7 +448,7 @@ function ProjectForm({
       </div>
 
       <Label>{t("pform.status")}</Label>
-      <SegmentedControl
+      <Segmented
         block
         label={t("pform.status")}
         value={status}

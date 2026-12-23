@@ -633,6 +633,9 @@ export const en: Record<keyof typeof uk, string> = {
   "evening.say.nothing": "Nothing for {day} yet",
   "evening.say.left": "not done: {n}",
   "evening.say.inbox": "in the Inbox: {n}",
+  "evening.say.notes": "notes in the Inbox: {n}",
+  "evening.say.notesToo": "notes there: {n}",
+  "evening.notes": "Notes in the Inbox: {n}",
   "evening.say.pick": "Tick what we take and I will place it in time.",
   "evening.say.write": "Add a task or tell me what you have to do.",
   "evening.short.tomorrow": "tomorrow {n}",
@@ -668,6 +671,8 @@ export const en: Record<keyof typeof uk, string> = {
   "settings.eveningNote":
     "Spark writes what is already set for tomorrow, what is not done and what is in the Inbox.",
   "settings.eveningTime": "At",
+  "settings.eveningTimeNote": "The time is the same on all your devices.",
+  "settings.eveningTimeFailed": "The time was not saved: {message}",
   "agent.planWeekThread": "Week plan",
   "agent.planWeekPrompt":
     "Plan my week {range} (dates {from}…{to}): what to spread over the days from overdue and undated tasks, which days are too full and which are free. Propose the changes.",

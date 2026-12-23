@@ -14,6 +14,9 @@ import { useI18n } from "../i18n";
 import { useCommand } from "./data";
 import { highlightParts, noteDate, plainSnippet, plainText } from "./notesFormat";
 
+/** Тека, куди потрапляє записане нашвидку. */
+export const INBOX_FOLDER = "Вхідні";
+
 /** Нотатка, з якою діють меню й шторки. */
 export interface NoteRef {
   path: string;

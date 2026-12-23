@@ -113,6 +113,8 @@ export const DEFAULT_POLICY: ToolPolicy = {
     "ws.day.summary",
     // Склад дня цілком обирає користувач у вечірній картці; агент пропонує ws.day.move по задачі.
     "ws.day.compose",
+    // Спільні налаштування змінює лише власник у «Налаштуваннях».
+    "ws.settings.",
     // Дзеркало Задачі.md — службове: імпорт/відновлення з файлів запускає лише користувач.
     "ws.mirror.import",
     "ws.mirror.rebuild",

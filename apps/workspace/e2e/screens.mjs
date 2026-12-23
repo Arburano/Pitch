@@ -2520,6 +2520,13 @@ if (want("evening")) {
         (await page.getByText(/^Час скласти план на завтра\. /).count()) === 1,
         "one message from the agent",
       );
+      // Довга картка не ховає повідомлення: розмова відкривається з нього.
+      const top = (await page.getByText(/^Час скласти план на завтра\. /).boundingBox())?.y ?? -1;
+      say(top >= 40 && top < vp.height / 2, `the message is on screen (${Math.round(top)}px)`);
+      say(
+        (await card.getByRole("button", { name: /^Нотаток у «Вхідних»: / }).count()) === 1,
+        "inbox notes",
+      );
       await shot(page, `evening-card.${vp.name}`);
       await card.scrollIntoViewIfNeeded();
       const boxes = card.getByRole("checkbox");
@@ -2536,6 +2543,8 @@ if (want("evening")) {
       await card.getByRole("button", { name: "Скласти план" }).click();
       await card.getByRole("button", { name: "Змінити" }).waitFor({ timeout: 8000 });
       await page.waitForTimeout(900);
+      const day = (await card.locator("h3").boundingBox())?.y ?? -1;
+      say(day >= 40 && day < vp.height, `the plan is read from its start (${Math.round(day)}px)`);
       const title = /«(.+)» на /.exec(added)?.[1] ?? "?";
       say((await card.getByText(title).count()) > 0, `«${title}» is in the plan of tomorrow`);
       say((await page.getByText(/^План на 22 груд складено/).count()) >= 1, "the event line");

@@ -1,4 +1,4 @@
-import { cn, Icon, SegmentedControl, Sheet } from "@study/ui";
+import { cn, Icon, Sheet } from "@study/ui";
 import {
   APP_CATEGORIES,
   type AppCategory,
@@ -11,6 +11,7 @@ import { type TFunction, useI18n } from "../../i18n";
 import { errorMessage, ReadOnlyError, useWorkspace } from "../../shared/data";
 import { appSessions, type Span, sessionsIn } from "../../shared/dayReportView";
 import { formatDuration, formatMinutes } from "../../shared/timer";
+import { Segmented } from "../../shared/ui";
 import { CategoryMark } from "../../shared/usageUi";
 
 export type DetailTarget = ({ kind: "hour" } & Span) | { kind: "app"; pkg: string };
@@ -155,7 +156,7 @@ function CategoryPicker({ pkg, app, value }: { pkg: string; app: string; value: 
   };
   return (
     <div className="flex flex-col gap-2">
-      <SegmentedControl
+      <Segmented
         block
         label={t("usage.category", { app })}
         value={value}

@@ -164,6 +164,62 @@ export function HeaderAdd({
   );
 }
 
+/** Вибраний варіант у шторках і формах: нічно-синій, основна дія лишається єдиною яскравою. */
+export const choiceTone = (selected: boolean, rest = "bg-surface text-on-surface-variant") =>
+  selected ? "bg-choice text-on-surface" : cn(rest, "hover:text-on-surface");
+
+/** Перемикач «Список / Дошка», P1–P4: сегменти однієї доріжки, вибрано один. */
+export function Segmented<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+  block,
+  onPage,
+  className,
+}: {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange(v: NoInfer<T>): void;
+  /** На всю ширину, сегменти однакові. */
+  block?: boolean;
+  /** Просто на екрані, а не в шторці чи картці: доріжка світліша за чорний фон. */
+  onPage?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={cn(
+        "gap-1 rounded-3xl p-1",
+        onPage ? "bg-surface" : "bg-bg",
+        block ? "grid auto-cols-fr grid-flow-col" : "inline-flex",
+        className,
+      )}
+    >
+      {options.map((o) => (
+        // biome-ignore lint/a11y/useSemanticElements: стилізована радіогрупа, стан через aria-checked
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "t-label h-9 min-w-0 truncate rounded-full px-3.5 transition-state touch:h-11",
+            block && "px-2",
+            choiceTone(o.value === value, "text-on-surface-variant"),
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Фільтр-«пігулки»: один вибраний із кількох. */
 export function Pills<T extends string>({
   label,

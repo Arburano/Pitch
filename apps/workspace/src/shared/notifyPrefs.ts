@@ -11,7 +11,7 @@ export interface NotifyPrefs {
   morning: boolean;
   /** Вечірній план: Іскра пише, що час скласти план на завтра (і на ПК, без шторки). */
   evening: boolean;
-  /** О котрій, HH:MM місцевого часу. */
+  /** О котрій, HH:MM місцевого часу: копія спільного `ws.settings` (його тримає `EveningPoster`). */
   eveningTime: string;
   /** Дата останнього відкритого вечірнього плану: сповіщення про нього вже зайве. */
   eveningSeen: string;

@@ -35,3 +35,4 @@ export { createRepository, type NewRow, type Patch, type Repository, type Row } 
 export * as schema from "./schema";
 export { getMeta, type LocalStore, META, type OpenStoreOptions, openStore, setMeta } from "./store";
 export { isSyncedTableName, SYNCED_TABLES, type SyncedTableName } from "./tables";
+export { readWsSettings, type WsSettingRow, writeWsSetting } from "./wsSettings";

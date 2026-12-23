@@ -74,6 +74,7 @@ describe("commands", () => {
         "ws.project.delete",
         "ws.project.restore",
         "ws.project.update",
+        "ws.settings.set",
         "ws.task.add",
         "ws.task.complete",
         "ws.task.delete",

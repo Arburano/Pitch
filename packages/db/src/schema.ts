@@ -257,7 +257,7 @@ export const finSetting = sqliteTable("fin_setting", {
 
 /**
  * Налаштування Workspace і агента (не секрети): `agent.model`, `agent.backgroundModel`,
- * `agent.modelsCache`, `agent.experimentalModels`, далі W8 — `ws.mirror.enabled`, `ws.notifier`.
+ * `agent.modelsCache`, `agent.experimentalModels`, `ws.eveningTime`.
  * id — UUIDv5 від `ws:set:<key>`; унікальність key — на читанні за найновішим rev.
  */
 export const wsSetting = sqliteTable("ws_setting", {

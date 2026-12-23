@@ -6,7 +6,7 @@ import {
   type Thread,
 } from "@study/agent-module";
 import { CommandError } from "@study/commands";
-import { NotesError } from "@study/notes-module";
+import { type NoteSummary, NotesError } from "@study/notes-module";
 import {
   type DayPlanResult,
   deviceTimeZone,
@@ -24,6 +24,7 @@ import type { NotifyHost } from "../../platform";
 import { useAgentUi } from "../../shared/agent";
 import { noteTitleFrom, threadTitleFrom } from "../../shared/agentFormat";
 import { errorMessage, useWorkspace } from "../../shared/data";
+import { inboxNotes } from "../../shared/evening";
 import { onAgentReply } from "../../shared/notifyEvents";
 import {
   agentNote,
@@ -184,6 +185,15 @@ function Bridge({
         const now = Date.now();
         const timeZone = deviceTimeZone();
         const open = await invoke<TaskView[]>("ws.task.list", { open: true });
+        const notes = prefs.evening
+          ? await invoke<NoteSummary[]>("notes.list", {
+              folder: inboxFolder,
+              recursive: true,
+            }).catch((e: unknown): NoteSummary[] => {
+              warn("notes")(e);
+              return [];
+            })
+          : [];
         const show = { task: prefs.task, morning: prefs.morning, nudges: prefs.nudges };
         const plans: DayPlanResult[] = [];
         let projects: ProjectWithStats[] = [];
@@ -207,7 +217,12 @@ function Bridge({
           locale,
           show,
           evening: prefs.evening
-            ? { time: prefs.eveningTime, seen: prefs.eveningSeen, tasks: open }
+            ? {
+                time: prefs.eveningTime,
+                seen: prefs.eveningSeen,
+                tasks: open,
+                notes: inboxNotes(notes).length,
+              }
             : null,
           focus: watching,
           done,
@@ -231,6 +246,7 @@ function Bridge({
     version,
     resumes,
     drained,
+    inboxFolder,
     prefs.task,
     prefs.morning,
     prefs.evening,

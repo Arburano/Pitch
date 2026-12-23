@@ -5,6 +5,7 @@ import {
   eveningGroups,
   isOfDay,
   localDateOf,
+  MIRROR_FILE,
   type TaskView,
   timeOn,
   zonedToUtc,
@@ -25,6 +26,10 @@ const clip = (s: string) => (s.length > NAME_MAX ? `${s.slice(0, NAME_MAX - 1)}�
 /** Скільки задач кожного списку бачить модель. */
 const CONTEXT_MAX = 25;
 
+/** Нотатки, що чекають розбору: без `Задачі.md` — це дзеркало самих задач. */
+export const inboxNotes = <N extends { path: string }>(notes: readonly N[]): N[] =>
+  notes.filter((n) => n.path !== MIRROR_FILE && !n.path.endsWith(`/${MIRROR_FILE}`));
+
 export const onTomorrow = (r: Pick<Review, "tomorrow" | "skipped">) =>
   r.tomorrow.filter((x) => !r.skipped.includes(x.id));
 
@@ -34,7 +39,7 @@ export function eveningDue(now: number, time: string, timeZone: string): string 
   return now >= zonedToUtc(date, time, timeZone) ? date : null;
 }
 
-function sections(r: Review, t: TFunction): EveningSection[] {
+function sections(r: Review, notes: number, t: TFunction): EveningSection[] {
   const items = (xs: readonly TaskView[]) =>
     xs.map((x) => {
       const time = timeOn(x, r.target);
@@ -59,6 +64,10 @@ function sections(r: Review, t: TFunction): EveningSection[] {
       empty: "",
       items: items(r.inbox),
     },
+    // Сповіщення показує `empty` рядком як є — кількість нотаток, а не список.
+    ...(notes
+      ? [{ short: "", label: "", empty: t("evening.notes", { n: notes }), items: [] }]
+      : []),
   ];
 }
 
@@ -67,23 +76,31 @@ export function eveningNotes(input: {
   /** Плани послідовних днів — з них лише дата й прибрані задачі. */
   days: readonly { date: string; skipped: readonly { taskId: string }[] }[];
   tasks: readonly TaskView[];
+  /** Нотаток у «Вхідних» зараз. */
+  notes: number;
   time: string;
   timeZone: string;
   now: number;
   t: TFunction;
 }): EveningNote[] {
-  const { days, tasks, time, timeZone, now, t } = input;
+  const { days, tasks, notes, time, timeZone, now, t } = input;
   return days.flatMap(({ date }, i) => {
     const at = zonedToUtc(date, time, timeZone);
     if (at <= now) return [];
     const skipped = (days[i + 1]?.skipped ?? []).map((x) => x.taskId);
     const r = { ...eveningGroups(tasks, date), date, target: addDays(date, 1), skipped };
-    return [{ date, at, title: t("evening.title"), sections: sections(r, t) }];
+    return [{ date, at, title: t("evening.title"), sections: sections(r, notes, t) }];
   });
 }
 
 /** Повідомлення Іскри: «На завтра вже є 3 задачі, не зроблено — 2, у «Вхідних» — 4.» */
-export function eveningSay(r: Review, today: string, locale: Locale, t: TFunction): string {
+export function eveningSay(
+  r: Review,
+  notes: number,
+  today: string,
+  locale: Locale,
+  t: TFunction,
+): string {
   // Сповіщення відкрили вже після півночі.
   const day = t(r.target === today ? "evening.day.today" : "evening.day.tomorrow");
   const n = onTomorrow(r).length;
@@ -93,6 +110,9 @@ export function eveningSay(r: Review, today: string, locale: Locale, t: TFunctio
       : t("evening.say.nothing", { day }),
     ...(r.left.length ? [t("evening.say.left", { n: r.left.length })] : []),
     ...(r.inbox.length ? [t("evening.say.inbox", { n: r.inbox.length })] : []),
+    ...(notes
+      ? [t(r.inbox.length ? "evening.say.notesToo" : "evening.say.notes", { n: notes })]
+      : []),
   ];
   const any = n + r.left.length + r.inbox.length > 0;
   return [
@@ -103,7 +123,7 @@ export function eveningSay(r: Review, today: string, locale: Locale, t: TFunctio
 }
 
 /** Ті самі списки для моделі, якщо власник відповість текстом. */
-export function eveningContext(r: Review): string {
+export function eveningContext(r: Review, notes: { folder: string; count: number }): string {
   const list = (label: string, xs: readonly TaskView[]) => {
     const rows = xs
       .slice(0, CONTEXT_MAX)
@@ -116,6 +136,7 @@ export function eveningContext(r: Review): string {
     list(`Already on ${r.target}`, onTomorrow(r)),
     list(`Not done by ${r.date}`, r.left),
     list("Inbox without a date", r.inbox),
+    `Inbox notes: ${notes.count}${notes.count ? ` (notes.list {folder: ${JSON.stringify(notes.folder)}})` : ""}`,
   ].join("\n");
 }
 

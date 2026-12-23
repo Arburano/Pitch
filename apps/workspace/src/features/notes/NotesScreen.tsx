@@ -15,6 +15,7 @@ import { errorMessage, useCommand, useWorkspace } from "../../shared/data";
 import {
   FolderTree,
   Highlight,
+  INBOX_FOLDER,
   MenuButton,
   NoteRow,
   SearchField,
@@ -47,7 +48,6 @@ import {
   saveLabel,
   useAutosave,
 } from "./NoteParts";
-import { INBOX_FOLDER } from "./NotesSheets";
 
 /**
  * Вкладка «Нотатки» (макети 6–11, D3). Телефон і планшет — по одному екрану на маршрут;

@@ -353,6 +353,7 @@
   --c-proposal: #e8edff; /* картка пропозиції */
   --c-spark-hole: #c3d0ff; /* силует на місці Іскри, поки вона на екрані «Агент» */
   --c-segment: #d9dcea; /* невиконана поділка */
+  --c-choice: #cdd8ff; /* вибраний варіант перемикача */
   --g-brief: linear-gradient(165deg, #d3dcff 0%, #e8edff 60%, var(--c-surface) 100%);
   --g-nav:
     radial-gradient(130px 84px at 50% 24px, #cdd8ff, rgba(223, 230, 255, 0.6) 55%, transparent),
@@ -429,6 +430,7 @@
   --c-proposal: #101a45;
   --c-spark-hole: #1b2c7c;
   --c-segment: #202849;
+  --c-choice: #24347a;
   --g-brief: linear-gradient(165deg, #122062 0%, #0b1440 55%, var(--c-surface) 100%);
   --g-nav:
     radial-gradient(130px 84px at 50% 24px, #16266f, rgba(11, 20, 64, 0.75) 55%, transparent),
