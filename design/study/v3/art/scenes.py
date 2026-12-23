@@ -106,6 +106,69 @@ def pop_brain():
     shoot("pop-brain", (0, -9.4, 3.8), (0, 0, 1.4), 64, 1170, 1050, 90)
 
 
+# ── Темні світи: той самий колір, але вночі. Світло йде ззаду, тому видно контур предмета ──
+def night(c, rim, key=1.0, at=1.1):
+    reset("AgX", "AgX - Medium High Contrast", .5, (c, .55)); m = mat(c, .8)
+    pts = [(-14, 0)] + [(3 + 3 * math.sin(a), 3 - 3 * math.cos(a)) for a in np.linspace(0, math.pi / 2, 20)] + [(6, 20)]
+    vs = [(x, y, z) for y, z in pts for x in (-20, 20)]; me = bpy.data.meshes.new("cyc"); me.from_pydata(vs, [], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(pts) - 1)]); link(me, m)
+    area((-3.6, -4.2, 5.2), (0, 0, at), 2.2, 300 * key, "#fff4ea"); area((4.6, 2.6, 3.6), (0, 0, at), 1.6, 520, rim); area((-4.8, 2.4, 2.6), (0, 0, at), 1.4, 260, rim); area((0, 3.6, 6.5), (0, 0, 0), 2.2, 160, rim)
+
+
+def dark_books():
+    night("#0b1250", "#7f95ff"); y = 0
+    for (c, w, d, h, r, t, i) in [("#2036c8", 2.3, 3.0, .5, 8, "Електроніка", "#dfe5ff"), ("#3c62f0", 2.1, 2.8, .42, -10, "Анатомія", "#dfe5ff"), ("#dfe3f5", 1.95, 2.6, .36, 14, "Психологія", "#1b3fd6"), ("#f5bf2a", 1.7, 2.3, .3, -4, "English", "#1b2a80")]:
+        book(w, d, h, c, t, i, (.2, 0, y), (0, 0, r + 62), rough=.32, coat=.6, lines=False, bump=0); y += h + .004
+    open_book(page_tex("l2", TXT_L, [1], "#f4f2ea", "#1b2a80", "#ffd23e"), page_tex("r2", TXT_R, [], "#f4f2ea", "#1b2a80"), "#f5bf2a", (.05, -.1, y + .05), (12, 0, -14), .82)
+    shoot("dark-books", (-.4, -9.2, 4.6), (.05, 0, 1.08), 76, 1170, 1170, 96)
+
+
+def dark_song():
+    night("#4a0a0c", "#ff8a6a"); headphones(mat("#ef2f1c", .2, coat=1), mat("#f3cfc0", .7), mat("#f5bf2a", .22, coat=1), (-.1, 0, .06), (-8, 0, 24), 1.65)
+    vinyl(mat("#f5bf2a", .3, coat=.6), mat("#1c0506", .22, coat=1), (1.15, 1.1, 1.32), (74, 0, -18), 1.34)
+    shoot("dark-song", (0, -9.4, 3.6), (0, 0, 1.45), 62, 1170, 1170, 96)
+
+
+def dark_brain():
+    night("#4a2703", "#ffc060"); brain(mat("#f2609f", .25, coat=1, sss=.15), 1.5, (0, .1, 1.72), (6, 0, 66), depth=.12)
+    for x, y, r, c in [(-2.0, -.9, .32, "#ef3a26"), (2.1, -.6, .24, "#2f55e8")]: ball(r, mat(c, .2, coat=1), 5, loc=(x, y, r))
+    shoot("dark-brain", (0, -9.4, 3.8), (0, 0, 1.4), 64, 1170, 1050, 96)
+
+
+# ── Тонка версія: один предмет, матовий, майже без тла ──
+def hush(c, rim, at=1.2, key=.75):
+    reset("AgX", "AgX - Medium High Contrast", .45, (c, .30)); m = mat(c, .85)
+    box(60, 60, .1, m, 0, loc=(0, 0, -.05)); box(60, .1, 40, m, 0, loc=(0, 11, 10))
+    area((-3.4, -3.2, 5.4), (0, 0, at), 2.8, 230 * key, "#fff2e6"); area((3.8, 3.0, 3.4), (0, 0, at), .9, 420, rim); area((-4.2, 3.2, 3.0), (0, 0, at), .7, 170, rim)
+
+
+def fine_book():
+    hush("#070a24", "#8fa3ff", .6)
+    open_book(page_tex("l3", TXT_L, [1], "#efece4", "#23264a", "#8ea2ff"), page_tex("r3", TXT_R, [], "#efece4", "#23264a"), "#2742e0", (0, 0, .42), (26, 0, -20), 1.12, lift=1.25)
+    tube([(.02, -1.02, .22), (.10, -1.35, .10), (.05, -1.62, .02)], .012, mat("#f0b429", .4))
+    shoot("fine-book", (0, -9, 4.2), (0, 0, .62), 74, 1170, 1050, 110)
+
+
+def slim_phones(body, pad, metal, rot, k):
+    g = group((0, 0, .04), rot, k); R = .86
+    arc = [(R * math.cos(a), 0, 1.02 + R * 1.16 * math.sin(a)) for a in np.linspace(-.05, math.pi + .05, 20)]
+    tube(arc, .026, metal, parent=g); tube([(x * .955, y, 1.02 + (z - 1.02) * .955) for x, y, z in arc[5:-5]], .042, pad, parent=g).scale = (1, 2.2, 1)
+    for s in (-1, 1):
+        tube([(s * R, 0, 1.05), (s * (R + .005), 0, .5)], .026, metal, parent=g); r = (0, s * 90, 0); o = (s * (R - .10), 0, .47)
+        lathe(rounded(.43, 0, .13, .055, 12), body, loc=o, rot=r, parent=g); lathe([(.375, .128), (.385, .137), (.395, .128)], metal, loc=o, rot=r, parent=g)
+        lathe([(.285 + .115 * math.cos(a), -.075 + .085 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 28)], pad, loc=o, rot=r, parent=g); lathe(rounded(.30, -.05, .0, .01), mat("#100506", .9), loc=o, rot=r, parent=g)
+    return g
+
+
+def fine_song():
+    hush("#1c0507", "#ff9c80", 1.4); slim_phones(mat("#d92a1a", .42, coat=.25), mat("#3a1512", .8), mat("#e8c9a8", .22, 1), (-6, 0, 30), 1.75)
+    shoot("fine-song", (0, -9.4, 2.9), (0, 0, 1.72), 64, 1170, 1170, 110)
+
+
+def fine_brain():
+    hush("#1a1003", "#ffc873", 1.5); brain(mat("#e6d3b6", .5, coat=.15, sss=.15), 1.35, (0, .1, 1.75), (6, 0, 66), depth=.10)
+    shoot("fine-brain", (0, -9.4, 3.2), (0, 0, 1.55), 66, 1170, 1050, 110)
+
+
 # ── Острів знань на заході сонця ──
 def island(shots):
     reset("AgX", "AgX - Punchy", .75, ("#ffb494", .85)); R = 3.5
@@ -165,7 +228,7 @@ def island(shots):
     for n in shots: c, a, le, w, h = cam[n]; shoot(n, c, a, le, w, h, 90)
 
 
-ALL = {"desk": desk, "tape": tape, "glass": glass, "pop_books": pop_books, "pop_song": pop_song, "pop_brain": pop_brain}
+ALL = {"desk": desk, "tape": tape, "glass": glass, "pop_books": pop_books, "pop_song": pop_song, "pop_brain": pop_brain, "dark_books": dark_books, "dark_song": dark_song, "dark_brain": dark_brain, "fine_book": fine_book, "fine_song": fine_song, "fine_brain": fine_brain}
 for n in sys.argv[1:]:
     if n.startswith("island"): island(n.split(":")[1].split(","))
     else: ALL[n]()
