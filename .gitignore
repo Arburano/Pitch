@@ -14,3 +14,4 @@ artifacts/
 # Scoped agents kit: active scope locks are per machine
 .claude/scope/active/
 legacy/
+__pycache__/

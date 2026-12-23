@@ -124,7 +124,7 @@ internal class PlanWindow(private val service: FocusService) {
                 fitInsetsTypes = 0
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             }
-            title = "Workspace plan"
+            title = "Pitch plan"
         }
     }
 

@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { Matrix4, type Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { CLIP_IDS, CLIPS, poseAt } from "./clips";
+import { CLIP_IDS, CLIPS, poseAt, STAND } from "./clips";
 import { PARTS } from "./parts";
-import { type Curve, curveAngles, type Rig, solve } from "./pose";
+import { type Curve, curveAngles, PALM, type Rig, solve } from "./pose";
 
 /** Мінімальний читач body.glb: вузли скелета й атрибути м'язів. */
 function readGlb() {
@@ -86,6 +86,27 @@ describe("body model", () => {
     );
     for (const g of ["chest", "lats", "abs", "quads", "calves", "traps", "lowerback"])
       for (const s of ["l", "r"]) expect(groups).toContain(`${g}-${s}`);
+  });
+
+  it("stands with straight arms and palms to the thighs", () => {
+    const s = solve(body.rig, STAND);
+    for (const [side, sg] of [
+      ["l", 1],
+      ["r", -1],
+    ] as const) {
+      const rest = body.rig.rest;
+      const hand = rest[`hand_${side}`] as Vector3;
+      // Тильний бік кисті в моделі — від зап'ястя до пальців; PALM має бути до нього перпендикуляром.
+      const a = (rest[`f2a_${side}`] as Vector3).clone().sub(hand);
+      const b = (rest[`f5a_${side}`] as Vector3).clone().sub(hand);
+      const back = new Vector3().crossVectors(a, b).normalize().multiplyScalar(-sg);
+      const palm = PALM.clone().multiply(new Vector3(sg, 1, 1));
+      expect(back.dot(palm)).toBeGreaterThan(0.95);
+      palm.applyQuaternion(s.world[`hand_${side}`] as Quaternion);
+      expect(palm.x * sg).toBeLessThan(-0.85);
+      const arm = (s.at[`hand_${side}`] as Vector3).clone().sub(s.at[`humerus_${side}`] as Vector3);
+      expect(-arm.normalize().y).toBeGreaterThan(0.98);
+    }
   });
 
   it("stands on the floor and is about 1.65 m tall", () => {

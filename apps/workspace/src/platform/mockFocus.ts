@@ -30,7 +30,7 @@ const APPS: readonly FocusApp[] = [
   app("com.spotify.music", "Spotify"),
   app("org.telegram.messenger", "Telegram"),
   app("com.zhiliaoapp.musically", "TikTok"),
-  app("app.lifeos.workspace", "Workspace"),
+  app("app.lifeos.workspace", "Pitch"),
   app("com.google.android.youtube", "YouTube"),
   app("com.google.android.apps.messaging", "Повідомлення"),
   app("com.android.settings", "Налаштування"),

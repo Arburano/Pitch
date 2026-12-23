@@ -42,7 +42,7 @@ export interface Arm {
   /** Обертання плеча назовні. */
   rot?: number;
   elbow?: number;
-  /** Долоня донизу / назад (додатне), угору / вперед (від'ємне). */
+  /** 0 — долоня до стегна; назад / донизу (додатне), вперед / угору (від'ємне). */
   pron?: number;
   /** Розгинання зап'ястя. */
   wrist?: number;
@@ -356,18 +356,14 @@ export function solve(rig: Rig, pose: Pose, posture: Posture = {}): Solved {
 
     function forearm(palm: Vector3 | null, pron: number, wrist: number) {
       const axis = rest(W).clone().sub(rest(R)).normalize();
-      let turn = -sg * pron;
-      if (palm) {
-        const w = world[U] as Quaternion;
-        const a = axis.clone().applyQuaternion(w);
-        const now = PALM.clone()
-          .multiply(new Vector3(sg, 1, 1))
-          .applyQuaternion(w);
-        const flat = (v: Vector3) => v.clone().addScaledVector(a, -v.dot(a)).normalize();
-        const n = flat(now);
-        const m = flat(palm);
-        turn = Math.atan2(new Vector3().crossVectors(n, m).dot(a), n.dot(m)) / D;
-      }
+      // Скільки повернути променеву кістку навколо її осі, щоб долоня дивилась у потрібний бік.
+      const to = palm
+        ? palm.clone().applyQuaternion((world[U] as Quaternion).clone().invert())
+        : NEUTRAL.clone().multiply(new Vector3(sg, 1, 1));
+      const flat = (v: Vector3) => v.addScaledVector(axis, -v.dot(axis)).normalize();
+      const n = flat(PALM.clone().multiply(new Vector3(sg, 1, 1)));
+      const m = flat(to);
+      const turn = Math.atan2(new Vector3().crossVectors(n, m).dot(axis), n.dot(m)) / D - sg * pron;
       place(R, rot(axis, turn));
       place(W, rot(curlAxis(), -wrist));
     }
@@ -386,8 +382,10 @@ export function solve(rig: Rig, pose: Pose, posture: Posture = {}): Solved {
   return { local, pelvis, at, world, miss };
 }
 
-/** Нормаль лівої долоні в стійці (кисть моделі напівпронована). */
-export const PALM = new Vector3(-0.8, 0, 0.35).normalize();
+/** Нормаль лівої долоні в моделі: у BodyParts3D руки розвернуті долонями вперед. */
+export const PALM = new Vector3(0.12, 0.27, 0.955).normalize();
+/** Куди дивиться ліва долоня при `pron: 0`: до стегна. */
+const NEUTRAL = new Vector3(-1, 0, 0);
 
 /** Проміжна поза: числа й точки — лінійно; чого в одній позі немає — нуль (для точок — та сама). */
 export function mix(a: Pose, b: Pose, k: number): Pose {

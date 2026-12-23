@@ -37,6 +37,7 @@ apps/app/            Tauri-застосунок: src/ (React), src-tauri/ (Rust,
   src/routes/        тонкі маршрути — тільки склеюють фічі
   src/features/      вертикальні модулі: home, languages, player, brain, progress, settings
   src/platform/      адаптери до Tauri (db, fs, media, sync, secrets) + mock-реалізації
+apps/workspace/      додаток **Pitch** (задачі, проєкти, нотатки, агент; колишня назва — Workspace, технічні імена старі), порт 1450
 apps/archive/        Archive (перенесений Share-Archive): окремий Tauri-додаток, data-app="archive", порт 1430
 apps/cli/            CLI `life` для агента на ПК: команди всіх модулів з packages/commands
 modules/inbox        команди архіву (inbox.*) поверх packages/vault — без UI

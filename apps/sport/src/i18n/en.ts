@@ -38,7 +38,7 @@ export const en: Record<keyof typeof uk, string> = {
   "sync.today": "at {time}",
   "sync.pending": "Waiting to be sent: {count}",
   "sync.note":
-    "Plans, workouts and sets sync between your PC and phone through your Google Sheet. Workspace takes workouts from there for the day plan. No sync while the app is closed.",
+    "Plans, workouts and sets sync between your PC and phone through your Google Sheet. Pitch takes workouts from there for the day plan. No sync while the app is closed.",
   "sync.now": "Sync now",
   "sync.change": "Change",
   "sync.disconnect": "Disconnect",
@@ -293,7 +293,7 @@ export const en: Record<keyof typeof uk, string> = {
   "an.value": "Value",
   "an.empty": "Progress shows up after a few workouts",
   "an.empty.text": "After two workouts you will see your streak, records, strength and volume.",
-  "an.agentHint": "What slows progress down? Ask the Workspace agent — it sees these analytics.",
+  "an.agentHint": "What slows progress down? Ask the Pitch agent — it sees these analytics.",
   "ax.pick": "Choose exercise",
   "ax.pickTitle": "Exercise for analytics",
   "ax.workouts": "{n} {n|workout|workouts}, first on {date}",
@@ -347,7 +347,7 @@ export const en: Record<keyof typeof uk, string> = {
   "mu.exercises": "What loaded it",
   "mu.exercises.none": "No exercises for this muscle in this period.",
   "mu.find": "Exercises for this muscle",
-  "mu.addHint": "Add an exercise in a plan day or through the Workspace agent.",
+  "mu.addHint": "Add an exercise in a plan day or through the Pitch agent.",
   "mu.setsN": "{n} sets",
   "rec.title": "Records",
   "rec.count": "{n} {n|record|records}",
@@ -508,9 +508,9 @@ export const en: Record<keyof typeof uk, string> = {
   "tpl.copyFailed": "Could not copy — select the text manually",
   "tpl.downloaded": "Saved: {name}",
   "tpl.downloadFailed": "Could not save the file — copy the template instead",
-  "tpl.agent": "Ask the Workspace Agent",
+  "tpl.agent": "Ask the Pitch Agent",
   "tpl.agentSoon":
-    "The Workspace Agent is not connected yet — the template is copied, paste it into the agent chat",
+    "The Pitch Agent is not connected yet — the template is copied, paste it into the agent chat",
   "tpl.nextHint":
     "Next: paste the AI reply into “Import”. The whole reply works — we will find the JSON block.",
   "tpl.toImport": "Import the reply",

@@ -18,7 +18,11 @@ const FWD = [0, 0, 1] as [number, number, number];
 const BACK = [0, 0, -1] as [number, number, number];
 
 const feet = { at: [0.1, 0.062, 0.07], yaw: 8 } as const;
-const stand: Pose = { foot: { at: [...feet.at], yaw: 8 }, arm: { raise: 4, plane: 90, elbow: 8 } };
+/** Руки вздовж тіла, долоні до стегон. */
+const atSides = { raise: 7, plane: -130, elbow: 0, pron: 20, wrist: 12 };
+/** Струнка стійка: так фігура стоїть усюди, де немає вправи. */
+export const STAND: Pose = { arm: { ...atSides }, grip: 0.02 };
+const stand: Pose = { foot: { at: [...feet.at], yaw: 8 }, arm: { ...atSides }, grip: 0.02 };
 const wide = {
   foot: { at: [0.15, 0.062, 0.07], yaw: 18, bend: [0.45, 0, 1] },
 } satisfies Pose;
