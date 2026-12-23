@@ -79,11 +79,14 @@ export function WordCard({
   word,
   context,
   onClose,
+  ai = true,
   className,
 }: {
   word: CardWord;
   context: () => WordContext | Promise<WordContext>;
   onClose?: () => void;
+  /** false — текст джерела не можна надсилати в Gemini. */
+  ai?: boolean;
   className?: string;
 }) {
   const t = useT();
@@ -278,7 +281,7 @@ export function WordCard({
         </BigButton>
       )}
       <div className="flex flex-wrap justify-between gap-2">
-        {!explained && (
+        {!explained && ai && (
           <TextButton disabled={explaining} onClick={() => void explain()}>
             {explaining ? t("words.explaining") : t("words.explain")}
           </TextButton>

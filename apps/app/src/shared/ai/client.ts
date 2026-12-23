@@ -44,6 +44,13 @@ async function cacheKey(o: AskOptions): Promise<string> {
   return Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Збережена відповідь на це саме питання; null — ще не питали. */
+export async function cachedGemini(o: AskOptions): Promise<Record<string, unknown> | null> {
+  const { db } = await getLocalStore();
+  const cached = await readAiCache(db, await cacheKey(o));
+  return cached ? (JSON.parse(cached) as Record<string, unknown>) : null;
+}
+
 /** Відповідь Gemini за схемою. Те саме питання вдруге береться з кешу пристрою. */
 export async function askGemini(o: AskOptions): Promise<Record<string, unknown>> {
   const { db } = await getLocalStore();

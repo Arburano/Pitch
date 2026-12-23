@@ -7,9 +7,11 @@ import {
   useSearch,
 } from "@tanstack/react-router";
 import { AppLayout } from "../app/AppLayout";
+import { ChapterStudyScreen } from "../features/books/ChapterStudyScreen";
 import { LibraryScreen } from "../features/books/LibraryScreen";
 import { QuotesScreen } from "../features/books/QuotesScreen";
 import { ReaderScreen } from "../features/books/ReaderScreen";
+import { RecallScreen } from "../features/books/RecallScreen";
 import { BrainScreen } from "../features/brain/BrainScreen";
 import { ExerciseScreen } from "../features/brain/ExerciseScreen";
 import { UiKitScreen } from "../features/dev/UiKitScreen";
@@ -63,6 +65,22 @@ const routeTree = rootRoute.addChildren([
           at={s === undefined ? undefined : { section: s, block: b ?? 0 }}
         />
       );
+    },
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/library/$bookId/recall/$section",
+    component: function RecallRoute() {
+      const { bookId, section } = useParams({ from: "/library/$bookId/recall/$section" });
+      return <RecallScreen bookId={bookId} section={Number(section)} />;
+    },
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/library/$bookId/study/$section",
+    component: function StudyRoute() {
+      const { bookId, section } = useParams({ from: "/library/$bookId/study/$section" });
+      return <ChapterStudyScreen bookId={bookId} section={Number(section)} />;
     },
   }),
   createRoute({

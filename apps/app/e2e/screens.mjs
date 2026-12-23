@@ -112,6 +112,45 @@ const epub = (file, title, author, lang, pages) => {
 };
 const EPUB = epub("memory.epub", "Як учитися надовго", "Проба Пера", "uk", [page1, page2]);
 const EPUB_EN = epub("keeper.epub", "The Keeper", "Nobody", "en", [page3]);
+// Відповіді Gemini підмінені: ключ і мережа тестам не потрібні.
+const STUDY = {
+  theses: [
+    {
+      claim: "Перечитування дає відчуття знання, а не саме знання.",
+      question: "Чому перечитування обманює?",
+      p: 1,
+      quote: "Знайоме легко сплутати з вивченим",
+    },
+    {
+      claim: "Пам'ять тренує спроба згадати із закритою книгою.",
+      question: "Що насправді тренує пам'ять?",
+      p: 2,
+      quote: "закрити книгу і сказати своїми словами",
+    },
+    {
+      claim: "Помилка корисна: вона показує, чого бракує.",
+      question: "Навіщо згадувати, якщо виходить з помилками?",
+      p: 3,
+      quote: "Помилка показує, чого саме бракує",
+    },
+    { claim: "Вигадана теза", question: "?", p: 3, quote: "мозок працює на десять відсотків" },
+  ],
+  weak: [
+    {
+      text: "Не сказано, наскільки саме згадування ефективніше.",
+      p: 3,
+      quote: "повернутися до тексту після неї набагато корисніше",
+    },
+  ],
+  terms: [
+    {
+      term: "Перечитування",
+      meaning: "повторний прохід очима без спроби відтворити думку",
+      p: 2,
+      quote: "а цього перечитування не тренує",
+    },
+  ],
+};
 const DICT = gzipSync(
   [
     { v: 1, source: "test", built: "2026-12-01T00:00:00Z" },
@@ -191,7 +230,7 @@ const DICT = gzipSync(
 
 const browser = await chromium.launch();
 let errors = 0;
-const scenarios = ["player", "songs", "books"].filter((s) => !only || only.includes(s));
+const scenarios = ["player", "songs", "books", "recall"].filter((s) => !only || only.includes(s));
 // Кожен сценарій — у новій вкладці з порожньою базою.
 for (const [name, scenario] of names.flatMap((n) => scenarios.map((s) => [n, s]))) {
   const vp = VIEWPORTS[name];
@@ -233,7 +272,25 @@ for (const [name, scenario] of names.flatMap((n) => scenarios.map((s) => [n, s])
         ? [{ text: "give up", meaning: "здаватися", note: "У співі звучить злито: «гівап»." }]
         : [],
     }));
-    const text = JSON.stringify({ lines });
+    const system = r.request().postDataJSON().systemInstruction?.parts[0].text ?? "";
+    const answer = system.includes('"theses"')
+      ? STUDY
+      : system.includes("retold a chapter")
+        ? {
+            items: [
+              { n: 1, covered: true, note: "" },
+              { n: 2, covered: false, note: "" },
+              { n: 3, covered: true, note: "Не сказано, коли саме повертатися." },
+            ],
+          }
+        : system.includes("flashcard")
+          ? { question: "Чому перечитане здається вивченим?" }
+          : system.startsWith("Explain the passage")
+            ? {
+                text: "Знайоме відчуття тексту мозок приймає за знання. Насправді ти впізнаєш слова, але ще не можеш сам відтворити думку.",
+              }
+            : { lines };
+    const text = JSON.stringify(answer);
     return r.fulfill({ json: { candidates: [{ content: { parts: [{ text }] } }] } });
   });
   const page = await context.newPage();
@@ -496,6 +553,59 @@ for (const [name, scenario] of names.flatMap((n) => scenarios.map((s) => [n, s])
     await shot("home-book");
     await go("/review");
     await page.getByText("Що робити замість перечитування?").waitFor();
+  }
+
+  if (scenario === "recall") {
+    await page.getByPlaceholder("AIza…").fill("test-key");
+    await button("Зберегти ключі").click();
+    await go("/library");
+    await page.getByLabel(/Додати книгу/).setInputFiles(EPUB);
+    await page.getByRole("heading", { name: "Згадувати, а не перечитувати" }).waitFor();
+    await page.evaluate(() => {
+      const node = document.querySelector("article [data-b]").firstChild;
+      getSelection().setBaseAndExtent(node, 0, node, 48);
+    });
+    await button("Пояснити").click();
+    await button("Зрозуміло, надсилати").click();
+    await button("Зберегти як нотатку").waitFor();
+    await page.waitForTimeout(500);
+    await shot("reader-explain");
+    await button("Зберегти як нотатку").click();
+    await button("Зробити картку").click();
+    await button("Придумати питання").click();
+    await page.getByText("Чому перечитане здається вивченим?").waitFor();
+    await button("Закрити").click();
+    await page.getByRole("link", { name: "Розбір" }).click();
+    await page.waitForTimeout(300);
+    await shot("study-before");
+    await button("Розібрати розділ").click();
+    await page.getByText("Головні думки").waitFor();
+    if (await page.getByText("Вигадана теза").count()) throw new Error("вигадана теза на екрані");
+    await button("Додати в картки").first().click();
+    await button("Прибрати з карток").waitFor();
+    await page.waitForTimeout(200);
+    await shot("study");
+    await page.getByRole("link", { name: "Переказати" }).click();
+    await page
+      .getByRole("textbox")
+      .fill(
+        "Якщо просто перечитувати, здається, що все знаєш, але це обман. Помилки показують, де прогалини.",
+      );
+    await shot("recall");
+    await button("Перевірити").click();
+    await page.getByText("Згадано 2 з 3").waitFor();
+    await page.waitForTimeout(300);
+    await shot("recall-result");
+    await button(/Додати 1 пропущену/).click();
+    await page.getByText("Пропущене вже в картках").waitFor();
+    await button("Зберегти в нотатку до розділу").click();
+    await page.getByRole("link", { name: "До розділу" }).click();
+    await page.getByText(/Якщо просто перечитувати/).waitFor();
+    await page.getByText(/Якщо просто перечитувати/).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await shot("reader-end");
+    await go("/review");
+    await page.getByText("Чому перечитування обманює?").waitFor();
   }
   await context.close();
 }

@@ -163,10 +163,15 @@ export async function patchBook(
   await write;
 }
 
+/** Джерело карток із тез і термінів розділу. */
+export const sectionRef = (bookId: string, section: number) => `${bookId}:${section}`;
+
 /** Прибрати книгу з усіма цитатами й картками з них. */
 export async function removeBook(id: string): Promise<void> {
   const r = await repos();
   for (const m of await listMarks(id)) await removeMark(m.id);
+  const sections = (await r.books.get(id))?.sections ?? 0;
+  for (let i = 0; i < sections; i++) await removeCardsOf(sectionRef(id, i));
   await r.books.remove(id);
   await deleteBookSections(r.db, id);
   await files.removeAll(filePrefix(id)).catch(() => undefined);

@@ -25,10 +25,21 @@ export function ButtonLink({
 }
 
 /** Квадратне посилання-іконка (як IconButton). */
-export function IconLink({ to, icon, label }: { to: string; icon: string; label: string }) {
+export function IconLink({
+  to,
+  search,
+  icon,
+  label,
+}: {
+  to: string;
+  search?: Record<string, unknown>;
+  icon: string;
+  label: string;
+}) {
   return (
     <Link
       to={to}
+      search={search as never}
       aria-label={label}
       title={label}
       className={cn(

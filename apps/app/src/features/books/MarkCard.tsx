@@ -1,5 +1,8 @@
 import { cn, Icon, IconButton } from "@study/ui";
 import { type ReactNode, useEffect, useState } from "react";
+import { aiErrorKind } from "../../shared/ai/client";
+import { ensureAi } from "../../shared/ai/consent";
+import { askAbout } from "../../shared/books/ai";
 import { patchMark, QUOTE_KINDS, type QuoteKind, removeMark } from "../../shared/books/store";
 import { addTextCard, cardOf, type MarkRow, removeCardsOf } from "../../shared/cards/cards";
 import { type MessageKey, useT } from "../../shared/i18n";
@@ -45,12 +48,15 @@ export function KindPicker({
 export function MarkCard({
   mark,
   startEditing,
+  ai,
   onChanged,
   onClose,
   className,
 }: {
   mark: MarkRow;
   startEditing?: boolean;
+  /** Цю книгу можна показувати Gemini. */
+  ai: boolean;
   onChanged: () => void | Promise<void>;
   onClose: () => void;
   className?: string;
@@ -111,6 +117,7 @@ export function MarkCard({
       ) : mode === "card" ? (
         <CardForm
           mark={mark}
+          ai={ai}
           onCancel={() => setMode("view")}
           onSave={(front, back) =>
             void act(async () => {
@@ -174,10 +181,12 @@ export function MarkCard({
 /** Лице й зворот підказуються з виду цитати; обидва можна змінити. */
 function CardForm({
   mark,
+  ai,
   onSave,
   onCancel,
 }: {
   mark: MarkRow;
+  ai: boolean;
   onSave: (front: string, back: string) => void;
   onCancel: () => void;
 }) {
@@ -186,6 +195,22 @@ function CardForm({
   const asks = mark.note?.trim().endsWith("?") || mark.kind === "question";
   const [front, setFront] = useState(mark.kind === "term" ? quote : asks ? (mark.note ?? "") : "");
   const [back, setBack] = useState(mark.kind === "term" ? (mark.note ?? "") : quote);
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<MessageKey | null>(null);
+
+  async function suggest() {
+    if (!(await ensureAi())) return;
+    setAsking(true);
+    setError(null);
+    try {
+      setFront(await askAbout(quote, mark.note));
+    } catch (e) {
+      setError(`ai.errors.${aiErrorKind(e)}`);
+    } finally {
+      setAsking(false);
+    }
+  }
+
   return (
     <form
       className="flex flex-col gap-3"
@@ -195,6 +220,16 @@ function CardForm({
       }}
     >
       <Area label={t("books.cardFront")} value={front} onChange={setFront} rows={2} autoFocus />
+      {ai && quote && (
+        <TextButton className="self-start" disabled={asking} onClick={() => void suggest()}>
+          {t(asking ? "books.suggesting" : "books.suggest")}
+        </TextButton>
+      )}
+      {error && (
+        <p className="t-body-md text-error" role="alert">
+          {t(error)}
+        </p>
+      )}
       <Area label={t("books.cardBack")} value={back} onChange={setBack} rows={3} />
       <div className="flex items-center gap-4">
         <BigButton type="submit" className="flex-1" disabled={!front.trim() || !back.trim()}>

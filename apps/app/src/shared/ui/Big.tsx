@@ -29,19 +29,22 @@ export function BigButton({
 
 export function BigLink({
   to,
+  search,
   tone = "accent",
   icon,
   className,
   children,
 }: {
   to: string;
+  /** Параметри адреси (розділ книги). */
+  search?: Record<string, unknown>;
   tone?: Tone;
   icon?: string;
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <Link to={to} className={cn(bigBase, tones[tone], className)}>
+    <Link to={to} search={search as never} className={cn(bigBase, tones[tone], className)}>
       {icon && <Icon name={icon} />}
       {children}
     </Link>

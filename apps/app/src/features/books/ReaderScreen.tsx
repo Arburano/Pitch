@@ -23,6 +23,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { aiErrorKind } from "../../shared/ai/client";
+import { ensureAi } from "../../shared/ai/consent";
+import { explainPassage } from "../../shared/books/ai";
 import {
   addQuote,
   type BookRow,
@@ -32,15 +35,16 @@ import {
   loadBlocks,
   loadToc,
   patchBook,
+  patchMark,
   type QuoteKind,
   saveNote,
   type TocItem,
 } from "../../shared/books/store";
 import type { MarkRow } from "../../shared/cards/cards";
-import { useT } from "../../shared/i18n";
+import { type MessageKey, useT } from "../../shared/i18n";
 import { useSettings } from "../../shared/settings/store";
 import { useTimeLog } from "../../shared/stats/useTimeLog";
-import { BigButton } from "../../shared/ui/Big";
+import { BigButton, BigLink } from "../../shared/ui/Big";
 import { IconLink } from "../../shared/ui/ButtonLink";
 import { type CardWord, nextWords, WordCard } from "../../shared/words/WordCard";
 import { BookBlock, type ShownMark } from "./BookText";
@@ -57,6 +61,7 @@ const NO_MARKS: ShownMark[] = [];
 
 type Panel =
   | { kind: "mark"; id: string; edit: boolean }
+  | { kind: "explain"; range: TextRange; text: string | null; error: MessageKey | null }
   | { kind: "word"; block: number; start: number; end: number; word: CardWord };
 
 type Loaded =
@@ -283,10 +288,11 @@ function Reader({
   }, [list]);
 
   const quote = useCallback(
-    async (range: TextRange, kind: QuoteKind, edit: boolean) => {
+    async (range: TextRange, kind: QuoteKind, edit: boolean, note?: string | null) => {
       if (!list) return;
       try {
         const row = await addQuote(book.id, section, range, rangeText(list, range), kind);
+        if (note) await patchMark(row.id, { note });
         getSelection()?.removeAllRanges();
         setSelection(null);
         await refreshMarks();
@@ -316,6 +322,23 @@ function Reader({
         lang: book.lang ?? "en",
       },
     });
+  }
+  async function explain(range: TextRange) {
+    if (!list || !(await ensureAi())) return;
+    getSelection()?.removeAllRanges();
+    setSelection(null);
+    setPanel({ kind: "explain", range, text: null, error: null });
+    const show = (text: string | null, error: MessageKey | null) =>
+      setPanel((p) => (p?.kind === "explain" && p.range === range ? { ...p, text, error } : p));
+    try {
+      const around = list
+        .slice(Math.max(0, range.startBlock - 1), range.endBlock + 2)
+        .map((b) => (b.t === "img" ? "" : b.x))
+        .join("\n");
+      show(await explainPassage(rangeText(list, range), around, learning), null);
+    } catch (e) {
+      show(null, `ai.errors.${aiErrorKind(e)}`);
+    }
   }
   function onTap(e: MouseEvent) {
     if (getSelection()?.isCollapsed === false) return;
@@ -357,19 +380,19 @@ function Reader({
   }, [here, list]);
   const byBlock = useMemo(() => {
     const map = new Map<number, ShownMark[]>();
-    const picked: ShownMark[] =
+    // Слово чи речення, до якого зараз відкрита картка.
+    const range =
       panel?.kind === "word"
-        ? [
-            {
-              id: "picked",
-              kind: "picked",
-              startBlock: panel.block,
-              endBlock: panel.block,
-              startOffset: panel.start,
-              endOffset: panel.end,
-            },
-          ]
-        : [];
+        ? {
+            startBlock: panel.block,
+            endBlock: panel.block,
+            startOffset: panel.start,
+            endOffset: panel.end,
+          }
+        : panel?.kind === "explain"
+          ? panel.range
+          : null;
+    const picked: ShownMark[] = range ? [{ ...range, id: "picked", kind: "picked" }] : [];
     for (const m of [...anchored, ...picked])
       for (let i = m.startBlock; i <= m.endBlock; i++) map.set(i, [...(map.get(i) ?? []), m]);
     return map;
@@ -395,6 +418,7 @@ function Reader({
         key={openMark.id}
         mark={openMark}
         startEditing={panel.edit}
+        ai={book.aiAllowed}
         onChanged={refreshMarks}
         onClose={() => setPanel(null)}
       />
@@ -409,6 +433,14 @@ function Reader({
           sourceTitle: book.title,
         })}
         onClose={() => setPanel(null)}
+        ai={book.aiAllowed}
+      />
+    ) : panel?.kind === "explain" ? (
+      <Explanation
+        text={panel.text}
+        error={panel.error}
+        onClose={() => setPanel(null)}
+        onSave={() => void quote(panel.range, "thought", false, panel.text)}
       />
     ) : null;
 
@@ -426,6 +458,18 @@ function Reader({
         >
           {t("books.addNote")}
         </BigButton>
+        {book.aiAllowed && (
+          <BigButton
+            tone="quiet"
+            icon="lightbulb"
+            className="min-h-11 flex-1 rounded-md bg-surface-highest py-2"
+            onPointerDown={(e) => e.preventDefault()}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => void explain(selection)}
+          >
+            {t("books.explain")}
+          </BigButton>
+        )}
         {oneWord && (
           <BigButton
             tone="quiet"
@@ -532,6 +576,9 @@ function Reader({
           {list && (
             <SectionEnd
               key={section}
+              bookId={book.id}
+              section={section}
+              ai={book.aiAllowed}
               note={sectionNote}
               onSaveNote={async (text) => {
                 await saveNote(book.id, section, text, sectionNote);
@@ -552,7 +599,13 @@ function Reader({
             article={article}
             marks={anchored}
             rows={here}
-            anchor={panel?.kind === "word" ? "picked" : panel?.kind === "mark" ? panel.id : null}
+            anchor={
+              panel?.kind === "word" || panel?.kind === "explain"
+                ? "picked"
+                : panel?.kind === "mark"
+                  ? panel.id
+                  : null
+            }
             active={card}
             onOpen={(id) => setPanel({ kind: "mark", id, edit: false })}
             layoutKey={`${section}|${scale}|${font}|${list?.length ?? 0}`}
@@ -607,16 +660,61 @@ function Reader({
   );
 }
 
+function Explanation({
+  text,
+  error,
+  onClose,
+  onSave,
+}: {
+  text: string | null;
+  error: MessageKey | null;
+  onClose: () => void;
+  onSave: () => void;
+}) {
+  const t = useT();
+  return (
+    <section className="flex flex-col gap-3 rounded-lg bg-surface p-4">
+      <div className="flex items-center gap-2">
+        <h3 className="min-w-0 flex-1 t-title-lg">{t("books.explanation")}</h3>
+        <IconButton icon="close" label={t("common.close")} onClick={onClose} />
+      </div>
+      {error ? (
+        <p className="t-body-md text-error" role="alert">
+          {t(error)}
+        </p>
+      ) : text === null ? (
+        <>
+          <Skeleton className="h-5 w-full" />
+          <Skeleton className="h-5 w-2/3" />
+        </>
+      ) : (
+        <>
+          <p className="whitespace-pre-line t-body-lg">{text}</p>
+          <BigButton tone="quiet" onClick={onSave}>
+            {t("books.toNote")}
+          </BigButton>
+        </>
+      )}
+    </section>
+  );
+}
+
 const sameTitle = (a: string, b: string | undefined) =>
   b !== undefined && a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
 
 function SectionEnd({
+  bookId,
+  section,
+  ai,
   note,
   onSaveNote,
   next,
   onNext,
   onFinish,
 }: {
+  bookId: string;
+  section: number;
+  ai: boolean;
   note: MarkRow | undefined;
   onSaveNote: (text: string) => Promise<void>;
   next: TocItem | undefined;
@@ -649,6 +747,16 @@ function SectionEnd({
           {t("books.sectionNote")}
         </BigButton>
       )}
+      <div className={cn("grid gap-3", ai && "grid-cols-2")}>
+        <BigLink to={`/library/${bookId}/recall/${section}`} tone="quiet">
+          {t("books.recall")}
+        </BigLink>
+        {ai && (
+          <BigLink to={`/library/${bookId}/study/${section}`} tone="quiet">
+            {t("books.study")}
+          </BigLink>
+        )}
+      </div>
       <BigButton onClick={next ? onNext : onFinish}>
         <span className="line-clamp-2">
           {next ? t("books.next", { title: next.title }) : t("books.finish")}

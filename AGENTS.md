@@ -167,7 +167,7 @@ cargo clippy --manifest-path apps/app/src-tauri/Cargo.toml -- -D warnings
 
 # Скріншоти UI у трьох в'юпортах + помилки консолі (preview має бути запущений):
 pnpm --filter @study/app preview &
-node apps/app/e2e/screens.mjs      # сценарії Study зі скріншотами (потрібні preview і ffmpeg); ONLY=player,songs,books, VP=compact|landscape|expanded, OUT=…
+node apps/app/e2e/screens.mjs      # сценарії Study зі скріншотами (потрібні preview і ffmpeg); ONLY=player,songs,books,recall, VP=compact|landscape|expanded, OUT=…
 pnpm screenshots                   # усі основні маршрути, OUT=artifacts/screens
 UI_LOCALE=en pnpm screenshots /settings
 ```

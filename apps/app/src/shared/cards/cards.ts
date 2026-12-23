@@ -176,6 +176,18 @@ export async function addTextCard(card: {
 
 export const removeCardsOf = removeCards;
 
+export async function removeCard(id: string): Promise<void> {
+  await (await repos()).cards.remove(id);
+  activityLogged();
+}
+
+/** Картки з довільним текстом одного джерела (наприклад, розділу книги). */
+export async function textCards(refId: string): Promise<CardRow[]> {
+  return (await (await repos()).cards.list()).filter(
+    (c) => c.kind === "text" && c.wordId === refId,
+  );
+}
+
 /** Картка цитати, якщо її вже зроблено. */
 export async function cardOf(refId: string): Promise<CardRow | null> {
   return (await (await repos()).cards.list()).find((c) => c.wordId === refId) ?? null;
