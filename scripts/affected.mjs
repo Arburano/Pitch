@@ -26,6 +26,7 @@ const NOT_SHIPPED = [
   /^plugins\/[^/]+\/android\/src\/(test|androidTest)\//,
   /^scripts\/(affected|release-assets|screenshots|task|build-[^/]+)(\.test)?\.mjs$/,
   /^(\.gitignore|biome\.json|vitest\.config\.ts)$/,
+  /^scripts\/publish-release\.sh$/,
   /^\.github\/workflows\/dictionary\.yml$/,
 ];
 

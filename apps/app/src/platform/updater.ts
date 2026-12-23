@@ -59,7 +59,8 @@ function androidUpdater(): Updater {
       });
       if (!res.ok) throw new Error(`GitHub ${res.status}`);
       const release = (await res.json()) as GithubRelease;
-      const apk = release.assets.find((a) => a.name.endsWith(".apk"));
+      // У релізі є ще APK Pitch і Sport.
+      const apk = release.assets.find((a) => /^study-app_.*\.apk$/.test(a.name));
       if (!apk || compareVersions(release.tag_name, await getVersion()) <= 0) return null;
       apkUrl = apk.browser_download_url;
       return { version: release.tag_name.replace(/^v/, ""), notes: release.body ?? "" };

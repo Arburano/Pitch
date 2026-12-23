@@ -353,7 +353,7 @@ Study-app/
 
 ### Оновлення з GitHub Releases
 
-Пуш у гілку за замовчуванням, який змінює Study: CI збирає версію `0.1.<номер запуску>` (`scripts/release-config.mjs`) і публікує реліз `v0.1.N` з інсталятором Windows (NSIS), AppImage і `.deb` для Linux, APK і `latest.json` (`scripts/release-assets.mjs`). Налаштування → «Про програму» → «Оновлення»:
+Пуш у гілку за замовчуванням, який змінює Study: CI збирає версію `0.1.<номер запуску>` (`scripts/release-config.mjs`) і публікує реліз `v0.1.N` з інсталятором Windows (NSIS), AppImage і `.deb` для Linux, APK і `latest.json` (`scripts/release-assets.mjs`, `scripts/publish-release.sh`). У тому самому релізі — APK Pitch і Sport (`v0.1.N_pitch_android-arm64.apk`, `v0.1.N_sport_android-arm64.apk`): незмінний додаток переходить з попереднього релізу зі своїм номером, а якщо змінилися лише вони, їхні APK замінюються в останньому релізі. Назви починаються з `v`, бо Study до v0.1.218 включно оновлюється з першого за абеткою `.apk`. Archive і Finance — лише в артефактах (Archive містить GPL-код, рішення — у `БОРГИ.md`). Налаштування → «Про програму» → «Оновлення»:
 
 - **ПК** — `tauri-plugin-updater` читає `releases/latest/download/latest.json`, перевіряє підпис minisign публічним ключем, ставить інсталятор (Windows — пасивний режим NSIS) і перезапускає застосунок (`tauri-plugin-process`). На Linux оновлюється лише AppImage (`.deb` — вручну).
 - **Android** — останній реліз через GitHub API, порівняння версій (`compareVersions` у `packages/core`), APK відкривається в браузері, ставить системний інсталятор. Поверх установленої версії Android ставить лише APK з тим самим підписом — тому keystore постійний.

@@ -1,16 +1,19 @@
 // CI: збирає файли релізу з артефактів збірок і пише latest.json для плагіна updater.
-// Використання: APP_VERSION=0.1.42 GITHUB_REPOSITORY=owner/repo node scripts/release-assets.mjs <in> <out>
+// Використання: APP_VERSION=0.1.42 GITHUB_REPOSITORY=owner/repo node scripts/release-assets.mjs <in> <out> [previous]
+// previous — тека з APK Pitch і Sport попереднього релізу: незмінний додаток не збирається, його
+// APK переходить у новий реліз. Якщо Study не збирався, в <out> лише нові APK Pitch і Sport.
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
-const [input, output] = process.argv.slice(2);
+const [input, output, previous] = process.argv.slice(2);
 const { APP_VERSION: version, GITHUB_REPOSITORY: repo } = process.env;
 if (!input || !output || !version || !repo) throw new Error("usage: see header");
 
@@ -42,7 +45,29 @@ const assets = [
   },
 ];
 
+// APK інших додатків. Назва починається з v: GitHub віддає файли релізу за абеткою, а Study до
+// v0.1.218 включно бере для оновлення перший .apk — ним має лишатися study-app_….
+const OTHERS = [
+  { artifact: "workspace-android-apk", app: "pitch" },
+  { artifact: "sport-android-apk", app: "sport" },
+];
+
 mkdirSync(output, { recursive: true });
+const study = all.some((p) => p.includes("study-app-"));
+const kept = previous && existsSync(previous) ? files(previous) : [];
+for (const { artifact, app } of OTHERS) {
+  const suffix = `_${app}_android-arm64.apk`;
+  const built = all.find((p) => p.includes(artifact) && p.endsWith(".apk"));
+  const old = study ? kept.find((p) => p.endsWith(suffix)) : undefined;
+  if (built) copyFileSync(built, join(output, `v${version}${suffix}`));
+  else if (old) copyFileSync(old, join(output, basename(old)));
+  else console.warn(`missing: ${app}`);
+}
+if (!study) {
+  console.log(readdirSync(output).join("\n"));
+  process.exit(0);
+}
+
 const platforms = {};
 for (const a of assets) {
   if (!a.from) {

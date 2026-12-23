@@ -177,10 +177,16 @@ jobs:
           path: apps/${{ matrix.app }}/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
+  # Реліз виходить, коли змінився Study. APK Pitch і Sport ідуть у нього ж: нові — з цього запуску,
+  # незмінні — з попереднього релізу. Змінилися лише вони — їхні APK замінюються в останньому релізі.
   release:
     name: GitHub Release (оновлення)
-    needs: [desktop, android]
-    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    needs: [check, desktop, android, apps-android]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch &&
+      needs.check.result == 'success' &&
+      ((needs.desktop.result == 'success' && needs.android.result == 'success') ||
+      (needs.desktop.result == 'skipped' && needs.android.result == 'skipped' && needs.apps-android.result == 'success'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -199,10 +205,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_NOTES: ${{ github.event.head_commit.message }}
-        run: |
-          node scripts/release-assets.mjs artifacts release
-          gh release create "v$APP_VERSION" release/* \
-            --title "Study App $APP_VERSION" \
-            --notes "$RELEASE_NOTES" \
-            --target "$GITHUB_SHA" \
-            --latest
+          STUDY: ${{ needs.android.result == 'success' }}
+        run: bash scripts/publish-release.sh
