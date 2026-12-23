@@ -22,7 +22,7 @@ const ON_MS = 600;
  */
 export function LastnGame({ startLevel, onFinish }: GameProps) {
   const t = useT();
-  const n = Math.min(4, Math.max(1, Math.round(startLevel)));
+  const n = Math.min(6, Math.max(1, Math.round(startLevel)));
   const landscape = useLayoutClass() === "compact-landscape";
   const size = landscape ? "w-[min(100%,calc(100dvh-8rem))]" : "w-full max-w-[min(100%,50dvh)]";
   const seq = useMemo(() => lastnSequence(createRng(), n), [n]);

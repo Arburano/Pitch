@@ -1,3 +1,4 @@
+export * from "./benchmark";
 export * from "./books";
 export * from "./language";
 export * from "./limits";

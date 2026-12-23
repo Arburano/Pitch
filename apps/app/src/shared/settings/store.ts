@@ -25,6 +25,9 @@ export interface SettingsState {
   /** Ціль дня, хв. */
   goalMinutes: number;
   setGoalMinutes: (minutes: number) => void;
+  /** Раз на скільки тижнів нагадувати про перевірку здібностей; 0 — не нагадувати. */
+  benchmarkWeeks: number;
+  setBenchmarkWeeks: (weeks: number) => void;
   /** Плеєр: автопауза після кожної репліки. */
   autopause: boolean;
   setAutopause: (on: boolean) => void;
@@ -55,6 +58,8 @@ export const useSettings = create<SettingsState>()(
       setTranslationLang: (translationLang) => set({ translationLang }),
       goalMinutes: 30,
       setGoalMinutes: (goalMinutes) => set({ goalMinutes }),
+      benchmarkWeeks: 4,
+      setBenchmarkWeeks: (benchmarkWeeks) => set({ benchmarkWeeks }),
       autopause: false,
       setAutopause: (autopause) => set({ autopause }),
       lineTranslation: false,
@@ -82,6 +87,7 @@ export const useSettings = create<SettingsState>()(
         uiLocale,
         translationLang,
         goalMinutes,
+        benchmarkWeeks,
         autopause,
         lineTranslation,
         knownTop,
@@ -93,6 +99,7 @@ export const useSettings = create<SettingsState>()(
         uiLocale,
         translationLang,
         goalMinutes,
+        benchmarkWeeks,
         autopause,
         lineTranslation,
         knownTop,

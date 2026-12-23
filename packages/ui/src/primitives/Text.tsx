@@ -40,13 +40,15 @@ export function SectionHeader({
 /** Підказка клавіші. Ховається на сенсорних пристроях. */
 export function Keycap({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <kbd
+    <span
+      // Підказка для очей: у назві кнопки клавіша зайва.
+      aria-hidden="true"
       className={cn(
         "touch:hidden inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-outline-variant bg-surface-high px-1 t-label-sm normal-case text-on-surface-variant",
         className,
       )}
     >
       {children}
-    </kbd>
+    </span>
   );
 }

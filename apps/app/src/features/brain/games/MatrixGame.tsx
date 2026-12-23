@@ -1,4 +1,4 @@
-import { asLevel3, createRng, MATRIX_LENGTH, matrixLevel, matrixQuestion } from "@study/core";
+import { asLevel5, createRng, MATRIX_LENGTH, matrixLevel, matrixQuestion } from "@study/core";
 import { cn, MetaLabel, useLayoutClass } from "@study/ui";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useT } from "../../../shared/i18n";
@@ -8,7 +8,7 @@ import type { GameProps } from "./types";
 /** Числові матриці 3×3 (логіка): знайти число замість «?». Результат — кількість правильних. */
 export function MatrixGame({ startLevel, onFinish }: GameProps) {
   const t = useT();
-  const start = asLevel3(startLevel);
+  const start = asLevel5(startLevel);
   // Телефон горизонтально: матриця й відповіді поруч, щоб усе влізло по висоті.
   const landscape = useLayoutClass() === "compact-landscape";
   const rng = useMemo(() => createRng(), []);

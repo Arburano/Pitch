@@ -230,7 +230,9 @@ const DICT = gzipSync(
 
 const browser = await chromium.launch();
 let errors = 0;
-const scenarios = ["player", "songs", "books", "recall"].filter((s) => !only || only.includes(s));
+const scenarios = ["player", "songs", "books", "recall", "brain", "session", "check"].filter(
+  (s) => !only || only.includes(s),
+);
 // Кожен сценарій — у новій вкладці з порожньою базою.
 for (const [name, scenario] of names.flatMap((n) => scenarios.map((s) => [n, s]))) {
   const vp = VIEWPORTS[name];
@@ -303,7 +305,7 @@ for (const [name, scenario] of names.flatMap((n) => scenarios.map((s) => [n, s])
     errors++;
     console.error(name, m.text());
   });
-  const shot = (n) => page.screenshot({ path: join(OUT, `${n}.${name}.png`) });
+  const shot = (n, options) => page.screenshot({ path: join(OUT, `${n}.${name}.png`), ...options });
   const button = (label) =>
     page.getByRole("button", { name: label, exact: typeof label === "string" });
 
@@ -315,6 +317,22 @@ for (const [name, scenario] of names.flatMap((n) => scenarios.map((s) => [n, s])
       history.pushState({}, "", to);
       dispatchEvent(new PopStateEvent("popstate"));
     }, path);
+  // Перевірка здібностей триває 12 хвилин, сесія — до 8: для них годинник сторінки йде у 8 разів швидше.
+  if (scenario === "check" || scenario === "session")
+    await context.addInitScript((k) => {
+      const now = performance.now.bind(performance);
+      const { setTimeout: later, setInterval: every, requestAnimationFrame: frame } = window;
+      performance.now = () => now() * k;
+      window.setTimeout = (f, ms = 0, ...rest) => later(f, ms / k, ...rest);
+      window.setInterval = (f, ms = 0, ...rest) => every(f, ms / k, ...rest);
+      window.requestAnimationFrame = (f) => frame.call(window, (t) => f(t * k));
+      const stamp = Object.getOwnPropertyDescriptor(Event.prototype, "timeStamp");
+      Object.defineProperty(Event.prototype, "timeStamp", {
+        get() {
+          return stamp.get.call(this) * k;
+        },
+      });
+    }, 8);
   await page.goto(`${BASE}/settings`);
   const dictionary = async () => {
     await page.getByRole("button", { name: /Завантажити словник/ }).click();
@@ -606,6 +624,122 @@ for (const [name, scenario] of names.flatMap((n) => scenarios.map((s) => [n, s])
     await shot("reader-end");
     await go("/review");
     await page.getByText("Чому перечитування обманює?").waitFor();
+  }
+
+  // Вправи й тести проходять по-справжньому: відповіді читаються з екрана.
+  const tapAll = async (selector) => {
+    const list = await page.locator(selector).all();
+    for (const el of list) await el.click({ force: true });
+  };
+  if (scenario === "brain") {
+    await go("/brain");
+    await page.getByText("Сесія дня").waitFor();
+    await page.waitForTimeout(300);
+    await shot("brain");
+    for (const id of ["arrows", "switch", "compare", "search", "backward"]) {
+      await go(`/brain/${id}`);
+      await button("Почати").click();
+      await page.waitForTimeout(id === "backward" ? 900 : 1150);
+      await shot(`game-${id}`);
+      if (id !== "search") continue;
+      for (let i = 0; i < 12; i++) await page.locator("[data-target]").click();
+      await page.getByText("Результат").waitFor();
+      await shot("game-search-result");
+    }
+    await go("/brain");
+    await page.getByRole("link", { name: /Почати, 4 вправи/ }).click();
+    await button("Почати").waitFor();
+    await page.waitForTimeout(300);
+    await shot("session-rules");
+    await go("/settings");
+    await page.getByText("Нагадувати про перевірку здібностей").scrollIntoViewIfNeeded();
+    await shot("settings-check");
+  }
+
+  if (scenario === "session") {
+    await go("/brain/session");
+    // Які саме чотири вправи — залежить від дня, тому тиснемо все підряд: кожна колись закінчиться.
+    await page.evaluate(() => {
+      let turn = 0;
+      const number = (b) => Number(b.textContent) || 0;
+      const id = setInterval(() => {
+        if (document.body.textContent.includes("На сьогодні все")) return clearInterval(id);
+        const buttons = [...document.querySelectorAll("button:not([disabled])")];
+        // По одній за раз, як людина: інакше вправа отримає кілька торкань в одному кадрі.
+        buttons.sort((x, y) => number(x) - number(y))[turn++ % buttons.length]?.click();
+      }, 160);
+    });
+    await page.getByText("На сьогодні все").waitFor({ timeout: 45_000 });
+    await page.waitForTimeout(300);
+    await shot("session-done");
+    await go("/");
+    await page.getByText("Мозок, сесію зроблено").waitFor();
+    await page.waitForTimeout(300);
+    await shot("home-trained");
+  }
+
+  if (scenario === "check") {
+    await go("/brain/check");
+    await button("Почати перевірку").waitFor();
+    await shot("check-intro");
+    await button("Почати перевірку").click();
+    await page.waitForTimeout(200);
+    await shot("check-rules");
+    await button("Почати").click();
+    for (let i = 0; i < 41; i++) {
+      const lit = page.locator("[data-lit]");
+      await lit.waitFor();
+      if (i === 6) await shot("check-reaction");
+      // Відлік починається з кадру, у якому коло намальоване.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+      await lit.dispatchEvent("pointerdown", { button: 0 });
+    }
+    await button("Почати").click();
+    for (let i = 0; i < 8; i++) {
+      if (i === 0) {
+        await page.waitForTimeout(400);
+        await shot("check-tracking");
+      }
+      await page.getByText(/Знайди їх/).waitFor({ timeout: 12_000 });
+      await tapAll("[data-target]");
+      await button("Далі").click();
+    }
+    await button("Почати").click();
+    for (let i = 0; i < 32; i++) {
+      if (i === 0) {
+        await page.waitForTimeout(900);
+        await shot("check-change");
+      }
+      const field = page.locator("[data-changed]");
+      await field.waitFor();
+      const changed = (await field.getAttribute("data-changed")) === "true";
+      await button(changed ? "Інша" : "Та сама").dispatchEvent("pointerdown", { button: 0 });
+    }
+    await button("Почати").click();
+    for (let round = 0; round < 2; round++)
+      for (let i = 0; i < 15; i++) {
+        const label = i % 2 ? "АБВГДЕЖ"[(i - 1) / 2] : String(i / 2 + 1);
+        if (round === 0 && i === 7) await shot("check-trails");
+        await button(label).dispatchEvent("pointerdown", { button: 0 });
+      }
+    await button("Почати").click();
+    await page.waitForTimeout(500);
+    await shot("check-rotation");
+    for (let i = 0; i < 20; i++) {
+      await button("Відбиток").dispatchEvent("pointerdown", { button: 0 });
+      await page.waitForTimeout(100);
+    }
+    await page.getByRole("heading", { name: "Матриця фігур" }).waitFor({ timeout: 100_000 });
+    await button("Почати").click();
+    for (let i = 0; i < 12; i++) {
+      await page.waitForTimeout(60);
+      if (i === 9) await shot("check-figures");
+      await page.locator("button[data-target]").click();
+    }
+    await page.getByText(/Це пробна перевірка/).waitFor();
+    await page.waitForTimeout(300);
+    await shot("check-results", { fullPage: true });
+    await page.getByText("12 з 12").waitFor();
   }
   await context.close();
 }

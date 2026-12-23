@@ -1,50 +1,76 @@
-import { EXERCISES, type ExerciseInfo } from "@study/core";
-import { Icon, Skeleton } from "@study/ui";
+import { EXERCISES, type SessionStep } from "@study/core";
+import { cn, Icon, Skeleton } from "@study/ui";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useI18n } from "../../shared/i18n";
+import { CheckRow } from "../../shared/training/CheckRow";
+import { type CheckData, loadCheck, loadSession } from "../../shared/training/data";
 import { formatLevel, formatScore, SKILL_ICONS } from "../../shared/training/format";
 import { BigLink } from "../../shared/ui/Big";
 import { HeroScreen } from "../../shared/ui/HeroScreen";
 import { loadStats, type StatsMap } from "./results";
 
-/** Вправа, яку давно не робили (спершу — жодного разу). */
-function longestWaiting(stats: StatsMap): ExerciseInfo {
-  return [...EXERCISES].sort(
-    (a, b) => (stats[a.id].lastAt ?? 0) - (stats[b.id].lastAt ?? 0),
-  )[0] as ExerciseInfo;
-}
-
-/** «Мозок»: одна вправа, яка чекає найдовше, і всі решта списком. */
+/** «Мозок»: сесія дня, перевірка здібностей і всі вправи. */
 export function BrainScreen() {
   const { t, locale } = useI18n();
   const [stats, setStats] = useState<StatsMap | null>(null);
+  const [plan, setPlan] = useState<SessionStep[] | null>(null);
+  const [check, setCheck] = useState<CheckData | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    loadStats()
-      .then(setStats)
+    Promise.all([loadStats(), loadSession(), loadCheck()])
+      .then(([s, p, c]) => {
+        setStats(s);
+        setPlan(p);
+        setCheck(c);
+      })
       .catch(() => setFailed(true));
   }, []);
 
-  const next = stats ? longestWaiting(stats) : EXERCISES[0];
+  const left = plan?.filter((s) => !s.done).length ?? 0;
   return (
     <HeroScreen art="brain" title={t("nav.brain")}>
-      {(!stats && !failed) || !next ? (
+      {failed ? (
+        <p className="t-body-md text-error" role="alert">
+          {t("training.loadFailed")}
+        </p>
+      ) : !plan ? (
         <Skeleton className="h-28 w-full" />
       ) : (
         <>
           <div className="flex flex-col gap-1.5">
-            <h2 className="t-title-lg">{t(`training.exercises.${next.id}.title`)}</h2>
-            <p className="t-body-md text-on-surface-variant">
-              {t(`training.exercises.${next.id}.short`)}
-            </p>
+            <h2 className="t-title-lg">
+              {t(left === 0 ? "training.sessionDone" : "training.session")}
+            </h2>
+            <ul className="flex flex-wrap gap-x-4 gap-y-1">
+              {plan.map((s) => (
+                <li
+                  key={s.id}
+                  className={cn(
+                    "flex items-center gap-1 t-body-md",
+                    s.done ? "text-accent" : "text-on-surface-variant",
+                  )}
+                >
+                  {s.done && <Icon name="check" size={16} />}
+                  {t(`training.exercises.${s.id}.title`)}
+                </li>
+              ))}
+            </ul>
           </div>
-          <BigLink to={`/brain/${next.id}`}>{t("training.start")}</BigLink>
+          {left > 0 && (
+            <BigLink to="/brain/session">
+              {left < plan.length
+                ? t("training.sessionContinue")
+                : t("training.sessionStart", { count: plan.length })}
+            </BigLink>
+          )}
         </>
       )}
+      <CheckRow check={check} />
+      <h2 className="pt-2 t-title-lg">{t("training.all")}</h2>
       <ul className="flex flex-col">
-        {EXERCISES.filter((e) => e.id !== next?.id).map((info) => {
+        {EXERCISES.map((info) => {
           const own = stats?.[info.id];
           return (
             <li key={info.id}>

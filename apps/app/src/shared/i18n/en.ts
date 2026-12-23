@@ -14,6 +14,7 @@ export const en: Messages = {
     settings: "Settings",
   },
   common: {
+    next: "Next",
     back: "Back",
     close: "Close",
     open: "Open",
@@ -35,7 +36,8 @@ export const en: Messages = {
     startAction: "Choose a video",
     tileLanguages: "Languages",
     tileBrain: "Brain exercise",
-    tileBrainDone: { one: "Brain, {count} exercise", other: "Brain, {count} exercises" },
+    tileBrainPart: "Brain, session {done} of {total}",
+    tileBrainDone: "Brain, session done",
     minutesToday: "{done} of {total} min",
     streak: { one: "{count} day in a row", other: "{count} days in a row" },
   },
@@ -308,14 +310,130 @@ export const en: Messages = {
       quota: "The free limit is used up for now. Try later.",
     },
   },
+  check: {
+    title: "Ability check",
+    minutes: "12 minutes",
+    due: "time to take it",
+    start: "Start the check",
+    startEarly: "Take it now",
+    step: "Test {n} of {total}",
+    intro:
+      "Six short tests, about 12 minutes in all. None of them is a daily exercise, so the result is not just practice. Best taken rested, somewhere quiet, on the same device.",
+    about:
+      "This compares you with yourself; it is not an IQ or a medical test. Research shows that training improves the exercises themselves and changes little else, so “No change” is a normal result.",
+    lastAt: "Last taken: {date}.",
+    secondDue: "Time for the second one: it becomes your baseline.",
+    dueNow: "Time for the next one, ideally at the same hour.",
+    secondAt: "Second one, your baseline: {date}.",
+    nextAt: "Next: {date}.",
+    trialRun:
+      "This was a trial run: the first time goes into learning the tasks. The second one will be the baseline.",
+    baselineRun: "This is your baseline. All later checks will be compared with it.",
+    compareNote: "“Better” and “Worse” appear only when the difference exceeds normal variation.",
+    verdict: {
+      better: "Better, was {value}",
+      worse: "Worse, was {value}",
+      same: "No change, was {value}",
+    },
+    interrupted: "The test stopped because the app was hidden. Start it again.",
+    saveFailed: "Could not save the result. Take this test again.",
+    letters: "ABCDEFG",
+    option: "Option {n}",
+    trackCue: {
+      one: "Remember {count} yellow dot",
+      other: "Remember {count} yellow dots",
+    },
+    trackMove: "Keep track of them",
+    trackPick: "Find them: {done} of {total}",
+    changeSame: "The same",
+    changeOther: "Another",
+    mirrored: "Mirrored",
+    turned: "The same",
+    tests: {
+      reaction: {
+        title: "Reaction",
+        skill: "Speed",
+        rules:
+          "Four circles. When one lights up, tap it as fast as you can. The first five are a warm-up. On a computer use keys 1–4.",
+        value: "{value} ms",
+      },
+      tracking: {
+        title: "Tracking",
+        skill: "Attention",
+        rules:
+          "Some dots turn yellow for a moment, then all look the same and move. Keep track of yours and mark them when they stop. 8 rounds.",
+        value: "{value} dots",
+      },
+      change: {
+        title: "What changed",
+        skill: "Visual memory",
+        rules:
+          "4 or 6 shapes flash up. Then one appears in its place: the same shape or another? 32 tasks.",
+        value: "{value} shapes",
+      },
+      trails: {
+        title: "Trail",
+        skill: "Flexibility",
+        rules:
+          "Tap numbers and letters in turn: 1, A, 2, B, 3, C… up to 8. As fast as you can, twice.",
+        value: "{value} s",
+      },
+      rotation: {
+        title: "Rotation",
+        skill: "Spatial reasoning",
+        rules:
+          "Two figures. Is it the same one, only turned, or its mirror image? 90 seconds; a mistake takes away one correct answer.",
+        value: "{value} per minute",
+      },
+      figures: {
+        title: "Figure matrix",
+        skill: "Logic",
+        rules:
+          "In a 3×3 table shape, number, fill and size follow rules. Choose what belongs at “?”. 12 tables, up to 45 seconds each.",
+        value: "{value} of 12",
+      },
+    },
+    continue: "Continue the check",
+  },
   training: {
     skills: {
       attention: "Attention",
       memory: "Memory",
       logic: "Logic",
       speed: "Thinking speed",
+      flexibility: "Flexibility",
     },
     exercises: {
+      arrows: {
+        title: "Arrows",
+        short: "Which way does the middle arrow point?",
+        rules:
+          "Five arrows appear. Press the direction of the middle one, whatever its neighbours do. Time to answer is short and shrinks with the level. 40 tasks.",
+      },
+      search: {
+        title: "Search",
+        short: "Find the one “T” among the corners.",
+        rules:
+          "The field is full of corners and has one “T”, turned any way. Tap it. 12 fields, the result is total time. The field grows with the level.",
+      },
+      backward: {
+        title: "Digits backward",
+        short: "Remember the digits and enter them from the end.",
+        rules:
+          "Digits appear one at a time. Enter them in reverse order. Each success adds a digit; two mistakes at one length end the exercise.",
+      },
+      compare: {
+        title: "Comparison",
+        short: "Two rows of characters: same or not?",
+        rules:
+          "Compare the rows and press “Same” or “Different”. 60 seconds. Every mistake takes away one correct answer, so guessing does not pay.",
+      },
+      switch: {
+        title: "Rule switch",
+        short: "Parity or size: the rule keeps jumping.",
+        rules:
+          "The word above the digit says what matters now. Parity: odd on the left, even on the right. Size: below 5 on the left, above 5 on the right. The rule changes without warning. 36 tasks.",
+      },
       schulte: {
         title: "Schulte table",
         short: "Find the numbers 1 to 25 in order.",
@@ -365,10 +483,40 @@ export const en: Messages = {
       percent: "{value}%",
     },
     level: {
+      backward: {
+        one: "{count} digit",
+        other: "{count} digits",
+      },
       generic: "Level {value}",
       lastn: "N = {value}",
       corsi: "{value} cells",
     },
+    session: "Today's session",
+    sessionStart: {
+      one: "Start, {count} exercise",
+      other: "Start, {count} exercises",
+    },
+    sessionContinue: "Continue the session",
+    sessionDone: "All done for today",
+    sessionStep: "Exercise {n} of {total}",
+    all: "All exercises",
+    toBrain: "To Brain",
+    backToBrain: "Back to Brain",
+    loadFailed: "Could not read your results",
+    progress: "Progress",
+    late: "Too late",
+    left: "Left",
+    right: "Right",
+    ruleParity: "Parity",
+    ruleSize: "Size",
+    odd: "Odd",
+    even: "Even",
+    less: "Below 5",
+    more: "Above 5",
+    same: "Same",
+    different: "Different",
+    remember: "Remember",
+    typeBackward: "Enter from the end",
     adaptive: "Level from your last result",
     startLevel: "Level",
     nextStart: "Next time: {level}",
@@ -554,6 +702,10 @@ export const en: Messages = {
     title: "Settings",
     goal: "How much to study a day",
     goalHint: "Video, reviews, reading and exercises count together.",
+    benchmark: "Remind about the ability check",
+    benchmarkHint: "It will appear on the home screen this often.",
+    benchmarkWeeks: "{count} wk",
+    benchmarkOff: "Never",
     knownTop: "I already know the most common words",
     knownTopHint: "Rarer words are underlined as new. 2000 is roughly A2–B1.",
     language: {

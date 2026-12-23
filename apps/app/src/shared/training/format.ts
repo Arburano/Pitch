@@ -27,6 +27,7 @@ export const SKILL_ICONS = {
   memory: "grid_view",
   logic: "extension",
   speed: "bolt",
+  flexibility: "alt_route",
 } as const;
 
 /** Підпис рівня для вправи: «N = 2», «Старт: 5 клітинок», «Рівень 2». */
@@ -34,6 +35,8 @@ export function formatLevel(t: TFunction, info: ExerciseInfo, level: number): st
   switch (info.id) {
     case "lastn":
       return t("training.level.lastn", { value: level });
+    case "backward":
+      return t("training.level.backward", { count: level });
     case "corsi":
       return t("training.level.corsi", { value: level });
     default:

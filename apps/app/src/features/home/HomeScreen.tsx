@@ -7,6 +7,7 @@ import { useI18n } from "../../shared/i18n";
 import { openRecent } from "../../shared/media/openRecent";
 import { useSettings } from "../../shared/settings/store";
 import { useMinutes } from "../../shared/stats/minutes";
+import { CheckRow } from "../../shared/training/CheckRow";
 import { ArtTile, BigButton, BigLink } from "../../shared/ui/Big";
 import { IconLink } from "../../shared/ui/ButtonLink";
 import { HeroScreen } from "../../shared/ui/HeroScreen";
@@ -23,12 +24,14 @@ export function HomeScreen() {
   useEffect(() => {
     loadToday()
       .then(setData)
-      .catch(() => setData({ video: null, book: null, trainedToday: 0 }));
+      .catch(() => setData({ video: null, book: null, session: [], check: null }));
   }, []);
 
   const due = useDueCards();
   const video = data?.video;
   const book = data?.book;
+  const session = data?.session ?? [];
+  const trained = session.filter((s) => s.done).length;
   const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
 
   return (
@@ -83,14 +86,17 @@ export function HomeScreen() {
         </>
       )}
       <ReviewRow count={due} />
+      <CheckRow check={data?.check ?? null} onlyDue />
       <div className="grid grid-cols-2 gap-3">
         <ArtTile to="/languages" art="song">
           {t("home.tileLanguages")}
         </ArtTile>
         <ArtTile to="/brain" art="brain">
-          {data?.trainedToday
-            ? t("home.tileBrainDone", { count: data.trainedToday })
-            : t("home.tileBrain")}
+          {trained === 0
+            ? t("home.tileBrain")
+            : trained === session.length
+              ? t("home.tileBrainDone")
+              : t("home.tileBrainPart", { done: trained, total: session.length })}
         </ArtTile>
       </div>
       <div className="flex flex-col gap-2.5 rounded-btn bg-surface px-4.5 py-3.5">

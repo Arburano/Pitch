@@ -13,7 +13,9 @@ import { QuotesScreen } from "../features/books/QuotesScreen";
 import { ReaderScreen } from "../features/books/ReaderScreen";
 import { RecallScreen } from "../features/books/RecallScreen";
 import { BrainScreen } from "../features/brain/BrainScreen";
+import { CheckScreen } from "../features/brain/check/CheckScreen";
 import { ExerciseScreen } from "../features/brain/ExerciseScreen";
+import { SessionScreen } from "../features/brain/SessionScreen";
 import { UiKitScreen } from "../features/dev/UiKitScreen";
 import { HomeScreen } from "../features/home/HomeScreen";
 import { LanguagesScreen } from "../features/languages/LanguagesScreen";
@@ -119,10 +121,16 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: "/brain", component: BrainScreen }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: "/brain/session",
+    component: SessionScreen,
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/brain/check", component: CheckScreen }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: "/brain/$exerciseId",
     component: function ExerciseRoute() {
       const { exerciseId } = useParams({ from: "/brain/$exerciseId" });
-      return <ExerciseScreen exerciseId={exerciseId} />;
+      return <ExerciseScreen key={exerciseId} exerciseId={exerciseId} />;
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/progress", component: ProgressScreen }),

@@ -1,32 +1,12 @@
-import { DEFAULT_LEVEL, type ExerciseId, findExercise } from "@study/core";
+import { DEFAULT_LEVEL, findExercise } from "@study/core";
 import { EmptyState, ScreenShell } from "@study/ui";
-import { type ComponentType, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "../../shared/i18n";
 import { formatLevel, formatScore } from "../../shared/training/format";
 import { BigButton, BigLink } from "../../shared/ui/Big";
 import { ButtonLink, IconLink } from "../../shared/ui/ButtonLink";
-import { CorsiGame } from "./games/CorsiGame";
-import { DifferencesGame } from "./games/DifferencesGame";
-import { LastnGame } from "./games/LastnGame";
-import { MatrixGame } from "./games/MatrixGame";
-import { SchulteGame } from "./games/SchulteGame";
-import { SeriesGame } from "./games/SeriesGame";
-import { SprintGame } from "./games/SprintGame";
-import type { GameProps } from "./games/types";
+import { FIXED_LEVEL, GAMES } from "./games";
 import { type ExerciseStats, type GameResult, loadStats, saveResult } from "./results";
-
-const GAMES: Record<ExerciseId, ComponentType<GameProps>> = {
-  schulte: SchulteGame,
-  differences: DifferencesGame,
-  corsi: CorsiGame,
-  lastn: LastnGame,
-  series: SeriesGame,
-  matrix: MatrixGame,
-  sprint: SprintGame,
-};
-
-/** Вправи з фіксованою складністю — рівень не показуємо. */
-const FIXED_LEVEL: ReadonlySet<ExerciseId> = new Set(["schulte"]);
 
 type Phase =
   | { kind: "intro" }

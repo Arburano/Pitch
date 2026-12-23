@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  asLevel3,
+  asLevel5,
   CORSI_START,
   corsiStart,
   createRng,
@@ -134,8 +134,8 @@ describe("adaptive level", () => {
     expect(nextLevel("lastn", { score: 90, level: 2 })).toBe(3);
     expect(nextLevel("lastn", { score: 30, level: 2 })).toBe(1);
     expect(nextLevel("lastn", { score: 30, level: 1 })).toBe(1);
-    expect(nextLevel("lastn", { score: 95, level: 4 })).toBe(4);
-    expect(nextLevel("series", { score: 10, level: 3 })).toBe(3);
+    expect(nextLevel("lastn", { score: 95, level: 6 })).toBe(6);
+    expect(nextLevel("series", { score: 10, level: 5 })).toBe(5);
     expect(nextLevel("series", { score: 6, level: 2 })).toBe(2);
     expect(nextLevel("sprint", { score: 25, level: null })).toBe(2);
     expect(nextLevel("differences", { score: 20, level: 1 })).toBe(2);
@@ -148,7 +148,7 @@ describe("adaptive level", () => {
     expect(nextLevel("corsi", { score: 2, level: 3 })).toBe(2);
     expect(corsiStart(6)).toMatchObject({ length: 6, span: 0 });
     expect(corsiStart().length).toBe(CORSI_START);
-    expect(asLevel3(7)).toBe(3);
+    expect(asLevel5(7)).toBe(5);
   });
 });
 

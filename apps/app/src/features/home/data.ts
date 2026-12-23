@@ -1,26 +1,25 @@
-import { startOfDay } from "@study/core";
-import { createRepository, schema } from "@study/db";
+import type { SessionStep } from "@study/core";
 import { type BookRow, listBooks } from "../../shared/books/store";
-import { getLocalStore } from "../../shared/data/localStore";
 import { type RecentItem, recentMedia } from "../../shared/media/history";
+import { type CheckData, loadCheck, loadSession } from "../../shared/training/data";
 
 export interface TodayData {
   /** Недодивлене відео (локальний файл треба вибрати знову — плеєр про це скаже). */
   video: RecentItem | null;
   /** Книга, яку читаєш; новіше з двох (відео чи книга) — головна дія. */
   book: BookRow | null;
-  /** Скільки вправ зроблено сьогодні. */
-  trainedToday: number;
+  /** Сесія вправ на сьогодні. */
+  session: SessionStep[];
+  check: CheckData | null;
 }
 
-export async function loadToday(now = Date.now()): Promise<TodayData> {
-  const store = await getLocalStore();
-  const [recent, books, attempts] = await Promise.all([
+export async function loadToday(): Promise<TodayData> {
+  const [recent, books, session, check] = await Promise.all([
     recentMedia(),
     listBooks(),
-    createRepository(store, schema.trainingAttempt).list(),
+    loadSession(),
+    loadCheck(),
   ]);
-  const from = startOfDay(now);
   const video = recent.find((r) => !r.finished) ?? null;
   const book = books.find((b) => !b.finished) ?? null;
   const bookAt = book ? (book.lastReadAt ?? book.createdAt) : 0;
@@ -28,6 +27,7 @@ export async function loadToday(now = Date.now()): Promise<TodayData> {
   return {
     video: bookFirst ? null : video,
     book: bookFirst ? book : null,
-    trainedToday: attempts.filter((a) => a.at >= from).length,
+    session,
+    check,
   };
 }

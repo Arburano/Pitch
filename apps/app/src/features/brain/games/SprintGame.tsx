@@ -1,4 +1,4 @@
-import { asLevel3, createRng, SPRINT_SECONDS, sprintLevel, sprintProblem } from "@study/core";
+import { asLevel5, createRng, SPRINT_SECONDS, sprintLevel, sprintProblem } from "@study/core";
 import { MetaLabel } from "@study/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../../shared/i18n";
@@ -12,7 +12,7 @@ const LIMIT_MS = SPRINT_SECONDS * 1000;
 /** Рахунковий спринт (швидкість мислення): 60 с прикладів. Результат — кількість правильних. */
 export function SprintGame({ startLevel, onFinish }: GameProps) {
   const t = useT();
-  const start = asLevel3(startLevel);
+  const start = asLevel5(startLevel);
   const rng = useMemo(() => createRng(), []);
   const [correct, setCorrect] = useState(0);
   const [mistakes, setMistakes] = useState(0);

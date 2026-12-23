@@ -1,6 +1,6 @@
 /** Каталог тренувань. Нова вправа — сюди + компонент у features/training + рядки i18n. */
-export type Skill = "attention" | "memory" | "logic" | "speed";
-export const SKILLS: readonly Skill[] = ["attention", "memory", "logic", "speed"];
+export type Skill = "attention" | "memory" | "logic" | "speed" | "flexibility";
+export const SKILLS: readonly Skill[] = ["attention", "memory", "logic", "speed", "flexibility"];
 
 export type ExerciseId =
   | "schulte"
@@ -9,7 +9,12 @@ export type ExerciseId =
   | "lastn"
   | "series"
   | "matrix"
-  | "sprint";
+  | "sprint"
+  | "arrows"
+  | "search"
+  | "backward"
+  | "compare"
+  | "switch";
 
 export interface ExerciseInfo {
   id: ExerciseId;
@@ -27,11 +32,16 @@ export interface ExerciseInfo {
 export const EXERCISES: readonly ExerciseInfo[] = [
   { id: "schulte", skill: "attention", better: "lower", unit: "seconds", levelled: false },
   { id: "differences", skill: "attention", better: "lower", unit: "seconds", levelled: true },
+  { id: "arrows", skill: "attention", better: "higher", unit: "percent", levelled: true },
+  { id: "search", skill: "attention", better: "lower", unit: "seconds", levelled: true },
   { id: "corsi", skill: "memory", better: "higher", unit: "span", levelled: false },
   { id: "lastn", skill: "memory", better: "higher", unit: "percent", levelled: true },
+  { id: "backward", skill: "memory", better: "higher", unit: "span", levelled: false },
   { id: "series", skill: "logic", better: "higher", unit: "correct", levelled: true },
   { id: "matrix", skill: "logic", better: "higher", unit: "correct", levelled: true },
   { id: "sprint", skill: "speed", better: "higher", unit: "correct", levelled: true },
+  { id: "compare", skill: "speed", better: "higher", unit: "correct", levelled: true },
+  { id: "switch", skill: "flexibility", better: "higher", unit: "percent", levelled: true },
 ];
 
 export function findExercise(id: string): ExerciseInfo | undefined {

@@ -1,48 +1,16 @@
-import { asLevel3, createRng, DIFF_ROUNDS, diffRound } from "@study/core";
+import { asLevel5, createRng, DIFF_ROUNDS, diffRound } from "@study/core";
 import { cn, MetaLabel, useLayoutClass } from "@study/ui";
 import { useMemo, useRef, useState } from "react";
 import { useT } from "../../../shared/i18n";
+import { Shape } from "./Shape";
 import { Stat } from "./Stat";
 import type { GameProps } from "./types";
 import { formatSeconds, useNow } from "./useTicker";
 
-/** Монохромні фігури: відмінності — за формою, не за кольором. */
-function Shape({ kind }: { kind: number }) {
-  const common = { className: "fill-on-surface stroke-on-surface", strokeWidth: 0 };
-  const shapes = [
-    <circle key="c" cx="12" cy="12" r="7" {...common} />,
-    <rect key="s" x="5.5" y="5.5" width="13" height="13" rx="1.5" {...common} />,
-    <path key="t" d="M12 4.5 L19.5 18.5 H4.5 Z" {...common} />,
-    <path key="d" d="M12 3.5 L20.5 12 L12 20.5 L3.5 12 Z" {...common} />,
-    <path key="p" d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z" {...common} />,
-    <circle
-      key="r"
-      cx="12"
-      cy="12"
-      r="6"
-      className="fill-none stroke-on-surface"
-      strokeWidth={2.5}
-    />,
-    <rect key="b" x="4" y="9.5" width="16" height="5" rx="1.5" {...common} />,
-    <path
-      key="x"
-      d="M6 6 L18 18 M18 6 L6 18"
-      className="fill-none stroke-on-surface"
-      strokeWidth={3}
-      strokeLinecap="round"
-    />,
-  ];
-  return (
-    <svg viewBox="0 0 24 24" className="size-[70%]" aria-hidden="true">
-      {shapes[kind % shapes.length]}
-    </svg>
-  );
-}
-
 /** «Знайди відмінності» (увага): 3 раунди, торкайтеся змінених клітинок праворуч. Результат — секунди. */
 export function DifferencesGame({ startLevel, onFinish }: GameProps) {
   const t = useT();
-  const level = asLevel3(startLevel);
+  const level = asLevel5(startLevel);
   const layout = useLayoutClass();
   const stacked = layout === "compact";
   const rng = useMemo(() => createRng(), []);

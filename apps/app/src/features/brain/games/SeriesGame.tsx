@@ -1,4 +1,4 @@
-import { asLevel3, createRng, SERIES_LENGTH, seriesLevel, seriesQuestion } from "@study/core";
+import { asLevel5, createRng, SERIES_LENGTH, seriesLevel, seriesQuestion } from "@study/core";
 import { MetaLabel } from "@study/ui";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useT } from "../../../shared/i18n";
@@ -8,7 +8,7 @@ import type { GameProps } from "./types";
 /** «Продовж ряд» (логіка): 10 рядів, складність росте. Результат — кількість правильних. */
 export function SeriesGame({ startLevel, onFinish }: GameProps) {
   const t = useT();
-  const start = asLevel3(startLevel);
+  const start = asLevel5(startLevel);
   const rng = useMemo(() => createRng(), []);
   const [index, setIndex] = useState(0);
   const [question, setQuestion] = useState(() => seriesQuestion(rng, seriesLevel(0, start)));

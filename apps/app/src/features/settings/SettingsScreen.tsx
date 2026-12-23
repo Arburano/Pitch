@@ -1,4 +1,4 @@
-import { KNOWN_TOP_OPTIONS } from "@study/core";
+import { BENCHMARK_WEEKS, KNOWN_TOP_OPTIONS } from "@study/core";
 import { Card, MetaLabel, ScreenShell, SegmentedControl, useLayoutClass } from "@study/ui";
 import type { ReactNode } from "react";
 import { platform } from "../../platform";
@@ -70,6 +70,20 @@ export function SettingsScreen() {
                 options={GOAL_OPTIONS.map((m) => ({
                   value: String(m),
                   label: t("common.minutesShort", { count: m }),
+                }))}
+              />
+            </Row>
+            <Row label={t("settings.benchmark")} hint={t("settings.benchmarkHint")}>
+              <SegmentedControl
+                block={block}
+                label={t("settings.benchmark")}
+                value={String(settings.benchmarkWeeks)}
+                onChange={(v) => settings.setBenchmarkWeeks(Number(v))}
+                options={BENCHMARK_WEEKS.map((w) => ({
+                  value: String(w),
+                  label: w
+                    ? t("settings.benchmarkWeeks", { count: w })
+                    : t("settings.benchmarkOff"),
                 }))}
               />
             </Row>
