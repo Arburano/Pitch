@@ -2,9 +2,10 @@ import { cn, useLayoutClass } from "@study/ui";
 import type { ReactNode } from "react";
 import books from "../../assets/art/dark-books.webp";
 import brain from "../../assets/art/dark-brain.webp";
+import courses from "../../assets/art/dark-courses.webp";
 import song from "../../assets/art/dark-song.webp";
 
-export const ART = { books, song, brain } as const;
+export const ART = { books, song, brain, courses } as const;
 export type ArtName = keyof typeof ART;
 
 /**

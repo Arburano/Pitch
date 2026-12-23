@@ -47,6 +47,11 @@ const fields = (over: Partial<MirrorFields> = {}): MirrorFields => ({
 });
 
 describe("repeat text", () => {
+  it("drops the notice of the former app name, so it is not doubled", () => {
+    const old = "# P\n\n> Цей файл веде Workspace. Можна відмічати.\n\n## Відкриті\n";
+    expect(parseMirror(old).preserved.preamble.join("\n")).not.toContain("Workspace");
+  });
+
   it.each([
     ["FREQ=DAILY", "every day"],
     ["FREQ=DAILY;INTERVAL=2", "every 2 days"],
@@ -196,7 +201,7 @@ describe("document", () => {
         "---",
         "# Minecraft Rust — задачі",
         "",
-        "> Цей файл веде Workspace. Можна відмічати, змінювати назву, дати й пріоритет, додавати рядки. Не змінюй `^ws-…` у кінці рядка.",
+        "> Цей файл веде Pitch. Можна відмічати, змінювати назву, дати й пріоритет, додавати рядки. Не змінюй `^ws-…` у кінці рядка.",
         "",
         "## Відкриті",
         "",

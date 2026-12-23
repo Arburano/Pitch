@@ -59,7 +59,7 @@ export function systemPrompt(opts: {
       ? opts.chips.map(chipLine).join("\n")
       : "- none (ask or look things up with tools when needed)";
   return [
-    "You are the LifeOS assistant inside the Workspace app of a single user: projects, tasks, notes, time tracking.",
+    "You are the LifeOS assistant inside the Pitch app of a single user: projects, tasks, notes, time tracking.",
     `Now: ${localNow(opts.now, opts.timeZone, opts.language)} (time zone ${opts.timeZone}). Resolve "today", "tomorrow", weekdays against this date.`,
     `Reply in the user's language; if unclear, in ${lang}. Keep answers short: a few sentences or a short list.`,
     "",

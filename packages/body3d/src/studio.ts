@@ -17,15 +17,13 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { CLIPS, type Clip, poseAt } from "./clips";
+import { CLIPS, type Clip, poseAt, STAND } from "./clips";
 import { BodyModel } from "./model";
 import { type BodyGroup, type BodyPart, PARTS } from "./parts";
-import type { Pose } from "./pose";
 import type { Colors, Level, Points, Shot } from "./shot";
 
 const FOV = 22;
 const RAD = Math.PI / 180;
-const STAND: Pose = { arm: { raise: 7, plane: 0, elbow: 10 } };
 
 /** Рівень частини: назва м'яза важливіша за групу. М'язи кисті не плутати зі стопою. */
 function levelOf(p: BodyPart, shot: Shot): Level {

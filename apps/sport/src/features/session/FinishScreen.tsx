@@ -212,7 +212,7 @@ export function FinishScreen() {
                   onClick={() => setRpe(rpe === v ? null : v)}
                   className={cn(
                     "h-11 min-w-0 flex-1 rounded-lg tabular-nums transition-state",
-                    rpe === v ? "t-label-lg bg-surface-lowest" : "t-body-md hover:bg-surface",
+                    rpe === v ? "t-label-lg bg-on-surface text-ink" : "t-body-md hover:bg-surface",
                   )}
                 >
                   {v}

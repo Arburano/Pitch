@@ -719,7 +719,7 @@ function Session({ today, detail }: { today: TodayResult; detail: WorkoutDetail 
                   onClick={() => setDraft({ rir: r })}
                   className={cn(
                     "h-9 touch:h-11 flex-1 rounded-lg tabular-nums transition-state",
-                    on ? "t-label-lg bg-surface-lowest" : "t-body-md hover:bg-surface",
+                    on ? "t-label-lg bg-on-surface text-ink" : "t-body-md hover:bg-surface",
                   )}
                 >
                   {r === 4 ? "4+" : r}

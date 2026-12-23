@@ -55,14 +55,29 @@ const TILE_TINT = {
   books: "linear-gradient(transparent 40%, var(--c-tile-blue))",
   song: "linear-gradient(transparent 40%, var(--c-tile-red))",
   brain: "linear-gradient(transparent 40%, var(--c-tile-yellow))",
+  courses: "linear-gradient(transparent 40%, var(--c-tile-green))",
 } as const;
 
 /** Плитка з предметом іншого розділу: веде туди. */
-export function ArtTile({ to, art, children }: { to: string; art: ArtName; children: ReactNode }) {
+export function ArtTile({
+  to,
+  art,
+  short,
+  children,
+}: {
+  to: string;
+  art: ArtName;
+  /** Нижча плитка на всю ширину. */
+  short?: boolean;
+  children: ReactNode;
+}) {
   return (
     <Link
       to={to}
-      className="flex min-h-32 flex-col justify-end rounded-tile bg-cover bg-center p-4 t-title-md landscape:min-h-24"
+      className={cn(
+        "flex flex-col justify-end rounded-tile bg-cover bg-center p-4 t-title-md",
+        short ? "min-h-24" : "min-h-32 landscape:min-h-24",
+      )}
       style={{ backgroundImage: `${TILE_TINT[art]}, url(${ART[art]})` }}
     >
       {children}

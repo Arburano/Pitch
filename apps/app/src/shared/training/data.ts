@@ -5,6 +5,9 @@ import {
   benchmarkRuns,
   type CheckState,
   checkState,
+  type QuickRun,
+  type QuickTestId,
+  quickRuns,
   type SessionStep,
   sessionPlan,
 } from "@study/core";
@@ -29,13 +32,18 @@ export async function loadCheck(now = Date.now()): Promise<CheckData> {
   return { runs, state: checkState(runs, useSettings.getState().benchmarkWeeks, now) };
 }
 
+/** Завершені швидкі тести, від найдавнішого. */
+export async function loadQuickRuns(): Promise<QuickRun[]> {
+  return quickRuns(await createRepository(await getLocalStore(), schema.benchmarkResult).list());
+}
+
 /** Час реакції на екрані й мишею різний, тому такі перевірки між собою не порівнюються. */
 export const inputKind = () => (matchMedia("(pointer: coarse)").matches ? "touch" : "mouse");
 
 /** Кожен тест зберігається одразу: перервана перевірка не пропадає. */
 export async function saveBenchmark(
   runId: string,
-  test: BenchmarkId,
+  test: BenchmarkId | QuickTestId,
   score: BenchmarkScore,
   durationMs: number,
 ): Promise<void> {

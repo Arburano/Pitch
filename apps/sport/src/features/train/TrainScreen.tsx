@@ -487,7 +487,7 @@ function Consistency({ q, today }: { q: ListQuery; today: string }) {
   const start = addDays(weekStartOf(today, 1), -7 * (HEAT_WEEKS - 1));
   const level = (v: number) => (v <= 0 ? 0 : Math.min(4, Math.ceil((v / max) * 4)));
   const HEAT = [
-    "bg-(--c-heat-0)",
+    "bg-(--c-heat-empty)",
     "bg-(--c-heat-1)",
     "bg-(--c-heat-2)",
     "bg-(--c-heat-3)",

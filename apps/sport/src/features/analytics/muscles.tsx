@@ -85,7 +85,7 @@ export function MuscleFigure({ q, onSelect }: { q: MusclesQ; onSelect: (m: Muscl
 }
 
 const HEAT = [
-  "bg-(--c-heat-0)",
+  "bg-(--c-heat-empty)",
   "bg-(--c-heat-1)",
   "bg-(--c-heat-2)",
   "bg-(--c-heat-3)",

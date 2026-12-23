@@ -446,8 +446,9 @@
 
 /*
  * ── Sport: анатомічна студія (design/sport/v2) ──
- * Темний графіт за фігурою («студія») і світлий аркуш («гіпс») із діями. Помаранчевий — лише
- * навантаження: м'язи, що працюють, зроблені підходи, рекорди, лінія хребта. Головна дія — чорнило.
+ * Уся в темній темі: графітова студія за гіпсовою фігурою і темніший аркуш (`plaster`) із діями.
+ * Помаранчевий — лише навантаження: м'язи, що працюють, зроблені підходи, рекорди, лінія хребта.
+ * Головна дія — світла кнопка.
  * Заголовки й числа — Fira Sans Extra Condensed, текст — Onest.
  */
 [data-app="sport"] {
@@ -455,13 +456,14 @@
   --ff-display: "Fira Sans Extra Condensed", "Onest", system-ui, sans-serif;
   --ff-mono: ui-monospace, monospace; /* лише JSON імпорту й шаблон: системний шрифт */
   --c-ink: #17191c;
-  --c-plaster: #edeeef;
+  --c-plaster: #131518; /* аркуш із діями */
   --c-load: #ff6410;
-  --c-load-deep: #b83f00; /* рекорд і посилання на гіпсі: контраст 5:1 */
-  --c-tile-0: #5f646b; /* плитка з фігурою */
-  --c-tile-1: #33373b;
+  --c-load-deep: #ff8a4a; /* рекорд і посилання на аркуші: контраст 8:1 */
+  --c-tile-0: #3d4349; /* плитка з фігурою */
+  --c-tile-1: #1b1e22;
   /* Шкала навантаження: 0 — білий м'яз, 4 — ціль тижня або основний м'яз вправи. */
   --c-heat-0: #cfcdc8;
+  --c-heat-empty: #2b3036; /* порожня клітинка календаря й шкали */
   --c-heat-1: #ffd0b0;
   --c-heat-2: #ffa06a;
   --c-heat-3: #ff7f38;
@@ -469,7 +471,7 @@
   --c-body-bone: #ece8dc;
   --c-body-tendon: #f4f2ee;
   --c-body-prop: #6d7278;
-  --g-studio: radial-gradient(75% 48% at 50% 30%, #5a5f66 0%, #383c41 45%, #212427 100%);
+  --g-studio: radial-gradient(75% 48% at 50% 30%, #41474e 0%, #23272b 48%, #0f1113 100%);
   --g-tile: radial-gradient(70% 70% at 50% 45%, var(--c-tile-0), var(--c-tile-1));
 
   --t-display-lg: 800 64px / 58px var(--ff-display); /* назва екрана на ПК */
@@ -498,49 +500,39 @@
   --shell-sidebar-w: 208px;
   --shell-bottomnav-h: 72px;
 }
-/* Студія: графіт, білі підписи. Світлої теми Sport не має — світло дає аркуш. */
+/* Студія: графіт, білі підписи. Світлої теми Sport не має. */
 [data-app="sport"],
 [data-app="sport"]:not([data-theme="light"]) {
-  --c-bg: #212427;
+  --c-bg: #0f1113;
   --c-surface-lowest: var(--c-ink);
   --c-surface-low: var(--c-ink);
-  --c-surface: #3a3e43;
-  --c-surface-high: #474b51;
-  --c-surface-highest: #565b61;
-  --c-surface-bright: #6b7077;
+  --c-surface: #282c31;
+  --c-surface-high: #343940;
+  --c-surface-highest: #434950;
+  --c-surface-bright: #5a6068;
   --c-on-surface: #f4f3f0;
   --c-on-surface-variant: #c9cdd1;
   --c-on-surface-muted: #a9adb3;
   --c-outline: #a9adb3;
-  --c-outline-variant: #55595f;
+  --c-outline-variant: #3b4046;
   --c-primary: #f4f3f0;
   --c-on-primary: var(--c-ink);
-  --c-primary-container: #474b51;
+  --c-primary-container: #343940;
   --c-accent: var(--c-load);
   --c-on-accent: var(--c-ink);
   --c-danger: #ff8f85;
 }
-/* Гіпс: той самий набір ролей у світлому — усередині аркуша, шторки й нижньої навігації. */
+/* Аркуш: темніший за студію, картки на ньому світліші — усередині аркуша, шторки й нижньої навігації. */
 [data-app="sport"] :is(.plaster, [data-vaul-drawer], [data-shell="bottomnav"]) {
   --c-bg: var(--c-plaster);
-  --c-surface-lowest: #ffffff;
+  --c-surface-lowest: #2b3036; /* картка й активний сегмент */
   --c-surface-low: var(--c-plaster);
-  --c-surface: #e1e3e6;
-  --c-surface-high: #dcdfe2;
-  --c-surface-highest: #cfd2d5;
-  --c-surface-bright: #b9bcc0;
-  --c-on-surface: var(--c-ink);
-  --c-on-surface-variant: #5b6067;
-  --c-on-surface-muted: #5b6067;
-  --c-outline: #8d9299;
-  --c-outline-variant: #cfd2d5;
-  --c-primary: var(--c-ink);
-  --c-on-primary: #ffffff;
-  --c-primary-container: #dcdfe2;
+  --c-surface: #1f2327;
+  --c-surface-high: #272c31;
+  --c-surface-highest: #363c43;
+  --c-surface-bright: #4d545c;
+  --c-outline-variant: #2f343a;
   --c-accent: var(--c-load-deep);
-  --c-on-accent: #ffffff;
-  --c-danger: #b3261e;
-  color-scheme: light;
   background-color: var(--c-bg);
   color: var(--c-on-surface);
 }
@@ -641,9 +633,30 @@
   --c-word-learning: #ff7ab8;
   --c-world-deep: #a86400;
 }
+[data-app="study"][data-world="green"] {
+  --c-bg: #04170f;
+  --c-surface: #0b2a1d;
+  --c-surface-high: #14402d;
+  --c-on-surface: #eefff6;
+  --c-on-surface-variant: #98c9b1;
+  --c-accent: #2fe39b;
+  --c-on-accent: #032015;
+  --c-word-learning: #ffd23e;
+  --c-world-deep: #0c7a50;
+  /* 3D-тіло в уроках анатомії: м'яз, про який мова, — жовтий, решта гіпсові. */
+  --c-heat-0: #cfd6d1;
+  --c-heat-1: #ffeeb0;
+  --c-heat-2: #ffe07a;
+  --c-heat-3: #ffd23e;
+  --c-heat-4: #ffc400;
+  --c-body-bone: #ece8dc;
+  --c-body-tendon: #f4f2ee;
+  --c-body-prop: #5c6f66;
+}
 /* Плитки «Сьогодні» ведуть в інший розділ — їхній фон у кольорі того розділу. */
 [data-app="study"] {
   --c-tile-red: #2a0605;
   --c-tile-yellow: #2a1700;
   --c-tile-blue: #0b1040;
+  --c-tile-green: #03251a;
 }

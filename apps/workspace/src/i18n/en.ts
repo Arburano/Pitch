@@ -1,7 +1,7 @@
 import type { uk } from "./uk";
 
 export const en: Record<keyof typeof uk, string> = {
-  "app.name": "Workspace",
+  "app.name": "Pitch",
   "nav.label": "Sections",
   "nav.today": "Today",
   "nav.projects": "Projects",
@@ -20,7 +20,7 @@ export const en: Record<keyof typeof uk, string> = {
   "lang.label": "Interface language",
   "mock.banner": "Demo data in the browser. The real database lives in the app.",
   "readonly.banner":
-    "Workspace is already open in another tab — view only here. Close that tab and reload to make changes.",
+    "Pitch is already open in another tab — view only here. Close that tab and reload to make changes.",
   "readonly.error": "View only: the database is open in another tab",
   "state.error": "Could not read the data",
   "state.starting": "Opening the database…",
@@ -1104,7 +1104,7 @@ export const en: Record<keyof typeof uk, string> = {
   "checkin.dnd": "Do not disturb",
   "checkin.note.working": "No “Not started yet” nudges; task start notifications still come.",
   "checkin.note.rest": "No sound and no plan window; then the current task reminds you of itself.",
-  "checkin.note.dnd": "All Workspace notifications are silent, except the end of a pomodoro.",
+  "checkin.note.dnd": "All Pitch notifications are silent, except the end of a pomodoro.",
   "checkin.until": "until {time}",
   "checkin.on.working": "Working until {time}",
   "checkin.on.rest": "Resting until {time}",
@@ -1282,13 +1282,13 @@ export const en: Record<keyof typeof uk, string> = {
   "usage.title": "App usage",
   "usage.accessTitle": "Show which apps you opened?",
   "usage.what":
-    "Workspace reads from Android which app was on screen and when: its name, start and end. It does not see what you did inside.",
+    "Pitch reads from Android which app was on screen and when: its name, start and end. It does not see what you did inside.",
   "usage.stays":
     "The data stays on this phone: it is not synced and never goes into notes. The agent sees it only if you allow it. It goes into a Google backup only when that is end-to-end encrypted.",
   "usage.allow": "Open Android settings",
-  "usage.allowHint": "Turn on access for Workspace and come back — the report updates by itself.",
+  "usage.allowHint": "Turn on access for Pitch and come back — the report updates by itself.",
   "usage.openManually":
-    "Open it manually: Android Settings → Special app access → Usage access → Workspace.",
+    "Open it manually: Android Settings → Special app access → Usage access → Pitch.",
   "usage.pc": "App usage is collected only on Android. Tasks and the timer are shown here.",
   "usage.failed": "Could not update app usage",
   "usage.syncing": "Updating…",
@@ -1335,18 +1335,17 @@ export const en: Record<keyof typeof uk, string> = {
   "block.service.idle": "Ready. Starts watching together with a task",
   "block.service.starting": "Starting…",
   "block.service.stuck":
-    "Android did not let the watching start. Close and reopen Workspace; if that does not help, turn battery saving off for it.",
+    "Android did not let the watching start. Close and reopen Pitch; if that does not help, turn battery saving off for it.",
   "block.service.running": "Working: a task is on",
   "block.privacy":
-    "Workspace only sees the name of the open app, and only while a task is on. It does not read the screen, text or taps and sends nothing anywhere.",
+    "Pitch only sees the name of the open app, and only while a task is on. It does not read the screen, text or taps and sends nothing anywhere.",
   "block.access": "Permissions",
   "block.access.usage": "Usage access",
   "block.access.overlay": "Display over other apps",
   "block.access.alarms": "Alarms & reminders",
   "block.why.usage": "To know which app is open. The same permission as for the day report.",
-  "block.why.overlay": "To show the window with the plan. Find Workspace in the list and allow it.",
-  "block.why.alarms":
-    "Optional: so that watching starts exactly on time while Workspace is closed.",
+  "block.why.overlay": "To show the window with the plan. Find Pitch in the list and allow it.",
+  "block.why.alarms": "Optional: so that watching starts exactly on time while Pitch is closed.",
   "block.allow": "Allow",
   "block.allowed": "allowed",
   "block.restricted":
@@ -1358,7 +1357,7 @@ export const en: Record<keyof typeof uk, string> = {
     "The list is not confirmed yet — there will be no window. Apps marked “distracting” are already chosen: check and confirm.",
   "block.appsChosen": "Apps chosen: {n}",
   "block.appsNever":
-    "The window never appears over the phone, SMS, settings, the home screen or Workspace itself.",
+    "The window never appears over the phone, SMS, settings, the home screen or Pitch itself.",
   "block.appsLoading": "Reading the list of apps…",
   "block.appsFailed": "Could not read the list of apps",
   "block.search": "Search for an app",

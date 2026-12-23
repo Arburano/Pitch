@@ -69,6 +69,12 @@ export function BrainScreen() {
           )}
         </>
       )}
+      <RowLink
+        to="/brain/test"
+        icon="neurology"
+        title={t("quick.title")}
+        aside={t("quick.minutes")}
+      />
       <CheckRow check={check} />
       <RowLink
         to="/brain/reading"

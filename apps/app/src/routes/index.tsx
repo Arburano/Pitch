@@ -15,9 +15,13 @@ import { RecallScreen } from "../features/books/RecallScreen";
 import { BrainScreen } from "../features/brain/BrainScreen";
 import { CheckScreen } from "../features/brain/check/CheckScreen";
 import { ExerciseScreen } from "../features/brain/ExerciseScreen";
+import { QuickScreen } from "../features/brain/quick/QuickScreen";
 import { ReadingExerciseScreen } from "../features/brain/reading/ReadingExerciseScreen";
 import { ReadingScreen } from "../features/brain/reading/ReadingScreen";
 import { SessionScreen } from "../features/brain/SessionScreen";
+import { CourseScreen } from "../features/courses/CourseScreen";
+import { CoursesScreen } from "../features/courses/CoursesScreen";
+import { LessonScreen } from "../features/courses/LessonScreen";
 import { UiKitScreen } from "../features/dev/UiKitScreen";
 import { HomeScreen } from "../features/home/HomeScreen";
 import { LanguagesScreen } from "../features/languages/LanguagesScreen";
@@ -95,6 +99,25 @@ const routeTree = rootRoute.addChildren([
       return <QuotesScreen bookId={bookId} />;
     },
   }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/courses", component: CoursesScreen }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/courses/$courseId",
+    component: function CourseRoute() {
+      const { courseId } = useParams({ from: "/courses/$courseId" });
+      return <CourseScreen key={courseId} courseId={courseId} />;
+    },
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/courses/$courseId/$lessonId",
+    component: function LessonRoute() {
+      const { courseId, lessonId } = useParams({ from: "/courses/$courseId/$lessonId" });
+      return (
+        <LessonScreen key={`${courseId}/${lessonId}`} courseId={courseId} lessonId={lessonId} />
+      );
+    },
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/languages", component: LanguagesScreen }),
   createRoute({
     getParentRoute: () => rootRoute,
@@ -140,6 +163,7 @@ const routeTree = rootRoute.addChildren([
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/brain/check", component: CheckScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/brain/test", component: QuickScreen }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/brain/$exerciseId",
@@ -151,9 +175,6 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: "/progress", component: ProgressScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: "/dev/ui", component: UiKitScreen }),
-  moved("/courses", "/languages"),
-  moved("/courses/$courseId", "/languages"),
-  moved("/courses/$courseId/$tab", "/languages"),
   moved("/practice", "/"),
   moved("/training", "/brain"),
   moved("/training/$exerciseId", "/brain"),

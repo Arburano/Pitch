@@ -81,7 +81,7 @@ export function Segments<T extends string>({
             className={cn(
               "min-h-9 touch:min-h-11 flex-1 rounded-lg px-3 whitespace-nowrap transition-state",
               on
-                ? cn("t-label-lg", onPlaster ? "bg-surface-lowest" : "bg-on-surface text-ink")
+                ? cn("t-label-lg", "bg-on-surface text-ink")
                 : cn("t-body-md", onPlaster ? "text-on-surface" : "text-on-surface-variant"),
             )}
           >

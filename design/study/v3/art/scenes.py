@@ -134,6 +134,18 @@ def dark_brain():
     shoot("dark-brain", (0, -9.4, 3.8), (0, 0, 1.4), 64, 1170, 1050, 96)
 
 
+def dark_courses():
+    """Шари моделі, що лягають у відеокарту: курс про LLM, а разом із ним електроніка."""
+    night("#04301f", "#7dffc4"); g = group((0, 0, .3), (0, 0, 38)); gold = mat("#f0c040", .22, 1)
+    box(3.5, 3.5, .16, mat("#0b5a3c", .4, coat=.5), .05, parent=g); box(2.5, 2.5, .22, mat("#10151a", .35, coat=.7), .05, loc=(0, 0, .18), parent=g)
+    for i in range(9):
+        a = -1.2 + i * .3
+        for x, y, w, d in [(a, -1.5, .15, .34), (a, 1.5, .15, .34), (-1.5, a, .34, .15), (1.5, a, .34, .15)]: box(w, d, .05, gold, .012, loc=(x, y, .10), parent=g)
+    for i, c in enumerate(["#12b877", "#19d48b", "#f1eee6", "#ffd23e"]):
+        box(2.1, 2.1, .24, mat(c, .24, coat=.9), .07, 7, loc=(0, 0, .66 + i * .52), rot=(0, 0, i * 5), parent=g)
+    shoot("dark-courses", (0, -9.4, 6.2), (0, 0, 1.28), 62, 1170, 1170, 96)
+
+
 # ── Тонка версія: один предмет, матовий, майже без тла ──
 def hush(c, rim, at=1.2, key=.75):
     reset("AgX", "AgX - Medium High Contrast", .45, (c, .30)); m = mat(c, .85)
@@ -228,7 +240,7 @@ def island(shots):
     for n in shots: c, a, le, w, h = cam[n]; shoot(n, c, a, le, w, h, 90)
 
 
-ALL = {"desk": desk, "tape": tape, "glass": glass, "pop_books": pop_books, "pop_song": pop_song, "pop_brain": pop_brain, "dark_books": dark_books, "dark_song": dark_song, "dark_brain": dark_brain, "fine_book": fine_book, "fine_song": fine_song, "fine_brain": fine_brain}
+ALL = {"desk": desk, "tape": tape, "glass": glass, "pop_books": pop_books, "pop_song": pop_song, "pop_brain": pop_brain, "dark_books": dark_books, "dark_song": dark_song, "dark_brain": dark_brain, "dark_courses": dark_courses, "fine_book": fine_book, "fine_song": fine_song, "fine_brain": fine_brain}
 for n in sys.argv[1:]:
     if n.startswith("island"): island(n.split(":")[1].split(","))
     else: ALL[n]()

@@ -15,7 +15,7 @@ export const OPEN_HEADING = "## Відкриті";
 export const DONE_HEADING = "## Готово (30 днів)";
 export const DONE_WINDOW_DAYS = 30;
 export const MIRROR_NOTICE =
-  "> Цей файл веде Workspace. Можна відмічати, змінювати назву, дати й пріоритет, додавати рядки. Не змінюй `^ws-…` у кінці рядка.";
+  "> Цей файл веде Pitch. Можна відмічати, змінювати назву, дати й пріоритет, додавати рядки. Не змінюй `^ws-…` у кінці рядка.";
 
 export type MirrorStatus = "todo" | "doing" | "done" | "cancelled";
 
@@ -378,7 +378,10 @@ export function parseMirror(content: string): ParsedMirror {
       continue;
     }
     if (section === "preamble") {
-      if (line.trim() === MIRROR_NOTICE || /^> Цей файл веде Workspace\./.test(line.trim())) {
+      if (
+        line.trim() === MIRROR_NOTICE ||
+        /^> Цей файл веде (?:Pitch|Workspace)\./.test(line.trim())
+      ) {
         continue;
       }
       preserved.preamble.push(line);
