@@ -1,6 +1,7 @@
 import type { NoteSummary } from "@study/notes-module";
 import { cn, Icon, IconButton, Skeleton } from "@study/ui";
 import {
+  type EstimateSuggestion,
   type Project,
   type ProjectWithStats,
   REMINDER_PRESETS,
@@ -13,6 +14,7 @@ import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { goNotes } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
+import { EstimateField } from "../../shared/EstimateField";
 import {
   dateFieldLabel,
   type RepeatPreset,
@@ -26,6 +28,7 @@ import {
 import { NotePicker } from "../../shared/notes";
 import { customReminder, REMINDER_UNITS, type ReminderUnit } from "../../shared/reminderInput";
 import { draftFromTask, savePlan, type TaskDraft } from "../../shared/taskForm";
+import { formatMinutes } from "../../shared/timer";
 import { useTimerActions } from "../../shared/timerActions";
 import { ActionButton, AgentMark, ErrorCard, TaskCheck, useTaskActions } from "../../shared/ui";
 import { SubtasksChoice } from "./SubtasksConfirm";
@@ -148,6 +151,7 @@ function taskFromInput(i: Record<string, unknown>): TaskView {
     dueLocalDate: str(i.dueDate),
     dueLocalTime: str(i.dueTime),
     repeatRule: str(i.repeat),
+    estimateMin: typeof i.estimateMin === "number" ? i.estimateMin : null,
     reminders: Array.isArray(i.reminders) ? i.reminders.filter((m) => typeof m === "number") : [],
     checklist,
     links: Array.isArray(i.links) ? (i.links as TaskView["links"]) : [],
@@ -165,6 +169,7 @@ export function addInputOf(d: TaskDraft): Record<string, unknown> {
     ...(d.dueDate && d.dueTime ? { dueTime: d.dueTime } : {}),
     ...(d.reminders.length ? { reminders: d.reminders } : {}),
     ...(d.repeat && d.dueDate ? { repeat: d.repeat } : {}),
+    ...(d.estimateMin ? { estimateMin: d.estimateMin } : {}),
     ...(d.checklist.length
       ? { checklist: d.checklist.map((c) => ({ text: c.text, done: c.done })) }
       : {}),
@@ -259,6 +264,8 @@ function TaskForm({
     { parentId: task.id, sort: "created" },
     { skip: isDraft },
   );
+  const estimates = useCommand<EstimateSuggestion[]>("ws.task.estimates", {}, { skip: isDraft });
+  const suggested = estimates.data?.find((x) => x.taskId === task.id);
   const openSubs = (subtasks.data ?? []).filter(
     (x) => x.status === "todo" || x.status === "doing",
   ).length;
@@ -604,6 +611,27 @@ function TaskForm({
             </button>
           )}
         </div>
+      )}
+
+      <Label>{t("plan.menu.estimate")}</Label>
+      <EstimateField
+        value={draft.estimateMin}
+        onChange={(estimateMin) => set({ estimateMin })}
+        clearable
+      />
+      {suggested && draft.estimateMin === null && (
+        <p className="t-meta flex flex-wrap items-center gap-x-3 pt-1 font-normal text-on-surface-variant">
+          {t(suggested.basis === "project" ? "task.estimateProject" : "task.estimateLike", {
+            time: formatMinutes(suggested.minutes, t),
+          })}
+          <button
+            type="button"
+            onClick={() => set({ estimateMin: suggested.minutes })}
+            className="t-label min-h-10 text-accent touch:min-h-11"
+          >
+            {t("task.estimateTake")}
+          </button>
+        </p>
       )}
 
       <Label>{t("task.reminders")}</Label>

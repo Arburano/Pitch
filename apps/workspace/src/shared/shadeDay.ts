@@ -1,5 +1,5 @@
 import { wallOf } from "@study/workspace-module";
-import type { CheckinNote, DayNote, DaySlot, MorningNote } from "../platform/notify";
+import type { CheckinNote, DayNote, DaySlot, EveningNote, MorningNote } from "../platform/notify";
 
 /**
  * Одне сповіщення про задачу в шторці (W8f, docs/workspace/PROACTIVE.md «Реалізація W8f»):
@@ -11,6 +11,10 @@ import type { CheckinNote, DayNote, DaySlot, MorningNote } from "../platform/not
 
 /** Ранковий план, пропущений довше (телефон був вимкнений), уже не показується. */
 export const MORNING_LATE_MS = 2 * 60 * 60_000;
+/** Вечірній план, пропущений довше, — уже ніч. */
+export const EVENING_LATE_MS = 2 * 60 * 60_000;
+/** Скільки назв у рядку вечірнього плану; решта — числом. */
+export const EVENING_NAMES = 3;
 /** Підказка, що запізнилась більше (Doze), уже недоречна. */
 export const NUDGE_LATE_MS = 15 * 60_000;
 /** «Пізніше» в сповіщенні задачі. */
@@ -34,6 +38,8 @@ export interface ShadeLog {
   nudged: string[];
   /** Дата останнього показаного (або пропущеного) ранкового плану. */
   morning: string;
+  /** Те саме для вечірнього; немає — журнал старішої версії. */
+  evening?: string;
 }
 
 export const EMPTY_LOG: ShadeLog = {
@@ -84,6 +90,7 @@ export interface ShadeTick {
   log: ShadeLog;
   task: ShadeTask | null;
   morning: MorningNote | null;
+  evening: EveningNote | null;
   /** Наступний (єдиний) будильник; null — нічого чекати. */
   nextAt: number | null;
 }
@@ -131,7 +138,7 @@ export function tickDay(
   const checkin = state.checkin ?? null;
   const hush = isQuietCheckin(checkin, now);
   if (checkin) wake(checkin.until);
-  if (!day) return { log, task: null, morning: null, nextAt };
+  if (!day) return { log, task: null, morning: null, evening: null, nextAt };
 
   // ── Ранковий план ──
   let morning: MorningNote | null = null;
@@ -144,7 +151,22 @@ export function tickDay(
     if (!silent && now - m.at <= MORNING_LATE_MS) morning = m;
     log.morning = m.date;
   }
-  if (!day.tasks) return { log, task: null, morning, nextAt };
+
+  // ── Вечірній план ──
+  // Без `silent`: дія в шторці о 21:30 не повинна його з'їсти, а бачене каже `eveningSeen`.
+  let evening: EveningNote | null = null;
+  for (const e of day.evenings ?? []) {
+    if (e.date <= (log.evening ?? "") || e.date <= (day.eveningSeen ?? "")) continue;
+    if (e.at > now) {
+      wake(e.at);
+      continue;
+    }
+    // Відпочинок / «Не турбувати»: дочекатись кінця (на нього вже є будильник).
+    if (hush) continue;
+    if (now - e.at <= EVENING_LATE_MS) evening = e;
+    log.evening = e.date;
+  }
+  if (!day.tasks) return { log, task: null, morning, evening, nextAt };
 
   // ── Яка задача ──
   let current: { s: DaySlot; eff: number } | null = null;
@@ -210,6 +232,7 @@ export function tickDay(
     return {
       log,
       morning,
+      evening,
       nextAt,
       task: {
         mode: "current",
@@ -228,6 +251,7 @@ export function tickDay(
     return {
       log,
       morning,
+      evening,
       nextAt,
       task: {
         mode: "current",
@@ -247,6 +271,7 @@ export function tickDay(
     return {
       log,
       morning,
+      evening,
       nextAt,
       task: {
         mode: "next",
@@ -260,18 +285,44 @@ export function tickDay(
       },
     };
   }
-  return { log, task: null, morning, nextAt };
+  return { log, task: null, morning, evening, nextAt };
+}
+
+/** Тексти вечірнього сповіщення: згорнутий рядок і розгорнуті. */
+export function eveningText(e: EveningNote): { text: string; lines: string[] } {
+  const short: string[] = [];
+  const lines: string[] = [];
+  for (const { short: tag, label, empty, items } of e.sections) {
+    const n = items.length;
+    if (n === 0) {
+      if (empty) lines.push(empty);
+      continue;
+    }
+    short.push(tag.replace("{n}", () => String(n)));
+    const names = items.slice(0, EVENING_NAMES).map((x) => x.name);
+    const more = n > EVENING_NAMES ? ` +${n - EVENING_NAMES}` : "";
+    lines.push(`${label} (${n}): ${names.join(", ")}${more}`);
+  }
+  return { text: short.join(" · ") || (lines[0] ?? ""), lines };
 }
 
 /** «Виконано»: задача зникає з усіх днів розкладу (і йде в `done`), не чекаючи застосунку. */
 export function dropTask(day: DayNote | null, taskId: string): DayNote | null {
   if (!day) return null;
+  const evenings = day.evenings?.map((e) => ({
+    ...e,
+    sections: e.sections.map((x) => ({
+      ...x,
+      items: x.items.filter((i) => i.taskId !== taskId),
+    })),
+  }));
+  const rest = evenings ? { ...day, evenings } : day;
   const gone = day.slots
     .filter((s) => s.taskId === taskId)
     .reduce<DaySlot | null>((a, s) => (a && a.until <= s.until ? a : s), null);
-  if (!gone) return day;
+  if (!gone) return rest;
   return {
-    ...day,
+    ...rest,
     slots: day.slots.filter((s) => s.taskId !== taskId),
     done: [...(day.done ?? []), { taskId, name: gone.name, until: gone.until }],
   };

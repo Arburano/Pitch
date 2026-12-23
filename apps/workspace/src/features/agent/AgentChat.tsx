@@ -1,5 +1,6 @@
 import type {
   ContextChip,
+  EveningTrace,
   Message,
   ProposalView,
   QuestionView,
@@ -14,6 +15,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -37,6 +39,7 @@ import { LiveSpark, SparkGlyph, useSpark } from "../../shared/Spark";
 import { useTaskActions } from "../../shared/ui";
 import { Markdown, type MarkdownHandlers } from "../notes/Markdown";
 import { INBOX_FOLDER } from "../notes/NotesSheets";
+import { EveningCard } from "./EveningCard";
 import { ProposalCard } from "./ProposalCard";
 import { QuestionCard } from "./QuestionCard";
 
@@ -285,6 +288,8 @@ function Starters({
   );
 }
 
+const eveningOf = (m: Message) => m.trace.find((x): x is EveningTrace => x.kind === "evening");
+
 const dayOf = (ms: number) => localDateOf(ms, deviceTimeZone());
 
 function Messages({
@@ -315,6 +320,13 @@ function Messages({
   });
   const lastId = messages.at(-1)?.id;
   const rows: ReactNode[] = [];
+  // Вечори, за які план уже складено (позначка — рядок-подія під карткою).
+  const planned = new Set(
+    messages.flatMap((m) => {
+      const e = eveningOf(m);
+      return e?.done ? [e.date] : [];
+    }),
+  );
   let day = "";
   for (const m of messages) {
     const d = dayOf(m.createdAt);
@@ -350,6 +362,7 @@ function Messages({
           proposals={proposalsOf(m, proposals)}
           questions={questions.filter((q) => q.messageId === m.id)}
           find={find}
+          planned={planned}
         />,
       );
     }
@@ -409,8 +422,8 @@ interface TraceRow {
 /** Коротка відповідь стоїть поруч з Іскрою, довга або зі списком — під нею на всю ширину. */
 const besideSpark = (text: string) => text.length <= 240 && !/\n\s*([-*#|>]|\d+\.)/.test(text);
 
-/** Скільки чипів-посилань під рядком активності; решта — «ще N». */
-const MAX_REFS = 4;
+/** Скільки чипів-посилань у розгорнутому рядку активності; решта — «ще N». */
+const MAX_REFS = 12;
 
 const TRACE_ICON: Record<ToolTrace["status"], string> = {
   done: "check",
@@ -418,6 +431,71 @@ const TRACE_ICON: Record<ToolTrace["status"], string> = {
   error: "error",
   refused: "block",
 };
+
+/** «Переглянув 7 проєктів» — один рядок; самі посилання розгортаються натиском. */
+function ActivityRow({ row }: { row: TraceRow }) {
+  const { t } = useI18n();
+  const notes = useNotesActions();
+  const tasks = useTaskActions();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const icon = row.icon ? (
+    <Icon name={row.icon} size={16} className="shrink-0" />
+  ) : (
+    <SparkGlyph size={16} className="text-accent" />
+  );
+  const line = "t-label flex items-center gap-2 text-left font-normal text-on-surface-muted";
+  if (row.refs.length === 0) {
+    return (
+      <li className={line}>
+        {icon}
+        <span className="min-w-0">{row.label}</span>
+      </li>
+    );
+  }
+  return (
+    <li className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((v) => !v)}
+        className={cn(line, "self-start transition-state hover:text-on-surface touch:min-h-11")}
+      >
+        {icon}
+        <span className="min-w-0">{row.label}</span>
+        <Icon name={open ? "expand_less" : "expand_more"} size={18} className="shrink-0" />
+      </button>
+      {open && (
+        <span id={id} className="flex flex-wrap items-center gap-1.5 pl-6">
+          {row.refs.slice(0, MAX_REFS).map((r) => (
+            <button
+              key={`${r.kind}:${r.ref}`}
+              type="button"
+              onClick={() => {
+                if (r.kind === "note") notes.openNote(r.ref);
+                else if (r.kind === "task") tasks.open(r.ref);
+                else go({ tab: "projects", projectId: r.ref });
+              }}
+              className="t-caption inline-flex h-7 max-w-56 items-center gap-1 rounded-full bg-surface-high px-2.5 text-on-surface-variant transition-state hover:text-on-surface touch:h-11"
+            >
+              <Icon
+                name={r.kind === "note" ? "description" : r.kind === "task" ? "task_alt" : "folder"}
+                size={16}
+              />
+              <span className="truncate">{r.title}</span>
+            </button>
+          ))}
+          {row.refs.length > MAX_REFS && (
+            <span className="t-caption text-on-surface-muted">
+              {t("agent.trace.more", { n: row.refs.length - MAX_REFS })}
+            </span>
+          )}
+        </span>
+      )}
+    </li>
+  );
+}
 
 function AssistantMessage({
   threadId,
@@ -427,6 +505,7 @@ function AssistantMessage({
   proposals,
   questions,
   find,
+  planned,
 }: {
   threadId: string;
   m: Message;
@@ -436,10 +515,10 @@ function AssistantMessage({
   proposals: ProposalView[];
   questions: QuestionView[];
   find: (target: string) => string[];
+  planned: ReadonlySet<string>;
 }) {
   const { t } = useI18n();
   const notes = useNotesActions();
-  const tasks = useTaskActions();
   const handlers = useMemo<MarkdownHandlers>(
     () => ({
       linkState: (target) => {
@@ -464,11 +543,12 @@ function AssistantMessage({
     [find, notes, t],
   );
   const err = errorOf(m);
+  const evening = eveningOf(m);
   // Рядки «Запропонував …» зливаються в один: самі зміни — у картці пропозиції нижче.
   const proposed = m.trace.filter((x) => x.kind === "tool" && x.status === "proposed").length;
   const rows: TraceRow[] = [];
   for (const x of m.trace) {
-    if (x.kind === "error") continue;
+    if (x.kind === "error" || x.kind === "evening") continue;
     if (x.kind === "tool" && x.status === "proposed") {
       if (!rows.some((r) => r.icon === null)) {
         rows.push({ icon: null, label: t("agent.trace.proposed", { n: proposed }), refs: [] });
@@ -485,45 +565,7 @@ function AssistantMessage({
     <ul aria-label={t("agent.activity")} className="flex flex-col gap-1.5">
       {rows.map((x, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: рядки активності незмінні після запису
-        <li key={i} className="flex flex-col gap-1.5">
-          <span className="t-label flex items-center gap-2 font-normal text-on-surface-muted">
-            {x.icon ? (
-              <Icon name={x.icon} size={16} className="shrink-0" />
-            ) : (
-              <SparkGlyph size={16} className="text-accent" />
-            )}
-            <span className="min-w-0">{x.label}</span>
-          </span>
-          {x.refs.length > 0 && (
-            <span className="flex flex-wrap items-center gap-1.5 pl-6">
-              {x.refs.slice(0, MAX_REFS).map((r) => (
-                <button
-                  key={`${r.kind}:${r.ref}`}
-                  type="button"
-                  onClick={() => {
-                    if (r.kind === "note") notes.openNote(r.ref);
-                    else if (r.kind === "task") tasks.open(r.ref);
-                    else go({ tab: "projects", projectId: r.ref });
-                  }}
-                  className="t-caption inline-flex h-7 max-w-56 items-center gap-1 rounded-full bg-surface-high px-2.5 text-on-surface-variant transition-state hover:text-on-surface touch:h-11"
-                >
-                  <Icon
-                    name={
-                      r.kind === "note" ? "description" : r.kind === "task" ? "task_alt" : "folder"
-                    }
-                    size={16}
-                  />
-                  <span className="truncate">{r.title}</span>
-                </button>
-              ))}
-              {x.refs.length > MAX_REFS && (
-                <span className="t-caption text-on-surface-muted">
-                  {t("agent.trace.more", { n: x.refs.length - MAX_REFS })}
-                </span>
-              )}
-            </span>
-          )}
-        </li>
+        <ActivityRow key={i} row={x} />
       ))}
     </ul>
   );
@@ -558,7 +600,10 @@ function AssistantMessage({
       {questions.map((q) => (
         <QuestionCard key={q.id} question={q} threadId={threadId} />
       ))}
-      {!err && m.text && <ReplyActions text={m.text} />}
+      {evening && (
+        <EveningCard threadId={threadId} date={evening.date} done={planned.has(evening.date)} />
+      )}
+      {!err && !evening && m.text && <ReplyActions text={m.text} />}
     </li>
   );
 }

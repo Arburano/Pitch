@@ -156,6 +156,7 @@ pnpm --filter @study/db generate          # нова міграція після
 pnpm --filter @study/gas-connector build  # services/gas-connector/dist/Code.js для Apps Script
 node scripts/affected.mjs [all|<app>,…]    # CI: які додатки змінилися після останнього зеленого запуску гілки (збираються лише вони)
 node scripts/android-signing.mjs <app-dir> # CI: підпис release-APK: main — новий ключ, решта гілок — попередній (docs/ARCHITECTURE.md, «Оновлення»)
+node scripts/check-xml.mjs                 # XML Android-плагінів і gen/android: чи добре сформований (частина `pnpm lint`; без нього помилку видно лише у збірці APK)
 node --test scripts/*.test.mjs             # тести цих скриптів
 node design/icons/render.mjs <тека> [сцени…] && node design/icons/build.mjs <тека> [app sport …]  # іконки додатків: 3D-предмети → усі розміри, шари Android, favicon; написи на табло — design/icons/scales.mjs
 node scripts/release-config.mjs           # CI: версія 0.1.<run> і ключ оновлень у tauri.conf.json

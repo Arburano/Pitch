@@ -1,5 +1,5 @@
 import { AgentError, type ProposalView } from "@study/agent-module";
-import { cn, Icon } from "@study/ui";
+import { cn, Icon, IconButton } from "@study/ui";
 import type { ProjectWithStats } from "@study/workspace-module";
 import { useMemo, useState } from "react";
 import { useI18n } from "../../i18n";
@@ -8,13 +8,14 @@ import { describeProposal, groupKind, isEditable } from "../../shared/agentForma
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
 import { noteDate } from "../../shared/notesFormat";
 import { useSpark } from "../../shared/Spark";
+import { formatMinutes } from "../../shared/timer";
 import { ActionButton, AgentMark, TaskCheck } from "../../shared/ui";
 
 const KIND_ICON = { task: "task_alt", note: "description", project: "folder", change: "edit" };
 
 /**
  * Картка пропозиції (07, D1): перелік змін із галочками, «Підтвердити» (позначені), «Змінити»
- * (одна позначена задача / нотатка — редактор із полями) і «Відхилити». Нічого не змінюється
+ * (у картці на кілька змін — олівець у рядку кожної задачі / нотатки) і «Відхилити». Нічого не змінюється
  * без натискання: застосування — `agent.proposal.apply`, відмова — `agent.proposal.reject`.
  */
 export function ProposalCard({
@@ -39,7 +40,10 @@ export function ProposalCard({
   const [busy, setBusy] = useState(false);
   const checked = pending.filter((p) => !unchecked.has(p.id));
   const multi = proposals.length > 1;
-  const lines = proposals.map((p) => ({ p, line: describeProposal(p, names, t("inbox")) }));
+  const lines = proposals.map((p) => ({
+    p,
+    line: describeProposal(p, names, t("inbox"), (n) => formatMinutes(n, t)),
+  }));
   const kind = groupKind(proposals);
   const title = multi
     ? t("proposal.groupTitle", { kind: t(`proposal.kind.${kind}`), n: proposals.length })
@@ -74,13 +78,9 @@ export function ProposalCard({
     }
   };
 
-  const one = checked.length === 1 ? checked[0] : undefined;
+  // У картці на кілька змін «Змінити» стоїть у кожному рядку.
+  const one = multi ? undefined : pending[0];
   const canEdit = one !== undefined && isEditable(one);
-  const editHint = canEdit
-    ? undefined
-    : checked.length === 1
-      ? t("proposal.notEditable")
-      : t("proposal.editOne");
   const statusOf = (p: ProposalView) =>
     p.status === "applied"
       ? p.decisionNote === "edited"
@@ -137,21 +137,19 @@ export function ProposalCard({
               )}
             >
               {multi && p.status === "pending" ? (
-                <span className="pl-2.5">
-                  <TaskCheck
-                    square
-                    done={isChecked}
-                    label={t("proposal.select", { title: line.title })}
-                    onClick={() =>
-                      setUnchecked((s) => {
-                        const next = new Set(s);
-                        if (next.has(p.id)) next.delete(p.id);
-                        else next.add(p.id);
-                        return next;
-                      })
-                    }
-                  />
-                </span>
+                <TaskCheck
+                  square
+                  done={isChecked}
+                  label={t("proposal.select", { title: line.title })}
+                  onClick={() =>
+                    setUnchecked((s) => {
+                      const next = new Set(s);
+                      if (next.has(p.id)) next.delete(p.id);
+                      else next.add(p.id);
+                      return next;
+                    })
+                  }
+                />
               ) : (
                 <Icon
                   name={
@@ -180,6 +178,15 @@ export function ProposalCard({
                   </span>
                 )}
               </span>
+              {multi && p.status === "pending" && isEditable(p) && (
+                <IconButton
+                  icon="edit"
+                  label={t("proposal.editTitle", { title: line.title })}
+                  disabled={busy || readOnly}
+                  onClick={() => agent.edit(p)}
+                  className="-mr-2 shrink-0 rounded-full text-on-surface-variant"
+                />
+              )}
             </li>
           );
         })}
@@ -196,15 +203,17 @@ export function ProposalCard({
               ? t("proposal.applyN", { n: checked.length })
               : t("proposal.apply")}
           </ActionButton>
-          <ActionButton
-            tone="quiet"
-            className="px-3.5"
-            disabled={busy || readOnly || !canEdit}
-            title={editHint}
-            onClick={() => one && agent.edit(one)}
-          >
-            {t("proposal.edit")}
-          </ActionButton>
+          {one && (
+            <ActionButton
+              tone="quiet"
+              className="px-3.5"
+              disabled={busy || readOnly || !canEdit}
+              title={canEdit ? undefined : t("proposal.notEditable")}
+              onClick={() => agent.edit(one)}
+            >
+              {t("proposal.edit")}
+            </ActionButton>
+          )}
           <button
             type="button"
             disabled={busy || readOnly || checked.length === 0}

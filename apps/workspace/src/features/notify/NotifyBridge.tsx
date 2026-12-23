@@ -188,7 +188,7 @@ function Bridge({
         const plans: DayPlanResult[] = [];
         let projects: ProjectWithStats[] = [];
         let done: TaskView[] = [];
-        if (show.task || show.morning || watching) {
+        if (show.task || show.morning || prefs.evening || watching) {
           projects = await invoke<ProjectWithStats[]>("ws.project.list", { all: true });
           for (const date of shadeDates(now, timeZone)) {
             plans.push(await invoke<DayPlanResult>("ws.day.plan", { date }));
@@ -206,6 +206,9 @@ function Bridge({
           t,
           locale,
           show,
+          evening: prefs.evening
+            ? { time: prefs.eveningTime, seen: prefs.eveningSeen, tasks: open }
+            : null,
           focus: watching,
           done,
           prev,
@@ -230,6 +233,9 @@ function Bridge({
     drained,
     prefs.task,
     prefs.morning,
+    prefs.evening,
+    prefs.eveningTime,
+    prefs.eveningSeen,
     prefs.nudges,
     watching,
     t,
@@ -330,6 +336,9 @@ function Bridge({
           break;
         case "agent":
           agent.open(target.id);
+          break;
+        case "evening":
+          void agent.openEvening(target.id);
           break;
         case "app":
           break;

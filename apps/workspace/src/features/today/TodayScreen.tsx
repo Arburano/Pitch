@@ -1,6 +1,7 @@
 import { cn, Icon, IconButton, ScreenShell, Skeleton, useLayoutClass } from "@study/ui";
 import {
   addDays,
+  type EstimateSuggestion,
   type FinanceToday,
   type ProjectWithStats,
   type ReviewSummary,
@@ -10,7 +11,7 @@ import {
   type TodayResult,
   type WeekDay,
 } from "@study/workspace-module";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { href } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { useAgentUi } from "../../shared/agent";
@@ -128,7 +129,16 @@ function TodaySay({ data, today }: { data: TodayResult | undefined; today: strin
   const agent = useAgentUi();
   const { readOnly } = useWorkspace();
   const [planning, setPlanning] = useState(false);
-  const text = data ? todaySay(data, locale, t) : null;
+  const estimates = useCommand<EstimateSuggestion[]>("ws.task.estimates", {});
+  // «За проєктом» — надто грубо, щоб казати «схоже займало».
+  const guesses = useMemo(
+    () =>
+      new Map(
+        estimates.data?.filter((x) => x.basis !== "project").map((x) => [x.taskId, x.minutes]),
+      ),
+    [estimates.data],
+  );
+  const text = data && estimates.status !== "loading" ? todaySay(data, locale, t, guesses) : null;
   const state = useSay("today", text ? today : null);
   const plan = async () => {
     setPlanning(true);

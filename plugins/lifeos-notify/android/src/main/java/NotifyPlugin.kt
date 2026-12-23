@@ -168,7 +168,7 @@ class NotifyPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     /**
-     * `{day: {timeZone, until, tasks, nudgeGapMs, quiet, slots, mornings} | null, visible}` — replaces
+     * `{day: {timeZone, until, tasks, nudgeGapMs, quiet, slots, mornings, evenings, eveningSeen} | null, visible}` — replaces
      * the task schedule of the next days (see [DayShade]); `visible` — the app is on screen, so
      * nothing rings.
      */
@@ -176,7 +176,7 @@ class NotifyPlugin(private val activity: Activity) : Plugin(activity) {
     fun schedule(invoke: Invoke) {
         val args = invoke.getArgs()
         val day = args.optJSONObject("day")
-        NotifyStore.update(context) { s ->
+        val s = NotifyStore.update(context) { s ->
             if (day == null) {
                 s.remove("day")
             } else {
@@ -185,6 +185,8 @@ class NotifyPlugin(private val activity: Activity) : Plugin(activity) {
                 for (id in NotifyStore.pendingDone(context)) DayShade.dropTask(s, id)
             }
         }
+        val shown = s.optJSONObject("log")?.optString("evening").orEmpty()
+        if (shown.isNotEmpty() && day?.optString("eveningSeen").orEmpty() >= shown) Notifier.cancelEvening(context)
         Notifier.refreshDay(context, silent = args.optBoolean("visible"))
         invoke.resolve()
     }

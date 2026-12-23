@@ -172,6 +172,7 @@ internal object Labels {
         "privateTimer" to "Таймер іде",
         "privateTask" to "Поточна задача",
         "privatePlan" to "План на день готовий",
+        "privateEvening" to "Час скласти план на завтра",
         "privateAgent" to "Нова відповідь агента",
         "privateReminder" to "Нагадування",
     )

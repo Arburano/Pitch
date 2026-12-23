@@ -622,6 +622,37 @@ export const dayPin = defineCommand({
   },
 });
 
+export const dayCompose = defineCommand({
+  id: "ws.day.compose",
+  summary:
+    "Compose the plan of a day in one step: add = tasks planned for it, drop = tasks left out of it (they stay open). Never changes due dates",
+  input: z.object({
+    date: dateInput,
+    add: z.array(z.string().min(1)).max(100).default([]),
+    drop: z.array(z.string().min(1)).max(500).default([]),
+  }),
+  mutates: true,
+  run: async (input, ctx: WorkspaceCtx): Promise<DayPlanResult> => {
+    const { date } = input;
+    const drop = new Set(input.drop.filter((id) => !input.add.includes(id)));
+    for (const id of new Set(input.add)) {
+      const t = await requireTask(ctx, id);
+      // Зроблено, поки складали план, — ставити вже нічого.
+      if (t.status === "done" || t.status === "cancelled") continue;
+      // Задача, що й так на цей день (зокрема за терміном), лишає свій час.
+      if (t.planDate === date || (t.planDate === null && t.dueLocalDate === date)) continue;
+      await repos(ctx).tasks.update(t.id, { planDate: date, planTime: null });
+    }
+    const before = parseSkip((await readDay(ctx, date))?.skipJson);
+    const skip = [...before.filter((id) => !input.add.includes(id) && !drop.has(id)), ...drop];
+    if (JSON.stringify(skip) !== JSON.stringify(before)) {
+      await patchDay(ctx, date, { skipJson: JSON.stringify(skip) });
+    }
+    const { plan, row } = await computeDay(ctx, date);
+    return withRow(plan, row);
+  },
+});
+
 export const daySummary = defineCommand({
   id: "ws.day.summary",
   summary:
@@ -659,6 +690,7 @@ export const dayCommands = [
   dayMove,
   daySkip,
   dayUnskip,
+  dayCompose,
   dayPin,
   daySummary,
 ];

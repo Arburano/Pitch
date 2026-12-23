@@ -5,8 +5,8 @@ import { useI18n } from "../../i18n";
 import { useAgentUi } from "../../shared/agent";
 import { errorMessage, ReadOnlyError, useWorkspace } from "../../shared/data";
 import { earlierSlots, restorePlanInput } from "../../shared/dayPlan";
+import { EstimateField } from "../../shared/EstimateField";
 import { dayMonth, weekdayShort } from "../../shared/format";
-import { parseMinutes } from "../../shared/timer";
 import { ActionButton } from "../../shared/ui";
 
 /** Задача в плані (поставлена — з часом, «не вміщається» — без нього). */
@@ -18,8 +18,6 @@ export interface PlanEntry {
   start: string | null;
   end: string | null;
 }
-
-const ESTIMATES = [15, 30, 60, 90] as const;
 
 /**
  * Меню задачі в плані (SCREENS §22, макет 28): Почати зараз, Зробити раніше…, На завтра,
@@ -79,8 +77,6 @@ function Menu({
   const agent = useAgentUi();
   const [earlier, setEarlier] = useState(false);
   const [custom, setCustom] = useState("");
-  const [ownEstimate, setOwnEstimate] = useState(false);
-  const [estimateText, setEstimateText] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const tomorrow = addDays(today, 1);
@@ -247,65 +243,11 @@ function Menu({
       </ul>
       <section className="flex flex-col gap-2">
         <h3 className="t-section text-on-surface">{t("plan.menu.estimate")}</h3>
-        <div className="flex flex-wrap gap-2">
-          {ESTIMATES.map((m) => {
-            const on = estimate === m;
-            return (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={on}
-                disabled={disabled}
-                onClick={() => void setEstimate(m)}
-                className={cn(
-                  "t-label inline-flex h-9 items-center gap-1 rounded-full px-3.5 transition-state touch:h-11",
-                  on ? "bg-accent-container text-accent" : "bg-bg hover:bg-surface-high",
-                )}
-              >
-                {on && <Icon name="check" size={16} />}
-                {t("time.min", { n: m })}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            aria-pressed={estimate !== null && !ESTIMATES.includes(estimate as 15)}
-            disabled={disabled}
-            onClick={() => setOwnEstimate((v) => !v)}
-            className={cn(
-              "t-label h-9 rounded-full px-3.5 transition-state touch:h-11",
-              estimate !== null && !ESTIMATES.includes(estimate as 15)
-                ? "bg-accent-container text-accent"
-                : "bg-bg hover:bg-surface-high",
-            )}
-          >
-            {estimate !== null && !ESTIMATES.includes(estimate as 15)
-              ? t("time.min", { n: estimate })
-              : t("plan.menu.own")}
-          </button>
-        </div>
-        {ownEstimate && (
-          <form
-            className="flex items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const m = parseMinutes(estimateText, 1440);
-              if (m) void setEstimate(m);
-            }}
-          >
-            <input
-              inputMode="numeric"
-              value={estimateText}
-              aria-label={t("plan.menu.ownEstimate")}
-              placeholder={t("plan.menu.ownEstimate")}
-              onChange={(e) => setEstimateText(e.target.value)}
-              className="t-body h-10 w-40 rounded-xl bg-bg px-3 outline-none placeholder:text-on-surface-muted focus:ring-accent touch:h-11"
-            />
-            <ActionButton type="submit" tone="outline" disabled={disabled || !estimateText.trim()}>
-              {t("plan.menu.set")}
-            </ActionButton>
-          </form>
-        )}
+        <EstimateField
+          value={estimate}
+          onChange={(min) => min && void setEstimate(min)}
+          disabled={disabled}
+        />
       </section>
       {confirm ? (
         <div role="alert" className="ring-danger flex flex-col gap-3 rounded-2xl p-4">

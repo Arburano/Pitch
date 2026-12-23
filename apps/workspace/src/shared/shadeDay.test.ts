@@ -3,6 +3,7 @@ import type { DayNote, DaySlot } from "../platform/notify";
 import {
   dropTask,
   EMPTY_LOG,
+  eveningText,
   migrateState,
   type ShadeState,
   type ShadeTick,
@@ -46,6 +47,13 @@ const note = (slots: DaySlot[], over: Partial<DayNote> = {}): DayNote => ({
   slots,
   mornings: [],
   ...over,
+});
+
+const checkin = (kind: "working" | "rest" | "dnd", from: string, until: string) => ({
+  kind,
+  text: null,
+  at: at(from),
+  until: at(until),
 });
 
 /** Програє шторку: як приймач Kotlin, що тримає `state.json` і один будильник. */
@@ -293,12 +301,6 @@ describe("«not started»", () => {
 });
 
 describe("«What I'm doing»", () => {
-  const checkin = (kind: "working" | "rest" | "dnd", from: string, until: string) => ({
-    kind,
-    text: null,
-    at: at(from),
-    until: at(until),
-  });
   const day = () => note([slot("a", "09:00", { nudgeUntil: at("11:00"), end: at("11:00") })]);
 
   it("a task that starts during a rest rings when the rest ends", () => {
@@ -389,6 +391,62 @@ describe("morning plan", () => {
     const s = shade(note([], { mornings: [m(0)] }));
     expect(s.run(at("08:10"), true).morning).toBeNull();
     expect(s.run(at("08:11")).morning).toBeNull();
+  });
+});
+
+describe("evening plan", () => {
+  const e = (day: number) => ({
+    date: `2026-12-${21 + day}`,
+    at: at("21:30", day),
+    title: "Час скласти план на завтра",
+    sections: [
+      {
+        short: "на завтра {n}",
+        label: "На завтра",
+        empty: "На завтра ще нічого немає",
+        items: [],
+      },
+      {
+        short: "не зроблено {n}",
+        label: "Не зроблено",
+        empty: "",
+        items: ["a", "b", "c", "d"].map((x) => ({ taskId: x, name: `Task ${x}` })),
+      },
+      { short: "у «Вхідних» {n}", label: "Вхідні", empty: "", items: [] },
+    ],
+  });
+
+  it("comes every evening, also without the task card and right after an action", () => {
+    const s = shade(note([], { tasks: false, evenings: [e(0), e(1)] }));
+    expect(s.run(at("20:00")).nextAt).toBe(at("21:30"));
+    // Натиснута о 21:30 кнопка в шторці не з'їдає вечірній план.
+    expect(s.run(at("21:30"), true).evening?.date).toBe("2026-12-21");
+    expect(s.run(at("21:31"))).toMatchObject({ evening: null, nextAt: at("21:30", 1) });
+    expect(s.run(at("21:30", 1)).evening?.date).toBe("2026-12-22");
+  });
+
+  it("is skipped when it is night already or the app has shown it", () => {
+    expect(shade(note([], { evenings: [e(0)] })).run(at("23:20")).evening).not.toBeNull();
+    expect(shade(note([], { evenings: [e(0)] })).run(at("23:40")).evening).toBeNull();
+    const seen = note([], { evenings: [e(0)], eveningSeen: "2026-12-21" });
+    expect(shade(seen).run(at("21:30")).evening).toBeNull();
+  });
+
+  it("waits for the end of «do not disturb»", () => {
+    const s = shade(note([], { evenings: [e(0)] }));
+    s.st.checkin = checkin("dnd", "21:00", "22:00");
+    expect(s.run(at("21:30"))).toMatchObject({ evening: null, nextAt: at("22:00") });
+    expect(s.run(at("22:00")).evening?.date).toBe("2026-12-21");
+  });
+
+  it("writes the lists without what was done in the shade", () => {
+    expect(eveningText(e(0))).toEqual({
+      text: "не зроблено 4",
+      lines: ["На завтра ще нічого немає", "Не зроблено (4): Task a, Task b, Task c +1"],
+    });
+    const after = dropTask(note([], { evenings: [e(0)] }), "b");
+    const left = after?.evenings?.[0];
+    expect(left && eveningText(left).lines[1]).toBe("Не зроблено (3): Task a, Task c, Task d");
   });
 });
 

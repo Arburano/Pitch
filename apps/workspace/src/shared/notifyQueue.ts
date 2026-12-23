@@ -13,7 +13,9 @@ export type OpenTarget =
   | { target: "timer" }
   | { target: "app" }
   | { target: "task"; id: string }
-  | { target: "agent"; id: string };
+  | { target: "agent"; id: string }
+  /** Вечірній план дня `id` (YYYY-MM-DD). */
+  | { target: "evening"; id: string };
 
 export type NotifyAction =
   | { id: string; at: number; kind: "timer.pause" | "timer.resume" | "timer.stop"; entryId: string }
@@ -121,6 +123,9 @@ export function parseQueueLine(line: string): NotifyAction | null {
       }
       const ref = str(p.id);
       if ((target === "task" || target === "agent") && ref) {
+        return { id, at, kind, open: { target, id: ref } };
+      }
+      if (target === "evening" && ref && DATE_RE.test(ref)) {
         return { id, at, kind, open: { target, id: ref } };
       }
       return null;

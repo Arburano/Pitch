@@ -13,9 +13,18 @@ export function counted(key: Counted, n: number, locale: Locale, t: TFunction): 
   return t(`${key}.${suffix}` as MessageKey, { n });
 }
 
+/** Хвилини за схожими задачами (`ws.task.estimates`) за id задачі без власної оцінки. */
+export type Guesses = ReadonlyMap<string, number>;
+const NO_GUESSES: Guesses = new Map();
+/** Стільки ж відводить задачі без оцінки планер дня. */
+const DEFAULT_MIN = 30;
+
 /** З чого почати: прострочене, що забере найменше часу, інакше найважливіше на сьогодні. */
-export function firstTask(data: Pick<TodayResult, "overdue" | "today">): TaskView | null {
-  const quick = (x: TaskView) => x.estimateMin ?? Number.POSITIVE_INFINITY;
+export function firstTask(
+  data: Pick<TodayResult, "overdue" | "today">,
+  guesses: Guesses = NO_GUESSES,
+): TaskView | null {
+  const quick = (x: TaskView) => x.estimateMin ?? guesses.get(x.id) ?? DEFAULT_MIN;
   const late = [...data.overdue].sort((a, b) =>
     quick(a) === quick(b) ? a.priority - b.priority : quick(a) - quick(b),
   );
@@ -24,10 +33,15 @@ export function firstTask(data: Pick<TodayResult, "overdue" | "today">): TaskVie
 }
 
 /** «Сьогодні 4 задачі та 2 прострочені. Почни з «Оплатити інтернет».» або `null` — мовчить. */
-export function todaySay(data: TodayResult, locale: Locale, t: TFunction): string | null {
+export function todaySay(
+  data: TodayResult,
+  locale: Locale,
+  t: TFunction,
+  guesses: Guesses = NO_GUESSES,
+): string | null {
   const today = data.today.length;
   const late = data.overdue.length;
-  const first = firstTask(data);
+  const first = firstTask(data, guesses);
   if (!first) return data.noDate.length > 0 ? t("say.today.free") : null;
   const tasks = counted("say.tasks", today, locale, t);
   const overdue = counted("say.late", late, locale, t);
@@ -37,9 +51,12 @@ export function todaySay(data: TodayResult, locale: Locale, t: TFunction): strin
       : today
         ? t("say.today.tasks", { tasks })
         : t("say.today.late", { late: overdue });
+  const guess = guesses.get(first.id);
   const start = first.estimateMin
     ? t("say.today.startMin", { title: first.title, n: first.estimateMin })
-    : t("say.today.start", { title: first.title });
+    : guess
+      ? t("say.today.startLike", { title: first.title, n: guess })
+      : t("say.today.start", { title: first.title });
   return `${state} ${start}`;
 }
 

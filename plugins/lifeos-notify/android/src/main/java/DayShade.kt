@@ -15,16 +15,23 @@ import java.util.TimeZone
  * Works on these parts of `state.json` (v2):
  * - `day` — written by JS (`schedule`): `{timeZone, until, tasks, nudgeGapMs, quiet: [{from, to}],
  *   slots: [{taskId, start|null, end|null, time|null, name, text, from, until, nudgeUntil|null}],
- *   mornings: [{date, at, title, text}], done: [{taskId, name, until}]}`, times in epoch ms;
+ *   mornings: [{date, at, title, text}], evenings: [{date, at, title, sections: [{short, label,
+ *   empty, items: [{taskId, name}]}]}], eveningSeen: date, done: [{taskId, name, until}]}`, times in epoch ms;
  *   `day.until` (end of the last planned day), `end` (planned end) and `done` (completed tasks of
  *   the day that ends at `until`) are read only by plugins/lifeos-focus through [ShadeState];
  * - `checkin` — «What I'm doing» `{kind: working|rest|dnd, text|null, at, until}`, also a past one;
  * - `log` — written only here: `{cursor, alerted: [], snooze: {taskId: until}, nudgeAt,
- *   nudged: [], morning}`; a new `day` never resets it.
+ *   nudged: [], morning, evening}`; a new `day` never resets it.
  */
 internal object DayShade {
     /** A morning plan missed by more than this (phone was off) is not shown. */
     const val MORNING_LATE_MS = 2 * 60 * 60_000L
+
+    /** An evening plan missed by more than this: it is night already. */
+    const val EVENING_LATE_MS = 2 * 60 * 60_000L
+
+    /** Task names in a line of the evening plan; the rest is a number. */
+    const val EVENING_NAMES = 3
 
     /** A nudge delayed by more than this (Doze) is pointless. */
     const val NUDGE_LATE_MS = 15 * 60_000L
@@ -51,7 +58,7 @@ internal object DayShade {
         val later: Boolean,
     )
 
-    class Tick(val task: Task?, val morning: JSONObject?, val nextAt: Long?)
+    class Tick(val task: Task?, val morning: JSONObject?, val evening: JSONObject?, val nextAt: Long?)
 
     private class Slot(val o: JSONObject) {
         val taskId: String = o.optString("taskId")
@@ -118,7 +125,7 @@ internal object DayShade {
         val rest = checkin?.optString("kind") == "rest"
         val hush = checkin != null && checkin.optString("kind") != "working" && now < checkinEnd
         if (checkin != null) wake(checkinEnd)
-        val day = state.optJSONObject("day") ?: return Tick(null, null, nextAt)
+        val day = state.optJSONObject("day") ?: return Tick(null, null, null, nextAt)
 
         // ---------- morning plan ----------
         var morning: JSONObject? = null
@@ -133,7 +140,25 @@ internal object DayShade {
             if (!silent && now - at <= MORNING_LATE_MS) morning = m
             log.put("morning", date)
         }
-        if (!day.optBoolean("tasks")) return Tick(null, morning, nextAt)
+
+        // ---------- evening plan ----------
+        // Without `silent`: an action in the shade at 21:30 must not swallow it; what the user has
+        // already opened in the app is told by `eveningSeen`.
+        var evening: JSONObject? = null
+        for (e in day.optJSONArray("evenings")?.objects().orEmpty()) {
+            val date = e.optString("date")
+            val at = e.optLong("at")
+            if (date <= log.optString("evening", "") || date <= day.optString("eveningSeen", "")) continue
+            if (at > now) {
+                wake(at)
+                continue
+            }
+            // Rest / «do not disturb»: wait for its end (there is an alarm for it).
+            if (hush) continue
+            if (now - at <= EVENING_LATE_MS) evening = e
+            log.put("evening", date)
+        }
+        if (!day.optBoolean("tasks")) return Tick(null, morning, evening, nextAt)
 
         // ---------- which task ----------
         val cursor = log.optLong("cursor")
@@ -205,25 +230,50 @@ internal object DayShade {
             } else {
                 s.text
             }
-            return Tick(Task(false, s.taskId, s.title, text, alert || nudge, nudge, startable, true), morning, nextAt)
+            return Tick(Task(false, s.taskId, s.title, text, alert || nudge, nudge, startable, true), morning, evening, nextAt)
         }
         val u = untimed
         if (u != null) {
-            return Tick(Task(false, u.taskId, u.title, u.text, false, false, timerTask != u.taskId, true), morning, nextAt)
+            return Tick(Task(false, u.taskId, u.title, u.text, false, false, timerTask != u.taskId, true), morning, evening, nextAt)
         }
         val n = next
         if (n != null) {
             val s = n.s
             val time = if (n.eff == s.start && s.time.isNotEmpty()) s.time else wall(n.eff, day.optString("timeZone"))
             val title = Labels.format(Labels.get(state, "taskNext"), "time" to time, "title" to s.name)
-            return Tick(Task(true, s.taskId, title, s.text, false, false, timerTask != s.taskId, false), morning, nextAt)
+            return Tick(Task(true, s.taskId, title, s.text, false, false, timerTask != s.taskId, false), morning, evening, nextAt)
         }
-        return Tick(null, morning, nextAt)
+        return Tick(null, morning, evening, nextAt)
+    }
+
+    /** Texts of the evening notification: the collapsed line and the expanded ones. */
+    fun eveningText(e: JSONObject): Pair<String, List<String>> {
+        val short = mutableListOf<String>()
+        val lines = mutableListOf<String>()
+        for (s in e.optJSONArray("sections")?.objects().orEmpty()) {
+            val items = s.optJSONArray("items")?.objects().orEmpty()
+            val n = items.size
+            if (n == 0) {
+                s.optString("empty").takeIf { it.isNotEmpty() }?.let { lines.add(it) }
+                continue
+            }
+            short.add(Labels.format(s.optString("short"), "n" to n))
+            val names = items.take(EVENING_NAMES).joinToString(", ") { it.optString("name") }
+            val more = if (n > EVENING_NAMES) " +${n - EVENING_NAMES}" else ""
+            lines.add("${s.optString("label")} ($n): $names$more")
+        }
+        return Pair(short.joinToString(" · ").ifEmpty { lines.firstOrNull().orEmpty() }, lines)
     }
 
     /** «Done»: the task leaves every day of the schedule (to `done`) before JS confirms. */
     fun dropTask(state: JSONObject, taskId: String) {
         val day = state.optJSONObject("day") ?: return
+        for (e in day.optJSONArray("evenings")?.objects().orEmpty()) {
+            for (s in e.optJSONArray("sections")?.objects().orEmpty()) {
+                val items = s.optJSONArray("items")?.objects().orEmpty()
+                s.put("items", JSONArray(items.filter { it.optString("taskId") != taskId }))
+            }
+        }
         val slots = day.optJSONArray("slots")?.objects().orEmpty()
         val gone = slots.filter { it.optString("taskId") == taskId }.minByOrNull { it.optLong("until") }
         day.put("slots", JSONArray(slots.filter { it.optString("taskId") != taskId }))

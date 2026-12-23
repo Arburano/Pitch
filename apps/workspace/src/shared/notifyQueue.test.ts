@@ -43,6 +43,9 @@ describe("parseQueueLine", () => {
     expect(parseQueueLine(line("f", "open", { target: "today" }))).toMatchObject({
       open: { target: "today" },
     });
+    expect(
+      parseQueueLine(line("h", "open", { target: "evening", id: "2026-12-21" })),
+    ).toMatchObject({ open: { target: "evening", id: "2026-12-21" } });
     expect(parseQueueLine(line("g", "open", { target: "plan" }))).toMatchObject({
       open: { target: "plan" },
     });
@@ -68,6 +71,7 @@ describe("parseQueueLine", () => {
     expect(parseQueueLine(line("a", "plan.accept", { date: "tomorrow" }))).toBeNull();
     expect(parseQueueLine(line("a", "quick.note", { text: "   " }))).toBeNull();
     expect(parseQueueLine(line("a", "open", { target: "task" }))).toBeNull();
+    expect(parseQueueLine(line("a", "open", { target: "evening", id: "завтра" }))).toBeNull();
     expect(
       parseQueueLine(JSON.stringify({ id: "a", kind: "timer.stop", payload: { entryId: "e" } })),
     ).toBeNull();

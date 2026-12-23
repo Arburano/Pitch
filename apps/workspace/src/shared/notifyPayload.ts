@@ -248,6 +248,7 @@ export function notifyLabels(t: TFunction): NotifyLabels {
     privateTimer: t("notify.privateTimer"),
     privateTask: t("notify.privateTask"),
     privatePlan: t("notify.privatePlan"),
+    privateEvening: t("notify.privateEvening"),
     privateAgent: t("notify.privateAgent"),
     privateReminder: t("notify.privateReminder"),
   };

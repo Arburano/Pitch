@@ -23,6 +23,20 @@ export interface TraceRef {
 }
 
 /**
+ * Агент сам почав складати план на завтра (вечірнє повідомлення): UI малює під ним картку
+ * задач. `done` — позначка, що план за вечір `date` уже складено.
+ */
+export interface EveningTrace {
+  kind: "evening";
+  /** Вечір якого дня (YYYY-MM-DD). */
+  date: string;
+  label: string;
+  /** Що було в картці — для моделі, якщо користувач відповість текстом. */
+  context?: string;
+  done?: boolean;
+}
+
+/**
  * Рядок активності під відповіддю. `label` — готовий текст мовою розмови; UI може
  * будувати власний за `command`/`count`/`status`.
  */
@@ -40,6 +54,7 @@ export type TraceEntry =
       refs?: TraceRef[];
     }
   | { kind: "limit"; label: string }
+  | EveningTrace
   | {
       kind: "error";
       code: string;
@@ -96,6 +111,8 @@ export const DEFAULT_POLICY: ToolPolicy = {
     "ws.day.setup",
     "ws.day.accept",
     "ws.day.summary",
+    // Склад дня цілком обирає користувач у вечірній картці; агент пропонує ws.day.move по задачі.
+    "ws.day.compose",
     // Дзеркало Задачі.md — службове: імпорт/відновлення з файлів запускає лише користувач.
     "ws.mirror.import",
     "ws.mirror.rebuild",

@@ -86,6 +86,7 @@ internal object Notifier {
     private const val ID_TASK = 7005
     private const val ID_PLAN = 7006
     private const val ID_CHECKIN = 7007
+    private const val ID_EVENING = 7008
 
     /** Key of the single alarm of the task schedule. */
     private const val DAY_KEY = "day"
@@ -98,6 +99,9 @@ internal object Notifier {
 
     /** Without SCHEDULE_EXACT_ALARM a reminder may come up to this much later (setWindow). */
     const val WINDOW_MS = 10 * 60 * 1000L
+
+    /** The evening plan leaves the shade by the morning. */
+    private const val EVENING_TTL_MS = 8 * 60 * 60 * 1000L
 
     /** After a reboot, reminders missed by at most this much are still shown. */
     private const val MISSED_MS = 12 * 60 * 60 * 1000L
@@ -303,12 +307,13 @@ internal object Notifier {
      */
     fun refreshDay(context: Context, silent: Boolean) {
         val now = System.currentTimeMillis()
-        var tick = DayShade.Tick(null, null, null)
+        var tick = DayShade.Tick(null, null, null, null)
         val s = NotifyStore.update(context) { s -> tick = DayShade.tick(s, now, silent) }
         // The «today» summary of the first version may still hang in the shade after an update.
         cancel(context, ID_TODAY)
         showTask(context, s, tick.task)
         tick.morning?.let { showMorning(context, s, it) }
+        tick.evening?.let { showEvening(context, s, it) }
         showCheckin(context, s)
         val at = tick.nextAt
         if (at == null) {
@@ -389,6 +394,28 @@ internal object Notifier {
     }
 
     fun cancelMorning(context: Context) = cancel(context, ID_PLAN)
+
+    /** «Time to plan tomorrow»: a tap opens the agent's conversation with this evening's message. */
+    private fun showEvening(context: Context, s: JSONObject, e: JSONObject) {
+        val (text, lines) = DayShade.eveningText(e)
+        val b = builder(context, s, CH_PLAN, "privateEvening")
+            .setContentTitle(e.optString("title"))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(lines.joinToString("\n")))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setOnlyAlertOnce(false)
+            .setAutoCancel(true)
+            .setWhen(e.optLong("at"))
+            .setShowWhen(true)
+            // Tomorrow's plan is of no use in the morning.
+            .setTimeoutAfter(EVENING_TTL_MS)
+            .setContentIntent(openIntent(context, target("evening", e.optString("date")), ID_EVENING))
+        post(context, ID_EVENING, b.build())
+    }
+
+    /** The evening plan was opened in the app itself. */
+    fun cancelEvening(context: Context) = cancel(context, ID_EVENING)
 
     // ---------- «What I'm doing» ----------
 

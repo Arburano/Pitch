@@ -56,6 +56,7 @@ describe("commands", () => {
         "ws.checkin.clear",
         "ws.day.accept",
         "ws.day.blocks.set",
+        "ws.day.compose",
         "ws.day.move",
         "ws.day.pin",
         "ws.day.setup",

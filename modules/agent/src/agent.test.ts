@@ -27,6 +27,7 @@ import {
   boundedJson,
   canonicalJson,
   DbProposalStore,
+  type EveningPost,
   exposedCommands,
   historyTurns,
   type MessageRow,
@@ -800,5 +801,69 @@ describe("review fixes: dedup, redaction, errors, sizes", () => {
     });
     const view = await store.view("019b1c00-0000-7000-8000-00000000000a");
     expect(view?.result).toMatchObject({ truncated: true });
+  });
+});
+
+describe("agent.evening.post — the agent starts planning tomorrow itself", () => {
+  const post = (date: string, x: Record<string, unknown> = {}) => ({
+    date,
+    text: "Час скласти план на завтра.",
+    threadTitle: "План на завтра",
+    context: `Not done on ${date}: "Стара" (id t1)`,
+    ...x,
+  });
+
+  it("writes one message per evening into one conversation, without the LLM", async () => {
+    const h = await harness();
+    const a = await h.run<EveningPost>("agent.evening.post", post("2026-12-14"));
+    expect(a).toMatchObject({ created: true, thread: { title: "План на завтра" } });
+    expect(a.message.role).toBe("assistant");
+    expect(a.message.trace[0]).toMatchObject({ kind: "evening", date: "2026-12-14" });
+    const same = await h.run<EveningPost>("agent.evening.post", post("2026-12-14"));
+    expect(same).toMatchObject({ created: false, message: { id: a.message.id } });
+    const next = await h.run<EveningPost>("agent.evening.post", post("2026-12-15"));
+    expect(next.thread.id).toBe(a.thread.id);
+    const done = await h.run<EveningPost>(
+      "agent.evening.post",
+      post("2026-12-15", { text: "План складено", done: true }),
+    );
+    expect(done.message).toMatchObject({ role: "tool", threadId: a.thread.id });
+    expect(h.llm.requests).toHaveLength(0);
+  });
+
+  it("gives the same conversation and message on two devices", async () => {
+    const [a, b] = [await harness(), await harness()];
+    const pa = await a.run<EveningPost>("agent.evening.post", post("2026-12-14"));
+    await b.run<EveningPost>("agent.evening.post", post("2026-12-14"));
+    await sync(a.store, b.store);
+    const { messages } = await b.run<{ messages: { id: string }[] }>("agent.thread.get", {
+      id: pa.thread.id,
+    });
+    expect(messages.map((m) => m.id)).toEqual([pa.message.id]);
+  });
+
+  it("does not bring back a deleted evening, but starts anew the next day", async () => {
+    const h = await harness();
+    const a = await h.run<EveningPost>("agent.evening.post", post("2026-12-14"));
+    await h.run("agent.thread.delete", { id: a.thread.id });
+    expect(await h.run("agent.evening.post", post("2026-12-14"))).toBeNull();
+    const next = await h.run<EveningPost>("agent.evening.post", post("2026-12-15"));
+    expect(next.thread.id).not.toBe(a.thread.id);
+    const third = await h.run<EveningPost>("agent.evening.post", post("2026-12-16"));
+    expect(third.thread.id).toBe(next.thread.id);
+  });
+
+  it("keeps the message and its task lists in the model's history", async () => {
+    const h = await harness([answer("Почни зі старої.")]);
+    const a = await h.run<EveningPost>("agent.evening.post", post("2026-12-14"));
+    await h.run<SendResult>("agent.send", { threadId: a.thread.id, text: "Що взяти?" });
+    expect(lastRequest(h.llm).turns).toEqual([
+      { role: "user", text: "<event>evening planning opened</event>" },
+      {
+        role: "assistant",
+        text: 'Час скласти план на завтра.\nNot done on 2026-12-14: "Стара" (id t1)',
+      },
+      { role: "user", text: "Що взяти?" },
+    ]);
   });
 });

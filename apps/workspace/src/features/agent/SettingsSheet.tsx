@@ -8,6 +8,7 @@ import { geminiKeyStore } from "../../shared/agentHost";
 import { errorMessage, type NotesFolder, useCommand, useWorkspace } from "../../shared/data";
 import { LanguageToggle } from "../../shared/LanguageToggle";
 import { ActionButton } from "../../shared/ui";
+import { EveningSection } from "./EveningSection";
 import { FocusSection } from "./FocusSection";
 import { MirrorSection } from "./MirrorSection";
 import { ModelSettings } from "./ModelSettings";
@@ -165,6 +166,7 @@ function SettingsBody({ onModels, onClose }: { onModels(): void; onClose(): void
       )}
       <DayPlanSection onClose={onClose} />
       <MirrorSection />
+      <EveningSection />
       {notify && <NotifySection host={notify} />}
       <UsageSection />
       <FocusSection />

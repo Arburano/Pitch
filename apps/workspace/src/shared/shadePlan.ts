@@ -6,10 +6,12 @@ import {
   type PlanItem,
   type PlanOverflow,
   type PlanReason,
+  type TaskView,
   zonedToUtc,
 } from "@study/workspace-module";
 import type { Locale, TFunction } from "../i18n";
 import type { DayNote, DaySlot, MorningNote, ReminderNote } from "../platform/notify";
+import { eveningNotes } from "./evening";
 import { EMPTY_LOG, tickDay } from "./shadeDay";
 
 /**
@@ -36,6 +38,8 @@ export interface ShadePlanInput {
   /** Плани послідовних днів, перший — сьогодні. */
   plans: readonly DayPlanResult[];
   tasks: readonly { id: string; priority: number }[];
+  /** Вечірній план: час, останній відкритий у застосунку й усі відкриті задачі; null — вимкнено. */
+  evening?: { time: string; seen: string; tasks: readonly TaskView[] } | null;
   projects: readonly { id: string; name: string }[];
   now: number;
   t: TFunction;
@@ -121,9 +125,9 @@ function morningNote(
 }
 
 export function buildDayNote(input: ShadePlanInput): DayNote | null {
-  const { plans, now, t, locale, show } = input;
+  const { plans, now, t, locale, show, evening } = input;
   const today = plans[0];
-  if (!today || (!show.task && !show.morning && !input.focus)) return null;
+  if (!today || (!show.task && !show.morning && !input.focus && !evening)) return null;
   const tz = today.timeZone;
   const priority = new Map(input.tasks.map((x) => [x.id, x.priority]));
   const project = new Map(input.projects.map((p) => [p.id, p.name]));
@@ -202,6 +206,17 @@ export function buildDayNote(input: ShadePlanInput): DayNote | null {
     ),
     slots,
     mornings,
+    evenings: evening
+      ? eveningNotes({
+          days: plans,
+          tasks: evening.tasks,
+          time: evening.time,
+          timeZone: tz,
+          now,
+          t,
+        })
+      : [],
+    eveningSeen: evening?.seen ?? "",
     done: (input.done ?? []).map((x) => ({
       taskId: x.id,
       name: clip(x.title),

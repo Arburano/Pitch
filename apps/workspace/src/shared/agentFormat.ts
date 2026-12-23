@@ -54,6 +54,7 @@ export function describeProposal(
   p: Pick<ProposalView, "command" | "input" | "summary">,
   projectNames: ReadonlyMap<string, string>,
   inboxLabel: string,
+  minutes: (min: number) => string = (min) => `${min} min`,
 ): ProposalLine {
   const i = obj(p.input);
   if (p.command.startsWith("ws.task.")) {
@@ -65,6 +66,7 @@ export function describeProposal(
     if (str(i.dueDate)) details.push(str(i.dueDate));
     if (str(i.dueTime)) details.push(str(i.dueTime));
     if (typeof i.priority === "number" && i.priority < 4) details.push(`P${i.priority}`);
+    if (typeof i.estimateMin === "number") details.push(`≈ ${minutes(i.estimateMin)}`);
     return { kind: "task", title: str(i.title) || p.summary, details };
   }
   if (p.command.startsWith("notes.")) {

@@ -2,6 +2,8 @@ import type { AnyCommand } from "@study/commands";
 import type { WorkspaceCtx } from "./context";
 import { dayCommands } from "./day";
 import { dayReport } from "./dayReportCommand";
+import { taskEstimates } from "./estimate";
+import { dayEvening } from "./evening";
 import { financeToday } from "./financeCommand";
 import { focusCommands } from "./focusCommands";
 import { presenceCommands } from "./presenceCommands";
@@ -52,6 +54,8 @@ export * from "./dayReport";
 export * from "./dayReportCommand";
 export * from "./dayTemplate";
 export * from "./errors";
+export * from "./estimate";
+export * from "./evening";
 export * from "./financeCommand";
 export * from "./focus";
 export * from "./focusCommands";
@@ -98,6 +102,7 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   taskReorder,
   taskParse,
   taskQuick,
+  taskEstimates,
   today,
   reviewSummary,
   reviewApps,
@@ -110,6 +115,7 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   timerDelete,
   timerAdd,
   ...dayCommands,
+  dayEvening,
   dayReport,
   ...usageCommands,
   ...presenceCommands,

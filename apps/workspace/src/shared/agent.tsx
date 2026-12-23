@@ -1,7 +1,14 @@
-import type { AgentError, ContextChip, ProposalView, SendResult } from "@study/agent-module";
+import type {
+  AgentError,
+  ContextChip,
+  EveningPost,
+  ProposalView,
+  SendResult,
+} from "@study/agent-module";
 import type { ReviewPeriod } from "@study/workspace-module";
 import { createContext, useContext } from "react";
 import { useCommand } from "./data";
+import type { NoticeAction } from "./ui";
 
 /** Результат надсилання: відповідь або типізована помилка агента (вона ж — у розмові). */
 export type SendOutcome =
@@ -33,6 +40,10 @@ export interface AgentUi {
   open(threadId: string | null): void;
   /** «Спланувати день» з брифінгу: розмова «План дня» + шаблонний запит. */
   planDay(): Promise<void>;
+  /** Повідомлення «час скласти план на завтра» за вечір `date`: створити, якщо ще немає. */
+  postEvening(date: string): Promise<EveningPost | null>;
+  /** Відкрити вечірній план (тап по сповіщенню). */
+  openEvening(date: string): Promise<void>;
   /** «Попросити огляд»: текст агента за період (розмова «Огляди»). */
   askReview(
     r: { period: ReviewPeriod; from: string; to: string },
@@ -49,7 +60,7 @@ export interface AgentUi {
   dockOpen: boolean;
   setDockOpen(open: boolean): void;
   /** Показати тост. */
-  notice(text: string, action?: { label: string; run(): void }): void;
+  notice(text: string, action?: NoticeAction): void;
 }
 
 const noop = () => {};
@@ -65,6 +76,8 @@ export const AgentUiContext = createContext<AgentUi>({
   retry: fail,
   open: noop,
   planDay: async () => {},
+  postEvening: async () => null,
+  openEvening: async () => {},
   askReview: fail,
   planWeek: async () => {},
   edit: noop,

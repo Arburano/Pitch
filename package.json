@@ -14,7 +14,7 @@
     "tauri": "pnpm --filter @study/app tauri",
     "test": "vitest run",
     "typecheck": "pnpm -r --parallel typecheck",
-    "lint": "biome check . && pnpm typecheck",
+    "lint": "biome check . && node scripts/check-xml.mjs && pnpm typecheck",
     "format": "biome format --write .",
     "screenshots": "node scripts/screenshots.mjs",
     "life": "pnpm --silent --filter @study/cli life",

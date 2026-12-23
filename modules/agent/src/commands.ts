@@ -1,8 +1,15 @@
-import { type AnyCommand, CommandError, defineCommand, isPending, Registry } from "@study/commands";
+import {
+  type AnyCommand,
+  CommandError,
+  defineCommand,
+  isPending,
+  Registry,
+  uuidv5,
+} from "@study/commands";
 import { uuidv7 } from "@study/core";
 import { createRepository, type LocalStore, type Row, schema } from "@study/db";
 import type { ChatTurn } from "@study/providers";
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { z } from "zod";
 import { AgentError, toAgentError } from "./errors";
 import { subjectOf } from "./labels";
@@ -24,6 +31,7 @@ import {
   askSchema,
   endOfLocalDay,
   parseAnswer,
+  QUESTION_NAMESPACE,
   type QuestionAnswer,
   type QuestionOption,
   type QuestionView,
@@ -41,6 +49,7 @@ import {
   type ContextChip,
   chipSchema,
   DEFAULT_LIMITS,
+  type EveningTrace,
   type TraceEntry,
 } from "./types";
 
@@ -119,17 +128,23 @@ export function historyTurns(
   const byMessage = new Map(questions.filter((q) => q.messageId).map((q) => [q.messageId, q]));
   const picked: ChatTurn[] = [];
   let chars = 0;
+  const evening = (m: MessageRow) =>
+    m.role === "assistant"
+      ? parseArray<TraceEntry>(m.traceJson).find((x) => x.kind === "evening")
+      : undefined;
   for (const m of [...rows].reverse()) {
     if (picked.length >= limits.maxHistoryMessages) break;
     if (isErrorReply(m)) continue;
     const asked = m.role === "assistant" ? byMessage.get(m.id) : undefined;
     const answer = m.role === "user" && m.answerOf ? parseAnswer(m.answerJson) : null;
+    const plan = evening(m);
     const text = [
       m.role === "tool"
         ? `<event>${cleanText(m.text, 2000)}</event>`
         : cleanText(m.text, limits.maxInputChars),
       asked ? questionForModel(asked) : "",
       answer && m.answerOf ? answerForModel(m.answerOf, answer) : "",
+      plan?.kind === "evening" && plan.context ? cleanText(plan.context, 4000) : "",
     ]
       .filter(Boolean)
       .join("\n");
@@ -137,6 +152,8 @@ export function historyTurns(
     chars += text.length;
     if (chars > limits.maxHistoryChars && picked.length > 0) break;
     picked.unshift(m.role === "assistant" ? { role: "assistant", text } : { role: "user", text });
+    // Цю розмову почав застосунок: без ходу користувача перед ним повідомлення відкинулось би.
+    if (plan) picked.unshift({ role: "user", text: "<event>evening planning opened</event>" });
   }
   const merged: ChatTurn[] = [];
   for (const t of picked) {
@@ -769,6 +786,106 @@ export const questionCreate = defineCommand({
   },
 });
 
+const EVENING_KEY = "agent:evening";
+/** Id вечірнього повідомлення: одне на вечір на всіх пристроях. */
+export const eveningMessageId = (date: string) =>
+  uuidv5(`${EVENING_KEY}:${date}`, QUESTION_NAMESPACE);
+
+const eveningOf = (m: MessageRow): EveningTrace | undefined =>
+  parseArray<TraceEntry>(m.traceJson).find((x): x is EveningTrace => x.kind === "evening");
+
+/** Жива розмова вечірніх планів: де стоїть останнє таке повідомлення. */
+async function eveningThread(store: LocalStore): Promise<Thread | undefined> {
+  const r = repos(store);
+  const last = (await r.messages.list(like(schema.agentMessage.traceJson, '%"kind":"evening"%')))
+    .filter(eveningOf)
+    .sort((a, b) => b.seq - a.seq);
+  for (const m of last) {
+    const thread = await r.threads.get(m.threadId);
+    if (thread) return thread;
+  }
+  return undefined;
+}
+
+export interface EveningPost {
+  thread: Thread;
+  message: Message;
+  /** false — повідомлення за цей вечір уже було. */
+  created: boolean;
+}
+
+export const eveningPost = defineCommand({
+  id: "agent.evening.post",
+  summary:
+    "Start planning the next day without the LLM: one assistant message per evening (or a mark that the plan is made) in the conversation of evening plans",
+  mutates: true,
+  input: z.object({
+    date: z.iso.date().describe("the ending day"),
+    text: z.string().trim().min(1).max(2000),
+    threadTitle: z.string().trim().min(1).max(200).optional(),
+    context: z.string().max(8000).optional().describe("task lists for the model, not shown"),
+    done: z.boolean().default(false).describe("the plan is made: an event line, not a message"),
+  }),
+  run: async (i, ctx: AgentCtx): Promise<EveningPost | null> => {
+    const r = repos(ctx.store);
+    const table = schema.agentMessage;
+    const id = i.done ? undefined : await eveningMessageId(i.date);
+    const posted = async (): Promise<EveningPost | null> => {
+      const m = id ? await r.messages.get(id) : undefined;
+      const thread = m && (await r.threads.get(m.threadId));
+      return m && thread ? { thread, message: toMessage(m), created: false } : null;
+    };
+    if (id) {
+      const row = await ctx.store.db
+        .select({ id: table.id })
+        .from(table)
+        .where(eq(table.id, id))
+        .get();
+      // Розмову цього вечора видалили — не починати її знову.
+      if (row) return posted();
+    }
+    const uk = langOf(ctx) === "uk";
+    let thread = await eveningThread(ctx.store);
+    if (!thread) {
+      const title = i.threadTitle ?? (uk ? "План на завтра" : "Plan for tomorrow");
+      const threadId = await uuidv5(EVENING_KEY, QUESTION_NAMESPACE);
+      try {
+        // Один id на всіх пристроях, щоб після синку розмова була одна.
+        thread = await r.threads.insert({ id: threadId, title });
+      } catch {
+        // Її видалили (id зайнятий) або щойно створив паралельний виклик.
+        thread = (await r.threads.get(threadId)) ?? (await r.threads.insert({ title }));
+      }
+    }
+    const rows = await threadMessages(ctx.store, thread.id);
+    let message: MessageRow;
+    try {
+      message = await r.messages.insert({
+        ...(id ? { id } : {}),
+        threadId: thread.id,
+        role: i.done ? "tool" : "assistant",
+        text: i.text,
+        seq: nextSeq(rows, ctx.now().getTime()),
+        traceJson: JSON.stringify([
+          {
+            kind: "evening",
+            date: i.date,
+            label: thread.title,
+            ...(i.context ? { context: i.context } : {}),
+            ...(i.done ? { done: true } : {}),
+          } satisfies TraceEntry,
+        ]),
+      });
+    } catch (e) {
+      const same = await posted();
+      if (same) return same;
+      throw e;
+    }
+    const updated = (await r.threads.update(thread.id, { title: thread.title })) as Thread;
+    return { thread: updated, message: toMessage(message), created: true };
+  },
+});
+
 export const questionExpire = defineCommand({
   id: "agent.question.expire",
   summary: "Close questions past their expiry time and reject their pending option proposals",
@@ -972,6 +1089,7 @@ export const agentCommands: AnyCommand<AgentCtx>[] = [
   proposalReject,
   questionList,
   questionCreate,
+  eveningPost,
   questionExpire,
   answerQuestion,
   ...modelCommands,

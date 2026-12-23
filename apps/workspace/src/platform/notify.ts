@@ -71,6 +71,27 @@ export interface MorningNote {
   text: string;
 }
 
+/**
+ * «Час скласти план на завтра» увечері дня `date`. Рядки складає шторка: виконане з неї
+ * зникає зі списків, хоч застосунок і закритий.
+ */
+export interface EveningNote {
+  date: string;
+  at: number;
+  title: string;
+  sections: EveningSection[];
+}
+
+export interface EveningSection {
+  /** Коротко для згорнутого сповіщення: «на завтра {n}». */
+  short: string;
+  /** Початок рядка в розгорнутому: «На завтра». */
+  label: string;
+  /** Рядок, коли задач немає; порожній — рядка немає. */
+  empty: string;
+  items: { taskId: string; name: string }[];
+}
+
 /** Розклад шторки на кілька днів: Kotlin показує з нього рівно одну задачу. */
 export interface DayNote {
   timeZone: string;
@@ -83,6 +104,10 @@ export interface DayNote {
   quiet: { from: number; to: number }[];
   slots: DaySlot[];
   mornings: MorningNote[];
+  /** Вечірні плани; немає — розклад від старішої версії. */
+  evenings?: EveningNote[];
+  /** Дата останнього вечірнього плану, вже відкритого в застосунку: про нього не дзвонити. */
+  eveningSeen?: string;
   /** Виконане за день, що закінчується в `until`: рядки «✓» у вікні з планом (W8k). */
   done?: { taskId: string; name: string; until: number }[];
 }

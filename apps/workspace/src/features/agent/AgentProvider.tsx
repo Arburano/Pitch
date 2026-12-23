@@ -1,20 +1,24 @@
 import {
   AgentError,
   type ContextChip,
+  type EveningPost,
   type ProposalView,
   type SendResult,
   type Thread,
 } from "@study/agent-module";
 import { useLayoutClass } from "@study/ui";
-import type { ProjectWithStats } from "@study/workspace-module";
+import type { EveningReview, ProjectWithStats } from "@study/workspace-module";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { go, type Route, type Tab } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { type AgentUi, AgentUiContext, type SendOutcome } from "../../shared/agent";
 import { threadTitleFrom } from "../../shared/agentFormat";
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
+import { eveningContext, eveningSay } from "../../shared/evening";
+import { todayLocal } from "../../shared/format";
 import { titleOfPath } from "../../shared/notesFormat";
 import { emitAgentReply } from "../../shared/notifyEvents";
+import type { NoticeAction } from "../../shared/ui";
 import { ProposalEditSheet } from "./ProposalEditSheet";
 import { SettingsSheet } from "./SettingsSheet";
 
@@ -38,10 +42,10 @@ export function AgentProvider({
   children,
 }: {
   route: Route;
-  onNotice(text: string, action?: { label: string; run(): void }): void;
+  onNotice(text: string, action?: NoticeAction): void;
   children: ReactNode;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { mutate, invoke, refresh } = useWorkspace();
   const layout = useLayoutClass();
   const [threadId, setThreadId] = useState<string | null>(null);
@@ -187,6 +191,33 @@ export function AgentProvider({
     [askIn, t],
   );
 
+  const postEvening = useCallback<AgentUi["postEvening"]>(
+    async (date) => {
+      const r = await invoke<EveningReview>("ws.day.evening", { date });
+      return mutate<EveningPost | null>("agent.evening.post", {
+        date,
+        text: eveningSay(r, todayLocal(), locale, t),
+        threadTitle: t("evening.thread"),
+        context: eveningContext(r),
+      });
+    },
+    [invoke, mutate, locale, t],
+  );
+
+  const openEvening = useCallback<AgentUi["openEvening"]>(
+    async (date) => {
+      try {
+        const r = await postEvening(date);
+        // Розмову цього вечора видалили — просто агент.
+        open(r?.thread.id ?? null);
+      } catch (e) {
+        fail(e, null);
+        open(null);
+      }
+    },
+    [postEvening, open, fail],
+  );
+
   const planWeek = useCallback<AgentUi["planWeek"]>(
     (from, to, range) =>
       askIn(t("agent.planWeekThread"), t("agent.planWeekPrompt", { from, to, range })),
@@ -226,6 +257,8 @@ export function AgentProvider({
       retry,
       open,
       planDay,
+      postEvening,
+      openEvening,
       planWeek,
       askReview,
       edit: setEditing,
@@ -244,6 +277,8 @@ export function AgentProvider({
       retry,
       open,
       planDay,
+      postEvening,
+      openEvening,
       planWeek,
       askReview,
       dockOpen,

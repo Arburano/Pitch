@@ -10,6 +10,8 @@ export interface TaskDraft {
   dueTime: string | null;
   reminders: number[];
   repeat: string | null;
+  /** Оцінка часу, хв. */
+  estimateMin: number | null;
   checklist: ChecklistItem[];
   note: string;
   /** Зв'язки (`links_json`): нотатки (`kind: note`, `ref` — шлях у сховищі) та інше. */
@@ -26,6 +28,7 @@ export function draftFromTask(t: TaskView): TaskDraft {
     dueTime: t.dueLocalTime,
     reminders: [...t.reminders],
     repeat: t.repeatRule,
+    estimateMin: t.estimateMin ?? null,
     checklist: t.checklist.map((c) => ({ ...c })),
     note: t.noteMd ?? "",
     links: t.links.map((l) => ({ ...l })),
@@ -57,6 +60,7 @@ export function savePlan(prev: TaskView, d: TaskDraft): SavePlan {
   // Повторювана задача без дати недопустима: зняти дату = зняти й повтор.
   const repeat = d.dueDate === null && base.dueDate !== null ? null : d.repeat;
   if (repeat !== base.repeat) patch.repeat = repeat;
+  if (d.estimateMin !== base.estimateMin) patch.estimateMin = d.estimateMin;
   if (!same(d.checklist, base.checklist)) patch.checklist = d.checklist;
   if (!same(d.links, base.links)) patch.links = d.links;
   const wantsOpen = d.status !== "done";

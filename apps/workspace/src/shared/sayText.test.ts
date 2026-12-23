@@ -47,6 +47,21 @@ describe("todaySay", () => {
     );
   });
 
+  it("uses the time similar tasks took when there is no estimate", () => {
+    const data = day({
+      overdue: [
+        task("Налаштувати CI", { id: "ci", estimateMin: 25 }),
+        task("Оплатити інтернет", { id: "net" }),
+        task("Есе", { id: "essay", priority: 1 }),
+      ],
+    });
+    // Без оцінки й історії — як у планера, 30 хв, а не в кінець списку.
+    expect(firstTask(data)?.title).toBe("Налаштувати CI");
+    expect(todaySay(data, "uk", tuk, new Map([["net", 10]]))).toBe(
+      "На сьогодні нічого, але є 3 прострочені. Почни з «Оплатити інтернет»: схожі задачі займали близько 10 хв.",
+    );
+  });
+
   it("falls back to the most important task of the day", () => {
     const data = day({ today: [task("Урок"), task("Чанки", { priority: 1 })] });
     expect(firstTask(data)?.title).toBe("Чанки");

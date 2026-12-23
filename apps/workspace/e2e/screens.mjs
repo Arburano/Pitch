@@ -16,7 +16,7 @@ const viewports = [
   { name: "expanded", width: 1440, height: 900, touch: false },
 ];
 
-// ONLY=models,agent — лише ці частини (screens, a11y, quick, timer, notes, agent, projects, models, mirror, dayplan, notify, dayreport, focus).
+// ONLY=models,agent — лише ці частини (screens, a11y, quick, timer, notes, agent, projects, models, mirror, dayplan, evening, notify, dayreport, focus).
 const ONLY = (process.env.ONLY ?? "").split(",").filter(Boolean);
 const want = (name) => ONLY.length === 0 || ONLY.includes(name);
 
@@ -228,7 +228,7 @@ if (want("quick")) {
   await page.waitForTimeout(800);
   await page.reload();
   await ready(page);
-  await page.getByRole("button", { name: /^Готово/ }).click();
+  await page.getByRole("radio", { name: /^Готово/ }).click();
   await page.waitForTimeout(300);
   const doneRow = page.locator("li", {
     has: page.getByRole("button", { name: new RegExp(title) }),
@@ -770,6 +770,34 @@ if (want("agent")) {
   await shot(page, "agent-flow-typing.compact");
   await card().waitFor({ timeout: 8000 });
   ok((await card().getByText("Задачі · 3").count()) === 1, "proposal card lists 3 tasks");
+  ok(
+    (await card()
+      .getByRole("button", { name: /^Змінити «/ })
+      .count()) === 3,
+    "every task of a group has its own «Змінити»",
+  );
+  const looked = page.getByRole("button", { expanded: false, name: /^(Переглянув|Знайшов)/ });
+  if ((await looked.count()) > 0) {
+    await looked.first().click();
+    ok(
+      (await page
+        .getByRole("button", { expanded: true, name: /^(Переглянув|Знайшов)/ })
+        .count()) === 1,
+      "what the agent looked at unfolds from one line",
+    );
+  }
+  await card()
+    .getByRole("button", { name: `Змінити «${T2}»` })
+    .click();
+  await page.getByLabel("Назва задачі").waitFor();
+  ok(
+    (await page.getByLabel("Назва задачі").inputValue()) === T2,
+    "the pencil opens exactly that task",
+  );
+  await page.waitForTimeout(500);
+  await shot(page, "agent-flow-edit-one.compact");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
   const threadUrl = page.url();
   ok(decodeURIComponent(threadUrl).includes("#/agent/t/"), "new thread opens in the URL");
   ok((await projectRows(T1)) === 0, "nothing changes before «Підтвердити»");
@@ -2033,6 +2061,7 @@ if (want("notify")) {
     ok(await nudges.isDisabled(), `${vp.name}: nudges are off without the current task`);
     ok((await last("schedule"))[0]?.tasks === false, `${vp.name}: the toggle reaches the plugin`);
     await page.getByRole("checkbox", { name: "Ранковий план" }).click();
+    await page.getByRole("checkbox", { name: "Нагадувати скласти план на завтра" }).click();
     await page.waitForFunction(
       () => window.__notify.calls.findLast((c) => c.method === "schedule")?.args[0] === null,
       null,
@@ -2437,45 +2466,121 @@ if (want("focus")) {
   }
 }
 
+// Вечірній план: о 21:30 Іскра сама пише в розмову, картка складає завтра; тап по сповіщенню.
+const eveningFlow = [];
+if (want("evening")) {
+  const ok = (cond, what) => eveningFlow.push(`${cond ? "PASS" : "FAIL"} ${what}`);
+  await Promise.all(
+    viewports.map(async (vp) => {
+      const context = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        hasTouch: vp.touch,
+        isMobile: vp.touch,
+        timezoneId: "Europe/Kyiv",
+        locale: "uk-UA",
+        ...(process.env.DPR ? { deviceScaleFactor: Number(process.env.DPR) } : {}),
+      });
+      const page = await context.newPage();
+      watch(page, `evening.${vp.name}`);
+      const say = (cond, what) => ok(cond, `${vp.name}: ${what}`);
+      const toast = page.getByRole("button", { name: "Відкрити", exact: true });
+      const card = page.locator('section[aria-label^="План на 22"]');
+      await page.clock.setFixedTime(new Date("2026-12-21T20:00:00+02:00"));
+      await page.goto(`${BASE_URL}/?notify=debug#/`);
+      await ready(page);
+      await page.waitForTimeout(1500);
+      say((await toast.count()) === 0, "silent before 21:30");
+      await page.waitForFunction(() =>
+        window.__notify.calls.some((c) => c.method === "schedule" && c.args[0]?.evenings?.length),
+      );
+      const evenings = await page.evaluate(
+        () => window.__notify.calls.findLast((c) => c.method === "schedule").args[0].evenings,
+      );
+      say(
+        evenings[0].at === Date.parse("2026-12-21T21:30:00+02:00") && evenings.length === 4,
+        `the phone gets evenings for ${evenings.length} days`,
+      );
+
+      await page.clock.setFixedTime(new Date("2026-12-21T21:31:00+02:00"));
+      if (vp.name === "compact") {
+        // Тап по системному сповіщенню.
+        await page.evaluate(() =>
+          window.__notify.push("open", { target: "evening", id: "2026-12-21" }),
+        );
+      } else {
+        await page.reload();
+        await ready(page);
+        await toast.waitFor({ timeout: 8000 });
+        await shot(page, `evening-toast.${vp.name}`);
+        await toast.click();
+      }
+      await card.waitFor({ timeout: 8000 });
+      await page.waitForTimeout(700);
+      say(
+        (await page.getByText(/^Час скласти план на завтра\. /).count()) === 1,
+        "one message from the agent",
+      );
+      await shot(page, `evening-card.${vp.name}`);
+      await card.scrollIntoViewIfNeeded();
+      const boxes = card.getByRole("checkbox");
+      const before = await boxes.count();
+      const checked = await card.getByRole("checkbox", { checked: true }).count();
+      say(before > checked && checked > 0, `picked ${checked} of ${before}`);
+      const wide = await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      );
+      say(wide, "no sideways scroll");
+      const off = card.getByRole("checkbox", { checked: false }).first();
+      const added = await off.getAttribute("aria-label");
+      await off.click();
+      await card.getByRole("button", { name: "Скласти план" }).click();
+      await card.getByRole("button", { name: "Змінити" }).waitFor({ timeout: 8000 });
+      await page.waitForTimeout(900);
+      const title = /«(.+)» на /.exec(added)?.[1] ?? "?";
+      say((await card.getByText(title).count()) > 0, `«${title}» is in the plan of tomorrow`);
+      say((await page.getByText(/^План на 22 груд складено/).count()) >= 1, "the event line");
+      await shot(page, `evening-plan.${vp.name}`);
+      // Повернення в застосунок того самого вечора — без другого повідомлення й тоста.
+      await page.goto(`${BASE_URL}/?notify=debug#/`);
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForTimeout(2500);
+      say((await toast.count()) === 0, "no second toast the same evening");
+      await page.goto(`${BASE_URL}/?notify=debug#/agent`);
+      await card.waitFor({ timeout: 8000 });
+      say(
+        (await page.getByText(/^Час скласти план на завтра\. /).count()) === 1,
+        "no second message the same evening",
+      );
+      const seen = await page.evaluate(
+        () => window.__notify.calls.findLast((c) => c.method === "schedule")?.args[0].eveningSeen,
+      );
+      say(seen === "2026-12-21", "the shade knows it was opened");
+      await context.close();
+    }),
+  );
+}
+
 await browser.close();
 for (const f of files) console.log(f);
-for (const f of [
-  ...a11y,
-  ...flow,
-  ...timerFlow,
-  ...notesFlow,
-  ...agentFlow,
-  ...projectsFlow,
-  ...modelsFlow,
-  ...mirrorFlow,
-  ...dayFlow,
-  ...syncFlow,
-  ...notifyFlow,
-  ...reportFlow,
-  ...focusFlow,
-]) {
-  console.log(f);
-}
+const flows = [
+  a11y,
+  flow,
+  timerFlow,
+  notesFlow,
+  agentFlow,
+  projectsFlow,
+  modelsFlow,
+  mirrorFlow,
+  dayFlow,
+  eveningFlow,
+  syncFlow,
+  notifyFlow,
+  reportFlow,
+  focusFlow,
+].flat();
+for (const f of flows) console.log(f);
 if (errors.length) {
   console.error(`${errors.length} console error(s):\n${errors.join("\n")}`);
 }
-if (
-  errors.length ||
-  [
-    ...a11y,
-    ...flow,
-    ...timerFlow,
-    ...notesFlow,
-    ...agentFlow,
-    ...projectsFlow,
-    ...modelsFlow,
-    ...mirrorFlow,
-    ...dayFlow,
-    ...syncFlow,
-    ...notifyFlow,
-    ...reportFlow,
-  ].some((f) => f.startsWith("FAIL"))
-) {
-  process.exit(1);
-}
+if (errors.length || flows.some((f) => f.startsWith("FAIL"))) process.exit(1);
 console.log("no console errors");
