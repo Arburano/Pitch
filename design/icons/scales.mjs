@@ -52,12 +52,13 @@ export const variants = (g) => ({
 });
 
 
-/** Іконки додатків: сцена gear.ts, напис на табло, токен акценту, висота табло. simple — знак із simple.mjs. Назва без цифри — встановлена, з цифрою — запасна. */
+/** Іконки додатків: сцена gear.ts, напис на табло, токен акценту, висота табло. simple — знак із simple.mjs. photo — предмет на прозорому тлі зі study.py: тло [світліше, темніше], зсув угору у %. Назва без цифри — встановлена, з цифрою — запасна. */
 export const APPS = {
   sport: { scene: "topwhite", text: "61.50", accent: "orange" },
   finance: { simple: "wallet" },
   workspace: { simple: "spark" },
-  app: { simple: "cap" },
+  app: { photo: "study", bg: ["#1c2236", "#06080f"], up: 3.5 },
+  app4: { simple: "cap" },
   archive: { simple: "archive" },
   finance3: { scene: "finance", text: "+1250", accent: "cyan" },
   workspace3: { scene: "workspace", text: "09:30", accent: "green" },
@@ -77,15 +78,21 @@ const things = ({ scene, text, accent, y = 802 }, g, acc) =>
 /** Тінь по краю для форми, яку вибирає лаунчер: темніє від кола назовні. r — радіус видимого кола у %. */
 const rim = (r) => `background:radial-gradient(circle at 50% 50%,#0000 ${r * 0.84}%,#0005 ${r}%,#0008 ${r * 1.35}%)`;
 
+const photoBg = ([hi, low], r) => `background:radial-gradient(circle at 50% 46%,${hi},${low} ${r}%)`;
+const photo = ({ photo: name, up }, g, scale) =>
+  `<img src="${g}/${name}.png" style="position:absolute;inset:0;width:1024px;height:1024px;transform:scale(${scale}) translateY(-${up}%)">`;
+
 /** Іконка, як її видно: circle — кругла маска лаунчера, інакше — заокруглений квадрат. */
 export const preview = (app, g, acc, circle = false) =>
-  APPS[app].simple
+  APPS[app].photo
+    ? `<div style="position:relative;width:1024px;height:1024px;overflow:hidden;${photoBg(APPS[app].bg, 62)}">${photo(APPS[app], g, circle ? 0.9 : 1.02)}${layer(circle ? "" : "border-radius:230px;box-shadow:inset 0 0 0 3px #ffffff1c")}</div>`
+    : APPS[app].simple
     ? `<div style="position:relative;width:1024px;height:1024px">${svg(APPS[app].simple)}${layer(circle ? "" : "border-radius:230px;box-shadow:inset 0 0 0 3px #ffffff1c")}</div>`
     : `<div style="position:relative;width:1024px;height:1024px;overflow:hidden;background:${glassBg(GLASS.dark)}">${layer(circle ? rim(50) : "border-radius:230px;box-shadow:inset 0 0 90px 10px #000c,inset 0 3px 4px #ffffff30")}${things(APPS[app], g, acc)}</div>`;
 
 /** Файли для tauri icon: desktop (з тінню довкола), шари адаптивної іконки Android (видно центральні 72 з 108 dp). */
 export const layers = (app, g, acc) => ({
   desktop: `<div style="position:absolute;left:62px;top:50px;width:900px;height:900px;border-radius:202px;filter:drop-shadow(0 14px 22px #0009) drop-shadow(0 0 10px #0007)"><div style="position:relative;width:1024px;height:1024px;transform-origin:0 0;transform:scale(${900 / 1024});border-radius:230px;overflow:hidden">${preview(app, g, acc)}</div></div>`,
-  bg: APPS[app].simple ? layer("", svg(APPS[app].simple, "bg").replace('r="66%"', 'r="42%"')) : layer(`background:radial-gradient(60% 54% at 40% 25%,${GLASS.dark.top},${GLASS.dark.low})`) + layer(rim(100 / 3)),
-  fg: layer(`transform:scale(${APPS[app].simple && app !== "workspace" ? 0.72 : 0.64})`, APPS[app].simple ? svg(APPS[app].simple, "art") : things(APPS[app], g, acc)),
+  bg: APPS[app].photo ? layer(photoBg(APPS[app].bg, 42)) : APPS[app].simple ? layer("", svg(APPS[app].simple, "bg").replace('r="66%"', 'r="42%"')) : layer(`background:radial-gradient(60% 54% at 40% 25%,${GLASS.dark.top},${GLASS.dark.low})`) + layer(rim(100 / 3)),
+  fg: APPS[app].photo ? photo(APPS[app], g, 0.62) : layer(`transform:scale(${APPS[app].simple && app !== "workspace" ? 0.72 : 0.64})`, APPS[app].simple ? svg(APPS[app].simple, "art") : things(APPS[app], g, acc)),
 });

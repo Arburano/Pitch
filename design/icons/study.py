@@ -31,11 +31,25 @@ def book_open():
     shot("1-book", (0, -9, 5.4), (0, .05, .84), 82)
 
 
-def books():
-    dark(at=.8); y = 0
+def stack():
+    y = 0
     for c, w, d, h, r in [(BLUE, 2.3, 2.9, .56, 68), (RED, 2.1, 2.6, .5, 54), (YELLOW, 1.85, 2.3, .44, 74)]:
         book(w, d, h, c, "", loc=(0, 0, y), rot=(0, 0, r), rough=.3, coat=.6, bump=0); y += h + .004
+
+
+def books():
+    dark(at=.8); stack()
     shot("2-stack", (0, -9.2, 4.4), (0, 0, .72), 84)
+
+
+def study():
+    """Вибрана іконка: стос на прозорому тлі з м'якою тінню; тло й розмір — у scales.mjs."""
+    import bpy
+    dark(at=.8); room = list(bpy.context.scene.collection.objects)
+    floor, wall = [o for o in room if o.type == "MESH"][:2]
+    bpy.data.objects.remove(wall); floor.is_shadow_catcher = True
+    sc = bpy.context.scene; sc.render.film_transparent = True; sc.render.image_settings.color_mode = "RGBA"
+    stack(); shoot("study", (0, -9.2, 4.4), (0, 0, .72), 84, 1024, 1024, 96)
 
 
 def mind():
@@ -69,5 +83,5 @@ def phones():
     shot("6-phones", (0, -9.4, 3.6), (0, 0, 1.36), 80)
 
 
-SCENES = {f.__name__: f for f in (book_open, books, mind, rings, bulb, phones)}
+SCENES = {f.__name__: f for f in (study, book_open, books, mind, rings, bulb, phones)}
 for n in sys.argv[1:] or SCENES: SCENES[n]()

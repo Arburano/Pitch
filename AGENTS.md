@@ -159,7 +159,7 @@ node scripts/affected.mjs [all|<app>,…]    # CI: які додатки змі�
 node scripts/android-signing.mjs <app-dir> # CI: підпис release-APK: main — новий ключ, решта гілок — попередній (docs/ARCHITECTURE.md, «Оновлення»)
 node scripts/check-xml.mjs                 # XML Android-плагінів і gen/android: чи добре сформований (частина `pnpm lint`; без нього помилку видно лише у збірці APK)
 node --test scripts/*.test.mjs             # тести цих скриптів
-node design/icons/render.mjs <тека> [сцени…] && node design/icons/build.mjs <тека> [app sport …]  # іконки додатків: 3D-предмети → усі розміри, шари Android, favicon; написи на табло — design/icons/scales.mjs
+node design/icons/render.mjs <тека> [сцени…] && node design/icons/build.mjs <тека> [app sport …]  # іконки додатків: 3D-предмети → усі розміри, шари Android, favicon; написи на табло — design/icons/scales.mjs; предмет Study рендерить Blender: ART_TMP=<тека> python design/icons/study.py study (або взяти готовий design/icons/study.webp як <тека>/study.png)
 node scripts/release-config.mjs           # CI: версія 0.1.<run> і ключ оновлень у tauri.conf.json
 node scripts/release-assets.mjs <in> <out> # CI: файли релізу + latest.json для updater
 # CI (dictionary.yml): пакет словника EN → UK з Kaikki + wordfreq-списку → реліз dict-en
