@@ -15,6 +15,8 @@ import { RecallScreen } from "../features/books/RecallScreen";
 import { BrainScreen } from "../features/brain/BrainScreen";
 import { CheckScreen } from "../features/brain/check/CheckScreen";
 import { ExerciseScreen } from "../features/brain/ExerciseScreen";
+import { ReadingExerciseScreen } from "../features/brain/reading/ReadingExerciseScreen";
+import { ReadingScreen } from "../features/brain/reading/ReadingScreen";
 import { SessionScreen } from "../features/brain/SessionScreen";
 import { UiKitScreen } from "../features/dev/UiKitScreen";
 import { HomeScreen } from "../features/home/HomeScreen";
@@ -123,6 +125,19 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: "/brain/session",
     component: SessionScreen,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/brain/reading",
+    component: ReadingScreen,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/brain/reading/$mode",
+    component: function ReadingModeRoute() {
+      const { mode } = useParams({ from: "/brain/reading/$mode" });
+      return <ReadingExerciseScreen key={mode} mode={mode} />;
+    },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/brain/check", component: CheckScreen }),
   createRoute({

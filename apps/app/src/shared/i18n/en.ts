@@ -310,6 +310,76 @@ export const en: Messages = {
       quota: "The free limit is used up for now. Try later.",
     },
   },
+  reading: {
+    title: "Speed reading",
+    back: "To exercises",
+    usual: "Your usual speed",
+    wpm: "{value} wpm",
+    intro: "First find out how fast you read now: one short text and four questions about it.",
+    measure: "Measure my speed",
+    speed: "Speed",
+    source: "What to read",
+    sourceUk: "Українською",
+    sourceEn: "English",
+    sourceBook: "My books",
+    builtinHint: "Short texts with ready questions. They work offline.",
+    bookHint: "A random passage. Gemini writes the questions, so the passage is sent to Google.",
+    noBooks:
+      "There are no books whose text may be sent to Gemini. Add a book or allow it on the book page.",
+    toLibrary: "To books",
+    about:
+      "A record counts only when three of four answers are right. Reading twice as fast as usual almost always costs understanding, so the goal here is your limit, not the maximum.",
+    text: "Text: “{title}”",
+    textSeen: "Text: “{title}”. You have read it before, so the result will not count as a record.",
+    textBook: "A passage from your book, about one page.",
+    preparing: "Preparing questions…",
+    done: "Finished reading",
+    paragraph: "Paragraph {n}",
+    interrupted: "The exercise was interrupted because the app was hidden. Start again.",
+    understood: "{correct} of {total} right",
+    counted: "Counted.",
+    tooFast: "Not counted: too few right answers at this speed.",
+    notCounted: "You have read this text before, so the result does not count.",
+    nextSpeed: "Next time {value} wpm.",
+    missed: "Right answers",
+    errors: {
+      noBook: "There is no book to take a passage from.",
+      noPassage: "This book has no continuous text of the right length. Choose another one.",
+      noQuestions: "Gemini could not write questions for the passage. Try again.",
+    },
+    modes: {
+      normal: {
+        title: "Usual reading",
+        short: "Measure your speed again",
+        rules:
+          "Read as you always do. When you finish, press “Finished reading” and answer four questions: you cannot go back to the text.",
+      },
+      guide: {
+        title: "Guided line",
+        short: "A marker sets the pace for your eyes",
+        rules:
+          "The current line is bright and a marker moves under the word. Follow it and do not go back. Four questions at the end.",
+      },
+      groups: {
+        title: "Word groups",
+        short: "Several words in one glance",
+        rules:
+          "A group of two to four words lights up. Look at its middle and take it in at once. Four questions at the end.",
+      },
+      find: {
+        title: "Text search",
+        short: "Find the right paragraph quickly",
+        rules:
+          "The question is at the top. Scan the text without reading closely and tap the paragraph with the answer. The first tap counts.",
+      },
+      rsvp: {
+        title: "Word by word",
+        short: "Words change in one place",
+        rules:
+          "Words appear one at a time and your eyes stay still. You cannot go back, so understanding drops on difficult texts.",
+      },
+    },
+  },
   check: {
     title: "Ability check",
     minutes: "12 minutes",

@@ -3,6 +3,7 @@ export * from "./books";
 export * from "./language";
 export * from "./limits";
 export * from "./media";
+export * from "./reading";
 export * from "./songs";
 export * from "./srs";
 export * from "./subtitles";

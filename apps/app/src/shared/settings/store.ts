@@ -28,6 +28,11 @@ export interface SettingsState {
   /** Раз на скільки тижнів нагадувати про перевірку здібностей; 0 — не нагадувати. */
   benchmarkWeeks: number;
   setBenchmarkWeeks: (weeks: number) => void;
+  /** Скорочитання: вбудовані тексти однією з мов або уривки з книги `readingBook`. */
+  readingSource: "uk" | "en" | "book";
+  setReadingSource: (source: "uk" | "en" | "book") => void;
+  readingBook: string | null;
+  setReadingBook: (id: string) => void;
   /** Плеєр: автопауза після кожної репліки. */
   autopause: boolean;
   setAutopause: (on: boolean) => void;
@@ -60,6 +65,10 @@ export const useSettings = create<SettingsState>()(
       setGoalMinutes: (goalMinutes) => set({ goalMinutes }),
       benchmarkWeeks: 4,
       setBenchmarkWeeks: (benchmarkWeeks) => set({ benchmarkWeeks }),
+      readingSource: "uk",
+      setReadingSource: (readingSource) => set({ readingSource }),
+      readingBook: null,
+      setReadingBook: (readingBook) => set({ readingBook }),
       autopause: false,
       setAutopause: (autopause) => set({ autopause }),
       lineTranslation: false,
@@ -88,6 +97,8 @@ export const useSettings = create<SettingsState>()(
         translationLang,
         goalMinutes,
         benchmarkWeeks,
+        readingSource,
+        readingBook,
         autopause,
         lineTranslation,
         knownTop,
@@ -100,6 +111,8 @@ export const useSettings = create<SettingsState>()(
         translationLang,
         goalMinutes,
         benchmarkWeeks,
+        readingSource,
+        readingBook,
         autopause,
         lineTranslation,
         knownTop,

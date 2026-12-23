@@ -6,7 +6,8 @@ import { useI18n } from "../../shared/i18n";
 import { CheckRow } from "../../shared/training/CheckRow";
 import { type CheckData, loadCheck, loadSession } from "../../shared/training/data";
 import { formatLevel, formatScore, SKILL_ICONS } from "../../shared/training/format";
-import { BigLink } from "../../shared/ui/Big";
+import { useUsualWpm } from "../../shared/training/reading";
+import { BigLink, RowLink } from "../../shared/ui/Big";
 import { HeroScreen } from "../../shared/ui/HeroScreen";
 import { loadStats, type StatsMap } from "./results";
 
@@ -16,6 +17,7 @@ export function BrainScreen() {
   const [stats, setStats] = useState<StatsMap | null>(null);
   const [plan, setPlan] = useState<SessionStep[] | null>(null);
   const [check, setCheck] = useState<CheckData | null>(null);
+  const wpm = useUsualWpm();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -68,6 +70,12 @@ export function BrainScreen() {
         </>
       )}
       <CheckRow check={check} />
+      <RowLink
+        to="/brain/reading"
+        icon="speed"
+        title={t("reading.title")}
+        aside={wpm ? t("reading.wpm", { value: wpm }) : undefined}
+      />
       <h2 className="pt-2 t-title-lg">{t("training.all")}</h2>
       <ul className="flex flex-col">
         {EXERCISES.map((info) => {

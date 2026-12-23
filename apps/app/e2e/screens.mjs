@@ -230,9 +230,16 @@ const DICT = gzipSync(
 
 const browser = await chromium.launch();
 let errors = 0;
-const scenarios = ["player", "songs", "books", "recall", "brain", "session", "check"].filter(
-  (s) => !only || only.includes(s),
-);
+const scenarios = [
+  "player",
+  "songs",
+  "books",
+  "recall",
+  "brain",
+  "session",
+  "check",
+  "reading",
+].filter((s) => !only || only.includes(s));
 // Кожен сценарій — у новій вкладці з порожньою базою.
 for (const [name, scenario] of names.flatMap((n) => scenarios.map((s) => [n, s]))) {
   const vp = VIEWPORTS[name];
@@ -277,21 +284,30 @@ for (const [name, scenario] of names.flatMap((n) => scenarios.map((s) => [n, s])
     const system = r.request().postDataJSON().systemInstruction?.parts[0].text ?? "";
     const answer = system.includes('"theses"')
       ? STUDY
-      : system.includes("retold a chapter")
+      : system.includes("multiple-choice")
         ? {
-            items: [
-              { n: 1, covered: true, note: "" },
-              { n: 2, covered: false, note: "" },
-              { n: 3, covered: true, note: "Не сказано, коли саме повертатися." },
-            ],
+            questions: [0, 1, 2, 3].map((p) => ({
+              q: `Коли повторити вперше? (${p + 1})`,
+              options: ["Через місяць", "Наступного дня", "Через рік", "Ніколи"],
+              answer: 1,
+              p,
+            })),
           }
-        : system.includes("flashcard")
-          ? { question: "Чому перечитане здається вивченим?" }
-          : system.startsWith("Explain the passage")
-            ? {
-                text: "Знайоме відчуття тексту мозок приймає за знання. Насправді ти впізнаєш слова, але ще не можеш сам відтворити думку.",
-              }
-            : { lines };
+        : system.includes("retold a chapter")
+          ? {
+              items: [
+                { n: 1, covered: true, note: "" },
+                { n: 2, covered: false, note: "" },
+                { n: 3, covered: true, note: "Не сказано, коли саме повертатися." },
+              ],
+            }
+          : system.includes("flashcard")
+            ? { question: "Чому перечитане здається вивченим?" }
+            : system.startsWith("Explain the passage")
+              ? {
+                  text: "Знайоме відчуття тексту мозок приймає за знання. Насправді ти впізнаєш слова, але ще не можеш сам відтворити думку.",
+                }
+              : { lines };
     const text = JSON.stringify(answer);
     return r.fulfill({ json: { candidates: [{ content: { parts: [{ text }] } }] } });
   });
@@ -654,6 +670,79 @@ for (const [name, scenario] of names.flatMap((n) => scenarios.map((s) => [n, s])
     await go("/settings");
     await page.getByText("Нагадувати про перевірку здібностей").scrollIntoViewIfNeeded();
     await shot("settings-check");
+  }
+
+  if (scenario === "reading") {
+    const answer = async (n) => {
+      for (let i = 0; i < n; i++) await page.locator("[data-right]").click();
+    };
+    await go("/brain/reading");
+    await page.getByText("Виміряти швидкість").waitFor();
+    await shot("reading-empty");
+    await go("/brain/reading/normal");
+    await page.getByRole("button", { name: "Почати" }).click();
+    await page.getByText("Прочитано").waitFor();
+    await shot("reading-normal");
+    await page.waitForTimeout(8000);
+    await page.getByRole("button", { name: "Прочитано" }).click();
+    await page.locator("[data-right]").waitFor();
+    await shot("reading-question");
+    await answer(4);
+    await page.getByText("Зараховано.").waitFor();
+    await shot("reading-result");
+
+    for (const mode of ["guide", "groups", "rsvp"]) {
+      await go(`/brain/reading/${mode}`);
+      await page.getByRole("button", { name: "Почати" }).waitFor();
+      if (mode === "guide") await shot("reading-rules");
+      await page.getByRole("button", { name: "Почати" }).click();
+      await page.waitForFunction(
+        () => Number(document.querySelector("[data-index]")?.getAttribute("data-index")) >= 45,
+        null,
+        { polling: 100, timeout: 40_000 },
+      );
+      await page.waitForTimeout(300);
+      await shot(`reading-${mode}`);
+      if (mode !== "guide") continue;
+      // До кінця, з двома помилками: швидкість не зараховується і наступна буде меншою.
+      await page.locator("[data-right]").waitFor({ timeout: 45_000 });
+      await answer(2);
+      for (let i = 0; i < 2; i++) await page.locator("li button:not([data-right])").first().click();
+      await page.getByText("Не зараховано").waitFor();
+      await shot("reading-failed");
+    }
+
+    await go("/brain/reading/find");
+    await page.getByRole("button", { name: "Почати" }).click();
+    await page.locator("[data-right]").waitFor();
+    await shot("reading-find");
+    await answer(4);
+    await page.getByText("Зараховано.").waitFor();
+    await go("/brain/reading");
+    await page.getByText("Твоя звична швидкість").waitFor();
+    await page.waitForTimeout(300);
+    await shot("reading-home");
+
+    // Уривок зі своєї книги: питання складає Gemini.
+    await go("/settings");
+    await page.getByPlaceholder("AIza…").fill("test-key");
+    await button("Зберегти ключі").click();
+    await go("/library");
+    await page.getByLabel(/Додати книгу/).setInputFiles(EPUB);
+    await page.getByRole("heading", { name: "Згадувати, а не перечитувати" }).waitFor();
+    await go("/brain/reading");
+    await page.getByRole("radio", { name: "Мої книги" }).click();
+    await button("Як учитися надовго").waitFor();
+    await shot("reading-book");
+    await go("/brain/reading/normal");
+    await button("Почати").click();
+    await button("Зрозуміло, надсилати").click();
+    await page.getByText("Прочитано").waitFor();
+    await page.waitForTimeout(1500);
+    await button("Прочитано").click();
+    await page.locator("[data-right]").waitFor();
+    await answer(4);
+    await page.getByText("Зараховано.").waitFor();
   }
 
   if (scenario === "session") {

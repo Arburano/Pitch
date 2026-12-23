@@ -44,6 +44,7 @@ import type { MarkRow } from "../../shared/cards/cards";
 import { type MessageKey, useT } from "../../shared/i18n";
 import { useSettings } from "../../shared/settings/store";
 import { useTimeLog } from "../../shared/stats/useTimeLog";
+import { useUsualWpm } from "../../shared/training/reading";
 import { BigButton, BigLink } from "../../shared/ui/Big";
 import { IconLink } from "../../shared/ui/ButtonLink";
 import { type CardWord, nextWords, WordCard } from "../../shared/words/WordCard";
@@ -130,6 +131,7 @@ function Reader({
   onBook: () => void;
 }) {
   const t = useT();
+  const wpm = useUsualWpm();
   const navigate = useNavigate();
   const layout = useLayoutClass();
   const wide = layout === "expanded";
@@ -640,7 +642,7 @@ function Reader({
             <ProgressBar value={progress} label={t("books.progress")} />
           </div>
           <span>
-            {t(wide ? "books.leftInSection" : "books.left", { count: readingMinutes(words) })}
+            {t(wide ? "books.leftInSection" : "books.left", { count: readingMinutes(words, wpm) })}
           </span>
         </div>
       </footer>
