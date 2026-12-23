@@ -6,7 +6,7 @@
 
 Персональний навчальний додаток **для ПК (Windows/Linux) і Android 13** з однієї кодової бази, офлайн-перший, із синхронізацією між пристроями раз на годину. Не для сторів — APK ставиться вручну, використовує одна людина.
 
-Розділи: **Сьогодні** · **Книги** (свої документи: читалка, цитати, нотатки) · **Мови** (відео й пісні з клікабельним текстом, словник, FSRS) · **Мозок** (вправи й перевірка здібностей) · **Прогрес**. План і стан — [`docs/study/PLAN.md`](docs/study/PLAN.md).
+Розділи: **Сьогодні** · **Книги** (свої документи: читалка, цитати, нотатки) · **Курси** (LLM, електроніка, анатомія, психологія) · **Мови** (відео й пісні з клікабельним текстом, словник, FSRS) · **Мозок** (вправи й перевірка здібностей) · **Прогрес**. План і стан — [`docs/study/PLAN.md`](docs/study/PLAN.md).
 
 ## Документація — джерело правди
 
@@ -51,6 +51,7 @@ packages/db          Drizzle-схема, міграції, репозиторі�
 packages/sync        протокол синхронізації (zod), outbox/pull, LWW
 packages/ai          AiProvider, промпти, офлайн-черга, схеми відповідей
 packages/books       EPUB, FB2, DOCX, PDF, MD, TXT → розділи з блоків звичайного тексту (формат — packages/core/src/books)
+packages/courses     готові курси Study: уроки текстом із розміткою, питання, картки, формули інтерактивів (ADR 0007)
 packages/media-sources  SourceProvider + вбудовані легальні провайдери, субтитри, TMDB/AniList
 sandboxes/*          ізольовані iframe-бандли: circuitjs, avr, gerber, ai-demo
 plugins/tauri-plugin-media  Kotlin (Android): NewPipeExtractor, завантаження, WorkManager
@@ -75,7 +76,7 @@ services/gas-connector      Google Apps Script конектор (TypeScript + cl
 ## Правила UI (обов'язково)
 
 1. **Тільки токени.** Жодних сирих hex, px-шрифтів чи `box-shadow` у компонентах. Кольори/шрифти/радіуси — з `tokens.css` через Tailwind-тему.
-2. **Колір — лише для сигналів і акценту додатка:** статуси слів (`--c-word-learning` жовтий, `--c-word-unknown` синій + підкреслення), свіжість вузлів мапи 1/2/3, прогрес тіла, а також `--c-accent` (основна дія, активний стан, діаграми). Акцент залежить від `data-app` на `<html>` (див. `docs/ECOSYSTEM.md`), а в Study — ще й від розділу (`data-world`: синій, червоний або жовтий світ, ADR 0006). Увесь інший UI — монохромний.
+2. **Колір — лише для сигналів і акценту додатка:** статуси слів (`--c-word-learning` жовтий, `--c-word-unknown` синій + підкреслення), свіжість вузлів мапи 1/2/3, прогрес тіла, а також `--c-accent` (основна дія, активний стан, діаграми). Акцент залежить від `data-app` на `<html>` (див. `docs/ECOSYSTEM.md`), а в Study — ще й від розділу (`data-world`: синій, червоний, жовтий або зелений світ, ADR 0006 і 0007). Увесь інший UI — монохромний.
 3. **Кожен екран — у трьох режимах.** Перед реалізацією екрана відкрий його розділ у `docs/SCREENS.md`. Екран збирається з `ScreenShell` і слотів (`header`, `context`, `primary`, `secondary`, `tertiary`); shell сам розкладає їх для `compact` / `compact-landscape` / `medium` / `expanded`. Не роби окремі «мобільні» копії компонентів.
 4. **Структура layout — у JS** (`useLayoutClass`), дрібні стилі — CSS-варіантами (`compact:`, `landscape:`, `expanded:`, `touch:`). Не рендери кілька layout-ів з `display:none`.
 5. **Тимчасові панелі** (інспектор слова, деталі вузла/органу) — через `Sheet`: колонка (expanded) → side sheet (medium / landscape) → bottom sheet (compact). Шторка ніколи не перекриває відео повністю.
@@ -168,7 +169,7 @@ cargo clippy --manifest-path apps/app/src-tauri/Cargo.toml -- -D warnings
 
 # Скріншоти UI у трьох в'юпортах + помилки консолі (preview має бути запущений):
 pnpm --filter @study/app preview &
-node apps/app/e2e/screens.mjs      # сценарії Study зі скріншотами (потрібні preview і ffmpeg); ONLY=player,songs,books,recall,brain,session,check,reading, VP=compact|landscape|expanded, OUT=…
+node apps/app/e2e/screens.mjs      # сценарії Study зі скріншотами (потрібні preview і ffmpeg); ONLY=player,songs,books,courses,demos,recall,brain,session,check,quicktest,reading, VP=compact|landscape|expanded, OUT=…
 pnpm screenshots                   # усі основні маршрути, OUT=artifacts/screens
 UI_LOCALE=en pnpm screenshots /settings
 ```
