@@ -240,6 +240,7 @@ const scenarios = [
   "brain",
   "session",
   "check",
+  "quicktest",
   "reading",
 ].filter((s) => !only || only.includes(s));
 // Кожен сценарій — у новій вкладці з порожньою базою.
@@ -336,7 +337,7 @@ for (const [name, scenario] of names.flatMap((n) => scenarios.map((s) => [n, s])
       dispatchEvent(new PopStateEvent("popstate"));
     }, path);
   // Перевірка здібностей триває 12 хвилин, сесія — до 8: для них годинник сторінки йде у 8 разів швидше.
-  if (scenario === "check" || scenario === "session")
+  if (scenario === "check" || scenario === "session" || scenario === "quicktest")
     await context.addInitScript((k) => {
       const now = performance.now.bind(performance);
       const { setTimeout: later, setInterval: every, requestAnimationFrame: frame } = window;
@@ -808,6 +809,69 @@ for (const [name, scenario] of names.flatMap((n) => scenarios.map((s) => [n, s])
     await page.getByText("Зараховано.").waitFor();
   }
 
+  // Швидкий тест: чотири етапи з розминкою, паузою й підказками → профіль.
+  if (scenario === "quicktest") {
+    const press = (locator) => locator.dispatchEvent("pointerdown", { button: 0 });
+    const NAMES = { left: "Вгору ліворуч", up: "Вгору", right: "Вгору праворуч" };
+    const arrow = async () => {
+      const d = await page.locator("[data-lit]").getAttribute("data-lit");
+      await press(button(NAMES[d]));
+    };
+    const row = async (length) => {
+      await page.getByText(`Натиснуто 0 з ${length}`).waitFor();
+      for (let i = 0; i < length; i++) await press(page.locator(`[data-order="${i}"]`));
+    };
+    const right = () => page.locator("button[data-right]");
+    const go2 = async (name, answer) => {
+      await page.getByRole("heading", { name }).waitFor();
+      await page.waitForTimeout(150);
+      await shot(`quick-${name}`);
+      await button("Спробувати").click();
+      for (let i = 0; i < 2; i++) await answer();
+      await button("Почати").click();
+    };
+    await go("/brain");
+    await page.getByRole("link", { name: /Швидкий тест/ }).click();
+    await go2("Увага", arrow);
+    for (let i = 0; i < 12; i++) await arrow();
+    await shot("quick-attention");
+    await button("Пауза").click();
+    await button("Продовжити").waitFor();
+    await shot("quick-pause");
+    await button("Продовжити").click();
+    await go2("Пам'ять", () => row(3));
+    await row(3);
+    await row(4);
+    await page.getByText(/порожні кола/).waitFor();
+    await shot("quick-tip");
+    await button("Зрозуміло").click();
+    await page.locator("[data-order]").first().waitFor();
+    await shot("quick-memory-show");
+    await page.getByText("Натиснуто 0 з 5").waitFor();
+    await press(page.locator('[data-order="0"]'));
+    await shot("quick-memory");
+    await press(page.locator('[data-order="3"]'));
+    await page.getByText("Не той порядок").waitFor();
+    await page.getByText("Натиснуто 0 з 5").waitFor();
+    await press(page.locator('[data-order="3"]'));
+    const solve = () => right().click();
+    await go2("Логіка", solve);
+    for (let i = 0; i < 5; i++) await solve();
+    await button("Зрозуміло").click();
+    await page.locator('[data-op="minus"]').waitFor();
+    await shot("quick-logic");
+    for (let i = 0; i < 5; i++) await solve();
+    await go2("Швидкість мислення", () => press(right()));
+    for (let i = 0; i < 20; i++) await press(right());
+    await shot("quick-speed");
+    await page.getByRole("heading", { name: "Твій профіль" }).waitFor({ timeout: 12_000 });
+    await page.getByText("ряд із 4").waitFor();
+    await page.waitForTimeout(200);
+    await shot("quick-profile", { fullPage: true });
+    await go("/brain");
+    await page.waitForTimeout(300);
+    await shot("brain-quick", { fullPage: true });
+  }
   if (scenario === "session") {
     await go("/brain/session");
     // Які саме чотири вправи — залежить від дня, тому тиснемо все підряд: кожна колись закінчиться.

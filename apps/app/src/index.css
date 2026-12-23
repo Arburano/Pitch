@@ -82,3 +82,25 @@
 [data-vaul-drawer] {
   border-color: transparent;
 }
+
+/* Швидкий тест: зайві кола плавають, позначка відповіді зникає сама. */
+@keyframes quick-drift {
+  from {
+    translate: -90px -60px;
+  }
+  to {
+    translate: 90px 70px;
+  }
+}
+@keyframes quick-flash {
+  0% {
+    opacity: 1;
+    scale: 0.8;
+  }
+  30% {
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

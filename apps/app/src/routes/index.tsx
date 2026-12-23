@@ -15,6 +15,7 @@ import { RecallScreen } from "../features/books/RecallScreen";
 import { BrainScreen } from "../features/brain/BrainScreen";
 import { CheckScreen } from "../features/brain/check/CheckScreen";
 import { ExerciseScreen } from "../features/brain/ExerciseScreen";
+import { QuickScreen } from "../features/brain/quick/QuickScreen";
 import { ReadingExerciseScreen } from "../features/brain/reading/ReadingExerciseScreen";
 import { ReadingScreen } from "../features/brain/reading/ReadingScreen";
 import { SessionScreen } from "../features/brain/SessionScreen";
@@ -162,6 +163,7 @@ const routeTree = rootRoute.addChildren([
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/brain/check", component: CheckScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/brain/test", component: QuickScreen }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/brain/$exerciseId",
