@@ -1,8 +1,10 @@
-import { Button, Card, Icon, Input, MetaLabel } from "@study/ui";
-import { type ChangeEvent, type ReactNode, useId, useState } from "react";
+import { Button, Input } from "@study/ui";
+import { useState } from "react";
 import { platform } from "../../platform";
 import { useT } from "../../shared/i18n";
 import { isPlayableUrl, usePlayerSource } from "../../shared/media/sourceStore";
+import { BigButton } from "../../shared/ui/Big";
+import { FilePick } from "../../shared/ui/FilePick";
 import { RecentList } from "./RecentList";
 import { SubtitleSearch } from "./SubtitleSearch";
 import { YouTubeCaptions } from "./YouTubeCaptions";
@@ -22,30 +24,24 @@ export function SourcePicker({
   const [subError, setSubError] = useState(false);
   const urlValid = isPlayableUrl(url);
 
-  async function onSubtitle(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+  async function onSubtitle(file: File) {
     const count = setSubtitleText(file.name, await file.text());
     setSubError(count === 0);
   }
 
   return (
-    <Card className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <RecentList onOpen={onReady} />
       <section className="flex flex-col gap-3">
-        <MetaLabel>{t("player.source.video")}</MetaLabel>
-        <FileButton
+        <h2 className="t-title-lg">{t("player.source.video")}</h2>
+        <FilePick
           accept="video/*,.mkv,.mp4,.webm,.m4v,.mov"
           icon="video_file"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) setVideoFile(file);
-          }}
+          onFile={setVideoFile}
+          picked={video ? { name: video.name } : null}
         >
           {t("player.source.pickVideo")}
-        </FileButton>
+        </FilePick>
         <form
           className="flex gap-2"
           onSubmit={(e) => {
@@ -55,7 +51,7 @@ export function SourcePicker({
         >
           <Input
             icon="link"
-            className="flex-1"
+            className="min-w-0 flex-1"
             type="url"
             inputMode="url"
             placeholder={t("player.source.urlPlaceholder")}
@@ -67,82 +63,47 @@ export function SourcePicker({
             {t("player.source.useUrl")}
           </Button>
         </form>
-        {video && (
-          <Picked icon={video.kind === "youtube" ? "smart_display" : "movie"} name={video.name} />
-        )}
+        {!video && <p className="t-body-md text-on-surface-variant">{t("player.source.later")}</p>}
       </section>
-      <section className="flex flex-col gap-3">
-        <MetaLabel>{t("player.source.subtitles")}</MetaLabel>
-        {video?.kind === "youtube" && platform.youtube.available && (
-          <YouTubeCaptions videoId={video.youtubeId} />
-        )}
-        {video && video.kind !== "youtube" && (
-          <SubtitleSearch key={video.name} videoName={video.name} language={subtitleLang} />
-        )}
-        <FileButton accept=".srt,.vtt,.ass,.ssa,text/vtt" icon="subtitles" onChange={onSubtitle}>
-          {t("player.source.pickSubtitles")}
-        </FileButton>
-        {subtitles && (
-          <Picked
+      {video && (
+        <section className="flex flex-col gap-3">
+          <h2 className="t-title-lg">{t("player.source.subtitles")}</h2>
+          <FilePick
+            accept=".srt,.vtt,.ass,.ssa,text/vtt"
             icon="subtitles"
-            name={`${subtitles.name} · ${t("player.source.cues", { count: subtitles.cues.length })}`}
-          />
-        )}
-        {subError && (
-          <p className="t-body-md text-error" role="alert">
-            {t("player.source.subtitlesInvalid")}
-          </p>
-        )}
-      </section>
-      <p className="t-body-md text-on-surface-variant">{t("player.source.later")}</p>
-      <Button
-        variant="primary"
-        icon="play_arrow"
-        disabled={!video}
-        onClick={() => {
-          usePlayerSource.getState().confirm();
-          onReady();
-        }}
-        className="self-start"
-      >
-        {t("player.source.watch")}
-      </Button>
-    </Card>
-  );
-}
-
-function Picked({ icon, name }: { icon: string; name: string }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2 t-body-md">
-      <Icon name={icon} className="text-on-surface-variant" />
-      <span className="truncate">{name}</span>
-    </div>
-  );
-}
-
-/** Кнопка вибору файлу: label + прихований input (доступно з клавіатури). */
-function FileButton({
-  accept,
-  icon,
-  onChange,
-  children,
-}: {
-  accept: string;
-  icon: string;
-  onChange: (e: ChangeEvent<HTMLInputElement>) => void;
-  children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div>
-      <input id={id} type="file" accept={accept} onChange={onChange} className="peer sr-only" />
-      <label
-        htmlFor={id}
-        className="inline-flex h-9 touch:h-11 cursor-pointer items-center gap-2 rounded-md border border-outline-variant px-4 t-label-lg text-on-surface transition-state hover:border-outline hover:bg-surface-high peer-focus-visible:outline-2 peer-focus-visible:outline-on-surface"
-      >
-        <Icon name={icon} size={18} />
-        {children}
-      </label>
+            onFile={(file) => void onSubtitle(file)}
+            picked={
+              subtitles && {
+                name: subtitles.name,
+                detail: t("player.source.cues", { count: subtitles.cues.length }),
+              }
+            }
+          >
+            {t("player.source.pickSubtitles")}
+          </FilePick>
+          {subError && (
+            <p className="t-body-md text-error" role="alert">
+              {t("player.source.subtitlesInvalid")}
+            </p>
+          )}
+          {video.kind === "youtube" && platform.youtube.available && (
+            <YouTubeCaptions videoId={video.youtubeId} />
+          )}
+          {video.kind !== "youtube" && !subtitles && (
+            <SubtitleSearch key={video.name} videoName={video.name} language={subtitleLang} />
+          )}
+        </section>
+      )}
+      {video && (
+        <BigButton
+          onClick={() => {
+            usePlayerSource.getState().confirm();
+            onReady();
+          }}
+        >
+          {t("player.source.watch")}
+        </BigButton>
+      )}
     </div>
   );
 }

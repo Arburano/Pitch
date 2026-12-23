@@ -1,6 +1,7 @@
 import { AppShell, MetaLabel, type NavItem, ProgressBar } from "@study/ui";
 import { Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect } from "react";
+import { AiConsentSheet } from "../shared/ai/consent";
 import { useT } from "../shared/i18n";
 import { useSettings } from "../shared/settings/store";
 import { useMinutes } from "../shared/stats/minutes";
@@ -87,6 +88,7 @@ export function AppLayout() {
       }
     >
       <Outlet />
+      <AiConsentSheet />
     </AppShell>
   );
 }

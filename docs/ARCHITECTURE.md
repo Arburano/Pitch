@@ -173,10 +173,19 @@ Study-app/
 - `media_progress` — `episode_id`, `position_ms`, `finished`, `last_watched_at`. Плеєр пише позицію раз на 10 с, на паузі й при виході; продовжує на 3 с раніше; «переглянуто» — ≥ 95% (для відео від 10 хв — ще й останні 30 с), правила в `packages/core/src/media/progress.ts`. Час перегляду — `activity_log` з `kind = watch`.
 - `subtitle_track` — `episode_id`, `lang`, `source` (wyzie/subdl/opensubtitles/embedded/whisper/manual), `offset_ms`, `file_ref` (відносний шлях до `.json` cues).
 - `episode_analysis` — `episode_id`, `known_pct`, `cefr_range`, `top_new_words` (JSON) — кеш, можна перерахувати.
-- `vocab_word` — `lemma`, `pos`, `cefr`, `freq_rank`, `status` (unknown / learning / known / ignored), `is_phrase`.
-- `vocab_context` — `word_id`, `surface` (як було в тексті: `caught`), `sentence`, `translation`, `episode_id`, `start_ms`, `end_ms`, `frame_ref`, `audio_ref`.
-- `srs_card` — `word_id`, поля FSRS (`due`, `stability`, `difficulty`, `elapsed_days`, `scheduled_days`, `reps`, `lapses`, `state`, `last_review`).
-- `srs_review_log` — **append-only**: `card_id`, `rating`, `reviewed_at`, знімок полів FSRS.
+- `vocab_word` — `lemma`, `lang`, `pos`, `ipa`, `meaning` (значення, вибране людиною), `freq_rank`, `status` (unknown / learning / known / ignored), `is_phrase`. Одне слово = один рядок на лему й мову.
+- `vocab_context` — `word_id`, `surface` (як було в тексті: `caught`), `sentence`, `translation`, `source_kind` (video / song / book), `source_id`, `source_title`, `start_ms`, `end_ms`, `frame_ref` (ключ кадру в IndexedDB цього пристрою; на іншому картка без кадру), `audio_ref`.
+- `srs_card` — `kind` (word / mark / text), `word_id` (id слова, цитати чи джерела), `front`/`back` для цитат і висловів, поля FSRS-6 (`due`, `stability`, `difficulty`, `scheduled_days`, `learning_steps`, `reps`, `lapses`, `state`, `last_review`). Планування — `packages/core/src/srs` (ts-fsrs, MIT): 15 нових на день, черга одна на всі види карток.
+- `srs_review_log` — **append-only**: `card_id`, `rating`, `reviewed_at`, знімок полів FSRS (`from` — стан до відповіді).
+- `song` — **лише на пристрої**: назва, виконавець, рядки з часом (JSON), звідки текст, розбір. Тексти пісень захищені авторським правом, тому не синхронізуються.
+
+**Книги, читання, перевірка здібностей** (міграція 0014)
+
+- `book` — назва, автор, формат, `file_hash`, мова, слова, місце читання, `ai_allowed` (чи можна надсилати уривки в Gemini). Синхронізується.
+- `book_mark` — виділення й нотатки: розділ, блок і зсув початку й кінця, `quote`, `kind` (thought / fact / term / question / note), `note`. Синхронізується.
+- `book_section` — **лише на пристрої**: текст розділу блоками (JSON). Файл книги не синхронізується: на іншому пристрої його треба відкрити ще раз, і за `file_hash` підтягнуться місце й нотатки.
+- `reading_attempt`, `benchmark_result` — **append-only**: спроби скорочитання і результати перевірки здібностей.
+- `ai_cache` — **лише на пристрої**: відповіді Gemini за хешем запиту, щоб не питати двічі.
 
 **Курси та уроки**
 

@@ -75,6 +75,9 @@ export const vocabWord = sqliteTable(
       .notNull()
       .default("learning"),
     isPhrase: integer("is_phrase", { mode: "boolean" }).notNull().default(false),
+    /** Значення, яке людина побачила й зберегла (з офлайн-словника, розбору пісні або своє). */
+    meaning: text("meaning"),
+    ipa: text("ipa"),
   },
   (t) => [index("vocab_word_lemma_idx").on(t.lang, t.lemma)],
 );
@@ -90,6 +93,11 @@ export const vocabContext = sqliteTable(
     episodeId: text("episode_id"),
     startMs: integer("start_ms"),
     endMs: integer("end_ms"),
+    /** Де трапилось: video / song / book + id запису; назва — щоб показати й на іншому пристрої. */
+    sourceKind: text("source_kind", { enum: ["video", "song", "book"] }),
+    sourceId: text("source_id"),
+    sourceTitle: text("source_title"),
+    /** Кадр у сховищі файлів пристрою (не синхронізується). */
     frameRef: text("frame_ref"),
     audioRef: text("audio_ref"),
   },
@@ -100,7 +108,14 @@ export const srsCard = sqliteTable(
   "srs_card",
   {
     ...syncColumns(),
+    /** word — слово чи вираз (`word_id` → vocab_word); mark — цитата (→ book_mark); text — лише front/back. */
+    kind: text("kind", { enum: ["word", "mark", "text"] })
+      .notNull()
+      .default("word"),
+    /** Id того, про що картка (історична назва: спершу були лише слова). */
     wordId: text("word_id").notNull(),
+    front: text("front"),
+    back: text("back"),
     due: integer("due").notNull(),
     stability: real("stability").notNull().default(0),
     difficulty: real("difficulty").notNull().default(0),
@@ -110,8 +125,9 @@ export const srsCard = sqliteTable(
     lapses: integer("lapses").notNull().default(0),
     state: integer("state").notNull().default(0),
     lastReview: integer("last_review"),
+    learningSteps: integer("learning_steps").notNull().default(0),
   },
-  (t) => [index("srs_card_due_idx").on(t.due)],
+  (t) => [index("srs_card_due_idx").on(t.due), index("srs_card_ref_idx").on(t.wordId)],
 );
 
 /** Append-only: тільки INSERT. */
@@ -149,6 +165,91 @@ export const trainingAttempt = sqliteTable(
     at: integer("at").notNull(),
   },
   (t) => [index("training_attempt_exercise_idx").on(t.exercise, t.at)],
+);
+
+// ── Книги ────────────────────────────────────────────────────────────────
+
+/** Книга чи документ. Сам текст — лише на пристрої (`book_section`); файл впізнаємо за хешем. */
+export const book = sqliteTable(
+  "book",
+  {
+    ...syncColumns(),
+    title: text("title").notNull(),
+    author: text("author"),
+    format: text("format", { enum: ["epub", "fb2", "pdf", "docx", "md", "txt"] }).notNull(),
+    /** sha256 файла: та сама книга на іншому пристрої продовжується з того ж місця. */
+    fileHash: text("file_hash").notNull(),
+    lang: text("lang"),
+    words: integer("words").notNull().default(0),
+    sections: integer("sections").notNull().default(0),
+    /** Де зупинився: розділ і блок у ньому. */
+    positionSection: integer("position_section").notNull().default(0),
+    positionBlock: integer("position_block").notNull().default(0),
+    /** Прочитано за словами, 0..1. */
+    progress: real("progress").notNull().default(0),
+    lastReadAt: integer("last_read_at"),
+    finished: integer("finished", { mode: "boolean" }).notNull().default(false),
+    /** false — розділи цієї книги ніколи не надсилаються в Gemini. */
+    aiAllowed: integer("ai_allowed", { mode: "boolean" }).notNull().default(true),
+  },
+  (t) => [index("book_hash_idx").on(t.fileHash)],
+);
+
+/**
+ * Позначка в книзі: виділена цитата з видом і (за бажанням) нотаткою, або нотатка без цитати —
+ * до розділу (`section` є) чи до книги загалом (`section` = null).
+ */
+export const bookMark = sqliteTable(
+  "book_mark",
+  {
+    ...syncColumns(),
+    bookId: text("book_id").notNull(),
+    section: integer("section"),
+    startBlock: integer("start_block"),
+    startOffset: integer("start_offset"),
+    endBlock: integer("end_block"),
+    endOffset: integer("end_offset"),
+    quote: text("quote"),
+    kind: text("kind", { enum: ["thought", "fact", "term", "question", "note"] }).notNull(),
+    note: text("note"),
+  },
+  (t) => [index("book_mark_book_idx").on(t.bookId)],
+);
+
+/** Append-only: спроби скорочитання. Швидкість без перевірки розуміння — `total` = 0. */
+export const readingAttempt = sqliteTable(
+  "reading_attempt",
+  {
+    ...syncColumns(),
+    mode: text("mode").notNull(), // ReadingModeId з @study/core
+    wpm: real("wpm").notNull(),
+    words: integer("words").notNull(),
+    correct: integer("correct").notNull().default(0),
+    total: integer("total").notNull().default(0),
+    sourceKind: text("source_kind", { enum: ["builtin", "book"] }).notNull(),
+    sourceId: text("source_id"),
+    durationMs: integer("duration_ms").notNull(),
+    at: integer("at").notNull(),
+  },
+  (t) => [index("reading_attempt_at_idx").on(t.at)],
+);
+
+/** Append-only: результат одного тесту перевірки здібностей; `run_id` об'єднує тести однієї перевірки. */
+export const benchmarkResult = sqliteTable(
+  "benchmark_result",
+  {
+    ...syncColumns(),
+    runId: text("run_id").notNull(),
+    test: text("test").notNull(), // BenchmarkId з @study/core
+    value: real("value").notNull(),
+    /** Стандартна похибка показника всередині перевірки. */
+    spread: real("spread").notNull().default(0),
+    trials: integer("trials").notNull(),
+    /** touch / mouse: час реакції на різних пристроях не порівнюємо. */
+    input: text("input").notNull(),
+    at: integer("at").notNull(),
+  },
+  (t) => [index("benchmark_result_run_idx").on(t.runId)],
 );
 
 // ── Finance ──────────────────────────────────────────────────────────────
@@ -781,6 +882,48 @@ export const dictionaryForm = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.form, t.lemma] })],
 );
+
+/** Текст розділу книги, готовий до показу (JSON блоків). Локальний: чужі тексти не синхронізуємо. */
+export const bookSection = sqliteTable(
+  "book_section",
+  {
+    bookId: text("book_id").notNull(),
+    idx: integer("idx").notNull(),
+    title: text("title").notNull(),
+    level: integer("level").notNull().default(1),
+    words: integer("words").notNull(),
+    blocks: text("blocks").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.bookId, t.idx] })],
+);
+
+/** Пісня з текстом. Локальна: тексти пісень захищені авторським правом і не покидають пристрій. */
+export const song = sqliteTable("song", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  artist: text("artist").notNull().default(""),
+  lang: text("lang").notNull().default("en"),
+  /** Ключ аудіофайла у сховищі пристрою або `youtube:<id>`; null — лише текст. */
+  audioRef: text("audio_ref"),
+  durationMs: integer("duration_ms"),
+  /** JSON Cue[]; без часу — start = end = 0. */
+  lines: text("lines").notNull(),
+  timed: integer("timed", { mode: "boolean" }).notNull().default(false),
+  /** own / file / lrclib / groq — звідки текст. */
+  source: text("source").notNull(),
+  /** JSON розбору рядків (переклад, вислови) від Gemini. */
+  analysis: text("analysis"),
+  positionMs: integer("position_ms").notNull().default(0),
+  addedAt: integer("added_at").notNull(),
+  openedAt: integer("opened_at").notNull(),
+});
+
+/** Відповіді ШІ, щоб не питати двічі. Локальний кеш. */
+export const aiCache = sqliteTable("ai_cache", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  createdAt: integer("created_at").notNull(),
+});
 
 /** Кеш котирувань і курсів на календарний день. Локальний, не синхронізується. */
 export const finMarketCache = sqliteTable("fin_market_cache", {

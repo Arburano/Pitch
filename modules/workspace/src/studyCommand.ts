@@ -1,5 +1,5 @@
 // Study у «Сьогодні»: хвилини навчання, серія днів і що дивилися останнім. Лише читання —
-// рядки приходять синхронізацією. Повторення слів (FSRS) Study ще не веде, тож карток тут немає.
+// рядки приходять синхронізацією. Картки повторення Study не читаємо: Workspace не синхронізує їхні таблиці.
 import { defineCommand } from "@study/commands";
 import { createRepository, schema } from "@study/db";
 import { z } from "zod";

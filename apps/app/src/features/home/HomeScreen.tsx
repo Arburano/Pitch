@@ -2,6 +2,7 @@ import { formatTimecode } from "@study/core";
 import { MetaLabel, ProgressBar, Skeleton } from "@study/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { ReviewRow, useDueCards } from "../../shared/cards/ReviewRow";
 import { useI18n } from "../../shared/i18n";
 import { openRecent } from "../../shared/media/openRecent";
 import { useSettings } from "../../shared/settings/store";
@@ -25,6 +26,7 @@ export function HomeScreen() {
       .catch(() => setData({ video: null, trainedToday: 0 }));
   }, []);
 
+  const due = useDueCards();
   const video = data?.video;
   const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
 
@@ -62,6 +64,7 @@ export function HomeScreen() {
           <BigLink to="/languages/watch">{t("home.startAction")}</BigLink>
         </>
       )}
+      <ReviewRow count={due} />
       <div className="grid grid-cols-2 gap-3">
         <ArtTile to="/languages" art="song">
           {t("home.tileLanguages")}

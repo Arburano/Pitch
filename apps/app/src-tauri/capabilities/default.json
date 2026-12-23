@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Мінімальні дозволи головного вікна. Кожен новий дозвіл — з поясненням у цьому описі. core:window:allow-set-fullscreen — кнопка «На весь екран» у плеєрі (WebView не розгортає вікно через Fullscreen API). opener:allow-open-url (лише сторінки релізів репозиторію) — завантаження APK нового релізу на Android. http:default (лише api.themoviedb.org і sub.wyzie.io — пошук фільму й субтитрів у плеєрі; файли релізів репозиторію і хости, куди GitHub переадресовує завантаження, — офлайн-словник).",
+  "description": "Мінімальні дозволи головного вікна. Кожен новий дозвіл — з поясненням у цьому описі. core:window:allow-set-fullscreen — кнопка «На весь екран» у плеєрі (WebView не розгортає вікно через Fullscreen API). opener:allow-open-url (лише сторінки релізів репозиторію) — завантаження APK нового релізу на Android. http:default (api.themoviedb.org і sub.wyzie.io — пошук фільму й субтитрів у плеєрі; lrclib.net — пошук тексту пісні з часом; generativelanguage.googleapis.com і api.groq.com — переклад, розбір і розпізнавання, лише коли власник натиснув кнопку й додав свій ключ; файли релізів репозиторію і хости, куди GitHub переадресовує завантаження, — офлайн-словник).",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -23,6 +23,15 @@
         },
         {
           "url": "https://sub.wyzie.io/*"
+        },
+        {
+          "url": "https://lrclib.net/api/*"
+        },
+        {
+          "url": "https://generativelanguage.googleapis.com/v1beta/*"
+        },
+        {
+          "url": "https://api.groq.com/openai/v1/audio/transcriptions"
         },
         {
           "url": "https://github.com/Arburano/Pitch/releases/download/*"

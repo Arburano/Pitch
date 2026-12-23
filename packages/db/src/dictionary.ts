@@ -256,3 +256,64 @@ export async function lookupWord(
   for (const h of lemmaFirst ? [lemma, exact] : [exact, lemma]) if (h) hits.push(h);
   return hits.slice(0, 3);
 }
+
+const NO_RANK = 1_000_000;
+
+export interface WordInfo {
+  lemma: string;
+  /** Ранг частоти леми; null — рідкісне або поза списком. */
+  rank: number | null;
+}
+
+/**
+ * Лема й частота для багатьох слів одразу (цілий фільм чи пісня). Слова, яких немає в словнику
+ * (імена, вигуки), у відповідь не потрапляють.
+ */
+export async function wordInfos(
+  store: LocalStore,
+  words: readonly string[],
+): Promise<Map<string, WordInfo>> {
+  const sql = store.executor;
+  const norms = [...new Set(words.map((w) => w.toLowerCase()))];
+  const select = async (column: string, from: string, keys: string[]) => {
+    const out: unknown[][] = [];
+    for (let i = 0; i < keys.length; i += BATCH) {
+      const part = keys.slice(i, i + BATCH);
+      const { rows } = await sql.execute({
+        sql: `SELECT ${column} FROM ${from} IN (${part.map(() => "?").join(",")})`,
+        params: part,
+        method: "all",
+      });
+      out.push(...rows);
+    }
+    return out;
+  };
+  const lemmas = new Map<string, string[]>();
+  for (const w of norms) lemmas.set(w, []);
+  for (const [form, lemma] of await select("form, lemma", "dictionary_form WHERE form", norms))
+    lemmas.get(String(form))?.push(String(lemma));
+  const rules = new Map(norms.map((w) => [w, lemmaCandidates(w).slice(1)]));
+  const all = [
+    ...new Set(norms.flatMap((w) => [w, ...(lemmas.get(w) ?? []), ...(rules.get(w) ?? [])])),
+  ];
+  const ranks = new Map<string, number>();
+  for (const [word, rank] of await select("word, rank", "dictionary_entry WHERE word", all)) {
+    const value = rank === null ? NO_RANK : Number(rank);
+    ranks.set(String(word), Math.min(value, ranks.get(String(word)) ?? NO_RANK));
+  }
+
+  const out = new Map<string, WordInfo>();
+  for (const w of norms) {
+    const formLemma = lemmas.get(w)?.find((l) => l !== w && ranks.has(l));
+    const own = ranks.get(w);
+    let lemma: string | undefined;
+    if (formLemma !== undefined && (own === undefined || own * 3 > (ranks.get(formLemma) ?? 0)))
+      lemma = formLemma;
+    else if (own !== undefined) lemma = w;
+    else lemma = rules.get(w)?.find((r) => ranks.has(r));
+    if (lemma === undefined) continue;
+    const rank = ranks.get(lemma) ?? NO_RANK;
+    out.set(w, { lemma, rank: rank >= NO_RANK ? null : rank });
+  }
+  return out;
+}

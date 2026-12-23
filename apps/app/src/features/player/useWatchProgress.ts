@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import type { MediaController } from "../../shared/media/controller";
 import { logWatchTime, openMedia, saveProgress } from "../../shared/media/history";
 import type { VideoSource } from "../../shared/media/sourceStore";
-import type { MediaController } from "./media";
 
 const SAVE_EVERY_MS = 10_000;
 /** Хвилини перегляду пишуться в журнал порціями, щоб не плодити рядки. */
@@ -109,6 +109,7 @@ export function useWatchProgress(
   );
 
   return {
+    episodeId,
     /** Продовжено з цієї позиції (мс) — для підказки «З початку». */
     resumedFromMs: resumeMs,
     restart: () => {

@@ -1,3 +1,4 @@
+import { KNOWN_TOP_OPTIONS } from "@study/core";
 import { Card, MetaLabel, ScreenShell, SegmentedControl, useLayoutClass } from "@study/ui";
 import type { ReactNode } from "react";
 import { platform } from "../../platform";
@@ -84,6 +85,15 @@ export function SettingsScreen() {
               <DictionaryInstall manage />
               <p className="t-body-md text-on-surface-muted">{t("dictionary.attribution")}</p>
             </div>
+            <Row label={t("settings.knownTop")} hint={t("settings.knownTopHint")}>
+              <SegmentedControl
+                block={block}
+                label={t("settings.knownTop")}
+                value={String(settings.knownTop)}
+                onChange={(v) => settings.setKnownTop(Number(v))}
+                options={KNOWN_TOP_OPTIONS.map((n) => ({ value: String(n), label: String(n) }))}
+              />
+            </Row>
           </Section>
 
           <Section title={t("settings.keys.section")}>

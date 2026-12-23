@@ -14,6 +14,10 @@ export interface MediaController {
   play(): void;
   pause(): void;
   seek(seconds: number): void;
+  /** Швидкість 0,5…2. */
+  setRate(rate: number): void;
+  /** Поточний кадр для картки; null — не можна (YouTube, чужий сервер, звук). */
+  frame(): Promise<Blob | null>;
   on(event: MediaEvent, cb: () => void): () => void;
   destroy(): void;
 }
@@ -36,7 +40,7 @@ class Emitter {
 
 /** `<video>`: файл, прямий URL; HLS — нативно (Safari/Android) або через hls.js (MSE). */
 export function htmlVideoController(
-  el: HTMLVideoElement,
+  el: HTMLMediaElement,
   src: string,
   hls: boolean,
 ): MediaController {
@@ -93,6 +97,13 @@ export function htmlVideoController(
     seek: (s) => {
       el.currentTime = Math.max(0, s);
     },
+    setRate: (rate) => {
+      el.preservesPitch = true;
+      el.playbackRate = rate;
+      // нове джерело скидає швидкість до типової
+      el.defaultPlaybackRate = rate;
+    },
+    frame: () => captureFrame(el),
     on: (event, cb) => emitter.on(event, cb),
     destroy: () => {
       destroyed = true;
@@ -101,6 +112,21 @@ export function htmlVideoController(
       emitter.clear();
     },
   };
+}
+
+/** Кадр шириною до 480 px. Відео з чужого сервера «забруднює» canvas — тоді null. */
+async function captureFrame(el: HTMLMediaElement): Promise<Blob | null> {
+  if (!(el instanceof HTMLVideoElement) || el.videoWidth === 0) return null;
+  try {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 480 / el.videoWidth);
+    canvas.width = Math.round(el.videoWidth * scale);
+    canvas.height = Math.round(el.videoHeight * scale);
+    canvas.getContext("2d")?.drawImage(el, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.8));
+  } catch {
+    return null;
+  }
 }
 
 /** Адреса вбудованого програвача: youtube-nocookie, керування через postMessage. */
@@ -252,6 +278,8 @@ export function youTubeController(iframe: HTMLIFrameElement): MediaController {
       send("seekTo", [time, true]);
       emitter.emit("seeked");
     },
+    setRate: (rate) => send("setPlaybackRate", [rate]),
+    frame: async () => null,
     on: (event, cb) => emitter.on(event, cb),
     destroy: () => {
       clearInterval(handshake);

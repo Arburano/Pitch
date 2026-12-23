@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { dictionaryInfo, importDictionary, lookupWord, openStore, removeDictionary } from "./index";
+import {
+  dictionaryInfo,
+  importDictionary,
+  lookupWord,
+  openStore,
+  removeDictionary,
+  wordInfos,
+} from "./index";
 import { createNodeExecutor } from "./testing/nodeExecutor";
 
 const PACK = [
@@ -92,5 +99,23 @@ describe("dictionary", () => {
 
   it("returns nothing for unknown words", async () => {
     expect(await lookupWord(await store(), "qwerty")).toEqual([]);
+  });
+
+  it("finds lemmas and frequency for many words at once", async () => {
+    const infos = await wordInfos(await store(), [
+      "Caught",
+      "saw",
+      "the",
+      "stopped",
+      "gave",
+      "Bob",
+    ]);
+    expect(Object.fromEntries(infos)).toEqual({
+      caught: { lemma: "catch", rank: 1418 },
+      saw: { lemma: "see", rank: 150 },
+      the: { lemma: "the", rank: 1 },
+      stopped: { lemma: "stop", rank: 300 },
+      gave: { lemma: "give", rank: 200 },
+    });
   });
 });

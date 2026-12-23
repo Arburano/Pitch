@@ -13,8 +13,10 @@ import { HomeScreen } from "../features/home/HomeScreen";
 import { LanguagesScreen } from "../features/languages/LanguagesScreen";
 import { PlayerScreen } from "../features/player/PlayerScreen";
 import { ProgressScreen } from "../features/progress/ProgressScreen";
+import { ReviewScreen } from "../features/review/ReviewScreen";
 import { NotFoundScreen } from "../features/sections/NotFoundScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
+import { WordsScreen } from "../features/words/WordsScreen";
 
 // Маршрути тонкі: лише зв'язують URL з екранами фіч.
 const rootRoute = createRootRoute({ component: AppLayout, notFoundComponent: NotFoundScreen });
@@ -37,6 +39,12 @@ const routeTree = rootRoute.addChildren([
     path: "/languages/watch",
     component: PlayerScreen,
   }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/languages/words",
+    component: WordsScreen,
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/review", component: ReviewScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: "/brain", component: BrainScreen }),
   createRoute({
     getParentRoute: () => rootRoute,

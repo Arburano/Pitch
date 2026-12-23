@@ -1,20 +1,32 @@
 import { Button, Input, useLayoutClass } from "@study/ui";
 import { type FormEvent, useEffect, useState } from "react";
 import { useT } from "../../shared/i18n";
-import { getServiceKey, type ServiceKey, setServiceKey } from "../../shared/services/keys";
+import {
+  getServiceKey,
+  SERVICE_KEYS,
+  type ServiceKey,
+  setServiceKey,
+} from "../../shared/services/keys";
 
-const KEYS: ServiceKey[] = ["tmdb", "wyzie"];
+const KEYS = Object.keys(SERVICE_KEYS) as ServiceKey[];
+const each = <T,>(value: T) =>
+  Object.fromEntries(KEYS.map((k) => [k, value])) as Record<ServiceKey, T>;
 
-/** Ключі TMDB і Wyzie для пошуку субтитрів: лише в системному сховищі секретів. */
+/** Безкоштовні ключі власника (субтитри, Gemini, Groq): лише в системному сховищі секретів. */
 export function ServiceKeysSection() {
   const t = useT();
   const stacked = useLayoutClass() === "compact";
-  const [saved, setSaved] = useState<Record<ServiceKey, boolean>>({ tmdb: false, wyzie: false });
-  const [draft, setDraft] = useState<Record<ServiceKey, string>>({ tmdb: "", wyzie: "" });
+  const [saved, setSaved] = useState(() => each(false));
+  const [draft, setDraft] = useState(() => each(""));
 
   useEffect(() => {
-    void Promise.all(KEYS.map((k) => getServiceKey(k))).then(([tmdb, wyzie]) =>
-      setSaved({ tmdb: Boolean(tmdb), wyzie: Boolean(wyzie) }),
+    void Promise.all(KEYS.map((k) => getServiceKey(k))).then((values) =>
+      setSaved(
+        Object.fromEntries(KEYS.map((k, i) => [k, Boolean(values[i])])) as Record<
+          ServiceKey,
+          boolean
+        >,
+      ),
     );
   }, []);
 
@@ -23,11 +35,12 @@ export function ServiceKeysSection() {
     for (const k of KEYS) {
       if (draft[k].trim()) await setServiceKey(k, draft[k]);
     }
-    setSaved((s) => ({
-      tmdb: s.tmdb || Boolean(draft.tmdb.trim()),
-      wyzie: s.wyzie || Boolean(draft.wyzie.trim()),
-    }));
-    setDraft({ tmdb: "", wyzie: "" });
+    setSaved((s) => {
+      const next = { ...s };
+      for (const k of KEYS) next[k] ||= Boolean(draft[k].trim());
+      return next;
+    });
+    setDraft(each(""));
   }
 
   async function clear(k: ServiceKey) {
@@ -68,7 +81,7 @@ export function ServiceKeysSection() {
           type="submit"
           variant="secondary"
           block={stacked}
-          disabled={!draft.tmdb.trim() && !draft.wyzie.trim()}
+          disabled={KEYS.every((k) => !draft[k].trim())}
         >
           {t("settings.keys.save")}
         </Button>

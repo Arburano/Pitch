@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
-import type { VideoSource } from "../../shared/media/sourceStore";
 import {
   htmlVideoController,
   type MediaController,
   youTubeController,
   youTubeEmbedUrl,
-} from "./media";
+} from "./controller";
+import type { VideoSource } from "./sourceStore";
 
 /**
  * Поверхня відео: `<video>` або iframe YouTube. Контролер створюється після монтування

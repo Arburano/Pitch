@@ -54,10 +54,10 @@ export interface YouTubeTools {
   caption(videoId: string, lang: string, auto: boolean): Promise<string>;
 }
 
-/** Мережевий запит до зовнішніх API (TMDB, субтитри): у Tauri — без CORS, лише дозволені хости. */
+/** Мережевий запит до зовнішніх API (TMDB, субтитри, LRCLIB, Gemini, Groq): у Tauri — без CORS, лише дозволені хости. */
 export type HttpFetch = (
   url: string,
-  init?: { headers?: Record<string, string> },
+  init?: Pick<RequestInit, "headers" | "method" | "body" | "signal" | "redirect">,
 ) => Promise<Response>;
 
 export interface Platform {

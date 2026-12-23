@@ -1,3 +1,4 @@
+import { DEFAULT_KNOWN_TOP } from "@study/core";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { platform } from "../../platform";
@@ -27,6 +28,15 @@ export interface SettingsState {
   /** Плеєр: автопауза після кожної репліки. */
   autopause: boolean;
   setAutopause: (on: boolean) => void;
+  /** Плеєр: переклад під реплікою (Gemini). */
+  lineTranslation: boolean;
+  setLineTranslation: (on: boolean) => void;
+  /** Скільки найчастіших слів уже знаєш: решта підкреслюється як нова. */
+  knownTop: number;
+  setKnownTop: (top: number) => void;
+  /** Прочитано, що саме надсилається в Gemini. */
+  aiNoticeSeen: boolean;
+  setAiNoticeSeen: (seen: boolean) => void;
   subtitlePosition: SubtitlePosition;
   setSubtitlePosition: (pos: SubtitlePosition) => void;
 }
@@ -42,6 +52,12 @@ export const useSettings = create<SettingsState>()(
       setGoalMinutes: (goalMinutes) => set({ goalMinutes }),
       autopause: false,
       setAutopause: (autopause) => set({ autopause }),
+      lineTranslation: false,
+      setLineTranslation: (lineTranslation) => set({ lineTranslation }),
+      knownTop: DEFAULT_KNOWN_TOP,
+      setKnownTop: (knownTop) => set({ knownTop }),
+      aiNoticeSeen: false,
+      setAiNoticeSeen: (aiNoticeSeen) => set({ aiNoticeSeen }),
       subtitlePosition: DEFAULT_SUBTITLE_POSITION,
       setSubtitlePosition: (subtitlePosition) => set({ subtitlePosition }),
     }),
@@ -53,11 +69,23 @@ export const useSettings = create<SettingsState>()(
         setItem: (key, value) => platform.kv.set(key, value),
         removeItem: (key) => platform.kv.remove(key),
       })),
-      partialize: ({ uiLocale, translationLang, goalMinutes, autopause, subtitlePosition }) => ({
+      partialize: ({
         uiLocale,
         translationLang,
         goalMinutes,
         autopause,
+        lineTranslation,
+        knownTop,
+        aiNoticeSeen,
+        subtitlePosition,
+      }) => ({
+        uiLocale,
+        translationLang,
+        goalMinutes,
+        autopause,
+        lineTranslation,
+        knownTop,
+        aiNoticeSeen,
         subtitlePosition,
       }),
     },

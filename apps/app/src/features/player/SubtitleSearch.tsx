@@ -109,7 +109,7 @@ export function SubtitleSearch({ videoName, language }: { videoName: string; lan
   if (!keys) return null;
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-outline-variant p-3">
+    <div className="flex flex-col gap-3 rounded-lg bg-surface p-4.5">
       <span className="t-title-md">{t("player.search.title")}</span>
       {!keys.tmdb || !keys.wyzie ? (
         <>
@@ -123,7 +123,7 @@ export function SubtitleSearch({ videoName, language }: { videoName: string; lan
           <form className="flex gap-2" onSubmit={findTitles}>
             <Input
               icon="search"
-              className="flex-1"
+              className="min-w-0 flex-1"
               aria-label={t("player.search.query")}
               placeholder={t("player.search.query")}
               value={query}
@@ -245,7 +245,7 @@ function ResultButton({
       <Icon name={icon} className="text-on-surface-variant" />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate t-title-md">{title}</span>
-        <MetaLabel>{meta.filter(Boolean).join(" · ")}</MetaLabel>
+        <MetaLabel>{meta.filter(Boolean).join(", ")}</MetaLabel>
       </span>
     </button>
   );

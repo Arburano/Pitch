@@ -1,6 +1,6 @@
 import { type Cue, cueAt, cueBefore, cueStartTime } from "@study/core";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { MediaController } from "./media";
+import type { MediaController } from "./controller";
 
 export interface Playback {
   playing: boolean;
@@ -22,17 +22,20 @@ export interface Playback {
   step: (delta: 1 | -1) => void;
 }
 
+/** Що робити в кінці репліки. */
+export type AfterCue = "continue" | "pause" | "loop";
+
 /**
  * Стан відтворення для субтитрів. Репліку відстежує цикл requestAnimationFrame під час
  * відтворення (≈16 мс, а не 250 мс `timeupdate`), але React-стан змінюється лише
  * при переході на іншу репліку або іншу секунду — рядок субтитрів не ререндериться щокадру.
- * `autopause` — пауза в кінці кожної репліки.
+ * `after` — що робити в кінці репліки: грати далі, стати на паузу чи повторити її.
  */
 export function usePlayback(
   media: MediaController | null,
   cues: readonly Cue[],
   offsetMs: number,
-  autopause: boolean,
+  after: AfterCue,
 ): Playback {
   const [playing, setPlaying] = useState(false);
   const [cueIndex, setCueIndex] = useState(-1);
@@ -43,18 +46,22 @@ export function usePlayback(
   const [unlinked, setUnlinked] = useState(false);
   // Репліка, після якої вже спрацювала автопауза (щоб не зупинятись двічі).
   const pausedAfter = useRef(-1);
-  const settings = useRef({ cues, offsetMs, autopause });
-  settings.current = { cues, offsetMs, autopause };
+  const settings = useRef({ cues, offsetMs, after });
+  settings.current = { cues, offsetMs, after };
 
   const sync = useCallback(() => {
     if (!media) return;
-    const { cues, offsetMs, autopause } = settings.current;
+    const { cues, offsetMs, after } = settings.current;
     const ms = media.currentTime * 1000;
     const before = cueBefore(cues, ms, offsetMs);
     const cue = before >= 0 ? cues[before] : undefined;
-    if (autopause && !media.paused && cue && pausedAfter.current !== before) {
+    if (after !== "continue" && !media.paused && cue && pausedAfter.current !== before) {
       // кінець репліки — з невеликим запасом на крок кадру
       if (ms >= cue.end + offsetMs - 40) {
+        if (after === "loop") {
+          media.seek(cueStartTime(cue, offsetMs) / 1000);
+          return;
+        }
         pausedAfter.current = before;
         media.pause();
       }

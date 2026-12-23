@@ -2,16 +2,22 @@ import { formatTimecode } from "@study/core";
 import { Skeleton } from "@study/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { ReviewRow, useDueCards } from "../../shared/cards/ReviewRow";
 import { useT } from "../../shared/i18n";
 import { type RecentItem, recentMedia } from "../../shared/media/history";
 import { openRecent } from "../../shared/media/openRecent";
-import { BigButton, BigLink } from "../../shared/ui/Big";
+import { BigButton, BigLink, RowLink } from "../../shared/ui/Big";
 import { HeroScreen } from "../../shared/ui/HeroScreen";
+import { useSavedWords } from "../../shared/words/store";
 
 /** «Мови»: відео з клікабельними субтитрами (пісні й словник додаються наступними зрізами). */
 export function LanguagesScreen() {
   const t = useT();
   const navigate = useNavigate();
+  const due = useDueCards();
+  const words = useSavedWords((s) => s.words.size);
+  const refreshWords = useSavedWords((s) => s.refresh);
+  useEffect(() => void refreshWords(), [refreshWords]);
   const [recent, setRecent] = useState<RecentItem[] | null>(null);
   useEffect(() => {
     recentMedia(5)
@@ -51,6 +57,10 @@ export function LanguagesScreen() {
           </div>
           <BigLink to="/languages/watch">{t("languages.openVideo")}</BigLink>
         </>
+      )}
+      <ReviewRow count={due} />
+      {words > 0 && (
+        <RowLink to="/languages/words" icon="dictionary" title={t("words.title")} aside={words} />
       )}
       {rest.length > 0 && (
         <ul className="flex flex-col gap-2">
