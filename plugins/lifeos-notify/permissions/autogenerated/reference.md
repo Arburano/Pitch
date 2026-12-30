@@ -18,6 +18,8 @@ nothing and the other commands fail.
 - `allow-quick`
 - `allow-checkin`
 - `allow-reminders`
+- `allow-widget`
+- `allow-widget-pin`
 - `allow-drain`
 - `allow-ack`
 - `allow-register-listener`
@@ -392,6 +394,58 @@ Enables the timer command without any pre-configured scope.
 <td>
 
 Denies the timer command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`lifeos-notify:allow-widget`
+
+</td>
+<td>
+
+Enables the widget command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`lifeos-notify:deny-widget`
+
+</td>
+<td>
+
+Denies the widget command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`lifeos-notify:allow-widget-pin`
+
+</td>
+<td>
+
+Enables the widget_pin command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`lifeos-notify:deny-widget-pin`
+
+</td>
+<td>
+
+Denies the widget_pin command without any pre-configured scope.
 
 </td>
 </tr>

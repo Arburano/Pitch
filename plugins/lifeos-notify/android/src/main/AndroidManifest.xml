@@ -24,5 +24,17 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- Home screen widget: the system launcher binds it, so it is exported; it only draws saved text. -->
+        <receiver
+            android:name="app.lifeos.notify.HomeWidget"
+            android:exported="true"
+            android:label="Pitch">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lifeos_widget_info" />
+        </receiver>
     </application>
 </manifest>

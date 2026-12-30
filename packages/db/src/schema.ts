@@ -539,6 +539,20 @@ export const wsDayPlan = sqliteTable(
   (t) => [index("ws_day_plan_date_idx").on(t.localDate)],
 );
 
+/** Цілі на рік, квартал і тиждень; `periodKey` — `2026`, `2026-Q4`, `2026-W53`. LWW. */
+export const wsGoal = sqliteTable(
+  "ws_goal",
+  {
+    ...syncColumns(),
+    period: text("period", { enum: ["year", "quarter", "week"] }).notNull(),
+    periodKey: text("period_key").notNull(),
+    title: text("title").notNull(),
+    doneAt: text("done_at"), // UTC ISO 8601
+    sortKey: text("sort_key").notNull().default(""),
+  },
+  (t) => [index("ws_goal_period_idx").on(t.periodKey)],
+);
+
 // ── Агент ────────────────────────────────────────────────────────────────
 // Історія чату агента й пропозиції (docs/workspace/PLAN.md, рішення 8). JSON-колонки — рядки.
 

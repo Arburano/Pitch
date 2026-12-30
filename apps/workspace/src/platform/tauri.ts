@@ -336,6 +336,12 @@ export async function tauriPlatform(): Promise<WorkspacePlatform> {
     fetch: (input, init) => http.fetch(input, init),
     browserNotifications: false,
     notify,
+    desktopWidget: isAndroid()
+      ? null
+      : {
+          open: () => invoke<void>("widget_open"),
+          showMain: () => invoke<void>("widget_show_main"),
+        },
     usage: createTauriUsage((cmd, args) => invoke(cmd, args)),
     focus: createTauriFocus((cmd, args) => invoke(cmd, args)),
     archive: createTauriArchive((cmd, args) => invoke(cmd, args)),

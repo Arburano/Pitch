@@ -19,6 +19,8 @@ permissions = [
   "allow-quick",
   "allow-checkin",
   "allow-reminders",
+  "allow-widget",
+  "allow-widget-pin",
   "allow-drain",
   "allow-ack",
   "allow-register-listener",

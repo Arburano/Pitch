@@ -151,6 +151,13 @@ export interface ReminderNote {
   text: string;
 }
 
+export interface WidgetData {
+  title: string;
+  now: string;
+  empty: string;
+  items: { startMs: number; endMs: number; block: boolean; when: string; title: string }[];
+}
+
 /** Що вміє хост сповіщень. Усі методи, крім `status`/`drain`, на ПК відмовляють. */
 export interface NotifyHost {
   /** Фейк браузерного демо — сповіщень пристрою немає. */
@@ -167,6 +174,10 @@ export interface NotifyHost {
   /** Стан «Чим я зайнятий»; `buttons` — постійне сповіщення з кнопками, коли стану немає. */
   checkin(checkin: CheckinNote | null, buttons: boolean): Promise<void>;
   reminders(items: ReminderNote[]): Promise<void>;
+  /** Дані віджета на головному екрані («Далі за розпорядком»). */
+  widget(data: WidgetData): Promise<void>;
+  /** Попросити лаунчер додати віджет на головний екран; `false` — лаунчер цього не вміє. */
+  widgetPin(): Promise<boolean>;
   /** Сирі рядки черги дій зі шторки (JSON `{id, kind, payload, at}`), старші першими. */
   drain(): Promise<string[]>;
   /** Прибрати застосовані дії з черги. */
@@ -213,6 +224,8 @@ export async function createTauriNotify(core: NotifyCore): Promise<NotifyHost | 
     quick: (enabled) => call<void>("quick", { enabled }),
     checkin: (checkin, buttons) => call<void>("checkin", { checkin, buttons }),
     reminders: (items) => call<void>("reminders", { items }),
+    widget: (data) => call<void>("widget", { data }),
+    widgetPin: async () => (await call<{ asked: boolean }>("widget_pin")).asked,
     drain: async () => (await call<{ lines: string[] }>("drain")).lines ?? [],
     ack: (ids) => call<void>("ack", { ids }),
     async listen(onAction) {
@@ -270,6 +283,11 @@ export function createFakeNotify(): FakeNotify {
     quick: async (e) => record("quick", e),
     checkin: async (c, b) => record("checkin", c, b),
     reminders: async (items) => record("reminders", items),
+    widget: async (data) => record("widget", data),
+    widgetPin: async () => {
+      record("widgetPin");
+      return true;
+    },
     drain: async () => {
       record("drain");
       return [...queue];

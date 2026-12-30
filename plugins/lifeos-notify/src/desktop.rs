@@ -55,6 +55,16 @@ pub fn agent_reply() -> Unsupported {
 }
 
 #[tauri::command]
+pub fn widget() -> Unsupported {
+    unsupported()
+}
+
+#[tauri::command]
+pub fn widget_pin() -> Unsupported {
+    unsupported()
+}
+
+#[tauri::command]
 pub fn quick() -> Unsupported {
     unsupported()
 }

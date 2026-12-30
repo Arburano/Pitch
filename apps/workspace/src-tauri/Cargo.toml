@@ -59,6 +59,10 @@ apple-native-keyring-store = { version = "1", features = ["keychain"] }
 # Secret Service (GNOME Keyring / KWallet) через zbus — чистий Rust, без libdbus.
 zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] }
 
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# Один процес Pitch на ПК: другий запуск показує вікно, а не відкриває ту саму базу вдруге.
+tauri-plugin-single-instance = "2"
+
 [dev-dependencies]
 tempfile = "3"
 

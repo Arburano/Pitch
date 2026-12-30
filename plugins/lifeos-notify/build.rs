@@ -11,6 +11,8 @@ const COMMANDS: &[&str] = &[
     "quick",
     "checkin",
     "reminders",
+    "widget",
+    "widget_pin",
     "drain",
     "ack",
     "register_listener",

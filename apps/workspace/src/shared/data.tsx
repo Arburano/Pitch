@@ -29,6 +29,7 @@ import {
 } from "react";
 import { useI18n } from "../i18n";
 import {
+  type DesktopWidgetHost,
   getPlatform,
   type MigrationReport,
   type NotesFolderHost,
@@ -85,6 +86,8 @@ export interface Workspace {
   browserNotifications: boolean;
   /** Шторка сповіщень (W7): Android — плагін, браузер — фейк, ПК — `null`. */
   notify: NotifyHost | null;
+  /** Вікно-віджет на робочому столі (ПК). */
+  desktopWidget: DesktopWidgetHost | null;
   /** Виклик як `invoke`, але з «зараз» = `at` (див. `mutateAt`). */
   invokeAt: <T>(at: number, id: string, input?: unknown) => Promise<T>;
   /** Дзеркало задач у `Задачі.md` (W8c2). */
@@ -714,6 +717,7 @@ async function boot(): Promise<Ready> {
     notesFolder,
     browserNotifications: platform.browserNotifications,
     notify: platform.notify,
+    desktopWidget: platform.desktopWidget,
     invokeAt,
     mirror: mirrorHost,
     usage: new UsageSync({

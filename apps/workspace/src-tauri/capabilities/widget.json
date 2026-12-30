@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "widget",
+  "description": "Вікно-віджет «Далі за розпорядком»: лише виклик власних команд застосунку (читання SQLite, «Відкрити Pitch»). Жодних плагінів.",
+  "windows": ["widget"],
+  "permissions": ["core:default"]
+}

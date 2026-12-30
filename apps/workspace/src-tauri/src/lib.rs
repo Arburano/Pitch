@@ -10,12 +10,22 @@
 mod db;
 mod notes_dir;
 mod secrets;
+mod widget;
 
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Другий запуск на ПК (коли головне вікно сховане за віджетом) показує вже відкритий Pitch,
+    // а не стартує другий процес з тією самою базою. Плагін — першим.
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            widget::show_main(app)
+        }))
+        .on_window_event(widget::on_window_event);
+    builder
         // Читання й запис нотаток; scope — лише тека нотаток (notes_dir.rs дозволяє її під час роботи).
         .plugin(tauri_plugin_fs::init())
         // Gemini без CORS; хост у capabilities — лише generativelanguage.googleapis.com.
@@ -48,7 +58,9 @@ pub fn run() {
             notes_dir::notes_default_dir,
             notes_dir::notes_allow_dir,
             secrets::secret_get,
-            secrets::secret_set
+            secrets::secret_set,
+            widget::widget_open,
+            widget::widget_show_main
         ])
         .run(tauri::generate_context!())
         .expect("error while running Workspace");

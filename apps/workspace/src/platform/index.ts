@@ -21,6 +21,12 @@ export interface OpenedSql extends PersistedSql {
   readOnly: boolean;
 }
 
+export interface DesktopWidgetHost {
+  open(): Promise<void>;
+  /** Показати головне вікно (кнопка у віджеті). */
+  showMain(): Promise<void>;
+}
+
 /** Сховище нотаток: ФС і абсолютний корінь (`NotesCtx` модуля `@study/notes-module`). */
 export interface OpenedNotes {
   fs: VaultFs;
@@ -126,6 +132,8 @@ export interface WorkspacePlatform {
   readonly usage: UsageHost;
   /** План поверх застосунків (W8k): Android — плагін `lifeos-focus`, ПК — `supported: false`. */
   readonly focus: FocusHost;
+  /** Вікно-віджет на робочому столі (лише ПК, Tauri); `null` — Android і браузер. */
+  readonly desktopWidget: DesktopWidgetHost | null;
   /** Нове в Archive: Android — ContentProvider самого Archive, ПК — тека `Inbox/`. Лише читання. */
   readonly archive: ArchiveHost;
 }

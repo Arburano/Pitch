@@ -32,6 +32,8 @@ import {
   TaskRow,
   useTaskActions,
 } from "../../shared/ui";
+import { GoalsCard } from "./GoalsCard";
+import { RoutineCard } from "./RoutineCard";
 import { TodayTitle } from "./TodayTitle";
 
 export function TodayScreen() {
@@ -90,6 +92,8 @@ export function TodayScreen() {
         <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start gap-12">
           <div>{groups}</div>
           <div className="flex flex-col">
+            <RoutineCard />
+            <GoalsCard />
             {weekCard}
             {signals}
           </div>
@@ -102,6 +106,8 @@ export function TodayScreen() {
         <div className="flex flex-col gap-3">
           {say}
           {strip}
+          <RoutineCard />
+          <GoalsCard />
           {weekCard}
           {signals}
         </div>
@@ -113,7 +119,9 @@ export function TodayScreen() {
     body = (
       <div className="flex flex-col pb-4">
         {strip}
+        <RoutineCard />
         {groups}
+        <GoalsCard />
         {weekCard}
         {signals}
         {say}

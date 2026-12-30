@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-widget"
+description = "Enables the widget command without any pre-configured scope."
+commands.allow = ["widget"]
+
+[[permission]]
+identifier = "deny-widget"
+description = "Denies the widget command without any pre-configured scope."
+commands.deny = ["widget"]

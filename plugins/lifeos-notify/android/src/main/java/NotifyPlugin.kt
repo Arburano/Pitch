@@ -242,6 +242,29 @@ class NotifyPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve()
     }
 
+    /** `{data}` — what the home screen widget shows (see [HomeWidget]). */
+    @Command
+    fun widget(invoke: Invoke) {
+        val data = invoke.getArgs().optJSONObject("data")
+        if (data != null) HomeWidget.save(context, data)
+        invoke.resolve()
+    }
+
+    /** Asks the launcher to add the widget to the home screen (Android 8+). `{asked}`. */
+    @Command
+    fun widgetPin(invoke: Invoke) {
+        var asked = false
+        if (Build.VERSION.SDK_INT >= 26) {
+            val manager = android.appwidget.AppWidgetManager.getInstance(context)
+            if (manager.isRequestPinAppWidgetSupported) {
+                asked = manager.requestPinAppWidget(HomeWidget.component(context), null, null)
+            }
+        }
+        val o = JSObject()
+        o.put("asked", asked)
+        invoke.resolve(o)
+    }
+
     /** `{items: [{id, taskId, at, title, text}]}` — replaces the reminder schedule. */
     @Command
     fun reminders(invoke: Invoke) {

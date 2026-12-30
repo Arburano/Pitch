@@ -113,6 +113,13 @@
       "when": 1798038258289,
       "tag": "0015_lying_iron_patriot",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1798609637945,
+      "tag": "0016_sharp_swordsman",
+      "breakpoints": true
     }
   ]
 }

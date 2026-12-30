@@ -5,6 +5,7 @@ import { dayReport } from "./dayReportCommand";
 import { taskEstimates } from "./estimate";
 import { dayEvening } from "./evening";
 import { financeToday } from "./financeCommand";
+import { goalCommands } from "./goals";
 import { focusCommands } from "./focusCommands";
 import { presenceCommands } from "./presenceCommands";
 import {
@@ -18,6 +19,7 @@ import {
 } from "./project";
 import { reviewSummary } from "./review";
 import { reviewApps } from "./reviewApps";
+import { routine } from "./routine";
 import { settingsCommands } from "./settings";
 import { sportToday } from "./sportCommand";
 import { studyToday } from "./studyCommand";
@@ -60,6 +62,7 @@ export * from "./evening";
 export * from "./financeCommand";
 export * from "./focus";
 export * from "./focusCommands";
+export * from "./goals";
 export * from "./mirror";
 export * from "./mirrorFormat";
 export * from "./planner";
@@ -71,6 +74,7 @@ export * from "./reminders";
 export * from "./repeat";
 export * from "./review";
 export * from "./reviewApps";
+export * from "./routine";
 export * from "./settings";
 export * from "./sortKey";
 export * from "./sport";
@@ -126,4 +130,6 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   sportToday,
   financeToday,
   studyToday,
+  ...goalCommands,
+  routine,
 ];

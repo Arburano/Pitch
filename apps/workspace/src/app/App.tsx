@@ -7,6 +7,7 @@ import { AgentProvider } from "../features/agent/AgentProvider";
 import { AgentScreen, ProposalsScreen } from "../features/agent/AgentScreen";
 import { EveningPoster } from "../features/agent/EveningPoster";
 import { FocusBridge } from "../features/focus/FocusBridge";
+import { GoalsScreen } from "../features/goals/GoalsScreen";
 import { MirrorBridge } from "../features/mirror/MirrorBridge";
 import { NotesScreen } from "../features/notes/NotesScreen";
 import { NotesProvider } from "../features/notes/NotesSheets";
@@ -27,6 +28,7 @@ import { DayPlanScreen } from "../features/today/DayPlanScreen";
 import { DayTemplateScreen } from "../features/today/DayTemplateScreen";
 import { TodayScreen } from "../features/today/TodayScreen";
 import { UsageBridge } from "../features/usage/UsageBridge";
+import { HomeWidgetBridge } from "../features/widget/HomeWidgetBridge";
 import { I18nProvider, useI18n } from "../i18n";
 import {
   errorMessage,
@@ -309,7 +311,9 @@ function Shell() {
       break;
     default:
       screen =
-        route.view === "template" ? (
+        route.view === "goals" ? (
+          <GoalsScreen />
+        ) : route.view === "template" ? (
           <DayTemplateScreen />
         ) : route.view === "plan" ? (
           <DayPlanScreen />
@@ -378,6 +382,7 @@ function Shell() {
               <SyncBridge />
               <UsageBridge />
               <FocusBridge />
+              <HomeWidgetBridge />
               <NoticeBar
                 text={
                   taskId || quick || timerTarget || timerOpen || projectSheet || subsAsk
