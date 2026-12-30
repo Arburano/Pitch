@@ -37,6 +37,7 @@ import {
   taskReorder,
   taskUpdate,
 } from "./task";
+import { teamCommands } from "./team";
 import {
   timerAdd,
   timerCurrent,
@@ -82,6 +83,7 @@ export * from "./sportCommand";
 export * from "./studyCommand";
 export * from "./syncTables";
 export * from "./task";
+export * from "./team";
 export * from "./timer";
 export * from "./today";
 export * from "./usage";
@@ -131,5 +133,6 @@ export const workspaceCommands: AnyCommand<WorkspaceCtx>[] = [
   financeToday,
   studyToday,
   ...goalCommands,
+  ...teamCommands,
   routine,
 ];

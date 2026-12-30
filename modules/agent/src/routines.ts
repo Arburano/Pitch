@@ -4,6 +4,7 @@ import { z } from "zod";
 import { AgentError } from "./errors";
 import { chatWithFallback } from "./fallback";
 import { AGENT_DIR, AGENT_FILES, ensureAgentFiles, logFile } from "./files";
+import { exposedCommands } from "./loop";
 import { catalogOf, readModelSettings, resolveModel, WS_SETTING_NAMESPACE } from "./models";
 import { deviceTimeZone, localNow } from "./prompt";
 import { cleanText, truncate } from "./safety";
@@ -85,6 +86,7 @@ export const memoryUpdate = defineCommand({
           text: [
             `Today is ${localNow(ctx.now(), timeZone, language)}.`,
             block("current_memory", previous),
+            block("owner_profile", (await files.read(AGENT_FILES.user)) ?? ""),
             block("recent_chat", messages),
             block("week_review", await read(ctx, "ws.review.summary", { period: "week" })),
             block("goals", await read(ctx, "ws.goal.list", {})),
@@ -137,6 +139,7 @@ export const morningPost = defineCommand({
           role: "user",
           text: [
             `Now: ${localNow(ctx.now(), timeZone, language)}.`,
+            block("owner_profile", (await files.read(AGENT_FILES.user)) ?? ""),
             block("memory", (await files.read(AGENT_FILES.memory)) ?? ""),
             block("goals", await read(ctx, "ws.goal.list", {})),
             block("today", await read(ctx, "ws.today", {})),
@@ -177,18 +180,45 @@ export const morningPost = defineCommand({
 
 export const filesList = defineCommand({
   id: "agent.files.list",
-  summary: "The agent's own files (soul, memory, usage, daily logs), creating the defaults",
+  summary: "The agent's own files (soul, user, memory, tools, usage, logs), creating the defaults",
   mutates: true,
   input: z.object({}),
   run: async (_i, ctx: AgentCtx): Promise<{ paths: string[] }> => {
     const files = needFiles(ctx);
     await ensureAgentFiles(files, ctx.language ?? "uk");
-    const paths: string[] = [AGENT_FILES.soul, AGENT_FILES.memory];
+    await files.write(AGENT_FILES.tools, toolsMarkdown(ctx));
+    const paths: string[] = [
+      AGENT_FILES.soul,
+      AGENT_FILES.user,
+      AGENT_FILES.memory,
+      AGENT_FILES.tools,
+    ];
+    if ((await files.read("memory.prev.md")) !== null) paths.push("memory.prev.md");
     if ((await files.read(AGENT_FILES.usage)) !== null) paths.push(AGENT_FILES.usage);
     paths.push(...(await files.logs()).slice(0, 7));
     return { paths: paths.map((p) => `${AGENT_DIR}/${p}`) };
   },
 });
+
+/** Що агенти вміють: команди, які їм відкриті; зміни лише пропонуються. */
+function toolsMarkdown(ctx: AgentCtx): string {
+  const uk = (ctx.language ?? "uk") === "uk";
+  const commands = exposedCommands(ctx.tools, ctx.policy);
+  const list = (mutates: boolean) =>
+    commands.filter((c) => !!c.mutates === mutates).map((c) => `- \`${c.id}\` — ${c.summary}`);
+  return [
+    uk ? "# Інструменти агента" : "# Agent tools",
+    "",
+    uk ? "Файл складається автоматично." : "This file is generated.",
+    "",
+    uk ? "## Читає сам" : "## Reads on its own",
+    ...list(false),
+    "",
+    uk ? "## Лише пропонує (ти підтверджуєш)" : "## Only proposes (you confirm)",
+    ...list(true),
+    "",
+  ].join("\n");
+}
 
 export interface ModelUsage {
   ref: string;

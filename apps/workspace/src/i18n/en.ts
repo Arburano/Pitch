@@ -687,6 +687,7 @@ export const en: Record<keyof typeof uk, string> = {
   "proposal.kind.task": "Tasks",
   "proposal.kind.note": "Notes",
   "proposal.kind.project": "Projects",
+  "proposal.kind.agent": "Agents",
   "proposal.kind.change": "Changes",
   "proposal.groupTitle": "{kind} · {n}",
   "proposal.apply": "Confirm",

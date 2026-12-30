@@ -561,6 +561,17 @@ export const agentThread = sqliteTable("agent_thread", {
   title: text("title").notNull(),
   /** Перевизначення моделі розмови (`gemini:<id>` / `groq:<id>`); null — глобальна модель чату. */
   model: text("model"),
+  /** Агент команди (`agent_profile`); null — головна Іскра. */
+  agentId: text("agent_id"),
+});
+
+/** Спеціалізований агент команди: назва, колір фігурки, інструкція. */
+export const agentProfile = sqliteTable("agent_profile", {
+  ...syncColumns(),
+  name: text("name").notNull(),
+  color: text("color").notNull().default("violet"),
+  role: text("role").notNull().default(""),
+  instructions: text("instructions").notNull().default(""),
 });
 
 export const agentMessage = sqliteTable(

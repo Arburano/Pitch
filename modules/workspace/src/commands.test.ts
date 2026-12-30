@@ -52,6 +52,9 @@ describe("commands", () => {
     const mutating = workspaceCommands.filter((c) => c.mutates).map((c) => c.id);
     expect(mutating.sort()).toEqual(
       [
+        "ws.agent.add",
+        "ws.agent.delete",
+        "ws.agent.update",
         "ws.checkin.add",
         "ws.checkin.clear",
         "ws.day.accept",

@@ -3,12 +3,14 @@ import type { AgentLanguage } from "./types";
 
 /**
  * Файли агента — звичайні markdown у теці нотаток `Agent/`, тож власник читає й править їх у
- * «Нотатках». `soul.md` — характер і правила ініціативи (пише лише власник), `memory.md` —
- * пам'ять (агент переписує вночі), `usage.md` — ліміти моделей, `logs/` — журнал дня.
+ * «Нотатках». `soul.md` — характер і правила ініціативи, `user.md` — хто власник (обидва пише лише власник),
+ * `memory.md` — пам'ять (агент переписує вночі), `tools.md` — що агент уміє, `usage.md` — ліміти моделей, `logs/` — журнал дня.
  */
 export const AGENT_DIR = "Agent";
 export const AGENT_FILES = {
   soul: "soul.md",
+  user: "user.md",
+  tools: "tools.md",
   memory: "memory.md",
   usage: "usage.md",
 } as const;
@@ -85,6 +87,27 @@ Spark, the assistant in Pitch. Short, direct and friendly.
 `,
 };
 
+const USER: Record<AgentLanguage, string> = {
+  uk: `# Про мене
+
+Напиши тут те, що агенти мають знати завжди. Цей файл читають, але не змінюють.
+
+- Як мене звати:
+- Чим займаюся:
+- Коли прокидаюся й лягаю:
+- Чого хочу досягти:
+`,
+  en: `# About me
+
+Write what your agents should always know. They read this file but never change it.
+
+- My name:
+- What I do:
+- When I wake up and go to bed:
+- What I want to achieve:
+`,
+};
+
 const MEMORY: Record<AgentLanguage, string> = {
   uk: "# Пам'ять агента\n\nПоки порожньо. Агент оновлює цей файл уночі.\n",
   en: "# Agent memory\n\nEmpty for now. The agent updates this file at night.\n",
@@ -93,6 +116,8 @@ const MEMORY: Record<AgentLanguage, string> = {
 export async function ensureAgentFiles(files: AgentFiles, language: AgentLanguage): Promise<void> {
   if ((await files.read(AGENT_FILES.soul)) === null)
     await files.write(AGENT_FILES.soul, SOUL[language]);
+  if ((await files.read(AGENT_FILES.user)) === null)
+    await files.write(AGENT_FILES.user, USER[language]);
   if ((await files.read(AGENT_FILES.memory)) === null)
     await files.write(AGENT_FILES.memory, MEMORY[language]);
 }

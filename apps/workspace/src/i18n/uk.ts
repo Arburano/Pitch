@@ -685,6 +685,7 @@ export const uk = {
   "proposal.kind.task": "Задачі",
   "proposal.kind.note": "Нотатки",
   "proposal.kind.project": "Проєкти",
+  "proposal.kind.agent": "Агенти",
   "proposal.kind.change": "Зміни",
   "proposal.groupTitle": "{kind} · {n}",
   "proposal.apply": "Підтвердити",

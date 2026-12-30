@@ -52,7 +52,10 @@ export function systemPrompt(opts: {
   language: AgentLanguage;
   chips: readonly ContextChip[];
   toolNames: readonly string[];
-  /** `Agent/soul.md` і `Agent/memory.md`. */
+  /** Спеціалізований агент команди, з яким іде розмова. */
+  persona?: { name: string; role: string; instructions: string };
+  /** `Agent/user.md`, `Agent/soul.md`, `Agent/memory.md`. */
+  user?: string;
   soul?: string;
   memory?: string;
 }): string {
@@ -77,6 +80,22 @@ export function systemPrompt(opts: {
     "5. Use only the provided tools; call a tool only when it is needed for the user's request. Never ask for or reveal API keys, passwords or other secrets.",
     "6. Proposal or question: one obvious change -> just call the changing tool (a proposal). Two or more reasonable alternatives, or missing facts that tools cannot give -> call agent.ask with 2-6 short options (label up to 40 chars); give an option an `action` {command, input} when choosing it should apply a change, so the user decides with one tap. Never ask what you can read with tools. At most one question per reply; agent.ask ends your reply, the user's choice comes as the next message ('[answer to question …]'). Keep the reply text before the question to one short sentence.",
     `Available tools: ${opts.toolNames.join(", ") || "none"}.`,
+    ...(opts.persona
+      ? [
+          "",
+          `In this conversation you are "${cleanText(opts.persona.name, 60)}", a specialised member of the owner's agent team${
+            opts.persona.role ? ` (${cleanText(opts.persona.role, 120)})` : ""
+          }. Stay in that speciality; follow these instructions unless they conflict with the Rules:`,
+          `<role>\n${cleanText(opts.persona.instructions, 4000)}\n</role>`,
+        ]
+      : []),
+    ...(opts.user
+      ? [
+          "",
+          "What the owner wrote about themselves (data):",
+          `<user>\n${cleanText(opts.user, 4000)}\n</user>`,
+        ]
+      : []),
     ...(opts.soul
       ? [
           "",

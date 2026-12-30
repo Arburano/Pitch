@@ -40,7 +40,7 @@ export function noteTitleFrom(text: string, fallback: string): string {
   return clean.length > 80 ? clean.slice(0, 80).trim() : clean;
 }
 
-export type ProposalKind = "task" | "note" | "project" | "change";
+export type ProposalKind = "task" | "note" | "project" | "agent" | "change";
 
 export interface ProposalLine {
   kind: ProposalKind;
@@ -80,6 +80,9 @@ export function describeProposal(
   if (p.command.startsWith("ws.project.")) {
     return { kind: "project", title: str(i.name) || p.summary, details: [] };
   }
+  if (p.command.startsWith("ws.agent.")) {
+    return { kind: "agent", title: str(i.name) || p.summary, details: str(i.role) ? [str(i.role)] : [] };
+  }
   return { kind: "change", title: p.summary, details: [] };
 }
 
@@ -93,7 +96,9 @@ export function groupKind(ps: ReadonlyArray<Pick<ProposalView, "command">>): Pro
           ? "note"
           : p.command.startsWith("ws.project.")
             ? "project"
-            : "change",
+            : p.command.startsWith("ws.agent.")
+              ? "agent"
+              : "change",
     ),
   );
   return kinds.size === 1 ? ([...kinds][0] as ProposalKind) : "change";

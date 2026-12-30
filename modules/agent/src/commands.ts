@@ -212,9 +212,13 @@ export const threadCreate = defineCommand({
   id: "agent.thread.create",
   summary: "Start an empty agent conversation",
   mutates: true,
-  input: z.object({ title: z.string().trim().min(1).max(200).optional() }),
+  input: z.object({
+    title: z.string().trim().min(1).max(200).optional(),
+    agentId: z.string().min(1).optional().describe("team agent; omit for the main one"),
+  }),
   run: async (i, ctx: AgentCtx): Promise<Thread> =>
     repos(ctx.store).threads.insert({
+      agentId: i.agentId ?? null,
       title: i.title ?? (langOf(ctx) === "uk" ? "Нова розмова" : "New chat"),
     }),
 });
@@ -317,7 +321,12 @@ export const send = defineCommand({
     const chips: ContextChip[] = i.context;
     // Файли агента — не обов'язкові: тека нотаток може бути недоступна.
     const file = async (name: string) => (await ctx.files?.read(name).catch(() => null)) ?? "";
+    const profile = thread.agentId
+      ? await createRepository(ctx.store, schema.agentProfile).get(thread.agentId)
+      : null;
     const system = systemPrompt({
+      ...(profile ? { persona: profile } : {}),
+      user: await file(AGENT_FILES.user),
       soul: await file(AGENT_FILES.soul),
       memory: await file(AGENT_FILES.memory),
       now: ctx.now(),

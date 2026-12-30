@@ -1,5 +1,5 @@
 import { Registry } from "@study/commands";
-import { openStore } from "@study/db";
+import { createRepository, openStore, schema } from "@study/db";
 import { createNodeExecutor } from "@study/db/node";
 import { NetworkError, ScriptedChatLlm } from "@study/providers";
 import { MemoryFs } from "@study/vault";
@@ -82,6 +82,24 @@ describe("agent routines", () => {
   });
 });
 
+describe("agent team", () => {
+  it("answers as the team agent of the conversation", async () => {
+    const h = await harness(["ок"]);
+    const profile = await createRepository(h.ctx.store, schema.agentProfile).insert({
+      name: "Тренер",
+      color: "red",
+      role: "спорт",
+      instructions: "Коротко про тренування.",
+    });
+    await h.files.write("user.md", "Мене звати Саша");
+    const thread = await h.run<{ id: string }>("agent.thread.create", { agentId: profile.id });
+    await h.run("agent.send", { threadId: thread.id, text: "привіт" });
+    expect(h.system.at(-1)).toContain('you are "Тренер"');
+    expect(h.system.at(-1)).toContain("Коротко про тренування.");
+    expect(h.system.at(-1)).toContain("Мене звати Саша");
+  });
+});
+
 describe("agent usage report", () => {
   it("lists used models with their limits and saves usage.md", async () => {
     const h = await harness([]);
@@ -100,6 +118,12 @@ describe("agent usage report", () => {
     expect(models[0]).toMatchObject({ today: 3 });
     expect(await h.files.read("usage.md")).toContain("3 / ");
     const { paths } = await h.run<{ paths: string[] }>("agent.files.list");
-    expect(paths).toEqual(["Agent/soul.md", "Agent/memory.md", "Agent/usage.md"]);
+    expect(paths).toEqual([
+      "Agent/soul.md",
+      "Agent/user.md",
+      "Agent/memory.md",
+      "Agent/tools.md",
+      "Agent/usage.md",
+    ]);
   });
 });
