@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chunkText,
   cleanupDeck,
+  dhash,
   documentText,
   duplicateGroups,
   type FileRef,
@@ -14,7 +15,9 @@ import {
   packVector,
   planIndex,
   runIndex,
+  safeQueue,
   similarity,
+  Unavailable,
 } from "./index";
 
 const NOW = Date.UTC(2026, 11, 30);
@@ -88,6 +91,33 @@ describe("duplicates and cleanup", () => {
     record("p/Screenshot_1.png", { modified: NOW - 40 * DAY, vectors: [vec(-1, 0)] }),
   ];
 
+  it("не дає видалити всі копії разом", () => {
+    const groups = duplicateGroups(records);
+    expect(safeQueue(["d/a.pdf", "d/b.pdf", "s/1.jpg", "s/2.jpg"], groups)).toEqual({
+      remove: ["d/a.pdf", "s/1.jpg", "s/2.jpg"],
+      spared: ["d/b.pdf"],
+    });
+  });
+
+  it("не вважає однотонні картинки копіями", () => {
+    const flat = (path: string): IndexRecord => ({
+      path,
+      size: path.length,
+      modified: 1,
+      kind: "photo",
+      model: "m",
+      vectors: [packVector([1, 0])],
+      phash: "0000000000000000",
+    });
+    expect(duplicateGroups([flat("f/red.png"), flat("f/blue.png")])).toEqual([]);
+  });
+
+  it("рахує відбиток зображення", () => {
+    const up = Array.from({ length: 72 }, (_, i) => i % 9);
+    expect(dhash(up)).toBe("ffffffffffffffff");
+    expect(dhash(up.map((v) => 8 - v))).toBe("0000000000000000");
+  });
+
   it("рахує біти відмінності", () => {
     expect(hamming("ff", "fe")).toBe(1);
     expect(hamming("ff", "fff")).toBe(Number.POSITIVE_INFINITY);
@@ -155,6 +185,18 @@ describe("indexer", () => {
     expect(await runIndex(files, store, embedder)).toEqual({ done: 2, total: 2, failed: 1 });
     expect(map.get("bad.jpg")?.error).toBe("corrupt");
     expect((await runIndex(files, store, embedder)).total).toBe(0);
+  });
+
+  it("без моделі зупиняється й нічого не позначає зламаним", async () => {
+    const { map, store } = memory();
+    const embedder = {
+      model: "m",
+      read: async () => {
+        throw new Unavailable("offline");
+      },
+    };
+    await expect(runIndex([file("a.md")], store, embedder)).rejects.toThrow("offline");
+    expect(map.size).toBe(0);
   });
 
   it("зупиняється за сигналом і поважає ліміт", async () => {

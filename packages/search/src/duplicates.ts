@@ -19,6 +19,21 @@ export interface DuplicateGroup {
   paths: string[];
 }
 
+/** dHash із сірого зображення 9×8: чи кожен піксель темніший за сусіда праворуч. */
+export function dhash(gray: ArrayLike<number>): string {
+  let hex = "";
+  let nibble = 0;
+  for (let i = 0; i < 64; i++) {
+    const at = Math.floor(i / 8) * 9 + (i % 8);
+    nibble = (nibble << 1) | ((gray[at] ?? 0) < (gray[at + 1] ?? 0) ? 1 : 0);
+    if (i % 4 === 3) {
+      hex += nibble.toString(16);
+      nibble = 0;
+    }
+  }
+  return hex;
+}
+
 export function hamming(a: string, b: string): number {
   if (a.length !== b.length) return Number.POSITIVE_INFINITY;
   let bits = 0;
@@ -41,13 +56,25 @@ export function bestFirst(records: readonly IndexRecord[]): IndexRecord[] {
   );
 }
 
+/** Майже однотонна картинка дає порожній відбиток: за ним копію не визначити. */
+const structured = (hash: string) => {
+  const bits = hamming(hash, "0".repeat(hash.length));
+  return bits >= 4 && bits <= hash.length * 4 - 4;
+};
+
 function relation(a: IndexRecord, b: IndexRecord): GroupType | null {
   if (a.kind !== b.kind || a.model !== b.model) return null;
   const va = a.vectors[0];
   const vb = b.vectors[0];
   if (!va || !vb) return null;
   const s = similarity(va, vb);
-  if (a.phash && b.phash && s >= NEAR_SIMILARITY && hamming(a.phash, b.phash) <= NEAR_BITS)
+  if (
+    a.phash &&
+    b.phash &&
+    structured(a.phash) &&
+    s >= NEAR_SIMILARITY &&
+    hamming(a.phash, b.phash) <= NEAR_BITS
+  )
     return "copy";
   if (a.kind === "photo" && a.taken !== undefined && b.taken !== undefined)
     if (s >= SERIES_SIMILARITY && Math.abs(a.taken - b.taken) <= SERIES_GAP_MS) return "series";

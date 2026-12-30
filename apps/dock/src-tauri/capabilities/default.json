@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Лише базові дозволи ядра. Доступу до fs, діалогів чи opener зі сторінки немає: вибір тек, сканування, видалення в кошик і показ у провіднику — власні команди Rust (src/lib.rs), що працюють тільки в теках, вибраних системним діалогом.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

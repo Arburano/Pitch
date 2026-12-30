@@ -39,6 +39,8 @@ apps/app/            Tauri-застосунок: src/ (React), src-tauri/ (Rust,
   src/platform/      адаптери до Tauri (db, fs, media, sync, secrets) + mock-реалізації
 apps/workspace/      додаток **Pitch** (задачі, проєкти, нотатки, агент; колишня назва — Workspace, технічні імена старі), порт 1450
 apps/archive/        Archive (перенесений Share-Archive): окремий Tauri-додаток, data-app="archive", порт 1430
+apps/dock/           AI Dock (тільки ПК): пошук за змістом і чистка файлів (ADR 0009), порт 1470
+packages/search      вектори, пошук, дублікати, черга індексації (без React/Tauri)
 apps/cli/            CLI `life` для агента на ПК: команди всіх модулів з packages/commands
 modules/inbox        команди архіву (inbox.*) поверх packages/vault — без UI
 packages/vault       файловий vault `Inbox/` (формат Share-Archive): записи, кошик, теми, джерела, VTT
@@ -132,6 +134,11 @@ node apps/sport/e2e/screens.mjs           # скріншоти Sport у 3 в'ю�
 pnpm --filter @study/sport tauri dev      # Sport як десктоп-вікно (SQLite: <app data>/sport.sqlite, без демо-даних)
 pnpm --filter @study/sport tauri android build --apk --debug --target aarch64   # APK Sport (gen/android закомічений; потрібні Android SDK + NDK; у CI — джоб sport-android)
 cargo clippy --manifest-path apps/sport/src-tauri/Cargo.toml -- -D warnings
+pnpm --filter @study/dock dev             # AI Dock у браузері з демо-бібліотекою (http://localhost:1470)
+pnpm --filter @study/dock tauri dev       # AI Dock як десктоп-вікно
+node apps/dock/e2e/screens.mjs            # скріншоти AI Dock у 3 в'юпортах + пошук і чистка (потрібен `pnpm --filter @study/dock preview`, порт 4470)
+MODEL_CACHE=<тека> node apps/dock/e2e/model.mjs  # справжня модель у Chromium (потрібен dev; без MODEL_CACHE тягне ваги з Hugging Face)
+cargo test --manifest-path apps/dock/src-tauri/Cargo.toml
 pnpm life help                            # CLI агента; LIFE_INBOX=<тека Inbox> pnpm life inbox list --since today
 LIFE_GEMINI_KEY=… LIFE_GROQ_KEY=… pnpm life inbox process # обробити нові записи на ПК: сторінки → транскрипція (Groq, ключ необов'язковий) → Gemini (підсумок, теми) → переклад; LIFE_TRANSLATE_TO (uk|en, типово uk), LIFE_TRANSLATE_KEEP (мови через кому, типово uk,en,ru); ключі лише в змінних середовища
 LIFE_GEMINI_KEY=… pnpm life inbox translate # лише прохід перекладу записів іншими мовами (ті самі LIFE_TRANSLATE_*)

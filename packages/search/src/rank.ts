@@ -3,6 +3,8 @@ import { similarity } from "./vector";
 export interface Scored {
   id: string;
   score: number;
+  /** Який вектор запису збігся найкраще (шматок тексту, кадр, відрізок звуку). */
+  at?: number;
 }
 
 /** Найближчі за змістом; у кількох шматків одного запису рахується найкращий. */
@@ -14,7 +16,13 @@ export function nearest(
   const out: Scored[] = [];
   for (const { id, vectors } of items) {
     if (vectors.length === 0) continue;
-    out.push({ id, score: Math.max(...vectors.map((v) => similarity(query, v))) });
+    let score = Number.NEGATIVE_INFINITY;
+    let at = 0;
+    vectors.forEach((v, i) => {
+      const s = similarity(query, v);
+      if (s > score) [score, at] = [s, i];
+    });
+    out.push({ id, score, at });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, limit);
 }

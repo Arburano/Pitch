@@ -18,6 +18,7 @@ const STUDY = [
 const PITCH = "workspace-android-apk/universal/release/app.apk";
 const SPORT = "sport-android-apk/universal/release/app.apk";
 const ARCHIVE = "archive-android-apk/universal/release/app.apk";
+const DOCK = "dock-desktop-Windows/nsis/AI Dock_0.1.9_x64-setup.exe";
 
 /** Запускає скрипт; вміст кожного файлу — його шлях. Повертає { назва: вміст }. */
 function run(artifacts, previous = []) {
@@ -118,4 +119,11 @@ test("незмінений Pitch: попередній маніфест вказ
     manifest.platforms["windows-x86_64"].url,
     "https://github.com/o/r/releases/download/v0.1.9/v0.1.5_pitch_x64-setup.exe",
   );
+});
+
+test("інсталятор AI Dock не стає оновленням Study чи Pitch", () => {
+  const out = run([...STUDY, DOCK]);
+  assert.equal(out["v0.1.9_dock_x64-setup.exe"], DOCK);
+  assert.equal(out["study-app_0.1.9_x64-setup.exe"], STUDY[0]);
+  assert.match(out["latest.json"], /study-app_0\.1\.9_x64-setup\.exe/);
 });

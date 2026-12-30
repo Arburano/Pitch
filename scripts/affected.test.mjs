@@ -40,3 +40,8 @@ const cases = [
 for (const [name, changed, want] of cases) {
   test(`affected: ${name}`, () => assert.deepEqual(affected(changed, dirs), want));
 }
+
+test("AI Dock і спільний пошук збирають лише Dock", () => {
+  const dirs = { study: ["apps/app"], dock: ["apps/dock", "packages/search"] };
+  assert.deepEqual(affected(["packages/search/src/rank.ts"], dirs), ["dock"]);
+});

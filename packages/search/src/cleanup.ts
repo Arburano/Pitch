@@ -52,3 +52,23 @@ export function cleanupDeck(
     (a, b) => REASONS.indexOf(a.reason) - REASONS.indexOf(b.reason) || b.size - a.size,
   );
 }
+
+/**
+ * Запобіжник перед видаленням: з кожної групи однакових файлів і копій хоч один лишається, навіть
+ * якщо позначено всі (наприклад, групи перерахувалися після попереднього видалення).
+ */
+export function safeQueue(
+  queued: readonly string[],
+  groups: readonly DuplicateGroup[],
+): { remove: string[]; spared: string[] } {
+  const marked = new Set(queued);
+  const spared: string[] = [];
+  for (const { type, paths } of groups) {
+    const head = paths[0];
+    if (type !== "series" && head !== undefined && paths.every((p) => marked.has(p))) {
+      marked.delete(head);
+      spared.push(head);
+    }
+  }
+  return { remove: queued.filter((p) => marked.has(p)), spared };
+}

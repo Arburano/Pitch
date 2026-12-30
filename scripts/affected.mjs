@@ -1,6 +1,6 @@
 // CI: які додатки змінилися після останнього зеленого запуску CI на цій гілці.
 // Використання: node scripts/affected.mjs [all|<app>,<app>…]
-// Пише в $GITHUB_OUTPUT: study=true|false, android=["archive",…] і пояснення в підсумок запуску.
+// Пише в $GITHUB_OUTPUT: study=true|false, dock=true|false (лише ПК), android=["archive",…] і пояснення в підсумок запуску.
 // Не знає напевно (перший запуск гілки, немає базового коміту, невідомий файл) — збирає все.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
@@ -14,6 +14,7 @@ export const APPS = {
   finance: "apps/finance",
   workspace: "apps/workspace",
   sport: "apps/sport",
+  dock: "apps/dock",
 };
 
 /** Не потрапляє в збірку жодного додатка. */
@@ -134,9 +135,9 @@ function main() {
   }
 
   const { GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
-  const android = apps.filter((a) => a !== "study");
+  const android = apps.filter((a) => a !== "study" && a !== "dock");
   const skipped = all.filter((a) => !apps.includes(a));
-  const out = `study=${apps.includes("study")}\nandroid=${JSON.stringify(android)}\n`;
+  const out = `study=${apps.includes("study")}\ndock=${apps.includes("dock")}\nandroid=${JSON.stringify(android)}\n`;
   const summary =
     `**Збираються** (${why}): ${apps.join(", ") || "нічого"}\n\n` +
     (skipped.length > 0

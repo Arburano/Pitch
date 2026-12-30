@@ -715,3 +715,36 @@
 [data-app="workspace"] .agent-screen:has([data-team-row]) {
   --ws-spark-stage: clamp(80px, 14dvh, 150px);
 }
+
+/*
+ * ── AI Dock: бібліотека всіх файлів (design/dock/mockup.html) ──
+ * Чорне полотно; один колір на кожен тип файлів, зелений — «лишити».
+ */
+[data-app="dock"] {
+  --c-accent: #4d9dff;
+  --c-on-accent: #000000;
+  --c-accent-container: color-mix(in srgb, var(--c-accent) 18%, transparent);
+  --c-bg: #000000;
+  --c-surface-lowest: #000000;
+  --c-surface-low: #0d0e11;
+  --c-surface: #16181d;
+  --c-surface-high: #24272e;
+  --c-surface-highest: #2e323b;
+  --c-surface-bright: #3a3f4a;
+  --c-on-surface: #f3f4f6;
+  --c-on-surface-variant: #8b919c;
+  --c-on-surface-muted: #6a707b;
+  --c-outline-variant: #24272e;
+  --c-primary: #f3f4f6;
+  --c-on-primary: #000000;
+  --c-danger: #ff5a5f;
+  --c-keep: #37d69a;
+  --c-kind-photo: #4d9dff;
+  --c-kind-video: #a779ff;
+  --c-kind-audio: #37d6c0;
+  --c-kind-document: #ffb547;
+  --c-kind-file: #c3c8d2;
+  --ff-ui: "Onest Variable", system-ui, sans-serif;
+  --ff-display: "Onest Variable", system-ui, sans-serif;
+  --t-dock-small: 500 12px / 16px var(--ff-ui);
+}

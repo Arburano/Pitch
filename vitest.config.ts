@@ -12,6 +12,7 @@ export default defineConfig({
       "apps/finance",
       "apps/workspace",
       "apps/sport",
+      "apps/dock",
     ],
   },
 });

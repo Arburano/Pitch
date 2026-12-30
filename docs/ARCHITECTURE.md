@@ -96,7 +96,8 @@ Study-app/
 ├── design/
 │   └── reference/               # макети Stitch (HTML) + скріншоти + оригінальна дизайн-система
 ├── apps/
-│   └── app/                     # ЄДИНИЙ застосунок Tauri (Windows, Linux, Android)
+│   ├── dock/                    # AI Dock (тільки ПК): пошук за змістом і чистка файлів (ADR 0009)
+│   └── app/                     # Study — застосунок Tauri (Windows, Linux, Android); решта додатків — AGENTS.md
 │       ├── src/                 # фронтенд (React)
 │       │   ├── app/             # bootstrap, роутер, провайдери, AppShell
 │       │   ├── routes/          # файлові маршрути TanStack Router (тонкі: склеюють фічі)
@@ -116,6 +117,7 @@ Study-app/
 │   ├── db/                      # Drizzle-схема, міграції, репозиторії, FTS
 │   ├── sync/                    # протокол синхронізації (типи + zod), клієнт outbox/pull, LWW
 │   ├── ai/                      # AiProvider, промпти, черга офлайн-запитів, zod-схеми відповідей
+│   ├── search/                  # пошук за змістом: вектори, дублікати, черга індексації (без React/Tauri)
 │   └── media-sources/           # інтерфейс SourceProvider + вбудовані: local, url, youtube, jellyfin; субтитри-провайдери; TMDB/AniList
 ├── sandboxes/                   # ізольовані веб-бандли, що вантажаться в iframe
 │   ├── circuitjs/               # CircuitJS1 + міст postMessage
@@ -349,13 +351,14 @@ Study-app/
 - Tauri capabilities: мінімальні дозволи на вікно (з додаткових — `core:window:allow-set-fullscreen` для плеєра на весь екран і `http:default` лише для `api.themoviedb.org`, `sub.wyzie.io`, файлів релізів репозиторію та хостів переадресації GitHub `release-assets.githubusercontent.com` / `objects.githubusercontent.com` — пакет словника); shell — лише конкретні sidecar-и з фіксованими аргументами; fs — лише каталог даних додатку + обрані користувачем папки.
 - Весь вміст ззовні (субтитри, сторінки, ШІ-HTML) — недовірений: санітизація HTML уроків (DOMPurify), ШІ-демо лише в пісочниці.
 - CSP вікна (`tauri.conf.json`): `frame-src https://www.youtube-nocookie.com` — лише вбудований YouTube у плеєрі (iframe з `sandbox="allow-scripts allow-same-origin allow-presentation"`, керування через postMessage; скрипт `iframe_api` у наш документ не вантажиться, повідомлення приймаються тільки від цього iframe і доменів YouTube); `worker-src 'self' blob:` — воркер hls.js. Мережеві джерела відео — лише `https:` (`media-src`, `connect-src`); пряме `http://` посилання працює в браузерній версії, але не в Tauri.
+- AI Dock: доступ із WebView до файлів — лише asset-протокол для тек, вибраних системним діалогом; сканування, хешування й видалення в кошик — власні команди Rust тільки всередині цих тек; capabilities — лише `core:default`. `connect-src` пускає тільки Hugging Face (ваги моделі).
 - APK підписується власним keystore (зберігати поза репозиторієм).
 - Зовнішні інструменти (yt-dlp) — лише з офіційного релізу з перевіркою SHA-256, у каталозі даних застосунку; процес запускається з Rust без оболонки, з перевіреними аргументами (ADR 0004).
 - Capabilities оновлень: `opener:allow-open-url` лише для `https://github.com/Arburano/Pitch/releases/*`; на ПК (окремий файл `capabilities/desktop.json`) — `updater:default` і `process:allow-restart`.
 
 ### Оновлення з GitHub Releases
 
-Пуш у гілку за замовчуванням, який змінює Study: CI збирає версію `0.1.<номер запуску>` (`scripts/release-config.mjs`) і публікує реліз `v0.1.N` з інсталятором Windows (NSIS), AppImage і `.deb` для Linux, APK і `latest.json` (`scripts/release-assets.mjs`, `scripts/publish-release.sh`). Реліз називається «LifeOS 0.1.N». У ньому ж — APK Pitch, Sport і Archive (`v0.1.N_pitch_android-arm64.apk`, `v0.1.N_sport_android-arm64.apk`, `v0.1.N_archive_android-arm64.apk`): незмінний додаток переходить з попереднього релізу зі своїм номером, а якщо змінилися лише вони, їхні APK замінюються в останньому релізі. Назви починаються з `v`, бо Study до v0.1.218 включно оновлюється з першого за абеткою `.apk`. Finance — лише в артефактах. APK Archive містить `youtubedl-android` (GPL-3.0): він публікується за рішенням власника, вихідний код — цей репозиторій. Реліз можна опублікувати й ручним запуском CI на гілці за замовчуванням (`apps` — які додатки зібрати). Налаштування → «Про програму» → «Оновлення»:
+Пуш у гілку за замовчуванням, який змінює Study: CI збирає версію `0.1.<номер запуску>` (`scripts/release-config.mjs`) і публікує реліз `v0.1.N` з інсталятором Windows (NSIS), AppImage і `.deb` для Linux, APK і `latest.json` (`scripts/release-assets.mjs`, `scripts/publish-release.sh`). Реліз називається «LifeOS 0.1.N». У ньому ж — APK Pitch, Sport і Archive (`v0.1.N_pitch_android-arm64.apk`, `v0.1.N_sport_android-arm64.apk`, `v0.1.N_archive_android-arm64.apk`): незмінний додаток переходить з попереднього релізу зі своїм номером, а якщо змінилися лише вони, їхні APK замінюються в останньому релізі. Назви починаються з `v`, бо Study до v0.1.218 включно оновлюється з першого за абеткою `.apk`. Інсталятори AI Dock (`v0.1.N_dock_x64-setup.exe`, `…_dock_amd64.AppImage`, `…_dock_amd64.deb`) — там само, без автооновлення. Finance — лише в артефактах. APK Archive містить `youtubedl-android` (GPL-3.0): він публікується за рішенням власника, вихідний код — цей репозиторій. Реліз можна опублікувати й ручним запуском CI на гілці за замовчуванням (`apps` — які додатки зібрати). Налаштування → «Про програму» → «Оновлення»:
 
 - **ПК** — `tauri-plugin-updater` читає `releases/latest/download/latest.json`, перевіряє підпис minisign публічним ключем, ставить інсталятор (Windows — пасивний режим NSIS) і перезапускає застосунок (`tauri-plugin-process`). На Linux оновлюється лише AppImage (`.deb` — вручну).
 - **Android** — останній реліз через GitHub API, порівняння версій (`compareVersions` у `packages/core`), APK відкривається в браузері, ставить системний інсталятор. Поверх установленої версії Android ставить лише APK з тим самим підписом — тому keystore постійний.

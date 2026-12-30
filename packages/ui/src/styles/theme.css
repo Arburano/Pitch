@@ -43,6 +43,12 @@
   --color-on-accent: var(--c-on-accent);
   --color-accent-container: var(--c-accent-container);
   --color-danger: var(--c-danger);
+  --color-keep: var(--c-keep);
+  --color-kind-photo: var(--c-kind-photo);
+  --color-kind-video: var(--c-kind-video);
+  --color-kind-audio: var(--c-kind-audio);
+  --color-kind-document: var(--c-kind-document);
+  --color-kind-file: var(--c-kind-file);
 
   --font-display: var(--ff-display);
   --font-ui: var(--ff-ui);

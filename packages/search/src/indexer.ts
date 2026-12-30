@@ -4,8 +4,11 @@ import type { FileRef, IndexRecord } from "./record";
 /** Що рушій дістає з файлу: вектори (і відбитки). Реалізація — у платформі додатка. */
 export type Content = Pick<
   IndexRecord,
-  "vectors" | "sha256" | "phash" | "width" | "height" | "taken"
+  "vectors" | "snippets" | "thumb" | "sha256" | "phash" | "width" | "height" | "taken" | "error"
 >;
+
+/** Рахувати зараз нема чим (модель не завантажилась): черга зупиняється, файл не стає «зламаним». */
+export class Unavailable extends Error {}
 
 export interface Embedder {
   /** Напр. `embeddinggemma-2/256/q4`: інша назва — вектори несумісні й рахуються заново. */
@@ -65,6 +68,7 @@ export async function runIndex(
     try {
       await store.put({ ...base, ...(await embedder.read(file, kind)) });
     } catch (error) {
+      if (error instanceof Unavailable) throw error;
       if (options.signal?.aborted) break;
       progress.failed++;
       await store.put({

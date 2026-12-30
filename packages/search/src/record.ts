@@ -14,6 +14,10 @@ export interface IndexRecord extends FileRef {
   /** Модель, розмірність і точність, якими пораховані вектори. */
   model: string;
   vectors: Int8Array[];
+  /** Уривки тексту, по одному на вектор (документи) — для показу й пошуку за словами. */
+  snippets?: string[];
+  /** Мала мініатюра (фото, відео). */
+  thumb?: Blob;
   sha256?: string;
   /** 64-бітний відбиток зображення (dHash), 16 hex-символів. */
   phash?: string;
