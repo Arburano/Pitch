@@ -50,7 +50,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .foot .btn{color:var(--t);padding:10px 18px}
 .mob{display:none}
 @media(max-width:700px){
- .app{display:flex;flex-direction:column}aside,.side,.foot span,.tab span{display:none}
+ .side,.tab span{display:none}
  main{flex:1}.tabs{padding:8px 4px 0;gap:0;justify-content:space-between}
  .tab{flex-direction:column;gap:4px;font-size:12px;padding:8px 6px 10px;flex:1;justify-content:center}
  .search{margin:14px 14px 4px;font-size:15px}.search em{display:none}.hint{padding:6px 16px 12px}
@@ -59,6 +59,26 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
  .mob{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding:8px 0 14px}
  .mob div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:var(--m)}.mob div.on{color:var(--a)}
 }
+.app{display:flex;flex-direction:column;height:100vh}
+main{flex:1;position:relative}
+.dock{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:#16181dee;border:1px solid var(--line);border-radius:22px;box-shadow:0 18px 40px #000a;z-index:5}
+.dock div{display:flex;flex-direction:column;align-items:center;gap:3px;width:104px;padding:8px 0;border-radius:16px;font-size:12px;color:var(--m)}
+.dock div.on{background:var(--line);color:var(--t)}.dock .i{width:23px;height:23px}
+.note{position:fixed;right:18px;bottom:26px;font-size:13px;color:var(--m);text-align:right}
+.body{padding-top:20px}.results{grid-template-columns:repeat(5,1fr);grid-auto-rows:170px;padding:0 24px 110px;flex:1}
+.kind{position:absolute;left:8px;top:8px;width:30px;height:30px;border-radius:9px;background:#000b;display:grid;place-items:center}.kind .i{width:17px;height:17px}
+.sheet{height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:12px;background:var(--s2);font-size:13px}
+.sheet p{color:var(--m);overflow:hidden;height:74px}.sheet b{font-weight:550;word-break:break-all}
+.wave{display:flex;align-items:center;gap:3px;height:62px;color:#37d6c0}.wave i{flex:1;background:currentColor;border-radius:3px}
+.search{margin-top:22px}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.chip{padding:8px 14px;border-radius:20px;background:var(--s1);color:var(--m);font-size:13px}.chip.on{background:var(--t);color:#000;font-weight:600}
+.group{display:flex;gap:10px;justify-content:center}.group .ph{width:92px;height:68px}.group .ph.sel{outline-color:var(--t)}
+.group .ph.best{outline:2px solid var(--keep);outline-offset:2px}
+.clean{justify-content:flex-start;gap:16px;padding:18px 24px 104px}.stack{height:auto;flex:1;min-height:180px;max-height:440px}.acts{margin-top:12px}.foot{justify-content:center}
+@media(max-width:700px){.note{display:none}.dock{left:0;right:0;bottom:0;transform:none;border-radius:0;border-width:1px 0 0;justify-content:space-around;padding:8px 6px 14px;background:#000}
+.results{grid-template-columns:repeat(2,1fr);grid-auto-rows:150px;padding:0 14px 90px}.clean{padding:12px 14px 96px;gap:12px}.stack{height:auto}
+.chips{flex-wrap:nowrap;justify-content:flex-start;overflow:hidden;width:100%}.chip{white-space:nowrap}.round{width:58px;height:58px}.undo{width:44px;height:44px}}
 </style>
 <body><div id="root"></div>
 <script>
@@ -73,10 +93,13 @@ return `<svg class="s" viewBox="0 0 320 220" preserveAspectRatio="xMidYMid slice
 const q=new URLSearchParams(location.search).get('screen')||'library';
 const tabs=[['photo','Фото','8 412','#4d9dff'],['video','Відео','640','#a779ff'],['audio','Звуки','1 205','#37d6c0'],['doc','Документи','2 118','#ffb547'],['file','Файли','225','#c3c8d2']];
 const tabbar=`<nav class="tabs">${tabs.map((t,i)=>`<div class="tab ${i?'':'on'}"><em style="display:flex;color:${t[3]}">${icon(t[0])}</em>${t[1]}<span>${t[2]}</span></div>`).join('')}</nav>`;
-const side=on=>`<aside><div class="brand">AI Dock</div>${[['lib','Бібліотека',''],['sweep','Чистка','214'],['dup','Дублікати','96']].map(([i,l,c])=>`<div class="nav ${i===on?'on':''}">${icon(i)}${l}<b>${c}</b></div>`).join('')}<div class="status"><strong>Ноутбук рахує у фоні</strong>8 240 із 12 600 файлів<div class="bar"><i></i></div>Пауза, коли від батареї</div></aside>`;
-const mob=on=>`<div class="mob">${[['lib','Бібліотека'],['sweep','Чистка'],['dup','Дублікати']].map(([i,l])=>`<div class="${i===on?'on':''}">${icon(i)}${l}</div>`).join('')}</div>`;
-const library=()=>`${side('lib')}<main>${tabbar}<div class="search">${icon('find')}собака на снігу біля річки<em>шукає за змістом і за назвою</em></div><div class="hint">24 знайдені, найближчі спершу</div><div class="body"><div class="grid">${Array.from({length:12},(_,i)=>`<div class="ph ${i?'':'sel'}">${scene(i,i<9)}${i===5?'<span class="tag">відео 0:42</span>':''}</div>`).join('')}</div><div class="side"><div class="ph">${scene(0)}</div><h3>IMG_20251214_1132.jpg</h3><p>14 грудня 2025, 11:32 · 4000×3000 · 3,8 МБ<br>Фото / Карпати</p><div class="btn">${icon('file')}Показати в теці</div><div class="btn">${icon('find')}Знайти схожі</div><div class="btn" style="color:var(--del)">${icon('bin')}У кошик</div></div></div></main>`;
-const clean=()=>`${side('sweep')}<main>${tabbar}<div class="clean"><div class="why"><h2>Копія того самого фото</h2><p>Менше й стиснуте. Оригінал лишається.</p></div><div class="stack"><div class="card b2"></div><div class="card b1"></div><div class="card">${scene(3)}<div class="orig">${scene(3)}<span>оригінал</span></div><div class="meta"><b>IMG-WA0031.jpg</b>1280×960 · 210 КБ · Downloads</div></div></div><div class="acts"><div class="round del">${icon('x')}</div><div class="round undo">${icon('undo')}</div><div class="round keep">${icon('ok')}</div></div><div class="foot"><span>← видалити, → лишити</span><div class="btn">${icon('bin')}34 файли, 1,2 ГБ — перенести в кошик</div></div></div>${mob('sweep')}</main>`;
-document.getElementById('root').innerHTML=`<div class="app">${q==='clean'?clean():library()}</div>`;
-if(q!=='clean'&&innerWidth<700)document.querySelector('main').insertAdjacentHTML('beforeend',mob('lib'));
+const dock=on=>`<div class="dock">${[['lib','Бібліотека'],['find','Пошук'],['sweep','Чистка']].map(([i,l])=>`<div class="${i===on?'on':''}">${icon(i)}${l}</div>`).join('')}</div><div class="note">Ноутбук рахує у фоні<br>8 240 із 12 600</div>`;
+const library=()=>`<main>${tabbar}<div class="body"><div class="grid">${Array.from({length:16},(_,i)=>`<div class="ph ${i?'':'sel'}">${scene(i,i<11)}</div>`).join('')}</div><div class="side"><div class="ph">${scene(0)}</div><h3>IMG_20251214_1132.jpg</h3><p>14 грудня 2025, 11:32<br>4000×3000 · 3,8 МБ<br>Фото / Карпати</p><div class="btn">${icon('file')}Показати в теці</div><div class="btn">${icon('find')}Знайти схожі</div><div class="btn" style="color:var(--del)">${icon('bin')}У кошик</div></div></div></main>${dock('lib')}`;
+const kind=(k,c)=>`<div class="kind" style="color:${c}">${icon(k)}</div>`;
+const pic=(i,k='photo',c='#4d9dff',tag='')=>`<div class="ph">${scene(i)}${kind(k,c)}${tag?`<span class="tag">${tag}</span>`:''}</div>`;
+const doc=(name,text,k='doc',c='#ffb547')=>`<div class="ph"><div class="sheet" style="padding-top:46px"><p>${text}</p><b>${name}</b></div>${kind(k,c)}</div>`;
+const snd=(name,at)=>`<div class="ph"><div class="sheet" style="padding-top:46px"><div class="wave">${Array.from({length:26},(_,i)=>`<i style="height:${18+((i*37)%71)}%"></i>`).join('')}</div><b>${name}<br><span style="color:var(--m);font-weight:400">збіг на ${at}</span></b></div>${kind('audio','#37d6c0')}</div>`;
+const find=()=>`<main><div class="search">${icon('find')}собака на снігу біля річки<em>шукає в усіх файлах</em></div><div class="chips" style="justify-content:flex-start;padding:10px 24px 16px">${['Усі 31','Фото 18','Відео 4','Звуки 2','Документи 6','Файли 1'].map((t,i)=>`<span class="chip ${i?'':'on'}">${t}</span>`).join('')}</div><div class="grid results">${pic(0)}${pic(1,'video','#a779ff','0:42')}${doc('Карпати 2025.md','…пес Бублик уперше побачив сніг і побіг уздовж річки…')}${pic(2)}${snd('Запис 14.12.m4a','1:08')}${pic(3)}${pic(6,'video','#a779ff','2:15')}${doc('похід.pdf','Маршрут уздовж ріки Прут, з собакою. Взяти повідець і…')}${pic(5)}${pic(7)}${doc('karpaty-photos.zip','Архів, 214 файлів. Знайдено за назвою.','file','#c3c8d2')}${pic(8)}${pic(9)}${snd('голосове-0311.ogg','0:12')}${pic(11)}</div></main>${dock('find')}`;
+const clean=()=>`<main>${tabbar}<div class="clean"><div class="chips">${['Усе 214','Копії 96','Серії 71','Великі 18','Старі 29'].map((t,i)=>`<span class="chip ${i===1?'on':''}">${t}</span>`).join('')}</div><div class="why"><h2>3 копії одного фото</h2><p>Зеленим позначено ту, що лишиться.</p></div><div class="stack"><div class="card b2"></div><div class="card b1"></div><div class="card">${scene(3)}<div class="meta"><b>IMG-WA0031.jpg</b>1280×960 · 210 КБ · Downloads</div></div></div><div class="group"><div class="ph best">${scene(3)}<span class="tag">4000</span></div><div class="ph sel">${scene(3)}<span class="tag">1280</span></div><div class="ph">${scene(3)}<span class="tag">640</span></div></div><div class="acts"><div class="round del">${icon('x')}</div><div class="round undo">${icon('undo')}</div><div class="round keep">${icon('ok')}</div></div><div class="foot"><div class="btn">${icon('bin')}34 файли, 1,2 ГБ — у кошик</div></div></div></main>${dock('sweep')}`;
+document.getElementById('root').innerHTML=`<div class="app">${q==='clean'?clean():q==='find'?find():library()}</div>`;
 </script></body></html>
