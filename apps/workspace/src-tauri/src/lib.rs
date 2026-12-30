@@ -24,7 +24,9 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             widget::show_main(app)
         }))
-        .on_window_event(widget::on_window_event);
+        .on_window_event(widget::on_window_event)
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
     builder
         // Читання й запис нотаток; scope — лише тека нотаток (notes_dir.rs дозволяє її під час роботи).
         .plugin(tauri_plugin_fs::init())

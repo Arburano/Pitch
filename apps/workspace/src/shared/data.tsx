@@ -36,6 +36,7 @@ import {
   type NotifyHost,
   type OpenedNotes,
   type SharedTree,
+  type UpdaterHost,
   type WorkspacePlatform,
 } from "../platform";
 import {
@@ -88,6 +89,8 @@ export interface Workspace {
   notify: NotifyHost | null;
   /** Вікно-віджет на робочому столі (ПК). */
   desktopWidget: DesktopWidgetHost | null;
+  /** «Оновлення» Pitch на ПК. */
+  updater: UpdaterHost | null;
   /** Виклик як `invoke`, але з «зараз» = `at` (див. `mutateAt`). */
   invokeAt: <T>(at: number, id: string, input?: unknown) => Promise<T>;
   /** Дзеркало задач у `Задачі.md` (W8c2). */
@@ -213,6 +216,12 @@ async function seedDemo(invoke: Invoke, setNow: (ms: number | null) => void) {
     }
   }
   await seedTime(invoke, ids, taskIds);
+  for (const [name, color, role] of [
+    ["Тренер", "red", "Тренування й здоров'я"],
+    ["Вчитель", "yellow", "Навчання й мови"],
+  ] as const) {
+    await invoke("ws.agent.add", { name, color, role });
+  }
   for (const [period, title, done] of [
     ["week", "Здати курс із транзисторів", false],
     ["week", "Три тренування", true],
@@ -727,6 +736,7 @@ async function boot(): Promise<Ready> {
     browserNotifications: platform.browserNotifications,
     notify: platform.notify,
     desktopWidget: platform.desktopWidget,
+    updater: platform.updater,
     invokeAt,
     mirror: mirrorHost,
     usage: new UsageSync({

@@ -81,7 +81,11 @@ export function describeProposal(
     return { kind: "project", title: str(i.name) || p.summary, details: [] };
   }
   if (p.command.startsWith("ws.agent.")) {
-    return { kind: "agent", title: str(i.name) || p.summary, details: str(i.role) ? [str(i.role)] : [] };
+    return {
+      kind: "agent",
+      title: str(i.name) || p.summary,
+      details: str(i.role) ? [str(i.role)] : [],
+    };
   }
   return { kind: "change", title: p.summary, details: [] };
 }

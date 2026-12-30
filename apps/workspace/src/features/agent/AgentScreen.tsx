@@ -5,6 +5,7 @@ import { go } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { useAgentUi, usePendingProposals } from "../../shared/agent";
 import { useCommand } from "../../shared/data";
+import { useCurrentAgent } from "../../shared/team";
 import { Empty, ErrorCard, SectionTitle } from "../../shared/ui";
 import { AgentChat } from "./AgentChat";
 import { ModelStatus } from "./ModelSettings";
@@ -51,6 +52,7 @@ export function AgentScreen({ threadId: routeThread }: { threadId?: string | und
     if (routeThread) setThreadId(routeThread);
   }, [routeThread, setThreadId]);
   const current = routeThread ?? agent.threadId;
+  const who = useCurrentAgent(current);
   const select = (id: string | null) => {
     setThreadsOpen(false);
     setThreadId(id);
@@ -76,6 +78,12 @@ export function AgentScreen({ threadId: routeThread }: { threadId?: string | und
             className="rounded-full"
           />
         )}
+        <IconButton
+          icon="group"
+          label={t("team.title")}
+          onClick={agent.openTeam}
+          className="rounded-full"
+        />
       </span>
       <ModelStatus threadId={current} />
       <span className="flex justify-end">
@@ -103,7 +111,7 @@ export function AgentScreen({ threadId: routeThread }: { threadId?: string | und
         <aside className="min-h-0 overflow-y-auto border-r border-outline-variant p-4 pt-6">
           <ThreadList selected={current} onSelect={select} />
         </aside>
-        <div className="agent-screen flex min-h-0 flex-col">
+        <div className="agent-screen flex min-h-0 flex-col" data-agent={who.color}>
           {header}
           <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">{chat}</div>
         </div>
@@ -111,7 +119,7 @@ export function AgentScreen({ threadId: routeThread }: { threadId?: string | und
     );
   }
   return (
-    <div className="agent-screen flex min-h-0 flex-1 flex-col">
+    <div className="agent-screen flex min-h-0 flex-1 flex-col" data-agent={who.color}>
       {header}
       {chat}
       <Sheet

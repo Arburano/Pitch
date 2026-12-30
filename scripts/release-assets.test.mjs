@@ -23,9 +23,10 @@ function run(artifacts, previous = []) {
   const root = mkdtempSync(join(tmpdir(), "release-"));
   const put = (dir, list) => {
     mkdirSync(join(root, dir), { recursive: true });
-    for (const f of list) {
+    for (const entry of list) {
+      const [f, content] = Array.isArray(entry) ? entry : [entry, entry];
       mkdirSync(dirname(join(root, dir, f)), { recursive: true });
-      writeFileSync(join(root, dir, f), f);
+      writeFileSync(join(root, dir, f), content);
     }
   };
   try {
@@ -81,4 +82,38 @@ test("Pitch для ПК іде окремими файлами й не підм�
   assert.equal(out["v0.1.9_pitch_amd64.deb"], deb);
   assert.equal(out["study-app_0.1.9_x64-setup.exe"], STUDY[0]);
   assert.ok("v0.1.5_pitch_amd64.AppImage" in out);
+});
+
+const SIGNED_PITCH = [
+  "pitch-desktop-Windows/nsis/Pitch_0.1.9_x64-setup.exe",
+  "pitch-desktop-Windows/nsis/Pitch_0.1.9_x64-setup.exe.sig",
+];
+
+test("Pitch для ПК дістає власний latest-pitch.json", () => {
+  const out = run([...STUDY, ...SIGNED_PITCH]);
+  const manifest = JSON.parse(out["latest-pitch.json"]);
+  assert.equal(
+    manifest.platforms["windows-x86_64"].url,
+    "https://github.com/o/r/releases/download/v0.1.9/v0.1.9_pitch_x64-setup.exe",
+  );
+  assert.doesNotMatch(out["latest.json"], /pitch/);
+});
+
+test("незмінений Pitch: попередній маніфест вказує на файл у новому релізі", () => {
+  const old = JSON.stringify({
+    version: "0.1.5",
+    platforms: {
+      "windows-x86_64": {
+        signature: "s",
+        url: "https://github.com/o/r/releases/download/v0.1.5/v0.1.5_pitch_x64-setup.exe",
+      },
+    },
+  });
+  const out = run(STUDY, ["v0.1.5_pitch_x64-setup.exe", ["latest-pitch.json", old]]);
+  const manifest = JSON.parse(out["latest-pitch.json"]);
+  assert.equal(manifest.version, "0.1.5");
+  assert.equal(
+    manifest.platforms["windows-x86_64"].url,
+    "https://github.com/o/r/releases/download/v0.1.9/v0.1.5_pitch_x64-setup.exe",
+  );
 });

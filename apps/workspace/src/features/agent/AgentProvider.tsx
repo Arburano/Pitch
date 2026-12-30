@@ -23,6 +23,7 @@ import { emitAgentReply } from "../../shared/notifyEvents";
 import type { NoticeAction } from "../../shared/ui";
 import { ProposalEditSheet } from "./ProposalEditSheet";
 import { SettingsSheet } from "./SettingsSheet";
+import { TeamSheet } from "./TeamSheet";
 
 /** Права панель агента за замовчуванням: розгорнута на «Сьогодні», згорнута на інших вкладках. */
 const DOCK_DEFAULT: Record<Tab, boolean> = {
@@ -58,6 +59,8 @@ export function AgentProvider({
   const dockOpen = dockPref ?? DOCK_DEFAULT[route.tab];
   const [editing, setEditing] = useState<ProposalView | null>(null);
   const [settings, setSettings] = useState<null | "main" | "model">(null);
+  const [agentId, setAgentId] = useState<string | null>(null);
+  const [teamOpen, setTeamOpen] = useState(false);
   const projects = useCommand<ProjectWithStats[]>("ws.project.list", { all: true });
 
   // Контекст останнього «предметного» екрана: на вкладці «Агент» лишається той, звідки прийшли.
@@ -116,6 +119,7 @@ export function AgentProvider({
         if (!target) {
           const th = await mutate<Thread>("agent.thread.create", {
             title: title ?? threadTitleFrom(text, t("agent.newThread")),
+            ...(agentId ? { agentId } : {}),
           });
           target = th.id;
           onThread?.(target);
@@ -137,7 +141,7 @@ export function AgentProvider({
         setPending(({ [tid]: _, ...rest }) => rest);
       }
     },
-    [mutate, fail, t],
+    [mutate, fail, t, agentId],
   );
 
   const retry = useCallback<AgentUi["retry"]>(
@@ -272,6 +276,9 @@ export function AgentProvider({
       askReview,
       edit: setEditing,
       openSettings: () => setSettings("main"),
+      agentId,
+      setAgentId,
+      openTeam: () => setTeamOpen(true),
       openModels: () => setSettings("model"),
       dockOpen,
       setDockOpen: setDockPref,
@@ -292,6 +299,7 @@ export function AgentProvider({
       askReview,
       dockOpen,
       onNotice,
+      agentId,
     ],
   );
 
@@ -299,6 +307,7 @@ export function AgentProvider({
     <AgentUiContext.Provider value={value}>
       {children}
       <ProposalEditSheet proposal={editing} onClose={() => setEditing(null)} />
+      <TeamSheet open={teamOpen} onClose={() => setTeamOpen(false)} />
       <SettingsSheet
         open={settings !== null}
         view={settings ?? "main"}

@@ -19,6 +19,11 @@ export interface AgentUi {
   /** Розмова в правій панелі (ПК) і за замовчуванням на вкладці «Агент». */
   threadId: string | null;
   setThreadId(id: string | null): void;
+  /** Агент команди для нової розмови; null — головна Іскра. */
+  agentId: string | null;
+  setAgentId(id: string | null): void;
+  /** Шторка «Команда і файли». */
+  openTeam(): void;
   /** Розмови, де зараз чекаємо відповідь → текст надісланого повідомлення. */
   pending: Readonly<Record<string, string>>;
   /** Остання відповідь не вийшла через мережу чи ліміт моделі: Іскра спить до наступної вдалої. */
@@ -69,6 +74,9 @@ const fail = async (): Promise<SendOutcome> => ({ ok: false, threadId: null, err
 export const AgentUiContext = createContext<AgentUi>({
   threadId: null,
   setThreadId: noop,
+  agentId: null,
+  setAgentId: noop,
+  openTeam: noop,
   pending: {},
   asleep: false,
   routeChips: [],

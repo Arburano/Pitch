@@ -21,6 +21,13 @@ export interface OpenedSql extends PersistedSql {
   readOnly: boolean;
 }
 
+export interface UpdaterHost {
+  currentVersion(): Promise<string>;
+  check(): Promise<{ version: string } | null>;
+  /** `progress` — частка 0..1, або null, коли розмір невідомий. */
+  install(onProgress: (progress: number | null) => void): Promise<void>;
+}
+
 export interface DesktopWidgetHost {
   open(): Promise<void>;
   /** Показати головне вікно (кнопка у віджеті). */
@@ -134,6 +141,8 @@ export interface WorkspacePlatform {
   readonly focus: FocusHost;
   /** Вікно-віджет на робочому столі (лише ПК, Tauri); `null` — Android і браузер. */
   readonly desktopWidget: DesktopWidgetHost | null;
+  /** «Оновлення» (ПК, збірка з релізу); `null` — Android, браузер і локальні збірки. */
+  readonly updater: UpdaterHost | null;
   /** Нове в Archive: Android — ContentProvider самого Archive, ПК — тека `Inbox/`. Лише читання. */
   readonly archive: ArchiveHost;
 }

@@ -49,8 +49,18 @@ const assets = [
 // v0.1.218 включно бере для оновлення перший .apk — ним має лишатися study-app_….
 const OTHERS = [
   { artifact: "workspace-android-apk", ext: ".apk", suffix: "_pitch_android-arm64.apk" },
-  { artifact: "pitch-desktop-", ext: "-setup.exe", suffix: "_pitch_x64-setup.exe" },
-  { artifact: "pitch-desktop-", ext: ".AppImage", suffix: "_pitch_amd64.AppImage" },
+  {
+    artifact: "pitch-desktop-",
+    ext: "-setup.exe",
+    suffix: "_pitch_x64-setup.exe",
+    platform: "windows-x86_64",
+  },
+  {
+    artifact: "pitch-desktop-",
+    ext: ".AppImage",
+    suffix: "_pitch_amd64.AppImage",
+    platform: "linux-x86_64",
+  },
   { artifact: "pitch-desktop-", ext: ".deb", suffix: "_pitch_amd64.deb" },
   { artifact: "sport-android-apk", ext: ".apk", suffix: "_sport_android-arm64.apk" },
 ];
@@ -58,12 +68,44 @@ const OTHERS = [
 mkdirSync(output, { recursive: true });
 const study = all.some((p) => p.includes("study-app-"));
 const kept = previous && existsSync(previous) ? files(previous) : [];
-for (const { artifact, ext, suffix } of OTHERS) {
+// Файли потрапляють у новий реліз Study або (без Study) в останній наявний: RELEASE_TAG.
+const tag = study ? `v${version}` : process.env.RELEASE_TAG || `v${version}`;
+const assetUrl = (name) => `https://github.com/${repo}/releases/download/${tag}/${name}`;
+const pitch = {};
+for (const { artifact, ext, suffix, platform } of OTHERS) {
   const built = all.find((p) => p.includes(artifact) && p.endsWith(ext));
   const old = study ? kept.find((p) => p.endsWith(suffix)) : undefined;
-  if (built) copyFileSync(built, join(output, `v${version}${suffix}`));
-  else if (old) copyFileSync(old, join(output, basename(old)));
+  if (built) {
+    const name = `v${version}${suffix}`;
+    copyFileSync(built, join(output, name));
+    if (platform && all.includes(`${built}.sig`)) {
+      pitch[platform] = {
+        signature: readFileSync(`${built}.sig`, "utf8").trim(),
+        url: assetUrl(name),
+      };
+    }
+  } else if (old) copyFileSync(old, join(output, basename(old)));
   else console.warn(`missing: ${suffix.slice(1)}`);
+}
+
+// Маніфест оновлень Pitch для ПК: новий із підписаних збірок або попередній з адресами нового релізу.
+const manifest = "latest-pitch.json";
+const writeManifest = (data) =>
+  writeFileSync(join(output, manifest), `${JSON.stringify(data, null, 2)}\n`);
+if (Object.keys(pitch).length > 0) {
+  writeManifest({
+    version,
+    notes: process.env.RELEASE_NOTES ?? "",
+    pub_date: new Date().toISOString(),
+    platforms: pitch,
+  });
+} else {
+  const previousManifest = kept.find((p) => basename(p) === manifest);
+  if (study && previousManifest) {
+    const data = JSON.parse(readFileSync(previousManifest, "utf8"));
+    for (const p of Object.values(data.platforms)) p.url = assetUrl(basename(p.url));
+    writeManifest(data);
+  }
 }
 if (!study) {
   console.log(readdirSync(output).join("\n"));

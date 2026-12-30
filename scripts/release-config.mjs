@@ -1,11 +1,14 @@
 // CI: готує tauri.conf.json до збірки релізу (docs/ARCHITECTURE.md, «Оновлення»).
+// Використання: node scripts/release-config.mjs [apps/<app>]
 // - APP_VERSION — версія збірки (0.1.<номер запуску CI>), росте з кожним пушем;
 // - TAURI_UPDATER_PUBKEY — публічний ключ minisign для перевірки оновлень (не секрет);
 // - TAURI_SIGNING_PRIVATE_KEY — якщо є, вмикаються артефакти оновлення (*.sig). Сам ключ
 //   скрипт не читає й не пише — його бере Tauri CLI зі змінної середовища.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 
-const path = new URL("../apps/app/src-tauri/tauri.conf.json", import.meta.url);
+// Який додаток: типово Study; `apps/workspace` — Pitch для ПК.
+const app = process.argv[2] ?? "apps/app";
+const path = new URL(`../${app}/src-tauri/tauri.conf.json`, import.meta.url);
 const conf = JSON.parse(readFileSync(path, "utf8"));
 const { APP_VERSION, TAURI_UPDATER_PUBKEY, TAURI_SIGNING_PRIVATE_KEY } = process.env;
 

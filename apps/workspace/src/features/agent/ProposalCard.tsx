@@ -11,7 +11,13 @@ import { useSpark } from "../../shared/Spark";
 import { formatMinutes } from "../../shared/timer";
 import { ActionButton, AgentMark, TaskCheck } from "../../shared/ui";
 
-const KIND_ICON = { task: "task_alt", note: "description", project: "folder", change: "edit" };
+const KIND_ICON = {
+  task: "task_alt",
+  note: "description",
+  project: "folder",
+  agent: "group_add",
+  change: "edit",
+};
 
 /**
  * Картка пропозиції (07, D1): перелік змін із галочками, «Підтвердити» (позначені), «Змінити»

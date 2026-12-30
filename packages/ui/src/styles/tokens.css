@@ -660,3 +660,58 @@
   --c-tile-blue: #0b1040;
   --c-tile-green: #03251a;
 }
+
+/*
+ * Команда агентів Pitch: кольорова фігурка замість синьої. `data-agent` ставиться на елемент, під
+ * яким живе Іскра цього агента; `blue` і без атрибута — головна синя.
+ */
+[data-app="workspace"] {
+  --c-agent-blue: #86a5ff;
+  --c-agent-red: #ff6b6b;
+  --c-agent-yellow: #ffd04a;
+  --c-agent-green: #3fd98b;
+  --c-agent-violet: #a57bff;
+  --c-agent-pink: #f062c0;
+  --c-agent-cyan: #3ad6ee;
+  --c-agent-orange: #ff9a3c;
+}
+[data-app="workspace"] [data-agent="blue"] {
+  --c-agent: var(--c-agent-blue);
+}
+[data-app="workspace"] [data-agent="red"] {
+  --c-agent: var(--c-agent-red);
+}
+[data-app="workspace"] [data-agent="yellow"] {
+  --c-agent: var(--c-agent-yellow);
+}
+[data-app="workspace"] [data-agent="green"] {
+  --c-agent: var(--c-agent-green);
+}
+[data-app="workspace"] [data-agent="violet"] {
+  --c-agent: var(--c-agent-violet);
+}
+[data-app="workspace"] [data-agent="pink"] {
+  --c-agent: var(--c-agent-pink);
+}
+[data-app="workspace"] [data-agent="cyan"] {
+  --c-agent: var(--c-agent-cyan);
+}
+[data-app="workspace"] [data-agent="orange"] {
+  --c-agent: var(--c-agent-orange);
+}
+[data-app="workspace"] [data-agent] {
+  --c-spark-mid: color-mix(in srgb, var(--c-agent) 28%, var(--c-spark-core));
+  --c-spark-edge: var(--c-agent);
+  --c-spark-eye: color-mix(in srgb, var(--c-agent) 18%, black);
+  --c-spark-orb: color-mix(in srgb, var(--c-agent) 45%, var(--c-spark-core));
+  --g-spark-glow: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--c-agent) 58%, transparent),
+    color-mix(in srgb, var(--c-agent) 22%, transparent) 48%,
+    transparent
+  );
+}
+/* Під фігуркою стоїть ряд команди — велика Іскра менша, щоб усе вмістилося. */
+[data-app="workspace"] .agent-screen:has([data-team-row]) {
+  --ws-spark-stage: clamp(80px, 14dvh, 150px);
+}

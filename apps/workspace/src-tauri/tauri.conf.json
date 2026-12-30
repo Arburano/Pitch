@@ -25,6 +25,10 @@
     }
   },
   "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/Arburano/Pitch/releases/latest/download/latest-pitch.json"],
+      "pubkey": ""
+    },
     "fs": {
       "requireLiteralLeadingDot": false,
       "scopeDroppedPaths": false

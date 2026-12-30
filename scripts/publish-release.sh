@@ -13,7 +13,7 @@ mkdir -p previous release
 if [ "$STUDY" = true ]; then
   if grep -qE "$others" <<<"$assets"; then
     gh release download "$last" --dir previous \
-      --pattern "*_pitch_*" --pattern "*_sport_android-arm64.apk"
+      --pattern "*_pitch_*" --pattern "*_sport_android-arm64.apk" --pattern "latest-pitch.json"
   fi
   node scripts/release-assets.mjs artifacts release previous
   gh release create "v$APP_VERSION" release/* \
@@ -22,8 +22,9 @@ if [ "$STUDY" = true ]; then
 fi
 
 [ -n "$last" ] || { echo "::notice::Ще немає релізу Study"; exit 0; }
-node scripts/release-assets.mjs artifacts release
-for file in release/*; do
+RELEASE_TAG="$last" node scripts/release-assets.mjs artifacts release
+# Маніфест оновлень — останнім (за абеткою він був би першим і вказував би на ще не завантажене).
+for file in release/v* release/latest-pitch.json; do
   [ -e "$file" ] || continue
   name=$(basename "$file")
   # Спершу новий файл, потім прибрати старий: реліз ні на мить не лишається без файлу.

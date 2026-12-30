@@ -184,6 +184,7 @@ export const mockPlatform: WorkspacePlatform = {
   // Сповіщень пристрою немає: фейк записує виклики (видно налаштування «Сповіщення» в демо).
   notify: fakeNotify,
   desktopWidget: null,
+  updater: null,
   usage: fakeUsage,
   focus: fakeFocus,
   archive: createFakeArchive(archiveMode === "none"),

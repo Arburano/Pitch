@@ -32,6 +32,34 @@ const ORBS = [
   { turn: 240, r: 13 },
 ];
 
+/** Фігурка агента команди: та сама Іскра з очима, свого кольору. */
+export function AgentAvatar({ color, size = 40 }: { color: string; size?: number }) {
+  return (
+    <span data-agent={color} className="inline-flex shrink-0">
+      <svg viewBox={VIEW} width={size} height={size} aria-hidden="true">
+        <path
+          d={BODY}
+          fill="var(--c-spark-edge)"
+          stroke="var(--c-spark-edge)"
+          strokeWidth="60"
+          strokeLinejoin="round"
+        />
+        {[-1, 1].map((side) => (
+          <rect
+            key={side}
+            x={512 + side * 74 - 30}
+            y="456"
+            width="60"
+            height="116"
+            rx="30"
+            fill="var(--c-spark-eye)"
+          />
+        ))}
+      </svg>
+    </span>
+  );
+}
+
 /** Плаский силует Іскри: знак агента в рядках, рейці ПК і порожнє місце в меню. */
 export function SparkGlyph({ size = 20, className }: { size?: number; className?: string }) {
   return (
@@ -172,6 +200,9 @@ export function LiveSpark({ size, mood }: { size: SparkSize; mood?: SparkMood })
         clone = el.cloneNode(true) as HTMLElement;
         clone.style.visibility = "";
         clone.classList.add("spark-flight");
+        // Копія летить поза своїм блоком — колір агента переносимо на неї.
+        const agent = el.closest("[data-agent]")?.getAttribute("data-agent");
+        if (agent) clone.dataset.agent = agent;
         document.body.append(clone);
         clone.animate(
           [

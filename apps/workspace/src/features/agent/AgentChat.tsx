@@ -37,11 +37,13 @@ import {
 import { errorMessage, ReadOnlyError, useCommand, useWorkspace } from "../../shared/data";
 import { INBOX_FOLDER, useNotesActions } from "../../shared/notes";
 import { LiveSpark, SparkGlyph, useSpark } from "../../shared/Spark";
+import { useCurrentAgent, useTeam } from "../../shared/team";
 import { useTaskActions } from "../../shared/ui";
 import { Markdown, type MarkdownHandlers } from "../notes/Markdown";
 import { EveningCard } from "./EveningCard";
 import { ProposalCard } from "./ProposalCard";
 import { QuestionCard } from "./QuestionCard";
+import { TeamRow } from "./TeamRow";
 
 interface ThreadData {
   thread: Thread;
@@ -245,6 +247,8 @@ function Starters({
   const agent = useAgentUi();
   const { setSaySlot } = useSpark();
   const { readOnly } = useWorkspace();
+  const who = useCurrentAgent(threadId);
+  const hasTeam = useTeam().length > 0;
   const starters = [
     { icon: "auto_fix_high", text: t("agent.starter.plan"), plan: true },
     { icon: "search", text: t("agent.starter.notes") },
@@ -253,10 +257,16 @@ function Starters({
   ];
   const title = (
     <div className="text-center">
-      <p className={variant === "page" ? "t-stage" : "t-headline"}>{t("agent.empty.title")}</p>
-      <p className="t-body mx-auto mt-2 max-w-72 text-on-surface-variant">
-        {t("agent.empty.text")}
+      <p className={variant === "page" ? "t-stage" : "t-headline"}>
+        {who.profile ? who.profile.name : t("agent.empty.title")}
       </p>
+      {/* З командою на телефоні пояснення зайве: місце потрібне ряду агентів. */}
+      {(who.profile || !hasTeam) && (
+        <p className="t-body mx-auto mt-2 max-w-72 text-on-surface-variant">
+          {who.profile ? who.profile.role : t("agent.empty.text")}
+        </p>
+      )}
+      {!threadId && <TeamRow />}
     </div>
   );
   const list = (

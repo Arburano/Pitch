@@ -62,6 +62,9 @@ zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 # Один процес Pitch на ПК: другий запуск показує вікно, а не відкриває ту саму базу вдруге.
 tauri-plugin-single-instance = "2"
+# Кнопка «Оновлення» на ПК (як у Study); на Android APK ставить система.
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2"
 
 [dev-dependencies]
 tempfile = "3"

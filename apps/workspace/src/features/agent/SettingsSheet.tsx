@@ -16,6 +16,7 @@ import { ModelSettings } from "./ModelSettings";
 import { NotifySection } from "./NotifySection";
 import { SharedFolderSection } from "./SharedFolderSection";
 import { SyncSection } from "./SyncSection";
+import { UpdateSection } from "./UpdateSection";
 import { UsageSection } from "./UsageSection";
 
 /**
@@ -80,7 +81,7 @@ function ModelsRow({ onOpen }: { onOpen(): void }) {
 
 function SettingsBody({ onModels, onClose }: { onModels(): void; onClose(): void }) {
   const { t } = useI18n();
-  const { notesFolder, notify } = useWorkspace();
+  const { notesFolder, notify, updater } = useWorkspace();
   const ids = useId();
   const hasKey = useSyncExternalStore(geminiKeyStore.subscribe, geminiKeyStore.has);
   const device = geminiKeyStore.persistent();
@@ -159,6 +160,7 @@ function SettingsBody({ onModels, onClose }: { onModels(): void; onClose(): void
           <p className="t-meta text-on-surface-muted">{t("settings.free")}</p>
         </form>
       </section>
+      {updater && <UpdateSection updater={updater} />}
       <FilesSection onClose={onClose} />
       <SyncSection />
       {notesFolder?.host.shared ? (
