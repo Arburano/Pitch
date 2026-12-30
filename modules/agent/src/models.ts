@@ -119,10 +119,12 @@ export function switchCandidate(
   current: ChatModelInfo,
   host: AgentModelHost,
   now: Date,
+  /** Уже пробували в цій відповіді. */
+  exclude: ReadonlySet<string> = new Set(),
 ): ChatModelInfo | null {
   const ok = (m: ChatModelInfo) => {
     const can = host.available ? host.available(m.provider) : host.hasKey(m.provider);
-    if (m.ref === current.ref || m.experimental || !can) return false;
+    if (m.ref === current.ref || exclude.has(m.ref) || m.experimental || !can) return false;
     const u = host.usage(m);
     return u.usedToday < m.limit.perDay && !(u.blockedUntil && u.blockedUntil > now);
   };

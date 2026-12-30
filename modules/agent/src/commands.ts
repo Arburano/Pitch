@@ -12,6 +12,8 @@ import type { ChatTurn } from "@study/providers";
 import { eq, like } from "drizzle-orm";
 import { z } from "zod";
 import { AgentError, toAgentError } from "./errors";
+import { MAX_SWITCHES, withRetry } from "./fallback";
+import { AGENT_FILES, logFile } from "./files";
 import { subjectOf } from "./labels";
 import { ASK_TOOL_ID, exposedCommands, runAgentTurn } from "./loop";
 import {
@@ -21,7 +23,7 @@ import {
   resolveModel,
   switchCandidate,
 } from "./models";
-import { deviceTimeZone, systemPrompt } from "./prompt";
+import { deviceTimeZone, localNow, systemPrompt } from "./prompt";
 import { DbProposalStore, type ProposalView } from "./proposals";
 import {
   type AskInput,
@@ -41,6 +43,7 @@ import {
   questionViews,
   validateAsk,
 } from "./questions";
+import { routineCommands } from "./routines";
 import { cleanText } from "./safety";
 import {
   type AgentCtx,
@@ -120,6 +123,13 @@ const titleFrom = (text: string) => {
  * Історія для моделі: останні повідомлення без відповідей-помилок; події (`tool`) — як
  * позначені рядки користувача; сусідні рядки однієї ролі зливаються; починається з користувача.
  */
+function switchedLabel(language: AgentLanguage, failed: string[], now: string): string {
+  const list = failed.join(", ");
+  return language === "uk"
+    ? `${list} не відповіла — відповідає ${now}`
+    : `${list} did not respond — ${now} answered`;
+}
+
 export function historyTurns(
   rows: readonly MessageRow[],
   limits: AgentLimits,
@@ -305,7 +315,11 @@ export const send = defineCommand({
     }
 
     const chips: ContextChip[] = i.context;
+    // Файли агента — не обов'язкові: тека нотаток може бути недоступна.
+    const file = async (name: string) => (await ctx.files?.read(name).catch(() => null)) ?? "";
     const system = systemPrompt({
+      soul: await file(AGENT_FILES.soul),
+      memory: await file(AGENT_FILES.memory),
       now: ctx.now(),
       timeZone,
       language,
@@ -315,86 +329,119 @@ export const send = defineCommand({
     const created: string[] = [];
     // Модель: розмова → глобальна → запасна (W8a). Без `models` — завжди `ctx.llm`.
     const settings = ctx.models ? await readModelSettings(ctx.store) : null;
-    const info = settings ? resolveModel(settings, thread.model, "chat") : null;
-    const llm = ctx.models && info ? ctx.models.llm(info) : ctx.llm;
-    const providerName = info?.provider === "groq" ? "Groq" : "Gemini";
+    let info = settings ? resolveModel(settings, thread.model, "chat") : null;
     let reply: MessageRow;
     // Id відповіді наперед: питання (`agent.ask`) посилається на повідомлення, під яким стоїть.
     const replyId = uuidv7(ctx.now().getTime());
     let questionId: string | undefined;
-    try {
-      const result = await runAgentTurn({
-        llm,
-        registry: ctx.tools,
-        toolCtx: ctx.toolCtx,
-        system,
-        turns: historyTurns(rows, limits, await questionViews(ctx.store, ctx.now(), thread.id)),
-        limits,
-        language,
-        ...(ctx.policy ? { policy: ctx.policy } : {}),
-        onProposal: async (id) => {
-          created.push(id);
-          // Пропозиція з іншим сховищем у реєстрі — не наша таблиця, прив'язувати нічого.
-          if (await proposals.view(id)) await proposals.attachThread(id, thread.id);
-        },
-        ask: async (args, reason) => {
-          const q = await createQuestion(ctx, {
-            threadId: thread.id,
-            messageId: replyId,
-            origin: "agent",
-            raw: args,
-            ...(reason ? { reason } : {}),
-          });
-          return q.id;
-        },
-      });
-      questionId = result.questionId;
-      reply = await r.messages.insert({
-        id: replyId,
-        threadId: thread.id,
-        role: "assistant",
-        text: result.text,
-        seq: nextSeq(rows, ctx.now().getTime()),
-        traceJson: JSON.stringify(result.trace),
-        proposalIdsJson: JSON.stringify(result.proposalIds),
-        model: llm.model,
-      });
-    } catch (e) {
-      const err = toAgentError(e, language, timeZone, ctx.debug, providerName);
-      const alt =
-        err.code === "quota" && ctx.models && settings && info
-          ? switchCandidate(
-              catalogOf(settings.cache, settings.experimental),
-              info,
-              ctx.models,
-              ctx.now(),
-            )
-          : null;
-      // Відповідь-помилка видна в історії; `retry` її прибере. Пропозиції, створені до помилки, — з нею.
-      await r.messages.insert({
-        threadId: thread.id,
-        role: "assistant",
-        text: "",
-        seq: nextSeq(rows, ctx.now().getTime()),
-        traceJson: JSON.stringify([
-          {
-            kind: "error",
-            code: err.code,
-            label: err.message,
-            ...(err.retryAt ? { retryAt: err.retryAt.toISOString() } : {}),
-            ...(info ? { model: info.ref } : {}),
-            ...(alt ? { switchTo: { ref: alt.ref, label: alt.label } } : {}),
-          } satisfies TraceEntry,
-        ]),
-        proposalIdsJson: JSON.stringify(created),
-        model: llm.model,
-      });
-      await r.threads.update(thread.id, { title: thread.title });
-      throw new AgentError(err.code, err.message, {
-        ...err.opts,
-        threadId: thread.id,
-        cause: err.opts.cause ?? e,
-      });
+    /** Моделі, що вже не відповіли на це повідомлення. */
+    const tried = new Set<string>();
+    const failed: string[] = [];
+    let asked = false;
+    const logSwitch = async (from: string, to: string, why: string) => {
+      const date = new Intl.DateTimeFormat("en-CA", { timeZone }).format(ctx.now());
+      await ctx.files
+        ?.append(
+          logFile(date),
+          `- ${localNow(ctx.now(), timeZone, language)} — ${from} → ${to} (${why})`,
+          date,
+        )
+        .catch(() => {});
+    };
+    for (;;) {
+      const llm = withRetry(ctx.models && info ? ctx.models.llm(info) : ctx.llm, ctx.sleep);
+      try {
+        const result = await runAgentTurn({
+          llm,
+          registry: ctx.tools,
+          toolCtx: ctx.toolCtx,
+          system,
+          turns: historyTurns(rows, limits, await questionViews(ctx.store, ctx.now(), thread.id)),
+          limits,
+          language,
+          ...(ctx.policy ? { policy: ctx.policy } : {}),
+          onProposal: async (id) => {
+            created.push(id);
+            // Пропозиція з іншим сховищем у реєстрі — не наша таблиця, прив'язувати нічого.
+            if (await proposals.view(id)) await proposals.attachThread(id, thread.id);
+          },
+          ask: async (args, reason) => {
+            const q = await createQuestion(ctx, {
+              threadId: thread.id,
+              messageId: replyId,
+              origin: "agent",
+              raw: args,
+              ...(reason ? { reason } : {}),
+            });
+            asked = true;
+            return q.id;
+          },
+        });
+        questionId = result.questionId;
+        const trace = failed.length
+          ? [
+              ...result.trace,
+              { kind: "limit", label: switchedLabel(language, failed, info?.label ?? llm.model) },
+            ]
+          : result.trace;
+        reply = await r.messages.insert({
+          id: replyId,
+          threadId: thread.id,
+          role: "assistant",
+          text: result.text,
+          seq: nextSeq(rows, ctx.now().getTime()),
+          traceJson: JSON.stringify(trace),
+          proposalIdsJson: JSON.stringify(result.proposalIds),
+          model: llm.model,
+        });
+        break;
+      } catch (e) {
+        const providerName = info?.provider === "groq" ? "Groq" : "Gemini";
+        const err = toAgentError(e, language, timeZone, ctx.debug, providerName);
+        const alt =
+          (err.code === "quota" || err.code === "network") && ctx.models && settings && info
+            ? switchCandidate(
+                catalogOf(settings.cache, settings.experimental),
+                info,
+                ctx.models,
+                ctx.now(),
+                tried.add(info.ref),
+              )
+            : null;
+        // Модель не відповіла навіть після повторів — та сама відповідь іншою моделлю. Коли вже є
+        // пропозиції чи питання, заново не починаємо: вийшли б дублікати.
+        if (alt && info && created.length === 0 && !asked && tried.size <= MAX_SWITCHES) {
+          failed.push(info.label);
+          await logSwitch(info.label, alt.label, err.code);
+          info = alt;
+          continue;
+        }
+        // Відповідь-помилка видна в історії; `retry` її прибере. Пропозиції, створені до помилки, — з нею.
+        await r.messages.insert({
+          threadId: thread.id,
+          role: "assistant",
+          text: "",
+          seq: nextSeq(rows, ctx.now().getTime()),
+          traceJson: JSON.stringify([
+            {
+              kind: "error",
+              code: err.code,
+              label: err.message,
+              ...(err.retryAt ? { retryAt: err.retryAt.toISOString() } : {}),
+              ...(info ? { model: info.ref } : {}),
+              ...(alt ? { switchTo: { ref: alt.ref, label: alt.label } } : {}),
+            } satisfies TraceEntry,
+          ]),
+          proposalIdsJson: JSON.stringify(created),
+          model: llm.model,
+        });
+        await r.threads.update(thread.id, { title: thread.title });
+        throw new AgentError(err.code, err.message, {
+          ...err.opts,
+          threadId: thread.id,
+          cause: err.opts.cause ?? e,
+        });
+      }
     }
     // Підняти розмову в списку (updated_at).
     const updated = (await r.threads.update(thread.id, { title: thread.title })) as Thread;
@@ -1078,6 +1125,7 @@ export const answerQuestion = defineCommand({
 });
 
 export const agentCommands: AnyCommand<AgentCtx>[] = [
+  ...routineCommands,
   threadList,
   threadGet,
   threadCreate,

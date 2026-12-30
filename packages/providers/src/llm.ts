@@ -125,7 +125,8 @@ export function geminiError(
   ) {
     return new InvalidKey(message);
   }
-  if (status >= 500) return new NetworkError(message);
+  // 404 — модель прибрали чи її не віддають: така ж недоступність, як 5xx.
+  if (status >= 500 || status === 404) return new NetworkError(message);
   return new BadResponse(message);
 }
 

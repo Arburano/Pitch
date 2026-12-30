@@ -197,37 +197,26 @@ describe("agent.settings.set / agent.thread.set-model / agent.send", () => {
     ).rejects.toThrow();
   });
 
-  it("quota → error card suggests a free model to switch to", async () => {
+  it("quota → the reply comes from another free model and says so", async () => {
     const h = await harness();
     h.failing.add("gemini:gemini-flash-latest");
-    const err = (await h.run("agent.send", { text: "план" }).catch((e) => e)) as AgentError;
-    expect(err.code).toBe("quota");
-    const thread = await h.run<{ messages: Message[] }>("agent.thread.get", {
-      id: err.threadId as string,
-    });
-    const trace = thread.messages.at(-1)?.trace[0];
-    expect(trace).toMatchObject({
-      kind: "error",
-      code: "quota",
-      model: "gemini:gemini-flash-latest",
-      switchTo: { ref: "gemini:gemini-flash-lite-latest", label: "Gemini Flash-Lite" },
-    });
-    // Switch and retry: the answer comes from Flash-Lite.
-    await h.run("agent.thread.set-model", {
-      threadId: err.threadId,
-      model: "gemini:gemini-flash-lite-latest",
-    });
-    const ok = await h.run<SendResult>("agent.send", { threadId: err.threadId, retry: true });
+    const ok = await h.run<SendResult>("agent.send", { text: "план" });
     expect(ok.reply.model).toBe("gemini:gemini-flash-lite-latest");
+    expect(ok.reply.trace.at(-1)).toMatchObject({ kind: "limit" });
 
     // Nothing to switch to: every other model is blocked or has no key.
     h.blocked.set("gemini:gemini-flash-lite-latest", new Date(NOW + 60_000));
     h.failing.add("gemini:gemini-flash-lite-latest");
-    const e2 = (await h.run("agent.send", { text: "x" }).catch((e) => e)) as AgentError;
-    const t2 = await h.run<{ messages: Message[] }>("agent.thread.get", {
-      id: e2.threadId as string,
+    const err = (await h.run("agent.send", { text: "x" }).catch((e) => e)) as AgentError;
+    expect(err.code).toBe("quota");
+    const thread = await h.run<{ messages: Message[] }>("agent.thread.get", {
+      id: err.threadId as string,
     });
-    expect(t2.messages.at(-1)?.trace[0]).not.toHaveProperty("switchTo");
+    expect(thread.messages.at(-1)?.trace[0]).toMatchObject({
+      kind: "error",
+      model: "gemini:gemini-flash-latest",
+    });
+    expect(thread.messages.at(-1)?.trace[0]).not.toHaveProperty("switchTo");
   });
 
   it("names the provider in key errors", async () => {

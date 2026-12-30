@@ -232,14 +232,16 @@ describe("agent.ask — built-in tool", () => {
   it("offline: the answer and actions are saved; the turn continues with retry", async () => {
     clock.now = Date.parse("2026-12-14T10:00:00Z");
     const h = await harness();
+    h.ctx.sleep = async () => {};
     const { a, b } = await twoTasks(h);
     let offline = true;
     h.ctx.llm = new ScriptedChatLlm([
       tools(call("agent__ask", askArgs(a, b))),
-      () => {
+      // Перший запит і два повтори тієї ж моделі — без зв'язку.
+      ...[1, 2, 3].map(() => () => {
         if (offline) throw new NetworkError("offline");
         return answer("unused");
-      },
+      }),
       answer("Перенесено обидві."),
     ]);
     const q = (await h.run<SendResult>("agent.send", { text: "Що перенести?" }))

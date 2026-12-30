@@ -5,8 +5,8 @@ import { dayReport } from "./dayReportCommand";
 import { taskEstimates } from "./estimate";
 import { dayEvening } from "./evening";
 import { financeToday } from "./financeCommand";
-import { goalCommands } from "./goals";
 import { focusCommands } from "./focusCommands";
+import { goalCommands } from "./goals";
 import { presenceCommands } from "./presenceCommands";
 import {
   projectAdd,

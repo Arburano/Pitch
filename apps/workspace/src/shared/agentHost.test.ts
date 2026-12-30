@@ -289,15 +289,14 @@ describe("agent models on the host (W8a)", () => {
     expect((err as AgentError).message).toContain("Groq");
   });
 
-  it("the demo quota suggests switching to Flash-Lite and marks Flash blocked", async () => {
+  it("the demo quota tries other free models, then shows the error", async () => {
     const h = await harness();
     const threadId = await threadOf(h);
     await h.host.run("agent.send", { threadId, text: "перевір ліміт" }).catch(() => {});
     const thread = await h.host.run<{ messages: Message[] }>("agent.thread.get", { id: threadId });
-    expect(thread.messages.at(-1)?.trace[0]).toMatchObject({
-      code: "quota",
-      switchTo: { ref: "gemini:gemini-flash-lite-latest" },
-    });
+    expect(thread.messages.at(-1)?.trace[0]).toMatchObject({ kind: "error", code: "quota" });
+    for (const ref of ["gemini:gemini-flash-latest", "gemini:gemini-flash-lite-latest"])
+      expect(h.host.models.usage(model(ref)).blockedUntil).not.toBeNull();
   });
 
   it("routes Groq models to api.groq.com with the key only in the header", async () => {

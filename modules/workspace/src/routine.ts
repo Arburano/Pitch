@@ -1,16 +1,11 @@
 import { defineCommand } from "@study/commands";
-import { eq } from "drizzle-orm";
 import { schema } from "@study/db";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { repos, type WorkspaceCtx } from "./context";
 import { addDays, deviceTimeZone, localDateOf, zonedToUtc } from "./dates";
-import {
-  type BlockKind,
-  isoWeekday,
-  parseBlocks,
-  templateForDate,
-} from "./dayTemplate";
 import { dayPlanId, listTemplates } from "./day";
+import { type BlockKind, isoWeekday, parseBlocks, templateForDate } from "./dayTemplate";
 
 /**
  * Найближчі пункти розпорядку: блоки шаблону дня (або правки дня) і повторювані задачі — сьогодні
@@ -31,10 +26,7 @@ export interface RoutineItem {
   title: string;
 }
 
-export async function routineNext(
-  ctx: WorkspaceCtx,
-  limit: number,
-): Promise<RoutineItem[]> {
+export async function routineNext(ctx: WorkspaceCtx, limit: number): Promise<RoutineItem[]> {
   const tz = ctx.timeZone ?? deviceTimeZone();
   const now = ctx.now().getTime();
   const today = localDateOf(now, tz);

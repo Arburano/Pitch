@@ -2,6 +2,7 @@ import type { Registry } from "@study/commands";
 import type { LocalStore } from "@study/db";
 import type { ApiModel, ChatLlm, ChatModelInfo, ModelProvider } from "@study/providers";
 import { z } from "zod";
+import type { AgentFiles } from "./files";
 
 export type AgentLanguage = "uk" | "en";
 
@@ -138,6 +139,10 @@ export interface AgentCtx<C = unknown> {
   timeZone?: string;
   /** Мова за замовчуванням (мова UI); агент відповідає мовою користувача. */
   language?: AgentLanguage;
+  /** Файли агента (`Agent/` у теці нотаток): душа, пам'ять, журнал. Немає — без них. */
+  files?: AgentFiles;
+  /** Пауза між повторами запиту; тести передають миттєву. */
+  sleep?: (ms: number) => Promise<void>;
   /** Модель за замовчуванням (коли немає `models` — завжди вона). */
   llm: ChatLlm;
   /** Вибір моделі (W8a): каталог, ключі, лімітер хоста. Немає — лише `llm`. */

@@ -1421,5 +1421,6 @@ export const en: Record<keyof typeof uk, string> = {
   "routine.openApp": "Open Pitch",
   "routine.error": "Could not read the routine",
   "routine.phone": "Home screen widget",
-  "routine.pinFailed": "The launcher cannot add widgets from the app: long-press the home screen and pick “Widgets”.",
+  "routine.pinFailed":
+    "The launcher cannot add widgets from the app: long-press the home screen and pick “Widgets”.",
 };

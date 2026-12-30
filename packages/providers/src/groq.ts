@@ -209,6 +209,7 @@ export function groqError(
   if (res.status === 401 || res.status === 403 || error.code === "invalid_api_key") {
     return new InvalidKey(message);
   }
-  if (res.status >= 500) return new NetworkError(message);
+  // 404 — модель прибрали чи її не віддають: така ж недоступність, як 5xx.
+  if (res.status >= 500 || res.status === 404) return new NetworkError(message);
   return new BadResponse(message);
 }
