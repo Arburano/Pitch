@@ -1417,4 +1417,19 @@ export const uk = {
   "routine.phone": "Віджет на головний екран",
   "routine.pinFailed":
     "Лаунчер не додає віджети з застосунку: затисни порожнє місце на головному екрані й вибери «Віджети».",
+  "agentFiles.title": "Файли агента",
+  "agentFiles.auto": "Агент пише сам",
+  "agentFiles.autoNote":
+    "Зранку — фокус дня, уночі — оновлення пам'яті. Працює, поки Pitch відкритий; пропущене робиться при наступному запуску.",
+  "agentFiles.on": "Так",
+  "agentFiles.off": "Ні",
+  "agentFiles.note":
+    "soul.md — характер агента, його пишеш ти. memory.md агент переписує сам; попередня копія — memory.prev.md.",
+  "usageModels.title": "Використання моделей",
+  "usageModels.meta":
+    "за хвилину {minute} з {perMinute} · добовий ліміт оновиться о {time} · за 7 днів {week}",
+  "usageModels.note":
+    "Рахуються лише запити Pitch з цього пристрою: API не каже, скільки квоти лишилось насправді.",
+  "usageModels.refresh": "Оновити",
+  "routines.morningThread": "Фокус дня",
 };

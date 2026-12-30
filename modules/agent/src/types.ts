@@ -172,4 +172,9 @@ export interface AgentModelHost {
   llm(model: ChatModelInfo): ChatLlm;
   /** Запити сьогодні й блокування після 429 (лімітер хоста, ключ на модель). */
   usage(model: ChatModelInfo): { usedToday: number; blockedUntil: Date | null };
+  /** Запити за хвилину й за останні доби (новіші першими) і час скидання добового ліміту. */
+  history?(
+    model: ChatModelInfo,
+    days: number,
+  ): { lastMinute: number; days: number[]; resetAt: Date };
 }

@@ -82,9 +82,7 @@
       "indexes": {
         "activity_log_at_idx": {
           "name": "activity_log_at_idx",
-          "columns": [
-            "at"
-          ],
+          "columns": ["at"],
           "isUnique": false
         }
       },
@@ -210,10 +208,7 @@
       "indexes": {
         "agent_message_thread_idx": {
           "name": "agent_message_thread_idx",
-          "columns": [
-            "thread_id",
-            "seq"
-          ],
+          "columns": ["thread_id", "seq"],
           "isUnique": false
         }
       },
@@ -329,9 +324,7 @@
       "indexes": {
         "agent_proposal_status_idx": {
           "name": "agent_proposal_status_idx",
-          "columns": [
-            "status"
-          ],
+          "columns": ["status"],
           "isUnique": false
         }
       },
@@ -425,9 +418,7 @@
       "indexes": {
         "agent_proposal_decision_proposal_idx": {
           "name": "agent_proposal_decision_proposal_idx",
-          "columns": [
-            "proposal_id"
-          ],
+          "columns": ["proposal_id"],
           "isUnique": false
         }
       },
@@ -574,10 +565,7 @@
       "indexes": {
         "agent_question_thread_idx": {
           "name": "agent_question_thread_idx",
-          "columns": [
-            "thread_id",
-            "status"
-          ],
+          "columns": ["thread_id", "status"],
           "isUnique": false
         }
       },
@@ -784,9 +772,7 @@
       "indexes": {
         "benchmark_result_run_idx": {
           "name": "benchmark_result_run_idx",
-          "columns": [
-            "run_id"
-          ],
+          "columns": ["run_id"],
           "isUnique": false
         }
       },
@@ -943,9 +929,7 @@
       "indexes": {
         "book_hash_idx": {
           "name": "book_hash_idx",
-          "columns": [
-            "file_hash"
-          ],
+          "columns": ["file_hash"],
           "isUnique": false
         }
       },
@@ -1067,9 +1051,7 @@
       "indexes": {
         "book_mark_book_idx": {
           "name": "book_mark_book_idx",
-          "columns": [
-            "book_id"
-          ],
+          "columns": ["book_id"],
           "isUnique": false
         }
       },
@@ -1129,10 +1111,7 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "book_section_book_id_idx_pk": {
-          "columns": [
-            "book_id",
-            "idx"
-          ],
+          "columns": ["book_id", "idx"],
           "name": "book_section_book_id_idx_pk"
         }
       },
@@ -1195,9 +1174,7 @@
       "indexes": {
         "dictionary_entry_word_idx": {
           "name": "dictionary_entry_word_idx",
-          "columns": [
-            "word"
-          ],
+          "columns": ["word"],
           "isUnique": false
         }
       },
@@ -1228,10 +1205,7 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "dictionary_form_form_lemma_pk": {
-          "columns": [
-            "form",
-            "lemma"
-          ],
+          "columns": ["form", "lemma"],
           "name": "dictionary_form_form_lemma_pk"
         }
       },
@@ -2040,23 +2014,17 @@
       "indexes": {
         "fin_tx_local_date_idx": {
           "name": "fin_tx_local_date_idx",
-          "columns": [
-            "local_date"
-          ],
+          "columns": ["local_date"],
           "isUnique": false
         },
         "fin_tx_account_idx": {
           "name": "fin_tx_account_idx",
-          "columns": [
-            "account_id"
-          ],
+          "columns": ["account_id"],
           "isUnique": false
         },
         "fin_tx_category_idx": {
           "name": "fin_tx_category_idx",
-          "columns": [
-            "category_id"
-          ],
+          "columns": ["category_id"],
           "isUnique": false
         }
       },
@@ -2150,10 +2118,7 @@
       "indexes": {
         "lesson_attempt_course_idx": {
           "name": "lesson_attempt_course_idx",
-          "columns": [
-            "course",
-            "lesson"
-          ],
+          "columns": ["course", "lesson"],
           "isUnique": false
         }
       },
@@ -2388,9 +2353,7 @@
       "indexes": {
         "media_episode_media_idx": {
           "name": "media_episode_media_idx",
-          "columns": [
-            "media_id"
-          ],
+          "columns": ["media_id"],
           "isUnique": false
         }
       },
@@ -2597,9 +2560,7 @@
       "indexes": {
         "reading_attempt_at_idx": {
           "name": "reading_attempt_at_idx",
-          "columns": [
-            "at"
-          ],
+          "columns": ["at"],
           "isUnique": false
         }
       },
@@ -2798,10 +2759,7 @@
       "indexes": {
         "sp_body_metric_kind_date_idx": {
           "name": "sp_body_metric_kind_date_idx",
-          "columns": [
-            "kind",
-            "local_date"
-          ],
+          "columns": ["kind", "local_date"],
           "isUnique": false
         }
       },
@@ -2956,9 +2914,7 @@
       "indexes": {
         "sp_exercise_key_idx": {
           "name": "sp_exercise_key_idx",
-          "columns": [
-            "key"
-          ],
+          "columns": ["key"],
           "isUnique": false
         }
       },
@@ -3059,9 +3015,7 @@
       "indexes": {
         "sp_photo_local_date_idx": {
           "name": "sp_photo_local_date_idx",
-          "columns": [
-            "local_date"
-          ],
+          "columns": ["local_date"],
           "isUnique": false
         }
       },
@@ -3224,9 +3178,7 @@
       "indexes": {
         "sp_plan_status_idx": {
           "name": "sp_plan_status_idx",
-          "columns": [
-            "status"
-          ],
+          "columns": ["status"],
           "isUnique": false
         }
       },
@@ -3335,9 +3287,7 @@
       "indexes": {
         "sp_plan_day_plan_idx": {
           "name": "sp_plan_day_plan_idx",
-          "columns": [
-            "plan_id"
-          ],
+          "columns": ["plan_id"],
           "isUnique": false
         }
       },
@@ -3517,9 +3467,7 @@
       "indexes": {
         "sp_plan_item_day_idx": {
           "name": "sp_plan_item_day_idx",
-          "columns": [
-            "day_id"
-          ],
+          "columns": ["day_id"],
           "isUnique": false
         }
       },
@@ -3671,16 +3619,12 @@
       "indexes": {
         "sp_set_workout_idx": {
           "name": "sp_set_workout_idx",
-          "columns": [
-            "workout_id"
-          ],
+          "columns": ["workout_id"],
           "isUnique": false
         },
         "sp_set_exercise_idx": {
           "name": "sp_set_exercise_idx",
-          "columns": [
-            "exercise_key"
-          ],
+          "columns": ["exercise_key"],
           "isUnique": false
         }
       },
@@ -3892,16 +3836,12 @@
       "indexes": {
         "sp_workout_local_date_idx": {
           "name": "sp_workout_local_date_idx",
-          "columns": [
-            "local_date"
-          ],
+          "columns": ["local_date"],
           "isUnique": false
         },
         "sp_workout_plan_idx": {
           "name": "sp_workout_plan_idx",
-          "columns": [
-            "plan_id"
-          ],
+          "columns": ["plan_id"],
           "isUnique": false
         }
       },
@@ -4067,16 +4007,12 @@
       "indexes": {
         "srs_card_due_idx": {
           "name": "srs_card_due_idx",
-          "columns": [
-            "due"
-          ],
+          "columns": ["due"],
           "isUnique": false
         },
         "srs_card_ref_idx": {
           "name": "srs_card_ref_idx",
-          "columns": [
-            "word_id"
-          ],
+          "columns": ["word_id"],
           "isUnique": false
         }
       },
@@ -4201,11 +4137,7 @@
       "indexes": {
         "sync_outbox_row_rev": {
           "name": "sync_outbox_row_rev",
-          "columns": [
-            "table_name",
-            "row_id",
-            "rev"
-          ],
+          "columns": ["table_name", "row_id", "rev"],
           "isUnique": true
         }
       },
@@ -4307,10 +4239,7 @@
       "indexes": {
         "training_attempt_exercise_idx": {
           "name": "training_attempt_exercise_idx",
-          "columns": [
-            "exercise",
-            "at"
-          ],
+          "columns": ["exercise", "at"],
           "isUnique": false
         }
       },
@@ -4453,9 +4382,7 @@
       "indexes": {
         "vocab_context_word_idx": {
           "name": "vocab_context_word_idx",
-          "columns": [
-            "word_id"
-          ],
+          "columns": ["word_id"],
           "isUnique": false
         }
       },
@@ -4580,10 +4507,7 @@
       "indexes": {
         "vocab_word_lemma_idx": {
           "name": "vocab_word_lemma_idx",
-          "columns": [
-            "lang",
-            "lemma"
-          ],
+          "columns": ["lang", "lemma"],
           "isUnique": false
         }
       },
@@ -4627,26 +4551,19 @@
       "indexes": {
         "ws_app_session_start_idx": {
           "name": "ws_app_session_start_idx",
-          "columns": [
-            "start_ms"
-          ],
+          "columns": ["start_ms"],
           "isUnique": false
         },
         "ws_app_session_end_idx": {
           "name": "ws_app_session_end_idx",
-          "columns": [
-            "end_ms"
-          ],
+          "columns": ["end_ms"],
           "isUnique": false
         }
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "ws_app_session_pkg_start_ms_pk": {
-          "columns": [
-            "pkg",
-            "start_ms"
-          ],
+          "columns": ["pkg", "start_ms"],
           "name": "ws_app_session_pkg_start_ms_pk"
         }
       },
@@ -4739,9 +4656,7 @@
       "indexes": {
         "ws_checkin_started_idx": {
           "name": "ws_checkin_started_idx",
-          "columns": [
-            "started_at"
-          ],
+          "columns": ["started_at"],
           "isUnique": false
         }
       },
@@ -4865,9 +4780,7 @@
       "indexes": {
         "ws_day_plan_date_idx": {
           "name": "ws_day_plan_date_idx",
-          "columns": [
-            "local_date"
-          ],
+          "columns": ["local_date"],
           "isUnique": false
         }
       },
@@ -5086,9 +4999,7 @@
       "indexes": {
         "ws_goal_period_idx": {
           "name": "ws_goal_period_idx",
-          "columns": [
-            "period_key"
-          ],
+          "columns": ["period_key"],
           "isUnique": false
         }
       },
@@ -5465,23 +5376,17 @@
       "indexes": {
         "ws_task_project_idx": {
           "name": "ws_task_project_idx",
-          "columns": [
-            "project_id"
-          ],
+          "columns": ["project_id"],
           "isUnique": false
         },
         "ws_task_due_local_date_idx": {
           "name": "ws_task_due_local_date_idx",
-          "columns": [
-            "due_local_date"
-          ],
+          "columns": ["due_local_date"],
           "isUnique": false
         },
         "ws_task_status_idx": {
           "name": "ws_task_status_idx",
-          "columns": [
-            "status"
-          ],
+          "columns": ["status"],
           "isUnique": false
         }
       },
@@ -5612,23 +5517,17 @@
       "indexes": {
         "ws_time_entry_started_idx": {
           "name": "ws_time_entry_started_idx",
-          "columns": [
-            "started_at"
-          ],
+          "columns": ["started_at"],
           "isUnique": false
         },
         "ws_time_entry_project_idx": {
           "name": "ws_time_entry_project_idx",
-          "columns": [
-            "project_id"
-          ],
+          "columns": ["project_id"],
           "isUnique": false
         },
         "ws_time_entry_task_idx": {
           "name": "ws_time_entry_task_idx",
-          "columns": [
-            "task_id"
-          ],
+          "columns": ["task_id"],
           "isUnique": false
         }
       },

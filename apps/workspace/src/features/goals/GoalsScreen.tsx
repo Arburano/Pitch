@@ -19,15 +19,12 @@ export function GoalsScreen() {
   return (
     <ScreenShell
       header={{
-        heading: t("goals.title"),
-        plain: true,
-        large: true,
-        actions: (
+        title: t("goals.title"),
+        back: (
           <IconButton
             icon="arrow_back"
             label={t("common.back")}
             onClick={() => go({ tab: "today" })}
-            className="rounded-full"
           />
         ),
       }}

@@ -213,6 +213,15 @@ async function seedDemo(invoke: Invoke, setNow: (ms: number | null) => void) {
     }
   }
   await seedTime(invoke, ids, taskIds);
+  for (const [period, title, done] of [
+    ["week", "Здати курс із транзисторів", false],
+    ["week", "Три тренування", true],
+    ["quarter", "Випустити Pitch 1.0", false],
+    ["year", "Вийти на B2 з англійської", false],
+  ] as const) {
+    const goal = await invoke<{ id: string }>("ws.goal.add", { period, title });
+    if (done) await invoke("ws.goal.update", { id: goal.id, done: true });
+  }
 }
 
 /** Демо: план Sport пн/ср/пт, ніби прийшов синхронізацією (сам Workspace `sp_*` не пише). */

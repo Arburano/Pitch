@@ -73,6 +73,17 @@ export class RateLimiter {
     return this.store.read(dayKey(key, this.clock().getTime()));
   }
 
+  /** Запити за останню хвилину (лише за час роботи застосунку). */
+  usedLastMinute(key: string): number {
+    const now = this.clock().getTime();
+    return (this.recent.get(key) ?? []).filter((t) => now - t < MINUTE).length;
+  }
+
+  /** Запити в добі квоти, якій належить момент `at`. */
+  usedOn(key: string, at: Date): number {
+    return this.store.read(dayKey(key, at.getTime()));
+  }
+
   /** Початок наступної доби квоти після `now`. */
   static nextDayStart(now: Date): Date {
     const shifted = new Date(now.getTime() + DAY_OFFSET);

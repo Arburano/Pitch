@@ -40,7 +40,7 @@ async function harness(replies: string[], failures = 0) {
     if (r.status !== "done") throw new Error(r.status);
     return r.output as T;
   };
-  return { run, files, system, calls: () => calls };
+  return { run, files, system, ctx, calls: () => calls };
 }
 
 describe("agent routines", () => {
@@ -79,5 +79,27 @@ describe("agent routines", () => {
     await h.files.write("memory.md", "Любить ранкові тренування");
     await h.run("agent.send", { text: "привіт" });
     expect(h.system.at(-1)).toContain("Любить ранкові тренування");
+  });
+});
+
+describe("agent usage report", () => {
+  it("lists used models with their limits and saves usage.md", async () => {
+    const h = await harness([]);
+    h.ctx.models = {
+      hasKey: () => true,
+      fetchGemini: async () => [],
+      fetchGroq: async () => [],
+      llm: () => h.ctx.llm,
+      usage: () => ({ usedToday: 3, blockedUntil: null }),
+      history: () => ({ lastMinute: 1, days: [3, 0, 2], resetAt: new Date(NOW + 3_600_000) }),
+    };
+    const { models } = await h.run<{ models: { today: number; perDay: number }[] }>(
+      "agent.usage.report",
+    );
+    expect(models.length).toBeGreaterThan(0);
+    expect(models[0]).toMatchObject({ today: 3 });
+    expect(await h.files.read("usage.md")).toContain("3 / ");
+    const { paths } = await h.run<{ paths: string[] }>("agent.files.list");
+    expect(paths).toEqual(["Agent/soul.md", "Agent/memory.md", "Agent/usage.md"]);
   });
 });

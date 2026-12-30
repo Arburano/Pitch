@@ -9,6 +9,7 @@ import { errorMessage, type NotesFolder, useCommand, useWorkspace } from "../../
 import { LanguageToggle } from "../../shared/LanguageToggle";
 import { ActionButton } from "../../shared/ui";
 import { EveningSection } from "./EveningSection";
+import { FilesSection } from "./FilesSection";
 import { FocusSection } from "./FocusSection";
 import { MirrorSection } from "./MirrorSection";
 import { ModelSettings } from "./ModelSettings";
@@ -158,6 +159,7 @@ function SettingsBody({ onModels, onClose }: { onModels(): void; onClose(): void
           <p className="t-meta text-on-surface-muted">{t("settings.free")}</p>
         </form>
       </section>
+      <FilesSection onClose={onClose} />
       <SyncSection />
       {notesFolder?.host.shared ? (
         <SharedFolderSection folder={notesFolder} shared={notesFolder.host.shared} />

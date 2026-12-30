@@ -1423,4 +1423,19 @@ export const en: Record<keyof typeof uk, string> = {
   "routine.phone": "Home screen widget",
   "routine.pinFailed":
     "The launcher cannot add widgets from the app: long-press the home screen and pick “Widgets”.",
+  "agentFiles.title": "Agent files",
+  "agentFiles.auto": "The agent writes on its own",
+  "agentFiles.autoNote":
+    "Morning focus and a nightly memory update. Runs while Pitch is open; anything missed is done at the next start.",
+  "agentFiles.on": "On",
+  "agentFiles.off": "Off",
+  "agentFiles.note":
+    "soul.md is the agent's character and you write it. The agent rewrites memory.md itself; the previous copy is memory.prev.md.",
+  "usageModels.title": "Model usage",
+  "usageModels.meta":
+    "{minute} of {perMinute} this minute · daily limit resets at {time} · {week} in 7 days",
+  "usageModels.note":
+    "Only Pitch requests from this device are counted: the API does not report the remaining quota.",
+  "usageModels.refresh": "Refresh",
+  "routines.morningThread": "Today's focus",
 };

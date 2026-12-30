@@ -3,8 +3,8 @@ import { createRepository, readWsSettings, schema, writeWsSetting } from "@study
 import { z } from "zod";
 import { AgentError } from "./errors";
 import { chatWithFallback } from "./fallback";
-import { AGENT_FILES, ensureAgentFiles, logFile } from "./files";
-import { WS_SETTING_NAMESPACE } from "./models";
+import { AGENT_DIR, AGENT_FILES, ensureAgentFiles, logFile } from "./files";
+import { catalogOf, readModelSettings, resolveModel, WS_SETTING_NAMESPACE } from "./models";
 import { deviceTimeZone, localNow } from "./prompt";
 import { cleanText, truncate } from "./safety";
 import type { AgentCtx } from "./types";
@@ -175,4 +175,91 @@ export const morningPost = defineCommand({
   },
 });
 
-export const routineCommands = [memoryUpdate, morningPost];
+export const filesList = defineCommand({
+  id: "agent.files.list",
+  summary: "The agent's own files (soul, memory, usage, daily logs), creating the defaults",
+  mutates: true,
+  input: z.object({}),
+  run: async (_i, ctx: AgentCtx): Promise<{ paths: string[] }> => {
+    const files = needFiles(ctx);
+    await ensureAgentFiles(files, ctx.language ?? "uk");
+    const paths: string[] = [AGENT_FILES.soul, AGENT_FILES.memory];
+    if ((await files.read(AGENT_FILES.usage)) !== null) paths.push(AGENT_FILES.usage);
+    paths.push(...(await files.logs()).slice(0, 7));
+    return { paths: paths.map((p) => `${AGENT_DIR}/${p}`) };
+  },
+});
+
+export interface ModelUsage {
+  ref: string;
+  label: string;
+  today: number;
+  perDay: number;
+  lastMinute: number;
+  perMinute: number;
+  /** ISO: коли почнеться нова доба квоти. */
+  resetAt: string;
+  /** Останні сім діб квоти, сьогодні перша. */
+  days: number[];
+}
+
+const USAGE_DAYS = 7;
+
+export const usageReport = defineCommand({
+  id: "agent.usage.report",
+  summary: "Requests to each model against its free limits; also saved to Agent/usage.md",
+  mutates: true,
+  input: z.object({}),
+  run: async (_i, ctx: AgentCtx): Promise<{ models: ModelUsage[] }> => {
+    const host = ctx.models;
+    if (!host?.history) return { models: [] };
+    const settings = await readModelSettings(ctx.store);
+    const current = new Set(
+      (["chat", "background"] as const).map((k) => resolveModel(settings, null, k).ref),
+    );
+    const models: ModelUsage[] = [];
+    for (const m of catalogOf(settings.cache, settings.experimental)) {
+      const h = host.history(m, USAGE_DAYS);
+      if (!current.has(m.ref) && h.days.every((n) => n === 0)) continue;
+      models.push({
+        ref: m.ref,
+        label: m.label,
+        today: h.days[0] ?? 0,
+        perDay: m.limit.perDay,
+        lastMinute: h.lastMinute,
+        perMinute: m.limit.perMinute,
+        resetAt: h.resetAt.toISOString(),
+        days: h.days,
+      });
+    }
+    if (ctx.files) await ctx.files.write(AGENT_FILES.usage, usageMarkdown(ctx, models));
+    return { models };
+  },
+});
+
+function usageMarkdown(ctx: AgentCtx, models: ModelUsage[]): string {
+  const uk = (ctx.language ?? "uk") === "uk";
+  const timeZone = ctx.timeZone ?? deviceTimeZone();
+  const lines = models.map(
+    (m) =>
+      `| ${m.label} | ${m.today} / ${m.perDay} | ${m.perMinute} | ${localNow(new Date(m.resetAt), timeZone, ctx.language ?? "uk")} | ${m.days.join(" · ")} |`,
+  );
+  return [
+    uk ? "# Використання моделей" : "# Model usage",
+    "",
+    uk
+      ? "Лише запити Pitch з цього пристрою: API не каже, скільки квоти лишилось насправді. Доба квоти починається опівночі за тихоокеанським часом."
+      : "Only Pitch requests from this device: the API does not report the remaining quota. A quota day starts at midnight Pacific time.",
+    "",
+    uk
+      ? "| Модель | Сьогодні | За хвилину (ліміт) | Оновиться | Останні 7 діб |"
+      : "| Model | Today | Per minute (limit) | Resets | Last 7 days |",
+    "| --- | --- | --- | --- | --- |",
+    ...lines,
+    "",
+    `${uk ? "Оновлено" : "Updated"}: ${localNow(ctx.now(), timeZone, ctx.language ?? "uk")}`,
+    "",
+  ].join("\n");
+}
+
+export const routineCommands = [memoryUpdate, morningPost, filesList, usageReport];

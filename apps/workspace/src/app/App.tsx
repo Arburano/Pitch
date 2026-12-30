@@ -6,6 +6,7 @@ import { AgentDock } from "../features/agent/AgentDock";
 import { AgentProvider } from "../features/agent/AgentProvider";
 import { AgentScreen, ProposalsScreen } from "../features/agent/AgentScreen";
 import { EveningPoster } from "../features/agent/EveningPoster";
+import { RoutinesBridge } from "../features/agent/RoutinesBridge";
 import { FocusBridge } from "../features/focus/FocusBridge";
 import { GoalsScreen } from "../features/goals/GoalsScreen";
 import { MirrorBridge } from "../features/mirror/MirrorBridge";
@@ -378,6 +379,7 @@ function Shell() {
               <TimerAlerts view={view} onNotice={showNotice} />
               <NotifyBridge inboxFolder={INBOX_FOLDER} onNotice={showNotice} />
               <EveningPoster />
+              <RoutinesBridge />
               <MirrorBridge onNotice={notify} />
               <SyncBridge />
               <UsageBridge />

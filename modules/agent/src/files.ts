@@ -20,6 +20,8 @@ export interface AgentFiles {
   write(path: string, content: string): Promise<void>;
   /** Дописати рядок (файл створюється з заголовком `title`). */
   append(path: string, line: string, title: string): Promise<void>;
+  /** Файли журналу (`logs/…`), новіші першими. */
+  logs(): Promise<string[]>;
 }
 
 export function vaultAgentFiles(
@@ -40,6 +42,13 @@ export function vaultAgentFiles(
   return {
     read,
     write,
+    async logs() {
+      return (await fs.list(abs("logs").replace(/\/$/, "")))
+        .filter((e) => e.name.endsWith(".md"))
+        .map((e) => `logs/${e.name}`)
+        .sort()
+        .reverse();
+    },
     async append(path, line, title) {
       const prev = await read(path);
       await write(path, `${prev ?? `# ${title}\n\n`}${line}\n`);

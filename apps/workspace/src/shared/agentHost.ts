@@ -9,6 +9,7 @@ import {
   DEFAULT_POLICY,
   type ProposalView,
   type ToolPolicy,
+  vaultAgentFiles,
 } from "@study/agent-module";
 import { type AnyCommand, Registry } from "@study/commands";
 import { type CounterStore, MemoryCounterStore, type RateLimit, RateLimiter } from "@study/core";
@@ -178,6 +179,18 @@ export class HostModels implements AgentModelHost {
     return { usedToday, blockedUntil: null };
   }
 
+  history(m: ChatModelInfo, days: number) {
+    const key = modelLimiterKey(m);
+    const now = this.clock();
+    return {
+      lastMinute: this.limiter.usedLastMinute(key),
+      days: Array.from({ length: days }, (_, i) =>
+        this.limiter.usedOn(key, new Date(now.getTime() - i * 86_400_000)),
+      ),
+      resetAt: RateLimiter.nextDayStart(now),
+    };
+  }
+
   llm(m: ChatModelInfo): ChatLlm {
     if (!this.hasKey(m.provider)) {
       if (m.provider === "gemini" && this.usesDemo && this.demo) return this.demo;
@@ -310,6 +323,7 @@ export function createAgentHost(opts: {
       models,
       tools,
       policy: AGENT_POLICY,
+      files: vaultAgentFiles(notes.fs, notes.root),
       toolCtx: { store, now: opts.now, fs: notes.fs, root: notes.root },
       // Текст уже без ключів (cleanText модуля); лише для налагодження.
       debug: (m) => console.warn(m),
