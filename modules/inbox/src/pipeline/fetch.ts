@@ -1,5 +1,6 @@
 import {
   type BadResponse,
+  DESKTOP_USER_AGENT,
   DownloadFailed,
   extractInstagramEmbed,
   type FetchedPage,
@@ -237,12 +238,14 @@ export class FetchRunner implements StepRunner {
   /** Пост спільноти YouTube: текст, картинки, прикріплене відео чи опитування. */
   private async saveYoutubePost(item: Item, url: string, dir: string): Promise<void> {
     // Без відповіді на cookie YouTube (у ЄС) показує сторінку згоди замість поста; `SOCS=CAI` —
-    // «відхилити все», як у yt-dlp. Одразу www: при переході між хостами cookie губиться.
+    // те, що ставить yt-dlp. Cookie губиться при переході між хостами, тому одразу www і з
+    // настільним User-Agent: мобільний YouTube перекидає на m.youtube.com.
     const address = new URL(url);
     address.protocol = "https:";
     address.hostname = "www.youtube.com";
     const { html, finalUrl } = await this.opts.pages.fetchHtml(address.href, {
       Cookie: "SOCS=CAI",
+      "User-Agent": DESKTOP_USER_AGENT,
     });
     const post = parseYoutubePost(html);
     if (!post) {

@@ -53,13 +53,14 @@ const ytPost = `<html><script>var ytInitialData = ${JSON.stringify({
   },
 })};</script></html>`;
 
-const posts: { url: string; cookie: string | undefined }[] = [];
+const posts: { url: string; cookie: string | undefined; agent: string | undefined }[] = [];
 
 const http: HttpClient = {
   request: async ({ url, headers }) => {
     if (url.includes("ggpht.com"))
       return response(200, new Uint8Array([4, 5]), { "content-type": "image/jpeg" }, url);
-    if (url.includes("youtube.com/post/")) posts.push({ url, cookie: headers?.Cookie });
+    if (url.includes("youtube.com/post/"))
+      posts.push({ url, cookie: headers?.Cookie, agent: headers?.["User-Agent"] });
     if (url.includes("youtube.com/post/"))
       return response(200, ytPost, { "content-type": "text/html" }, url);
     if (url.includes("cdninstagram") || url.endsWith(".png")) {
@@ -171,6 +172,8 @@ describe("fetch", () => {
     expect(posts.at(-1)).toEqual({
       url: "https://www.youtube.com/post/Ugkx1?is=abc",
       cookie: "SOCS=CAI",
+      // Мобільний UA YouTube перекинув би на m.youtube.com, і cookie загубилася б.
+      agent: expect.not.stringContaining("Mobile"),
     });
   });
 
