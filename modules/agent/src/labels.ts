@@ -32,10 +32,12 @@ const NOUNS: Record<string, Noun> = {
   task: { uk: ["задачу", "задачі", "задач"], en: ["task", "tasks"] },
   project: { uk: ["проєкт", "проєкти", "проєктів"], en: ["project", "projects"] },
   entry: { uk: ["запис", "записи", "записів"], en: ["record", "records"] },
+  file: { uk: ["файл", "файли", "файлів"], en: ["file", "files"] },
 };
 
 const nounFor = (command: string): keyof typeof NOUNS => {
   if (command.startsWith("notes.")) return "note";
+  if (command.startsWith("files.")) return "file";
   if (command.startsWith("ws.project.")) return "project";
   if (command === "ws.today" || command.startsWith("ws.task.")) return "task";
   return "entry";
@@ -73,7 +75,7 @@ export function toolLabel(
       const n = extra.count;
       if (n == null) return uk ? `Виконав ${command}` : `Ran ${command}`;
       const noun = NOUNS[nounFor(command)] as Noun;
-      if (command === "notes.search")
+      if (command === "notes.search" || command === "files.search")
         return uk ? `Знайшов ${counted(lang, noun, n)}` : `Found ${counted(lang, noun, n)}`;
       if (noun === NOUNS.entry)
         return uk ? `Прочитав ${counted(lang, noun, n)}` : `Read ${counted(lang, noun, n)}`;

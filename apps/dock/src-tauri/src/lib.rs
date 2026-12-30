@@ -1,3 +1,4 @@
+mod agent;
 mod files;
 
 use files::{FileRef, Scan};
@@ -138,6 +139,44 @@ fn dock_set_autostart(app: AppHandle, on: bool) -> Result<(), String> {
     done.map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn dock_sharing(app: AppHandle) -> agent::Sharing {
+    agent::sharing(&app)
+}
+
+#[tauri::command]
+fn dock_set_sharing(app: AppHandle, sharing: agent::Sharing) -> Result<(), String> {
+    agent::save_sharing(&app, sharing)
+}
+
+#[tauri::command]
+async fn dock_answer(
+    app: AppHandle,
+    state: State<'_, Roots>,
+    id: String,
+    limit: usize,
+    hits: Vec<agent::Hit>,
+    indexed: usize,
+    total: usize,
+) -> Result<(), String> {
+    let roots = current(&state);
+    let sharing = agent::sharing(&app);
+    let dir = agent::mailbox(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let results = agent::answer(&roots, sharing, limit, hits);
+        let body = serde_json::json!({
+            "allowed": sharing.search,
+            "fragments": sharing.fragments,
+            "results": results,
+            "indexed": indexed,
+            "total": total,
+        });
+        agent::write_response(&dir, &id, &body)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 fn show(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -182,7 +221,10 @@ pub fn run() {
             dock_trash,
             dock_reveal,
             dock_autostart,
-            dock_set_autostart
+            dock_set_autostart,
+            dock_sharing,
+            dock_set_sharing,
+            dock_answer
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -194,6 +236,7 @@ pub fn run() {
             roots.iter().for_each(|r| allow(&handle, r));
             app.manage(Roots(Mutex::new(roots)));
             tray(app)?;
+            agent::watch(handle.clone());
             if !std::env::args().any(|a| a == HIDDEN) {
                 show(&handle);
             }

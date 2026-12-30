@@ -45,3 +45,21 @@ export function findFiles(
     return record ? [{ record, at: at.get(id) ?? 0 }] : [];
   });
 }
+
+/** Кандидати для агента: з запасом, бо приватні файли відсіює нативна частина. */
+export function agentHits(
+  records: readonly IndexRecord[],
+  query: { query: string; kinds: readonly string[]; limit: number },
+  vector: Int8Array | null,
+) {
+  const pool = query.kinds.length ? records.filter((r) => query.kinds.includes(r.kind)) : records;
+  return findFiles(pool, query.query, vector, query.limit * 5).map(({ record, at }) => {
+    const snippet = record.snippets?.[at] ?? record.snippets?.[0];
+    return {
+      path: record.path,
+      kind: record.kind,
+      ...(snippet ? { snippet } : {}),
+      ...(record.kind === "audio" && at > 0 ? { at: at * 10 } : {}),
+    };
+  });
+}

@@ -29,6 +29,36 @@ export interface DockEmbedder extends Embedder {
   onDownload(listener: (fraction: number | null) => void): () => void;
 }
 
+export interface Sharing {
+  /** Агент Pitch може шукати: отримує назви, теки, типи й дати. */
+  search: boolean;
+  /** Ще й уривки тексту зі знайдених файлів. */
+  fragments: boolean;
+}
+
+export interface AgentQuery {
+  id: string;
+  query: string;
+  kinds: string[];
+  limit: number;
+}
+
+export interface AgentAnswer {
+  id: string;
+  limit: number;
+  hits: { path: string; kind: string; snippet?: string; at?: number }[];
+  indexed: number;
+  total: number;
+}
+
+/** Відповіді агентові Pitch; що з них вийде назовні, вирішує нативна частина. */
+export interface DockAgent {
+  sharing(): Promise<Sharing>;
+  setSharing(value: Sharing): Promise<void>;
+  /** Повертає відписку. */
+  serve(handle: (query: AgentQuery) => Promise<AgentAnswer>): () => void;
+}
+
 export interface DockPlatform {
   readonly mock: boolean;
   readonly store: DockStore;
@@ -45,5 +75,6 @@ export interface DockPlatform {
   trash(files: FileRef[]): Promise<string[]>;
   reveal(path: string): Promise<void>;
   /** Запуск разом із системою; `null` — платформа не вміє. */
+  readonly agent: DockAgent | null;
   readonly autostart: { get(): Promise<boolean>; set(on: boolean): Promise<void> } | null;
 }

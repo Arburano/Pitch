@@ -20,6 +20,7 @@ import {
   useState,
 } from "react";
 import type { DockPlatform, Root, Saved } from "../platform";
+import { agentHits } from "./find";
 
 export type Status = "idle" | "working" | "paused" | "battery" | "error";
 
@@ -201,6 +202,24 @@ export function DockProvider({
       .map((f): IndexRecord => ({ ...f, kind: kindOf(f.path), model: "", vectors: [] }));
     return [...indexed, ...waiting];
   }, [indexed, found]);
+
+  // Агент Pitch: слухач один, а записи бере з посилання — щоб не пропустити запит між рендерами.
+  const current = useRef(records);
+  current.current = records;
+  useEffect(() => {
+    if (!ready) return;
+    return platform.agent?.serve(async (query) => {
+      const list = current.current;
+      const vector = await embedder.query(query.query).catch(() => null);
+      return {
+        id: query.id,
+        limit: query.limit,
+        hits: agentHits(list, query, vector),
+        indexed: list.filter((r) => r.vectors.length > 0).length,
+        total: list.length,
+      };
+    });
+  }, [ready, platform, embedder]);
 
   const groups = useMemo(() => duplicateGroups(records), [records]);
 

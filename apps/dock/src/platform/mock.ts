@@ -122,6 +122,8 @@ function scene(k: number): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
+let sharing = { search: true, fragments: false };
+
 export function createMockPlatform(): DockPlatform {
   const gone = new Set<string>();
   let roots: Root[] = [{ path: "/demo", name: "Демо-бібліотека" }];
@@ -177,6 +179,13 @@ export function createMockPlatform(): DockPlatform {
       return [];
     },
     reveal: async () => {},
+    agent: {
+      sharing: async () => sharing,
+      setSharing: async (value) => {
+        sharing = value;
+      },
+      serve: () => () => {},
+    },
     autostart: null,
   };
 }

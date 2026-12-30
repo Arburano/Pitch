@@ -187,6 +187,23 @@ export const mockPlatform: WorkspacePlatform = {
   desktopWidget: null,
   updater: null,
   connectors: createMockConnectors(),
+  files: {
+    search: async () => ({
+      allowed: true,
+      fragments: false,
+      results: [
+        {
+          path: "/demo/Фото/Карпати/IMG_20251214_1130.jpg",
+          name: "IMG_20251214_1130.jpg",
+          kind: "photo",
+          size: 3_100_000,
+          modified: Date.UTC(2025, 11, 14, 11, 30),
+        },
+      ],
+      indexed: 1,
+      total: 1,
+    }),
+  },
   usage: fakeUsage,
   focus: fakeFocus,
   archive: createFakeArchive(archiveMode === "none"),

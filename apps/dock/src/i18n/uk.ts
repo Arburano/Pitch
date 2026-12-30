@@ -19,6 +19,11 @@ export const uk = {
   "settings.remove": "Прибрати теку {name}",
   "settings.autostart": "Запускати разом із системою",
   "settings.battery": "Не рахувати, коли від батареї",
+  "settings.agent": "Агент Pitch",
+  "settings.agentSearch": "Може шукати у файлах",
+  "settings.agentFragments": "Бачить уривки тексту",
+  "settings.agentNote":
+    "Знайдене (назви, шляхи, дати) йде хмарній моделі агента. Записи з тем «лише на пристрої» не передаються.",
   "settings.language": "Мова",
   "empty.title": "Додай теку з файлами",
   "empty.body": "AI Dock порахує їх на цьому комп'ютері. Нічого нікуди не надсилається.",

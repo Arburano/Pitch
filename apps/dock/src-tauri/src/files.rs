@@ -27,7 +27,7 @@ pub struct Scan {
     pub offline: Vec<String>,
 }
 
-fn file_ref(path: &Path, meta: &fs::Metadata) -> Option<FileRef> {
+pub fn file_ref(path: &Path, meta: &fs::Metadata) -> Option<FileRef> {
     let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
     Some(FileRef {
         path: path.to_str()?.to_owned(),

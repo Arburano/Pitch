@@ -6,11 +6,14 @@ import {
   type AgentModelHost,
   agentCommands,
   agentToolRegistry,
+  type ComputerCtx,
   type ConnectorCtx,
   type ConnectorHost,
+  computerCommands,
   connectorCommands,
   DbProposalStore,
   DEFAULT_POLICY,
+  type FileSearchHost,
   type ProposalView,
   suggestMute,
   type ToolPolicy,
@@ -266,7 +269,10 @@ export class HostLlm implements ChatLlm {
   }
 }
 
-export type ToolCtx = WorkspaceCtx & NotesCtx & ConnectorCtx & { agentFiles?: AgentFiles };
+export type ToolCtx = WorkspaceCtx &
+  NotesCtx &
+  ConnectorCtx &
+  ComputerCtx & { agentFiles?: AgentFiles };
 
 /**
  * Інструменти агента: типова політика без видалення проєкту (і його скасування) — це лише
@@ -310,6 +316,8 @@ export function createAgentHost(opts: {
   fetch?: FetchFn | null;
   /** Конектори до інших програм (платформа). */
   connectors?: ConnectorHost;
+  /** Пошук у файлах комп'ютера через AI Dock (лише ПК). */
+  files?: FileSearchHost;
 }): AgentHost {
   const { store } = opts;
   const tools = agentToolRegistry<ToolCtx>(
@@ -317,6 +325,8 @@ export function createAgentHost(opts: {
       ...workspaceCommands,
       ...notesCommands,
       ...connectorCommands,
+      // Без хоста (телефон) інструмента немає зовсім.
+      ...(opts.files ? computerCommands : []),
       suggestMute,
     ] as AnyCommand<ToolCtx>[],
     store,
@@ -343,6 +353,7 @@ export function createAgentHost(opts: {
         root: notes.root,
         agentFiles: vaultAgentFiles(notes.fs, notes.root),
         ...(opts.connectors ? { connectors: opts.connectors } : {}),
+        ...(opts.files ? { files: opts.files } : {}),
       },
       // Текст уже без ключів (cleanText модуля); лише для налагодження.
       debug: (m) => console.warn(m),

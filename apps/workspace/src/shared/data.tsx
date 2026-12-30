@@ -440,6 +440,7 @@ async function boot(): Promise<Ready> {
   };
   // Агент: розмови й пропозиції — у тій самій базі; інструменти — ws.* і notes.* (W5).
   const agent = createAgentHost({
+    ...(platform.files ? { files: platform.files } : {}),
     store,
     now,
     notesCtx: notesHost.ctx,

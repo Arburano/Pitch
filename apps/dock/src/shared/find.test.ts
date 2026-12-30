@@ -1,6 +1,6 @@
 import { type IndexRecord, packVector } from "@study/search";
 import { describe, expect, it } from "vitest";
-import { findFiles } from "./find";
+import { agentHits, findFiles } from "./find";
 import { clock, fileName, folderName, formatSize } from "./format";
 
 const record = (path: string, v: number[], over: Partial<IndexRecord> = {}): IndexRecord => ({
@@ -42,5 +42,17 @@ describe("format", () => {
     expect(formatSize(3 * 1024 * 1024, "en")).toBe("3 MB");
     expect(formatSize(1536, "en")).toBe("1.5 KB");
     expect(clock(68)).toBe("1:08");
+  });
+});
+
+describe("agentHits", () => {
+  it("фільтрує за типом і віддає уривок, що збігся", () => {
+    const hits = agentHits(records, { query: "річка", kinds: ["document"], limit: 3 }, null);
+    expect(hits.find((h) => h.path === "/a/щоденник.md")).toEqual({
+      path: "/a/щоденник.md",
+      kind: "document",
+      snippet: "Пес побіг уздовж річки",
+    });
+    expect(agentHits(records, { query: "річка", kinds: ["audio"], limit: 3 }, null)).toEqual([]);
   });
 });

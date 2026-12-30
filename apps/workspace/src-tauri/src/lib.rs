@@ -9,6 +9,7 @@
 
 mod connectors;
 mod db;
+mod dock;
 mod notes_dir;
 mod secrets;
 mod widget;
@@ -65,6 +66,7 @@ pub fn run() {
             connectors::connectors_remove,
             connectors::connector_tools,
             connectors::connector_call,
+            dock::dock_search,
             secrets::secret_get,
             secrets::secret_set,
             widget::widget_open,

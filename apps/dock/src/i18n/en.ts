@@ -21,6 +21,11 @@ export const en: Messages = {
   "settings.remove": "Remove folder {name}",
   "settings.autostart": "Start with the system",
   "settings.battery": "Pause on battery",
+  "settings.agent": "Pitch agent",
+  "settings.agentSearch": "Can search the files",
+  "settings.agentFragments": "Sees text fragments",
+  "settings.agentNote":
+    "What is found (names, paths, dates) goes to the agent's cloud model. Records from on-device-only topics are never shared.",
   "settings.language": "Language",
   "empty.title": "Add a folder with files",
   "empty.body": "AI Dock indexes them on this computer. Nothing is sent anywhere.",

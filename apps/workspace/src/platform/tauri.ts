@@ -350,5 +350,6 @@ export async function tauriPlatform(): Promise<WorkspacePlatform> {
     usage: createTauriUsage((cmd, args) => invoke(cmd, args)),
     focus: createTauriFocus((cmd, args) => invoke(cmd, args)),
     archive: createTauriArchive((cmd, args) => invoke(cmd, args)),
+    files: isAndroid() ? null : { search: (query) => invoke("dock_search", { query }) },
   };
 }

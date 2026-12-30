@@ -8,10 +8,18 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
   const { t, locale, setLocale } = useI18n();
   const [autostart, setAutostart] = useState(false);
   const host = dock.platform.autostart;
+  const agent = dock.platform.agent;
+  const [sharing, setSharing] = useState({ search: false, fragments: false });
 
   useEffect(() => {
     if (open) void host?.get().then(setAutostart);
   }, [open, host]);
+
+  useEffect(() => {
+    if (open) void agent?.sharing().then(setSharing);
+  }, [open, agent]);
+
+  const share = (next: typeof sharing) => void agent?.setSharing(next).then(() => setSharing(next));
 
   return (
     <Sheet
@@ -49,6 +57,24 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
           on={dock.pauseOnBattery}
           onChange={dock.setPauseOnBattery}
         />
+        {agent && (
+          <>
+            <h3 className="t-title-md">{t("settings.agent")}</h3>
+            <Toggle
+              label={t("settings.agentSearch")}
+              on={sharing.search}
+              onChange={(search) => share({ ...sharing, search })}
+            />
+            {sharing.search && (
+              <Toggle
+                label={t("settings.agentFragments")}
+                on={sharing.fragments}
+                onChange={(fragments) => share({ ...sharing, fragments })}
+              />
+            )}
+            <p className="text-on-surface-variant t-body-md">{t("settings.agentNote")}</p>
+          </>
+        )}
         <SegmentedControl
           label={t("settings.language")}
           value={locale}

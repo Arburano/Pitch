@@ -1,4 +1,5 @@
 export * from "./commands";
+export * from "./computer";
 export * from "./connectors";
 export * from "./errors";
 export * from "./fallback";

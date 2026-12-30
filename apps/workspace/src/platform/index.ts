@@ -1,4 +1,4 @@
-import type { ConnectorHost } from "@study/agent-module";
+import type { ConnectorHost, FileSearchHost } from "@study/agent-module";
 import type { SyncTransport } from "@study/sync";
 import type { VaultFs } from "@study/vault";
 import { isTauri } from "@tauri-apps/api/core";
@@ -148,6 +148,8 @@ export interface WorkspacePlatform {
   readonly connectors: ConnectorHost;
   /** Нове в Archive: Android — ContentProvider самого Archive, ПК — тека `Inbox/`. Лише читання. */
   readonly archive: ArchiveHost;
+  /** Пошук у файлах комп'ютера через AI Dock; `null` — телефон. */
+  readonly files: FileSearchHost | null;
 }
 
 /** Синхронно: чи працюємо в Tauri (для UI, що не чекає на `getPlatform()`). */
