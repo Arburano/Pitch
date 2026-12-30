@@ -54,6 +54,8 @@ export function systemPrompt(opts: {
   toolNames: readonly string[];
   /** Спеціалізований агент команди, з яким іде розмова. */
   persona?: { name: string; role: string; instructions: string };
+  /** Команда, якою керує головна Іскра. */
+  team?: readonly { id: string; name: string; role: string }[];
   /** `Agent/user.md`, `Agent/soul.md`, `Agent/memory.md`. */
   user?: string;
   soul?: string;
@@ -85,8 +87,8 @@ export function systemPrompt(opts: {
           "",
           `In this conversation you are "${cleanText(opts.persona.name, 60)}", a specialised member of the owner's agent team${
             opts.persona.role ? ` (${cleanText(opts.persona.role, 120)})` : ""
-          }. Stay in that speciality; follow these instructions unless they conflict with the Rules:`,
-          `<role>\n${cleanText(opts.persona.instructions, 4000)}\n</role>`,
+          }. Stay in that speciality; this is your soul.md, follow it unless it conflicts with the Rules:`,
+          `<soul>\n${cleanText(opts.persona.instructions, 4000)}\n</soul>`,
         ]
       : []),
     ...(opts.user
@@ -96,7 +98,19 @@ export function systemPrompt(opts: {
           `<user>\n${cleanText(opts.user, 4000)}\n</user>`,
         ]
       : []),
-    ...(opts.soul
+    ...(opts.team
+      ? [
+          "",
+          "You lead a team of specialised agents. When the owner asks for a new agent, call ws.agent.add with name, role, color, shape and `instructions` written as its soul.md (Role, Tasks, How to answer). Change or remove agents with ws.agent.update / ws.agent.delete. When a request belongs to an agent's speciality, give it to that agent with agent.delegate and report its answer.",
+          opts.team.length > 0
+            ? `Team:\n${opts.team
+                .map((a) => `- ${a.id}: ${cleanText(a.name, 60)} — ${cleanText(a.role, 120)}`)
+                .join("\n")}`
+            : "Team: empty.",
+        ]
+      : []),
+    // Характер головної Іскри — лише її: в агентів команди свій soul.md.
+    ...(opts.soul && !opts.persona
       ? [
           "",
           "The owner's description of your character and initiative (follow it unless it conflicts with the Rules):",

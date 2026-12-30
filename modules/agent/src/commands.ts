@@ -8,14 +8,15 @@ import {
 } from "@study/commands";
 import { uuidv7 } from "@study/core";
 import { createRepository, type LocalStore, type Row, schema } from "@study/db";
-import type { ChatTurn } from "@study/providers";
+import type { ChatLlm, ChatTurn } from "@study/providers";
 import { eq, like } from "drizzle-orm";
 import { z } from "zod";
+import type { ConnectorCtx } from "./connectors";
 import { AgentError, toAgentError } from "./errors";
 import { MAX_SWITCHES, withRetry } from "./fallback";
 import { AGENT_FILES, logFile } from "./files";
 import { subjectOf } from "./labels";
-import { ASK_TOOL_ID, exposedCommands, runAgentTurn } from "./loop";
+import { ASK_TOOL_ID, type DelegateHandler, exposedCommands, runAgentTurn } from "./loop";
 import {
   catalogOf,
   modelCommands,
@@ -44,7 +45,7 @@ import {
   validateAsk,
 } from "./questions";
 import { routineCommands } from "./routines";
-import { cleanText } from "./safety";
+import { cleanText, truncate } from "./safety";
 import {
   type AgentCtx,
   type AgentLanguage,
@@ -52,7 +53,9 @@ import {
   type ContextChip,
   chipSchema,
   DEFAULT_LIMITS,
+  DEFAULT_POLICY,
   type EveningTrace,
+  type ToolPolicy,
   type TraceEntry,
 } from "./types";
 
@@ -324,16 +327,30 @@ export const send = defineCommand({
     const profile = thread.agentId
       ? await createRepository(ctx.store, schema.agentProfile).get(thread.agentId)
       : null;
-    const system = systemPrompt({
-      ...(profile ? { persona: profile } : {}),
+    const connected =
+      (await (ctx.toolCtx as ConnectorCtx | undefined)?.connectors?.list().catch(() => []))
+        ?.length ?? 0;
+    const base = ctx.policy ?? DEFAULT_POLICY;
+    // Без конекторів їхні інструменти лише засмічують запит; агенти команди не керують командою.
+    const policyFor = (member: boolean): ToolPolicy => ({
+      allow: base.allow,
+      deny: [...base.deny, ...(connected ? [] : ["connectors."]), ...(member ? ["ws.agent."] : [])],
+    });
+    const policy = policyFor(!!profile);
+    const team = await createRepository(ctx.store, schema.agentProfile).list();
+    const shared = {
       user: await file(AGENT_FILES.user),
-      soul: await file(AGENT_FILES.soul),
       memory: await file(AGENT_FILES.memory),
+    };
+    const system = systemPrompt({
+      ...(profile ? { persona: profile } : { team }),
+      ...shared,
+      soul: await file(AGENT_FILES.soul),
       now: ctx.now(),
       timeZone,
       language,
       chips,
-      toolNames: exposedCommands(ctx.tools, ctx.policy).map((c) => c.id),
+      toolNames: exposedCommands(ctx.tools, policy).map((c) => c.id),
     });
     const created: string[] = [];
     // Модель: розмова → глобальна → запасна (W8a). Без `models` — завжди `ctx.llm`.
@@ -357,6 +374,41 @@ export const send = defineCommand({
         )
         .catch(() => {});
     };
+    const onProposal = async (id: string) => {
+      created.push(id);
+      // Пропозиція з іншим сховищем у реєстрі — не наша таблиця, прив'язувати нічого.
+      if (await proposals.view(id)) await proposals.attachThread(id, thread.id);
+    };
+    /** Окремий хід агента команди: свій soul.md, спільна пам'ять, без питань і передоручень. */
+    const delegateTo =
+      (llm: ChatLlm): DelegateHandler =>
+      async (args) => {
+        const ref = String(args.agent ?? "");
+        const member = team.find((a) => a.id === ref || a.name === ref);
+        const task = cleanText(String(args.task ?? ""), 4000);
+        if (!member || !task) throw new AgentError("invalid", "Unknown agent or empty task");
+        const memberPolicy = policyFor(true);
+        const result = await runAgentTurn({
+          llm,
+          registry: ctx.tools,
+          toolCtx: ctx.toolCtx,
+          system: systemPrompt({
+            persona: member,
+            ...shared,
+            now: ctx.now(),
+            timeZone,
+            language,
+            chips,
+            toolNames: exposedCommands(ctx.tools, memberPolicy).map((c) => c.id),
+          }),
+          turns: [{ role: "user", text: task }],
+          limits,
+          language,
+          policy: memberPolicy,
+          onProposal,
+        });
+        return { name: member.name, text: result.text, proposalIds: result.proposalIds };
+      };
     for (;;) {
       const llm = withRetry(ctx.models && info ? ctx.models.llm(info) : ctx.llm, ctx.sleep);
       try {
@@ -368,12 +420,9 @@ export const send = defineCommand({
           turns: historyTurns(rows, limits, await questionViews(ctx.store, ctx.now(), thread.id)),
           limits,
           language,
-          ...(ctx.policy ? { policy: ctx.policy } : {}),
-          onProposal: async (id) => {
-            created.push(id);
-            // Пропозиція з іншим сховищем у реєстрі — не наша таблиця, прив'язувати нічого.
-            if (await proposals.view(id)) await proposals.attachThread(id, thread.id);
-          },
+          policy,
+          onProposal,
+          ...(!profile && team.length > 0 ? { delegate: delegateTo(llm) } : {}),
           ask: async (args, reason) => {
             const q = await createQuestion(ctx, {
               threadId: thread.id,
@@ -580,7 +629,17 @@ async function applyOnce(ctx: AgentCtx, id: string, record = true) {
     }
     throw toAgentError(e, langOf(ctx), ctx.timeZone, ctx.debug);
   }
-  if (record) await recordDecision(ctx, p, decisionText(langOf(ctx), p, "applied"));
+  // Відповідь зовнішньої програми потрібна і власнику, і моделі в наступному ході.
+  const answer =
+    p.command === "connectors.call" ? (result as { result?: string } | null)?.result : undefined;
+  if (record) {
+    const done = decisionText(langOf(ctx), p, "applied");
+    await recordDecision(
+      ctx,
+      p,
+      answer ? `${done}\n${truncate(cleanText(answer, 4000), 1500)}` : done,
+    );
+  }
   return { proposal: (await store.view(id)) ?? p, result };
 }
 

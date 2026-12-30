@@ -5,6 +5,8 @@ import {
   type AgentModelHost,
   agentCommands,
   agentToolRegistry,
+  type ConnectorHost,
+  connectorCommands,
   DbProposalStore,
   DEFAULT_POLICY,
   type ProposalView,
@@ -303,10 +305,12 @@ export function createAgentHost(opts: {
   demo: ChatLlm | null;
   /** HTTP для Gemini; `null` / не задано — `globalThis.fetch`. */
   fetch?: FetchFn | null;
+  /** Конектори до інших програм (платформа). */
+  connectors?: ConnectorHost;
 }): AgentHost {
   const { store } = opts;
   const tools = agentToolRegistry<ToolCtx>(
-    [...workspaceCommands, ...notesCommands] as AnyCommand<ToolCtx>[],
+    [...workspaceCommands, ...notesCommands, ...connectorCommands] as AnyCommand<ToolCtx>[],
     store,
     opts.now,
   );
@@ -324,7 +328,13 @@ export function createAgentHost(opts: {
       tools,
       policy: AGENT_POLICY,
       files: vaultAgentFiles(notes.fs, notes.root),
-      toolCtx: { store, now: opts.now, fs: notes.fs, root: notes.root },
+      toolCtx: {
+        store,
+        now: opts.now,
+        fs: notes.fs,
+        root: notes.root,
+        ...(opts.connectors ? { connectors: opts.connectors } : {}),
+      },
       // Текст уже без ключів (cleanText модуля); лише для налагодження.
       debug: (m) => console.warn(m),
     };

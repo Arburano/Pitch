@@ -10,7 +10,7 @@ export function TeamRow() {
   const agent = useAgentUi();
   const team = useTeam();
   if (team.length === 0) return null;
-  const all = [{ id: null, name: t("team.main"), color: "blue" }, ...team];
+  const all = [{ id: null, name: t("team.main"), color: "blue", shape: "star" }, ...team];
   return (
     <div data-team-row className="mt-4 flex justify-center gap-2 overflow-x-auto px-2 pb-1">
       {all.map((a) => {
@@ -26,7 +26,7 @@ export function TeamRow() {
               active ? "bg-surface-high" : "hover:bg-surface-high",
             )}
           >
-            <AgentAvatar color={a.color} size={36} />
+            <AgentAvatar color={a.color} shape={a.shape} size={36} />
             <span className="t-meta w-full truncate px-1">{a.name}</span>
           </button>
         );

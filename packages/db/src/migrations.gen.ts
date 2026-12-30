@@ -36,4 +36,5 @@ export const MIGRATION_SQL: Record<string, string> = {
     "CREATE TABLE `ws_goal` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`created_at` integer NOT NULL,\n\t`updated_at` integer NOT NULL,\n\t`rev` text NOT NULL,\n\t`device_id` text NOT NULL,\n\t`is_deleted` integer DEFAULT false NOT NULL,\n\t`period` text NOT NULL,\n\t`period_key` text NOT NULL,\n\t`title` text NOT NULL,\n\t`done_at` text,\n\t`sort_key` text DEFAULT '' NOT NULL\n);\n--> statement-breakpoint\nCREATE INDEX `ws_goal_period_idx` ON `ws_goal` (`period_key`);",
   "0017_numerous_old_lace":
     "CREATE TABLE `agent_profile` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`created_at` integer NOT NULL,\n\t`updated_at` integer NOT NULL,\n\t`rev` text NOT NULL,\n\t`device_id` text NOT NULL,\n\t`is_deleted` integer DEFAULT false NOT NULL,\n\t`name` text NOT NULL,\n\t`color` text DEFAULT 'violet' NOT NULL,\n\t`role` text DEFAULT '' NOT NULL,\n\t`instructions` text DEFAULT '' NOT NULL\n);\n--> statement-breakpoint\nALTER TABLE `agent_thread` ADD `agent_id` text;",
+  "0018_gifted_screwball": "ALTER TABLE `agent_profile` ADD `shape` text DEFAULT 'star' NOT NULL;",
 };

@@ -1,3 +1,4 @@
+import type { ConnectorHost } from "@study/agent-module";
 import { AgentError, type ProposalView } from "@study/agent-module";
 import { CommandError, Registry } from "@study/commands";
 import { createRepository, getMeta, type LocalStore, openStore, schema, setMeta } from "@study/db";
@@ -91,6 +92,7 @@ export interface Workspace {
   desktopWidget: DesktopWidgetHost | null;
   /** «Оновлення» Pitch на ПК. */
   updater: UpdaterHost | null;
+  connectors: ConnectorHost;
   /** Виклик як `invoke`, але з «зараз» = `at` (див. `mutateAt`). */
   invokeAt: <T>(at: number, id: string, input?: unknown) => Promise<T>;
   /** Дзеркало задач у `Задачі.md` (W8c2). */
@@ -216,11 +218,11 @@ async function seedDemo(invoke: Invoke, setNow: (ms: number | null) => void) {
     }
   }
   await seedTime(invoke, ids, taskIds);
-  for (const [name, color, role] of [
-    ["Тренер", "red", "Тренування й здоров'я"],
-    ["Вчитель", "yellow", "Навчання й мови"],
+  for (const [name, color, shape, role] of [
+    ["Тренер", "red", "triangle", "Тренування й здоров'я"],
+    ["Вчитель", "yellow", "square", "Навчання й мови"],
   ] as const) {
-    await invoke("ws.agent.add", { name, color, role });
+    await invoke("ws.agent.add", { name, color, shape, role });
   }
   for (const [period, title, done] of [
     ["week", "Здати курс із транзисторів", false],
@@ -444,6 +446,7 @@ async function boot(): Promise<Ready> {
     // Демо-модель відповідає лише без ключа (і в браузері, і на пристрої) — HostLlm.
     demo: createDemoLlm(),
     fetch: platform.fetch,
+    connectors: platform.connectors,
   });
   // Ключ із системного сховища; недоступне сховище не зупиняє запуск (ключ — лише до закриття).
   await geminiKeyStore
@@ -737,6 +740,7 @@ async function boot(): Promise<Ready> {
     notify: platform.notify,
     desktopWidget: platform.desktopWidget,
     updater: platform.updater,
+    connectors: platform.connectors,
     invokeAt,
     mirror: mirrorHost,
     usage: new UsageSync({

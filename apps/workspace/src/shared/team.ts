@@ -11,6 +11,7 @@ export function useTeam(): AgentProfile[] {
 export function useCurrentAgent(threadId: string | null): {
   profile: AgentProfile | null;
   color: string;
+  shape: string;
 } {
   const { agentId } = useAgentUi();
   const team = useTeam();
@@ -21,5 +22,5 @@ export function useCurrentAgent(threadId: string | null): {
   );
   const id = threadId ? (thread.data?.thread.agentId ?? null) : agentId;
   const profile = team.find((a) => a.id === id) ?? null;
-  return { profile, color: profile?.color ?? "blue" };
+  return { profile, color: profile?.color ?? "blue", shape: profile?.shape ?? "star" };
 }

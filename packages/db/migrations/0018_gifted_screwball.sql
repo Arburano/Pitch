@@ -1,0 +1,1 @@
+ALTER TABLE `agent_profile` ADD `shape` text DEFAULT 'star' NOT NULL;

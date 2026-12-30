@@ -18,12 +18,22 @@ export const AGENT_COLORS = [
   "cyan",
   "orange",
 ] as const;
+export const AGENT_SHAPES = [
+  "star",
+  "circle",
+  "square",
+  "diamond",
+  "rectangle",
+  "triangle",
+] as const;
+export type AgentShape = (typeof AGENT_SHAPES)[number];
 export type AgentColor = (typeof AGENT_COLORS)[number];
 export type AgentProfile = Row<typeof schema.agentProfile>;
 
 const fields = {
   name: z.string().trim().min(1).max(40),
   color: z.enum(AGENT_COLORS),
+  shape: z.enum(AGENT_SHAPES),
   role: z.string().trim().max(120).describe("one line: what this agent is for"),
   instructions: z
     .string()
@@ -56,6 +66,7 @@ export const agentAdd = defineCommand({
   input: z.object({
     name: fields.name,
     color: fields.color.default("violet"),
+    shape: fields.shape.default("circle"),
     role: fields.role.default(""),
     instructions: fields.instructions.default(""),
   }),
@@ -73,6 +84,7 @@ export const agentUpdate = defineCommand({
     id: z.string().min(1),
     name: fields.name.optional(),
     color: fields.color.optional(),
+    shape: fields.shape.optional(),
     role: fields.role.optional(),
     instructions: fields.instructions.optional(),
   }),

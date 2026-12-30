@@ -7,6 +7,7 @@
 //! Використання застосунків на Android — плагін `plugins/lifeos-usage` (W8j, рішення 17).
 //! Нове в Archive — плагін `plugins/lifeos-archive`.
 
+mod connectors;
 mod db;
 mod notes_dir;
 mod secrets;
@@ -59,6 +60,11 @@ pub fn run() {
             db::db_batch,
             notes_dir::notes_default_dir,
             notes_dir::notes_allow_dir,
+            connectors::connectors_list,
+            connectors::connectors_save,
+            connectors::connectors_remove,
+            connectors::connector_tools,
+            connectors::connector_call,
             secrets::secret_get,
             secrets::secret_set,
             widget::widget_open,

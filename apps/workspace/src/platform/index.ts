@@ -1,3 +1,4 @@
+import type { ConnectorHost } from "@study/agent-module";
 import type { SyncTransport } from "@study/sync";
 import type { VaultFs } from "@study/vault";
 import { isTauri } from "@tauri-apps/api/core";
@@ -143,6 +144,8 @@ export interface WorkspacePlatform {
   readonly desktopWidget: DesktopWidgetHost | null;
   /** «Оновлення» (ПК, збірка з релізу); `null` — Android, браузер і локальні збірки. */
   readonly updater: UpdaterHost | null;
+  /** Конектори до інших програм (MCP, CLI). */
+  readonly connectors: ConnectorHost;
   /** Нове в Archive: Android — ContentProvider самого Archive, ПК — тека `Inbox/`. Лише читання. */
   readonly archive: ArchiveHost;
 }

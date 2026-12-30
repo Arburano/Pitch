@@ -259,6 +259,7 @@ export async function tauriPlatform(): Promise<WorkspacePlatform> {
       import("./notify"),
     ]);
   const { createDesktopUpdater } = await import("./updater");
+  const { createTauriConnectors } = await import("./connectors");
   // Android — шторка; ПК — status() каже supported: false → null.
   const notify = await createTauriNotify({
     invoke: (cmd, args) => invoke(cmd, args),
@@ -343,6 +344,7 @@ export async function tauriPlatform(): Promise<WorkspacePlatform> {
           open: () => invoke<void>("widget_open"),
           showMain: () => invoke<void>("widget_show_main"),
         },
+    connectors: createTauriConnectors(!isAndroid()),
     updater:
       !isAndroid() && import.meta.env.VITE_UPDATES === "github" ? createDesktopUpdater() : null,
     usage: createTauriUsage((cmd, args) => invoke(cmd, args)),

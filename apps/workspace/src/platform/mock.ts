@@ -1,3 +1,4 @@
+import type { Connector, ConnectorHost } from "@study/agent-module";
 import { createDemoConnector } from "@study/sync/demo";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { createFakeArchive } from "./archive";
@@ -185,7 +186,32 @@ export const mockPlatform: WorkspacePlatform = {
   notify: fakeNotify,
   desktopWidget: null,
   updater: null,
+  connectors: createMockConnectors(),
   usage: fakeUsage,
   focus: fakeFocus,
   archive: createFakeArchive(archiveMode === "none"),
 };
+
+/** Браузер: конектори в пам'яті з двома демо-інструментами, нічого не запускається. */
+function createMockConnectors(): ConnectorHost {
+  let list: Connector[] = [];
+  let next = 1;
+  return {
+    processes: true,
+    list: async () => list,
+    async save(draft, token) {
+      const id = draft.id || `demo-${next++}`;
+      const saved = { ...draft, id, hasToken: !!token };
+      list = [...list.filter((c) => c.id !== id), saved];
+      return saved;
+    },
+    async remove(id) {
+      list = list.filter((c) => c.id !== id);
+    },
+    tools: async () => [
+      { name: "search", description: "Search (demo)", inputSchema: {} },
+      { name: "create", description: "Create (demo)", inputSchema: {} },
+    ],
+    call: async (_id, tool) => `demo: ${tool}`,
+  };
+}

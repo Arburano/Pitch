@@ -2,8 +2,9 @@ import { IconButton } from "@study/ui";
 import { go } from "../../app/route";
 import { useI18n } from "../../i18n";
 import { useAgentUi } from "../../shared/agent";
-import { LiveSpark } from "../../shared/Spark";
+import { LiveSpark, SparkShape } from "../../shared/Spark";
 import { useCurrentAgent } from "../../shared/team";
+
 import { AgentChat } from "./AgentChat";
 import { ProposalsButton } from "./AgentScreen";
 import { ModelStatus } from "./ModelSettings";
@@ -37,7 +38,9 @@ export function AgentDock() {
           title={t("dock.expand")}
           className="mt-auto mb-[calc(var(--s-6)+var(--safe-bottom))] flex size-12 items-center justify-center rounded-full"
         >
-          <LiveSpark size="strip" />
+          <SparkShape shape={who.shape}>
+            <LiveSpark size="strip" />
+          </SparkShape>
         </button>
       </aside>
     );
@@ -81,7 +84,9 @@ export function AgentDock() {
         />
         <ProposalsButton />
       </header>
-      <AgentChat key={agent.threadId ?? "new"} threadId={agent.threadId} variant="panel" />
+      <SparkShape shape={who.shape}>
+        <AgentChat key={agent.threadId ?? "new"} threadId={agent.threadId} variant="panel" />
+      </SparkShape>
     </aside>
   );
 }

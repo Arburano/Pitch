@@ -26,6 +26,22 @@ export type SparkSize = "nav" | "rail" | "reply" | "stage" | "dock" | "strip";
 const VIEW = "150 150 724 724";
 const BODY =
   "M512 206c24 0 40 16 50 44 34 98 114 178 212 212 28 10 44 26 44 50s-16 40-44 50c-98 34-178 114-212 212-10 28-26 44-50 44s-40-16-50-44c-34-98-114-178-212-212-28-10-44-26-44-50s16-40 44-50c98-34 178-114 212-212 10-28 26-44 50-44z";
+/** Фігурки агентів команди; головна Іскра — завжди зірка. */
+const SHAPES: Record<string, string> = {
+  star: BODY,
+  circle: "M512 222a290 290 0 1 1 0 580a290 290 0 1 1 0-580z",
+  square: "M252 252h520v520H252z",
+  diamond: "M512 204L820 512L512 820L204 512z",
+  rectangle: "M214 318h596v388H214z",
+  triangle: "M512 214L822 766H202z",
+};
+const SparkShapeContext = createContext("star");
+
+/** Під ним жива Іскра має фігуру співрозмовника. */
+export function SparkShape({ shape, children }: { shape: string; children: ReactNode }) {
+  return <SparkShapeContext.Provider value={shape}>{children}</SparkShapeContext.Provider>;
+}
+
 const ORBS = [
   { turn: 0, r: 26 },
   { turn: 120, r: 19 },
@@ -33,12 +49,21 @@ const ORBS = [
 ];
 
 /** Фігурка агента команди: та сама Іскра з очима, свого кольору. */
-export function AgentAvatar({ color, size = 40 }: { color: string; size?: number }) {
+export function AgentAvatar({
+  color,
+  shape = "star",
+  size = 40,
+}: {
+  color: string;
+  shape?: string;
+  size?: number;
+}) {
+  const d = SHAPES[shape] ?? BODY;
   return (
     <span data-agent={color} className="inline-flex shrink-0">
       <svg viewBox={VIEW} width={size} height={size} aria-hidden="true">
         <path
-          d={BODY}
+          d={d}
           fill="var(--c-spark-edge)"
           stroke="var(--c-spark-edge)"
           strokeWidth="60"
@@ -115,6 +140,7 @@ function Spark({
   ref?: React.Ref<HTMLSpanElement>;
 }) {
   const id = useId();
+  const body = SHAPES[useContext(SparkShapeContext)] ?? BODY;
   return (
     <span
       ref={ref}
@@ -146,7 +172,7 @@ function Spark({
             </radialGradient>
           </defs>
           <path
-            d={BODY}
+            d={body}
             fill={`url(#${id})`}
             stroke={`url(#${id})`}
             strokeWidth="60"

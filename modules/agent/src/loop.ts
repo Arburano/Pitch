@@ -61,6 +61,33 @@ function askParameters(): Record<string, unknown> {
   return schema;
 }
 
+/** Вбудований інструмент головної Іскри: доручити завдання агенту команди. */
+export const DELEGATE_TOOL_ID = "agent.delegate";
+export const DELEGATE_TOOL_NAME = toolName(DELEGATE_TOOL_ID);
+
+export const delegateTool = (): ChatTool => ({
+  name: DELEGATE_TOOL_NAME,
+  description:
+    "Give a task to a specialised agent of the team and get its answer back. Put everything it needs into `task`: it does not see this conversation.",
+  parameters: {
+    type: "object",
+    properties: {
+      agent: { type: "string", description: "agent id or name from the team list" },
+      task: { type: "string", description: "what to do, with the needed facts" },
+    },
+    required: ["agent", "task"],
+  },
+});
+
+export const MAX_DELEGATIONS = 3;
+
+export interface DelegateResult {
+  name: string;
+  text: string;
+  proposalIds: string[];
+}
+export type DelegateHandler = (args: Record<string, unknown>) => Promise<DelegateResult>;
+
 /** Хост циклу для `agent.ask`: зберігає питання й повертає його id; помилка — текст для моделі. */
 export type AskHandler = (args: Record<string, unknown>, reason?: string) => Promise<string>;
 
@@ -88,6 +115,8 @@ export interface TurnOptions<C> {
   onProposal?: (proposalId: string) => Promise<void>;
   /** Є — модель бачить інструмент `agent.ask`; виклик завершує хід. */
   ask?: AskHandler;
+  /** Є — модель бачить `agent.delegate`. */
+  delegate?: DelegateHandler;
 }
 
 const errorText = (e: unknown) =>
@@ -107,6 +136,8 @@ export async function runAgentTurn<C>(opts: TurnOptions<C>): Promise<TurnResult>
   const { llm, registry, limits, language } = opts;
   const { tools, byName } = agentTools(registry, opts.policy);
   if (opts.ask) tools.push(askTool());
+  if (opts.delegate) tools.push(delegateTool());
+  let delegations = 0;
   const turns = [...opts.turns];
   const trace: TraceEntry[] = [];
   const proposalIds: string[] = [];
@@ -171,6 +202,41 @@ export async function runAgentTurn<C>(opts: TurnOptions<C>): Promise<TurnResult>
             status: "error",
             error,
             label: toolLabel(language, ASK_TOOL_ID, "error"),
+          });
+          respond({ status: "error", error });
+        }
+        continue;
+      }
+      if (opts.delegate && call.name === DELEGATE_TOOL_NAME) {
+        if (calls >= limits.maxToolCalls || delegations >= MAX_DELEGATIONS) {
+          capped = true;
+          respond({ status: "error", error: "Delegation limit reached. Answer now." });
+          continue;
+        }
+        calls++;
+        delegations++;
+        try {
+          const d = await opts.delegate(call.args);
+          proposalIds.push(...d.proposalIds);
+          trace.push({
+            kind: "tool",
+            command: DELEGATE_TOOL_ID,
+            status: "done",
+            label: language === "uk" ? `Доручив: ${d.name}` : `Asked ${d.name}`,
+          });
+          respond({
+            status: "ok",
+            proposals: d.proposalIds.length,
+            data: wrapToolData(DELEGATE_TOOL_ID, { agent: d.name, answer: d.text }, 6000),
+          });
+        } catch (e) {
+          const error = cleanText(errorText(e), 500);
+          trace.push({
+            kind: "tool",
+            command: DELEGATE_TOOL_ID,
+            status: "error",
+            error,
+            label: toolLabel(language, DELEGATE_TOOL_ID, "error"),
           });
           respond({ status: "error", error });
         }

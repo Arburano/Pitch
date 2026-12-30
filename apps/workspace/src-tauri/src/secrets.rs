@@ -84,7 +84,8 @@ fn entry(key: &str) -> Result<Entry, String> {
     Entry::new_in_store(store()?, SERVICE, key).map_err(|e| describe(&e))
 }
 
-fn get(key: &str) -> Result<Option<String>, String> {
+/// Токени конекторів (`connectors.rs`) читає й пише лише Rust.
+pub(crate) fn get(key: &str) -> Result<Option<String>, String> {
     match entry(key)?.get_password() {
         Ok(v) => Ok(Some(v)),
         Err(Error::NoEntry) => Ok(None),
@@ -92,7 +93,8 @@ fn get(key: &str) -> Result<Option<String>, String> {
     }
 }
 
-fn set(key: &str, value: Option<&str>) -> Result<(), String> {
+/// Токени конекторів (`connectors.rs`) читає й пише лише Rust.
+pub(crate) fn set(key: &str, value: Option<&str>) -> Result<(), String> {
     let entry = entry(key)?;
     match value {
         Some(v) if !v.is_empty() => entry.set_password(v).map_err(|e| describe(&e)),

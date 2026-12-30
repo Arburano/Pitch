@@ -80,6 +80,14 @@ export function describeProposal(
   if (p.command.startsWith("ws.project.")) {
     return { kind: "project", title: str(i.name) || p.summary, details: [] };
   }
+  if (p.command === "connectors.call") {
+    // Власник має бачити, що саме піде назовні: програма, інструмент і всі аргументи.
+    return {
+      kind: "change",
+      title: `${str(i.connector)} → ${str(i.tool)}`,
+      details: [str(i.argsJson)],
+    };
+  }
   if (p.command.startsWith("ws.agent.")) {
     return {
       kind: "agent",

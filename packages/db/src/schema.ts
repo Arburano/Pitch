@@ -570,6 +570,7 @@ export const agentProfile = sqliteTable("agent_profile", {
   ...syncColumns(),
   name: text("name").notNull(),
   color: text("color").notNull().default("violet"),
+  shape: text("shape").notNull().default("star"),
   role: text("role").notNull().default(""),
   instructions: text("instructions").notNull().default(""),
 });
