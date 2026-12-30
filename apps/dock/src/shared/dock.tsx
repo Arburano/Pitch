@@ -22,7 +22,7 @@ import {
 import type { DockPlatform, Root, Saved } from "../platform";
 import { agentHits } from "./find";
 
-export type Status = "idle" | "working" | "paused" | "battery" | "error";
+export type Status = "idle" | "working" | "waiting" | "paused" | "battery" | "error";
 
 const RESCAN_MS = 10 * 60_000;
 const REFRESH_MS = 700;
@@ -45,7 +45,15 @@ interface Dock {
   pauseOnBattery: boolean;
   setPaused(on: boolean): void;
   setPauseOnBattery(on: boolean): void;
-  addFolder(): Promise<void>;
+  addFolder(path?: string): Promise<void>;
+  /** Телефон: чи є дозвіл на файли; на ПК завжди `true`. */
+  access: boolean;
+  /** Телефон: пошук відкритий — можна рахувати. */
+  setSearching(on: boolean): void;
+  /** Телефон: рахувати все зараз, не чекаючи пошуку. */
+  computeAll(): void;
+  /** Перечитує теки (після повернення з кошика). */
+  rescan(): void;
   removeFolder(path: string): Promise<void>;
   decide(path: string, decision: Decision): Promise<void>;
   /** Скасовує останнє рішення. */
@@ -92,7 +100,9 @@ export function DockProvider({
   const [history, setHistory] = useState<string[]>([]);
   const [paused, setPaused] = useState(false);
   const [pauseOnBattery, setBatteryPref] = useState(
-    () => globalThis.localStorage?.getItem(BATTERY_KEY) !== "no",
+    // Телефон майже завжди від батареї, а рахує й так лише на запит — там типово не зупиняємо.
+    () =>
+      (globalThis.localStorage?.getItem(BATTERY_KEY) ?? (platform.phone ? "no" : "yes")) === "yes",
   );
   const [state, setState] = useState<{ status: Status; done: number; total: number }>({
     status: "idle",
@@ -104,7 +114,28 @@ export function DockProvider({
   const [found, setFound] = useState<FileRef[]>([]);
   const [round, setRound] = useState(0);
   const onBattery = useOnBattery();
-  const stopped = paused ? "paused" : pauseOnBattery && onBattery ? "battery" : null;
+  const { phone } = platform;
+  const [access, setAccess] = useState(() => phone?.granted() ?? true);
+  const [searching, setSearching] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const stopped = paused
+    ? "paused"
+    : pauseOnBattery && onBattery
+      ? "battery"
+      : phone && !searching && !asked
+        ? "waiting"
+        : null;
+
+  useEffect(() => {
+    if (!phone) return;
+    // Дозвіл дають на системному екрані: перевіряємо, коли повернулися.
+    const check = () => {
+      setAccess(phone.granted());
+      if (phone.granted()) setRound((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, [phone]);
   const running = useRef<Promise<void>>(Promise.resolve());
 
   const publish = useCallback(() => setIndexed([...index.current.values()]), []);
@@ -134,11 +165,8 @@ export function DockProvider({
   // Прохід індексації: сканує теки, рахує нове, далі хешує файли однакового розміру.
   // biome-ignore lint/correctness/useExhaustiveDependencies: roots і round перезапускають прохід
   useEffect(() => {
-    if (!ready) return;
-    if (stopped) {
-      setState((s) => ({ ...s, status: stopped }));
-      return;
-    }
+    if (!ready || !access) return;
+    if (stopped) setState((s) => ({ ...s, status: stopped }));
     const abort = new AbortController();
     let published = 0;
     const refresh = (force = false) => {
@@ -165,6 +193,8 @@ export function DockProvider({
       try {
         const { files, offline } = await platform.scan();
         setFound(files);
+        // Зупинені: файли видно й шукаються за назвою, вміст почекає.
+        if (stopped || abort.signal.aborted) return;
         // Записи з недоступного диска лишаються: інакше довелося б рахувати все заново.
         const away = [...index.current.values()].filter((r) =>
           offline.some((root) => r.path.startsWith(root)),
@@ -192,7 +222,7 @@ export function DockProvider({
       }
     })();
     return () => abort.abort();
-  }, [ready, stopped, roots, round, platform, store, embedder, publish]);
+  }, [ready, access, stopped, roots, round, platform, store, embedder, publish]);
 
   // Файли видно одразу після сканування; поки не пораховані, шукаються лише за назвою.
   const records = useMemo(() => {
@@ -266,7 +296,11 @@ export function DockProvider({
       globalThis.localStorage?.setItem(BATTERY_KEY, on ? "yes" : "no");
       setBatteryPref(on);
     },
-    addFolder: async () => setRoots(await platform.addFolder()),
+    addFolder: async (path) => setRoots(await platform.addFolder(path)),
+    access,
+    setSearching,
+    computeAll: () => setAsked(true),
+    rescan: () => setRound((n) => n + 1),
     removeFolder: async (path) => setRoots(await platform.removeFolder(path)),
     async decide(path, decision) {
       const record = records.find((r) => r.path === path);

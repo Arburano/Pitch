@@ -17,7 +17,7 @@ type Filter = "all" | "copies" | "series" | "large" | "old";
 const SWIPE_PX = 110;
 
 export function Cleanup({ kind }: { kind: Kind }) {
-  const { records, groups, decisions, decide, undo, canUndo, emptyQueue } = useDock();
+  const { records, groups, decisions, decide, undo, canUndo, emptyQueue, platform } = useDock();
   const { t, locale } = useI18n();
   const [filter, setFilter] = useState<Filter>("all");
   const [confirm, setConfirm] = useState(false);
@@ -179,7 +179,10 @@ export function Cleanup({ kind }: { kind: Kind }) {
       >
         <div className="flex flex-col gap-3 p-4">
           <p className="t-body-lg">
-            {t("cleanup.confirm", { count: queued.length, size: queuedSize })}
+            {t(platform.phone ? "cleanup.confirmBin" : "cleanup.confirm", {
+              count: queued.length,
+              size: queuedSize,
+            })}
           </p>
           <ul className="max-h-60 overflow-y-auto text-on-surface-variant t-body-md">
             {queued.map((r) => (

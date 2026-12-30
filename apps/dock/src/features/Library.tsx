@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useT } from "../i18n";
 import { useDock } from "../shared/dock";
 import { Tile } from "../shared/ui";
+import { AddFolder } from "./Folders";
 
 const PAGE = 120;
 
@@ -16,7 +17,7 @@ export function Library({
   selected: string | null;
   onSelect(record: IndexRecord): void;
 }) {
-  const { records, roots, addFolder } = useDock();
+  const { records, roots } = useDock();
   const t = useT();
   const [limit, setLimit] = useState(PAGE);
   const list = records.filter((r) => r.kind === kind).sort((a, b) => b.modified - a.modified);
@@ -27,7 +28,7 @@ export function Library({
         icon="folder_open"
         title={t("empty.title")}
         description={t("empty.body")}
-        action={<Button onClick={() => void addFolder()}>{t("settings.add")}</Button>}
+        action={<AddFolder />}
       />
     );
   if (list.length === 0) return <EmptyState icon="search_off" title={t("empty.kind")} />;

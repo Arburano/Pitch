@@ -59,13 +59,27 @@ export interface DockAgent {
   serve(handle: (query: AgentQuery) => Promise<AgentAnswer>): () => void;
 }
 
+/** Телефон: доступ до файлів, вибір теки зі списку й власний кошик. */
+export interface DockPhone {
+  granted(): boolean;
+  /** Відкриває системний екран «Доступ до всіх файлів». */
+  request(): void;
+  folderChoices(): Promise<Root[]>;
+  bin(): Promise<{ count: number; bytes: number }>;
+  /** Повертає все на місце; відповідь — скільки не вдалося. */
+  restore(): Promise<number>;
+  empty(): Promise<void>;
+}
+
 export interface DockPlatform {
   readonly mock: boolean;
   readonly store: DockStore;
   readonly embedder: DockEmbedder;
   roots(): Promise<Root[]>;
-  /** Системний вибір теки; шлях зі сторінки не приймається. */
-  addFolder(): Promise<Root[]>;
+  /** ПК: системний вибір теки (без шляху); телефон: тека зі списку `phone.folderChoices`. */
+  addFolder(path?: string): Promise<Root[]>;
+  /** `null` — комп'ютер. На телефоні вміст рахується лише під час пошуку або за кнопкою. */
+  readonly phone: DockPhone | null;
   removeFolder(path: string): Promise<Root[]>;
   scan(): Promise<Scan>;
   /** Адреса вмісту файла для `<img>`, `<video>` і `fetch`. */
@@ -73,7 +87,8 @@ export interface DockPlatform {
   hash(path: string): Promise<string>;
   /** У системний кошик; повертає шляхи, які не вдалося (зокрема змінені після сканування). */
   trash(files: FileRef[]): Promise<string[]>;
-  reveal(path: string): Promise<void>;
+  /** `null` — платформа не вміє показати файл у теці. */
+  readonly reveal: ((path: string) => Promise<void>) | null;
   /** Запуск разом із системою; `null` — платформа не вміє. */
   readonly agent: DockAgent | null;
   readonly autostart: { get(): Promise<boolean>; set(on: boolean): Promise<void> } | null;

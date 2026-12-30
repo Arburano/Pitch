@@ -39,7 +39,7 @@ apps/app/            Tauri-застосунок: src/ (React), src-tauri/ (Rust,
   src/platform/      адаптери до Tauri (db, fs, media, sync, secrets) + mock-реалізації
 apps/workspace/      додаток **Pitch** (задачі, проєкти, нотатки, агент; колишня назва — Workspace, технічні імена старі), порт 1450
 apps/archive/        Archive (перенесений Share-Archive): окремий Tauri-додаток, data-app="archive", порт 1430
-apps/dock/           AI Dock (тільки ПК): пошук за змістом і чистка файлів (ADR 0009), порт 1470
+apps/dock/           AI Dock (ПК і Android): пошук за змістом і чистка файлів (ADR 0009), порт 1470
 packages/search      вектори, пошук, дублікати, черга індексації (без React/Tauri)
 apps/cli/            CLI `life` для агента на ПК: команди всіх модулів з packages/commands
 modules/inbox        команди архіву (inbox.*) поверх packages/vault — без UI

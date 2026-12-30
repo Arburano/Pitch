@@ -1,6 +1,15 @@
 import type { IndexRecord, Kind } from "@study/search";
-import { cn, Icon, IconButton, Sheet, Skeleton, useLayoutClass } from "@study/ui";
-import { useState } from "react";
+import {
+  Button,
+  cn,
+  EmptyState,
+  Icon,
+  IconButton,
+  Sheet,
+  Skeleton,
+  useLayoutClass,
+} from "@study/ui";
+import { useEffect, useState } from "react";
 import { Cleanup } from "../features/Cleanup";
 import { FileDetails } from "../features/FileDetails";
 import { Find, type Query } from "../features/Find";
@@ -30,6 +39,9 @@ export function App() {
   const side = layout === "expanded" && screen !== "cleanup";
   const counts = { photo: 0, video: 0, audio: 0, document: 0, file: 0 };
   for (const r of dock.records) counts[r.kind]++;
+
+  const { setSearching } = dock;
+  useEffect(() => setSearching(screen === "find"), [screen, setSearching]);
 
   const select = (r: IndexRecord) => setSelected((old) => (old === r.path ? null : r.path));
   const similar = (r: IndexRecord) => {
@@ -66,6 +78,17 @@ export function App() {
                   <Skeleton key={i} className="aspect-square" />
                 ))}
               </div>
+            ) : !dock.access ? (
+              <EmptyState
+                icon="folder_open"
+                title={t("access.title")}
+                description={t("access.body")}
+                action={
+                  <Button onClick={() => dock.platform.phone?.request()}>
+                    {t("access.allow")}
+                  </Button>
+                }
+              />
             ) : screen === "library" ? (
               <Library key={kind} kind={kind} selected={selected} onSelect={select} />
             ) : screen === "find" ? (
@@ -132,9 +155,11 @@ export function App() {
 
 /** Що зараз робить індексація; мовчить, коли все пораховано. */
 function Status() {
-  const { status, problem, progress, download, paused, setPaused } = useDock();
+  const { status, problem, progress, download, paused, setPaused, computeAll, records } = useDock();
   const { t } = useI18n();
   if (status === "idle" && download === null) return null;
+  const left = records.filter((r) => r.vectors.length === 0).length;
+  if (status === "waiting" && download === null && left === 0) return null;
   const text =
     status === "error"
       ? `${t("index.error")} ${problem}`
@@ -144,7 +169,9 @@ function Status() {
           : t("index.starting")
         : status === "working"
           ? t("index.working", { done: progress.done, total: progress.total })
-          : t(status === "battery" ? "index.battery" : "index.paused");
+          : status === "waiting"
+            ? t("index.waiting", { count: left })
+            : t(status === "battery" ? "index.battery" : "index.paused");
   return (
     <div
       role="status"
@@ -161,7 +188,10 @@ function Status() {
                 ? "index.retry"
                 : "index.resume",
           )}
-          onClick={() => setPaused(status === "error" ? false : !paused)}
+          onClick={() => {
+            if (status === "waiting") computeAll();
+            else setPaused(status === "error" ? false : !paused);
+          }}
         />
       )}
     </div>

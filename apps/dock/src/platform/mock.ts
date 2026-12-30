@@ -1,6 +1,6 @@
 import { type Content, DIMS, type FileRef, kindOf, packVector } from "@study/search";
 import { indexedDbStore } from "./store";
-import type { DockPlatform, Root } from "./types";
+import type { DockPhone, DockPlatform, Root } from "./types";
 
 /** Демо-бібліотека в браузері: намальовані знімки й «вектори» зі слів опису замість моделі. */
 const NOW = Date.UTC(2026, 11, 30, 12);
@@ -124,7 +124,27 @@ function scene(k: number): string {
 
 let sharing = { search: true, fragments: false };
 
+/** Демо телефона: `?phone` у браузері. */
+function mockPhone(roots: () => Root[]): DockPhone {
+  let granted = false;
+  return {
+    granted: () => granted,
+    request: () => {
+      granted = true;
+      globalThis.document?.dispatchEvent(new Event("visibilitychange"));
+    },
+    folderChoices: async () =>
+      ["DCIM", "Download", "Documents"]
+        .map((name) => ({ path: `/demo/${name}`, name }))
+        .filter((c) => !roots().some((r) => r.path === c.path)),
+    bin: async () => ({ count: 0, bytes: 0 }),
+    restore: async () => 0,
+    empty: async () => {},
+  };
+}
+
 export function createMockPlatform(): DockPlatform {
+  const onPhone = new URLSearchParams(globalThis.location?.search).has("phone");
   const gone = new Set<string>();
   let roots: Root[] = [{ path: "/demo", name: "Демо-бібліотека" }];
   const byPath = new Map(DEMO.map((d) => [`/demo/${d.path}`, d]));
@@ -158,7 +178,11 @@ export function createMockPlatform(): DockPlatform {
       onDownload: () => () => {},
     },
     roots: async () => roots,
-    addFolder: async () => roots,
+    addFolder: async (path) => {
+      if (path) roots = [...roots, { path, name: path.split("/").pop() ?? path }];
+      return roots;
+    },
+    phone: onPhone ? mockPhone(() => roots) : null,
     removeFolder: async (path) => {
       roots = roots.filter((r) => r.path !== path);
       return roots;
@@ -178,14 +202,16 @@ export function createMockPlatform(): DockPlatform {
       for (const f of files) gone.add(f.path);
       return [];
     },
-    reveal: async () => {},
-    agent: {
-      sharing: async () => sharing,
-      setSharing: async (value) => {
-        sharing = value;
-      },
-      serve: () => () => {},
-    },
+    reveal: onPhone ? null : async () => {},
+    agent: onPhone
+      ? null
+      : {
+          sharing: async () => sharing,
+          setSharing: async (value) => {
+            sharing = value;
+          },
+          serve: () => () => {},
+        },
     autostart: null,
   };
 }

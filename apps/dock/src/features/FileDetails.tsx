@@ -36,9 +36,11 @@ export function FileDetails({ record, onSimilar }: { record: IndexRecord; onSimi
         {folderName(record.path)}
       </p>
       {record.error && <p className="text-on-surface-variant t-body-md">{t("file.unread")}</p>}
-      <Button variant="secondary" onClick={() => void platform.reveal(record.path)}>
-        {t("file.reveal")}
-      </Button>
+      {platform.reveal && (
+        <Button variant="secondary" onClick={() => void platform.reveal?.(record.path)}>
+          {t("file.reveal")}
+        </Button>
+      )}
       <Button variant="secondary" onClick={onSimilar}>
         {t("file.similar")}
       </Button>

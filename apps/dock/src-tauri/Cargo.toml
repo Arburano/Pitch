@@ -18,15 +18,18 @@ tauri-build = { version = "2", features = [] }
 # protocol-asset: вміст файлів із вибраних тек (scope додає Rust для кожної теки).
 # tray-icon: закрите вікно лишає застосунок рахувати у фоні.
 tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
+sha2 = "0.11"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Лише ПК: на телефоні немає трею, автозапуску, діалогу тек і системного кошика.
+[target.'cfg(not(target_os = "android"))'.dependencies]
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
 # Видалення лише в системний кошик (Windows, Linux). Крейт позначений як непідтримуваний.
 trash = "5"
-sha2 = "0.11"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 
 [profile.release]
 codegen-units = 1

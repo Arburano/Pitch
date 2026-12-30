@@ -1,18 +1,29 @@
+// Частини, потрібні лише одній з платформ, компілюються всюди, щоб тести йшли на ПК.
+#[cfg_attr(mobile, allow(dead_code))]
 mod agent;
+#[cfg_attr(desktop, allow(dead_code))]
+mod bin;
 mod files;
+#[cfg_attr(desktop, allow(dead_code))]
+mod phone;
 
 use files::{FileRef, Scan};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::menu::{Menu, MenuItem};
-use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Manager, State, WindowEvent};
-use tauri_plugin_autostart::ManagerExt;
-use tauri_plugin_dialog::DialogExt;
-use tauri_plugin_opener::OpenerExt;
+use tauri::{AppHandle, Manager, State};
+#[cfg(desktop)]
+use {
+    tauri::menu::{Menu, MenuItem},
+    tauri::tray::TrayIconBuilder,
+    tauri::WindowEvent,
+    tauri_plugin_autostart::ManagerExt,
+    tauri_plugin_dialog::DialogExt,
+    tauri_plugin_opener::OpenerExt,
+};
 
 /// Аргумент запуску разом із системою: вікно не показуємо, лише трей.
+#[cfg(desktop)]
 const HIDDEN: &str = "--hidden";
 
 /// Теки, вибрані власником. Змінює їх тільки Rust (системний діалог), тож сторінка не може
@@ -64,19 +75,70 @@ fn dock_roots(state: State<'_, Roots>) -> Vec<Root> {
     list(&current(&state))
 }
 
+fn add(app: &AppHandle, state: &State<'_, Roots>, picked: PathBuf) -> Result<(), String> {
+    let mut roots = current(state);
+    let root = files::accept_root(&picked)?;
+    if !roots.contains(&root) {
+        allow(app, &root);
+        roots.push(root);
+        save(app, &roots)?;
+        *state.0.lock().map_err(|e| e.to_string())? = roots;
+    }
+    Ok(())
+}
+
+/// ПК: теку вибирає власник у системному діалозі, шлях зі сторінки не приймається.
+#[cfg(desktop)]
 #[tauri::command]
 async fn dock_add_folder(app: AppHandle, state: State<'_, Roots>) -> Result<Vec<Root>, String> {
-    let mut roots = current(&state);
     if let Some(picked) = app.dialog().file().blocking_pick_folder() {
-        let root = files::accept_root(&picked.into_path().map_err(|e| e.to_string())?)?;
-        if !roots.contains(&root) {
-            allow(&app, &root);
-            roots.push(root);
-            save(&app, &roots)?;
-            *state.0.lock().map_err(|e| e.to_string())? = roots.clone();
-        }
+        add(&app, &state, picked.into_path().map_err(|e| e.to_string())?)?;
     }
-    Ok(list(&roots))
+    Ok(list(&current(&state)))
+}
+
+/// Телефон: діалогу тек немає, тож приймається лише тека зі списку `dock_folder_choices`.
+#[cfg(mobile)]
+#[tauri::command]
+async fn dock_add_folder(
+    app: AppHandle,
+    state: State<'_, Roots>,
+    path: String,
+) -> Result<Vec<Root>, String> {
+    let picked = PathBuf::from(path);
+    if !phone::choices(&phone::storage()).contains(&picked) {
+        return Err("not a folder that can be indexed".into());
+    }
+    add(&app, &state, picked)?;
+    Ok(list(&current(&state)))
+}
+
+#[cfg_attr(desktop, allow(dead_code))]
+#[tauri::command]
+fn dock_folder_choices() -> Vec<Root> {
+    list(&phone::choices(&phone::storage()))
+}
+
+#[cfg_attr(desktop, allow(dead_code))]
+#[tauri::command]
+fn dock_bin() -> bin::Summary {
+    bin::summary(&phone::storage())
+}
+
+#[cfg_attr(desktop, allow(dead_code))]
+#[tauri::command]
+async fn dock_bin_restore() -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(|| bin::restore(&phone::storage()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[cfg_attr(desktop, allow(dead_code))]
+#[tauri::command]
+async fn dock_bin_empty() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| bin::empty(&phone::storage()))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -112,13 +174,17 @@ async fn dock_trash(state: State<'_, Roots>, files: Vec<FileRef>) -> Result<Vec<
     let roots = current(&state);
     tauri::async_runtime::spawn_blocking(move || {
         files::discard(&roots, &files, |p| {
-            trash::delete(p).map_err(|e| e.to_string())
+            #[cfg(desktop)]
+            return trash::delete(p).map_err(|e| e.to_string());
+            #[cfg(mobile)]
+            return bin::put(&phone::storage(), p);
         })
     })
     .await
     .map_err(|e| e.to_string())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn dock_reveal(app: AppHandle, state: State<'_, Roots>, path: String) -> Result<(), String> {
     let path = files::inside(&current(&state), &path)?;
@@ -127,11 +193,13 @@ fn dock_reveal(app: AppHandle, state: State<'_, Roots>, path: String) -> Result<
         .map_err(|e| e.to_string())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn dock_autostart(app: AppHandle) -> Result<bool, String> {
     app.autolaunch().is_enabled().map_err(|e| e.to_string())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn dock_set_autostart(app: AppHandle, on: bool) -> Result<(), String> {
     let auto = app.autolaunch();
@@ -177,6 +245,7 @@ async fn dock_answer(
     .map_err(|e| e.to_string())?
 }
 
+#[cfg(desktop)]
 fn show(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -185,6 +254,7 @@ fn show(app: &AppHandle) {
     }
 }
 
+#[cfg(desktop)]
 fn tray(app: &tauri::App) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Відкрити AI Dock", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Вийти", true, None::<&str>)?;
@@ -204,21 +274,31 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
-    tauri::Builder::default()
-        // Повторний запуск (зокрема із захованим у трей вікном) показує вже відкритий застосунок.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_autostart::Builder::new().arg(HIDDEN).build())
-        .invoke_handler(tauri::generate_handler![
+macro_rules! commands {
+    ($($desktop:ident),*) => {
+        tauri::generate_handler![
             dock_roots,
             dock_add_folder,
             dock_remove_folder,
             dock_scan,
             dock_hash,
             dock_trash,
+            $($desktop),*
+        ]
+    };
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = builder
+        // Повторний запуск (зокрема із захованим у трей вікном) показує вже відкритий застосунок.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::Builder::new().arg(HIDDEN).build())
+        .invoke_handler(commands![
             dock_reveal,
             dock_autostart,
             dock_set_autostart,
@@ -226,6 +306,20 @@ pub fn run() {
             dock_set_sharing,
             dock_answer
         ])
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        });
+    #[cfg(mobile)]
+    let builder = builder.invoke_handler(commands![
+        dock_folder_choices,
+        dock_bin,
+        dock_bin_restore,
+        dock_bin_empty
+    ]);
+    builder
         .setup(|app| {
             let handle = app.handle().clone();
             let roots: Vec<PathBuf> = config(&handle)
@@ -235,18 +329,15 @@ pub fn run() {
                 .unwrap_or_default();
             roots.iter().for_each(|r| allow(&handle, r));
             app.manage(Roots(Mutex::new(roots)));
-            tray(app)?;
-            agent::watch(handle.clone());
-            if !std::env::args().any(|a| a == HIDDEN) {
-                show(&handle);
+            #[cfg(desktop)]
+            {
+                tray(app)?;
+                agent::watch(handle.clone());
+                if !std::env::args().any(|a| a == HIDDEN) {
+                    show(&handle);
+                }
             }
             Ok(())
-        })
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
-            }
         })
         .run(tauri::generate_context!())
         .expect("error while running AI Dock");

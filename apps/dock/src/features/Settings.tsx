@@ -1,7 +1,9 @@
-import { Button, IconButton, SegmentedControl, Sheet } from "@study/ui";
+import { IconButton, SegmentedControl, Sheet } from "@study/ui";
 import { useEffect, useState } from "react";
 import { useI18n } from "../i18n";
 import { useDock } from "../shared/dock";
+import { Bin } from "./Bin";
+import { AddFolder } from "./Folders";
 
 export function Settings({ open, onClose }: { open: boolean; onClose(): void }) {
   const dock = useDock();
@@ -42,9 +44,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
             </li>
           ))}
         </ul>
-        <Button variant="secondary" onClick={() => void dock.addFolder()}>
-          {t("settings.add")}
-        </Button>
+        <AddFolder />
         {host && (
           <Toggle
             label={t("settings.autostart")}
@@ -57,6 +57,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
           on={dock.pauseOnBattery}
           onChange={dock.setPauseOnBattery}
         />
+        <Bin open={open} />
         {agent && (
           <>
             <h3 className="t-title-md">{t("settings.agent")}</h3>

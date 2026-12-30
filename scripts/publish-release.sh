@@ -7,7 +7,7 @@ set -euo pipefail
 last=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null) || last=""
 assets=""
 [ -z "$last" ] || assets=$(gh release view "$last" --json assets --jq '.assets[].name')
-others='_(pitch_android-arm64\.apk|sport_android-arm64\.apk|archive_android-arm64\.apk|pitch_x64-setup\.exe|pitch_amd64\.AppImage|pitch_amd64\.deb|dock_x64-setup\.exe|dock_amd64\.AppImage|dock_amd64\.deb)$'
+others='_(pitch_android-arm64\.apk|sport_android-arm64\.apk|archive_android-arm64\.apk|pitch_x64-setup\.exe|pitch_amd64\.AppImage|pitch_amd64\.deb|dock_android-arm64\.apk|dock_x64-setup\.exe|dock_amd64\.AppImage|dock_amd64\.deb)$'
 mkdir -p previous release
 
 if [ "$STUDY" = true ]; then

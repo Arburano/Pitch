@@ -64,6 +64,7 @@ const OTHERS = [
   { artifact: "pitch-desktop-", ext: ".deb", suffix: "_pitch_amd64.deb" },
   { artifact: "sport-android-apk", ext: ".apk", suffix: "_sport_android-arm64.apk" },
   { artifact: "archive-android-apk", ext: ".apk", suffix: "_archive_android-arm64.apk" },
+  { artifact: "dock-android-apk", ext: ".apk", suffix: "_dock_android-arm64.apk" },
   { artifact: "dock-desktop-", ext: "-setup.exe", suffix: "_dock_x64-setup.exe" },
   { artifact: "dock-desktop-", ext: ".AppImage", suffix: "_dock_amd64.AppImage" },
   { artifact: "dock-desktop-", ext: ".deb", suffix: "_dock_amd64.deb" },

@@ -96,7 +96,7 @@ Study-app/
 ├── design/
 │   └── reference/               # макети Stitch (HTML) + скріншоти + оригінальна дизайн-система
 ├── apps/
-│   ├── dock/                    # AI Dock (тільки ПК): пошук за змістом і чистка файлів (ADR 0009)
+│   ├── dock/                    # AI Dock (ПК і Android): пошук за змістом і чистка файлів (ADR 0009)
 │   └── app/                     # Study — застосунок Tauri (Windows, Linux, Android); решта додатків — AGENTS.md
 │       ├── src/                 # фронтенд (React)
 │       │   ├── app/             # bootstrap, роутер, провайдери, AppShell
