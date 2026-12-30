@@ -144,7 +144,7 @@ function Editor({
       <div className="flex justify-center">
         <AgentAvatar color={draft.color} size={72} />
       </div>
-      <div className="flex flex-wrap justify-center gap-1">
+      <div className="mx-auto grid grid-cols-4 gap-1">
         {AGENT_COLORS.map((c) => (
           <button
             key={c}
