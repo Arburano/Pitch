@@ -727,6 +727,8 @@ importers:
         specifier: ^26.6.11
         version: 26.6.11
 
+  packages/search: {}
+
   packages/sync:
     dependencies:
       '@study/db':
