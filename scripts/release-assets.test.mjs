@@ -72,3 +72,13 @@ test("перший .apk за абеткою — Study: його беруть у�
   const apks = Object.keys(run([...STUDY, PITCH, SPORT])).filter((n) => n.endsWith(".apk"));
   assert.match(apks.sort()[0], /^study-app_/);
 });
+
+test("Pitch для ПК іде окремими файлами й не підміняє інсталятор Study", () => {
+  const exe = "pitch-desktop-Windows/nsis/Pitch_0.1.9_x64-setup.exe";
+  const deb = "pitch-desktop-Linux/deb/Pitch_0.1.9_amd64.deb";
+  const out = run([exe, deb, ...STUDY], ["v0.1.5_pitch_amd64.AppImage"]);
+  assert.equal(out["v0.1.9_pitch_x64-setup.exe"], exe);
+  assert.equal(out["v0.1.9_pitch_amd64.deb"], deb);
+  assert.equal(out["study-app_0.1.9_x64-setup.exe"], STUDY[0]);
+  assert.ok("v0.1.5_pitch_amd64.AppImage" in out);
+});

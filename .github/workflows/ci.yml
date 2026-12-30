@@ -138,6 +138,45 @@ jobs:
           path: apps/app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
+  # Pitch (apps/workspace) для ПК: інсталятор Windows і пакети Linux; без кнопки «Оновлення».
+  pitch-desktop:
+    name: Pitch desktop (${{ matrix.os }})
+    needs: [check, changes]
+    if: contains(needs.changes.outputs.android, 'workspace')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            bundles: nsis
+          - os: ubuntu-24.04
+            bundles: deb,appimage
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: apps/workspace/src-tauri }
+      - run: pnpm install --frozen-lockfile
+      - working-directory: apps/workspace
+        shell: bash
+        run: pnpm tauri build --bundles ${{ matrix.bundles }} --config "{\"version\":\"$APP_VERSION\"}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pitch-desktop-${{ runner.os }}
+          path: |
+            apps/workspace/src-tauri/target/release/bundle/nsis/*.exe
+            apps/workspace/src-tauri/target/release/bundle/deb/*.deb
+            apps/workspace/src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+
   # Android-проєкти цих додатків закомічені (gen/android): тут компілюється і Kotlin плагінів.
   apps-android:
     name: APK (${{ matrix.app }})
@@ -177,14 +216,15 @@ jobs:
           path: apps/${{ matrix.app }}/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
-  # Реліз виходить, коли змінився Study. APK Pitch і Sport ідуть у нього ж: нові — з цього запуску,
-  # незмінні — з попереднього релізу. Змінилися лише вони — їхні APK замінюються в останньому релізі.
+  # Реліз виходить, коли змінився Study. APK Pitch і Sport та Pitch для ПК ідуть у нього ж: нові — з
+  # цього запуску, незмінні — з попереднього релізу. Змінилися лише вони — їхні файли замінюються в
+  # останньому релізі.
   release:
     name: GitHub Release (оновлення)
-    needs: [check, desktop, android, apps-android]
+    needs: [check, desktop, android, apps-android, pitch-desktop]
     if: >-
       !cancelled() && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch &&
-      needs.check.result == 'success' &&
+      needs.check.result == 'success' && needs.pitch-desktop.result != 'failure' &&
       ((needs.desktop.result == 'success' && needs.android.result == 'success') ||
       (needs.desktop.result == 'skipped' && needs.android.result == 'skipped' && needs.apps-android.result == 'success'))
     runs-on: ubuntu-latest
