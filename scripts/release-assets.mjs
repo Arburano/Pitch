@@ -63,6 +63,7 @@ const OTHERS = [
   },
   { artifact: "pitch-desktop-", ext: ".deb", suffix: "_pitch_amd64.deb" },
   { artifact: "sport-android-apk", ext: ".apk", suffix: "_sport_android-arm64.apk" },
+  { artifact: "archive-android-apk", ext: ".apk", suffix: "_archive_android-arm64.apk" },
 ];
 
 mkdirSync(output, { recursive: true });

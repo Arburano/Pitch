@@ -17,6 +17,7 @@ const STUDY = [
 ];
 const PITCH = "workspace-android-apk/universal/release/app.apk";
 const SPORT = "sport-android-apk/universal/release/app.apk";
+const ARCHIVE = "archive-android-apk/universal/release/app.apk";
 
 /** Запускає скрипт; вміст кожного файлу — його шлях. Повертає { назва: вміст }. */
 function run(artifacts, previous = []) {
@@ -44,12 +45,13 @@ function run(artifacts, previous = []) {
   }
 }
 
-test("новий реліз: Study, Pitch і Sport; APK інших додатків не потрапляють", () => {
-  const out = run([...STUDY, PITCH, SPORT, "archive-android-apk/app.apk"]);
+test("новий реліз: Study, Pitch, Sport і Archive; APK інших додатків не потрапляють", () => {
+  const out = run([...STUDY, PITCH, SPORT, ARCHIVE, "finance-android-apk/app.apk"]);
   assert.equal(out["v0.1.9_pitch_android-arm64.apk"], PITCH);
   assert.equal(out["v0.1.9_sport_android-arm64.apk"], SPORT);
+  assert.equal(out["v0.1.9_archive_android-arm64.apk"], ARCHIVE);
   assert.equal(out["study-app_0.1.9_android-arm64.apk"], STUDY[4]);
-  assert.equal(Object.keys(out).filter((n) => n.endsWith(".apk")).length, 3);
+  assert.equal(Object.keys(out).filter((n) => n.endsWith(".apk")).length, 4);
   assert.match(out["latest.json"], /windows-x86_64/);
 });
 

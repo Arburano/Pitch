@@ -230,7 +230,7 @@ jobs:
     name: GitHub Release (оновлення)
     needs: [check, desktop, android, apps-android, pitch-desktop]
     if: >-
-      !cancelled() && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch &&
+      !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_name == github.event.repository.default_branch &&
       needs.check.result == 'success' && needs.pitch-desktop.result != 'failure' &&
       ((needs.desktop.result == 'success' && needs.android.result == 'success') ||
       (needs.desktop.result == 'skipped' && needs.android.result == 'skipped' && needs.apps-android.result == 'success'))
