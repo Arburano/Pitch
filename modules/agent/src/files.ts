@@ -4,7 +4,8 @@ import type { AgentLanguage } from "./types";
 /**
  * Файли агента — звичайні markdown у теці нотаток `Agent/`, тож власник читає й править їх у
  * «Нотатках». `soul.md` — характер і правила ініціативи, `user.md` — хто власник (обидва пише лише власник),
- * `memory.md` — пам'ять (агент переписує вночі), `tools.md` — що агент уміє, `usage.md` — ліміти моделей, `logs/` — журнал дня.
+ * `memory.md` — пам'ять (агент переписує вночі), `tools.md` — що агент уміє, `usage.md` — ліміти моделей,
+ * `suggestions.md` — журнал запитів, `interests.md` — на що власник відгукується, `logs/` — журнал дня.
  */
 export const AGENT_DIR = "Agent";
 export const AGENT_FILES = {
@@ -13,6 +14,8 @@ export const AGENT_FILES = {
   tools: "tools.md",
   memory: "memory.md",
   usage: "usage.md",
+  suggestions: "suggestions.md",
+  interests: "interests.md",
 } as const;
 export const logFile = (date: string) => `logs/${date}.md`;
 

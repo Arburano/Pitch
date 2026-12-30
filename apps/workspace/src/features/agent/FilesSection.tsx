@@ -1,5 +1,5 @@
 import type { ModelUsage } from "@study/agent-module";
-import { Icon, SegmentedControl } from "@study/ui";
+import { SegmentedControl } from "@study/ui";
 import { useSyncExternalStore } from "react";
 import { useI18n } from "../../i18n";
 import { clockOf } from "../../shared/agentFormat";

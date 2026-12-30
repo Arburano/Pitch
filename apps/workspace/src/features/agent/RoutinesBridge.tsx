@@ -25,7 +25,10 @@ export function RoutinesBridge() {
     const due = routinesDue(new Date().getHours());
     void (async () => {
       try {
-        if (due.memory) await mutate("agent.memory.update", {});
+        if (due.memory) {
+          await mutate("agent.memory.update", {});
+          await mutate("agent.suggest.digest", {});
+        }
         if (!due.morning) return;
         const r = (await mutate("agent.proactive.morning", {
           threadTitle: t("routines.morningThread"),

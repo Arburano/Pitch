@@ -44,6 +44,7 @@ import { EveningCard } from "./EveningCard";
 import { ProposalCard } from "./ProposalCard";
 import { QuestionCard } from "./QuestionCard";
 import { TeamRow } from "./TeamRow";
+import { useSuggestions } from "./useSuggestions";
 
 interface ThreadData {
   thread: Thread;
@@ -249,12 +250,7 @@ function Starters({
   const { readOnly } = useWorkspace();
   const who = useCurrentAgent(threadId);
   const hasTeam = useTeam().length > 0;
-  const starters = [
-    { icon: "auto_fix_high", text: t("agent.starter.plan"), plan: true },
-    { icon: "search", text: t("agent.starter.notes") },
-    { icon: "add_task", text: t("agent.starter.tasks") },
-    { icon: "bar_chart", text: t("agent.starter.review") },
-  ];
+  const suggestions = useSuggestions();
   const title = (
     <div className="text-center">
       <p className={variant === "page" ? "t-stage" : "t-headline"}>
@@ -271,13 +267,14 @@ function Starters({
   );
   const list = (
     <ul className="flex flex-col">
-      {starters.map((s) => (
-        <li key={s.text}>
+      {suggestions.items.slice(0, layout === "compact-landscape" ? 4 : 5).map((s) => (
+        <li key={s.id}>
           <button
             type="button"
             disabled={readOnly}
             onClick={() => {
-              if (s.plan && !threadId) {
+              suggestions.used(s.id);
+              if (s.action === "plan" && !threadId) {
                 void agent.planDay();
                 return;
               }
@@ -293,8 +290,12 @@ function Starters({
             }}
             className="t-task -mx-3 flex min-h-12 w-[calc(100%+var(--s-6))] items-center gap-3.5 rounded-xl px-3 py-2 text-left transition-state hover:bg-surface-high disabled:opacity-50"
           >
-            <Icon name={s.icon} size={24} className="shrink-0 text-accent" />
-            {s.text}
+            <Icon
+              name={s.action === "plan" ? "auto_fix_high" : "arrow_outward"}
+              size={20}
+              className="shrink-0 text-accent"
+            />
+            <span className="min-w-0 flex-1">{s.text}</span>
           </button>
         </li>
       ))}

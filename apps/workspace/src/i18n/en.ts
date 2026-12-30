@@ -586,10 +586,6 @@ export const en: Record<keyof typeof uk, string> = {
   "agent.empty.title": "How can I help?",
   "agent.empty.text":
     "The agent reads tasks and notes and only proposes changes — nothing changes until you confirm.",
-  "agent.starter.plan": "Plan the day",
-  "agent.starter.notes": "Find notes about chunks",
-  "agent.starter.tasks": "Create 3 tasks for chunks in Minecraft Rust",
-  "agent.starter.review": "Review of the week",
   "agent.input": "Ask or delegate…",
   "agent.inputShort": "Ask…",
   "agent.inputLabel": "Message to the agent",

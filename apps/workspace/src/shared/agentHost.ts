@@ -1,15 +1,18 @@
 import {
   type AgentCtx,
   AgentError,
+  type AgentFiles,
   type AgentLanguage,
   type AgentModelHost,
   agentCommands,
   agentToolRegistry,
+  type ConnectorCtx,
   type ConnectorHost,
   connectorCommands,
   DbProposalStore,
   DEFAULT_POLICY,
   type ProposalView,
+  suggestMute,
   type ToolPolicy,
   vaultAgentFiles,
 } from "@study/agent-module";
@@ -263,7 +266,7 @@ export class HostLlm implements ChatLlm {
   }
 }
 
-export type ToolCtx = WorkspaceCtx & NotesCtx;
+export type ToolCtx = WorkspaceCtx & NotesCtx & ConnectorCtx & { agentFiles?: AgentFiles };
 
 /**
  * Інструменти агента: типова політика без видалення проєкту (і його скасування) — це лише
@@ -310,7 +313,12 @@ export function createAgentHost(opts: {
 }): AgentHost {
   const { store } = opts;
   const tools = agentToolRegistry<ToolCtx>(
-    [...workspaceCommands, ...notesCommands, ...connectorCommands] as AnyCommand<ToolCtx>[],
+    [
+      ...workspaceCommands,
+      ...notesCommands,
+      ...connectorCommands,
+      suggestMute,
+    ] as AnyCommand<ToolCtx>[],
     store,
     opts.now,
   );
@@ -333,6 +341,7 @@ export function createAgentHost(opts: {
         now: opts.now,
         fs: notes.fs,
         root: notes.root,
+        agentFiles: vaultAgentFiles(notes.fs, notes.root),
         ...(opts.connectors ? { connectors: opts.connectors } : {}),
       },
       // Текст уже без ключів (cleanText модуля); лише для налагодження.

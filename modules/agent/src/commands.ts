@@ -46,6 +46,7 @@ import {
 } from "./questions";
 import { routineCommands } from "./routines";
 import { cleanText, truncate } from "./safety";
+import { suggestionCommands } from "./suggestions";
 import {
   type AgentCtx,
   type AgentLanguage,
@@ -1194,6 +1195,7 @@ export const answerQuestion = defineCommand({
 
 export const agentCommands: AnyCommand<AgentCtx>[] = [
   ...routineCommands,
+  ...suggestionCommands,
   threadList,
   threadGet,
   threadCreate,

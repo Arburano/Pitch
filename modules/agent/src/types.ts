@@ -100,7 +100,7 @@ export interface ToolPolicy {
 }
 
 export const DEFAULT_POLICY: ToolPolicy = {
-  allow: ["ws.", "notes.", "connectors."],
+  allow: ["ws.", "notes.", "connectors.", "suggest."],
   // Швидке додавання — лише з UI (агент: ws.task.parse → ws.task.add); rebuild — службове;
   // видалення/відновлення проєкту — лише дія користувача, навіть як пропозиція.
   deny: [

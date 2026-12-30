@@ -194,7 +194,9 @@ export const filesList = defineCommand({
       AGENT_FILES.tools,
     ];
     if ((await files.read("memory.prev.md")) !== null) paths.push("memory.prev.md");
-    if ((await files.read(AGENT_FILES.usage)) !== null) paths.push(AGENT_FILES.usage);
+    for (const extra of [AGENT_FILES.usage, AGENT_FILES.suggestions, AGENT_FILES.interests]) {
+      if ((await files.read(extra)) !== null) paths.push(extra);
+    }
     paths.push(...(await files.logs()).slice(0, 7));
     return { paths: paths.map((p) => `${AGENT_DIR}/${p}`) };
   },

@@ -583,10 +583,6 @@ export const uk = {
   "agent.empty.title": "Чим допомогти?",
   "agent.empty.text":
     "Агент читає задачі й нотатки, а зміни лише пропонує — нічого не зміниться без вашого підтвердження.",
-  "agent.starter.plan": "Спланувати день",
-  "agent.starter.notes": "Що я записав про чанки?",
-  "agent.starter.tasks": "Створи 3 задачі для чанків у Minecraft Rust",
-  "agent.starter.review": "Огляд за тиждень",
   "agent.input": "Запитати або доручити…",
   "agent.inputShort": "Запитати…",
   "agent.inputLabel": "Повідомлення агенту",

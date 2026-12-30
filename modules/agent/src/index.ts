@@ -11,4 +11,5 @@ export * from "./proposals";
 export * from "./questions";
 export * from "./routines";
 export * from "./safety";
+export * from "./suggestions";
 export * from "./types";
