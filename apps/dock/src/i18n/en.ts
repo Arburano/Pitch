@@ -39,6 +39,14 @@ export const en: Messages = {
   "index.waiting": "Not computed: {count}. Will compute while you search",
   "cleanup.confirmBin":
     "Files: {count}, {size} in total. You can restore them from the bin in settings.",
+  "settings.sync": "Shared folder with another device",
+  "sync.pick": "Choose folder",
+  "sync.off": "Turn off",
+  "sync.note":
+    "Syncthing syncs the folder. It holds file names, thumbnails and text fragments; the files themselves are not copied.",
+  "sync.count": "Files only on other devices: {count}",
+  "file.onPhone": "This file is on the phone.",
+  "file.onComputer": "This file is on the computer.",
   "settings.language": "Language",
   "empty.title": "Add a folder with files",
   "empty.body": "AI Dock indexes them on this device. Nothing is sent anywhere.",

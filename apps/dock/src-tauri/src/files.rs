@@ -52,7 +52,10 @@ fn walk(dir: &Path, out: &mut Vec<FileRef>) {
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if name.starts_with('.') || SKIP.contains(&name.as_ref()) {
+        if name.starts_with('.')
+            || name.ends_with(crate::sync::SUFFIX)
+            || SKIP.contains(&name.as_ref())
+        {
             continue;
         }
         // Тип із запису теки не йде за символьними посиланнями: вони не потрапляють в індекс.

@@ -6,6 +6,7 @@ mod bin;
 mod files;
 #[cfg_attr(desktop, allow(dead_code))]
 mod phone;
+mod sync;
 
 use files::{FileRef, Scan};
 use serde::Serialize;
@@ -111,6 +112,76 @@ async fn dock_add_folder(
     }
     add(&app, &state, picked)?;
     Ok(list(&current(&state)))
+}
+
+fn set_sync(app: &AppHandle, folder: Option<PathBuf>) -> Result<(), String> {
+    let mut settings = sync::settings(app);
+    settings.folder = folder;
+    sync::save(app, &settings)
+}
+
+#[tauri::command]
+fn dock_sync_folder(app: AppHandle) -> Option<String> {
+    sync::settings(&app)
+        .folder
+        .map(|f| f.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn dock_sync_off(app: AppHandle) -> Result<(), String> {
+    set_sync(&app, None)
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+async fn dock_sync_pick(app: AppHandle) -> Result<(), String> {
+    match app.dialog().file().blocking_pick_folder() {
+        Some(picked) => {
+            let folder = files::accept_root(&picked.into_path().map_err(|e| e.to_string())?)?;
+            set_sync(&app, Some(folder))
+        }
+        None => Ok(()),
+    }
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+async fn dock_sync_pick(app: AppHandle, path: String) -> Result<(), String> {
+    let folder = PathBuf::from(path);
+    if !phone::choices(&phone::storage()).contains(&folder) {
+        return Err("not a folder that can be used".into());
+    }
+    set_sync(&app, Some(folder))
+}
+
+#[tauri::command]
+async fn dock_sync_write(
+    app: AppHandle,
+    state: State<'_, Roots>,
+    entries: Vec<sync::Entry>,
+) -> Result<(), String> {
+    let roots = current(&state);
+    let settings = sync::settings(&app);
+    let Some(folder) = settings.folder else {
+        return Ok(());
+    };
+    let kind = if cfg!(mobile) { "phone" } else { "computer" };
+    tauri::async_runtime::spawn_blocking(move || {
+        sync::write(&folder, &settings.device, kind, &roots, entries)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn dock_sync_read(app: AppHandle) -> Result<Vec<String>, String> {
+    let settings = sync::settings(&app);
+    let Some(folder) = settings.folder else {
+        return Ok(Vec::new());
+    };
+    tauri::async_runtime::spawn_blocking(move || sync::read(&folder, &settings.device))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[cfg_attr(desktop, allow(dead_code))]
@@ -283,6 +354,11 @@ macro_rules! commands {
             dock_scan,
             dock_hash,
             dock_trash,
+            dock_sync_folder,
+            dock_sync_off,
+            dock_sync_pick,
+            dock_sync_write,
+            dock_sync_read,
             $($desktop),*
         ]
     };

@@ -4,6 +4,7 @@ import { useI18n } from "../i18n";
 import { useDock } from "../shared/dock";
 import { Bin } from "./Bin";
 import { AddFolder } from "./Folders";
+import { SharedFolder } from "./SharedFolder";
 
 export function Settings({ open, onClose }: { open: boolean; onClose(): void }) {
   const dock = useDock();
@@ -58,6 +59,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
           onChange={dock.setPauseOnBattery}
         />
         <Bin open={open} />
+        <SharedFolder />
         {agent && (
           <>
             <h3 className="t-title-md">{t("settings.agent")}</h3>

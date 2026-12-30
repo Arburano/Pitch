@@ -23,7 +23,8 @@ export function Find({
   selected: string | null;
   onSelect(record: IndexRecord): void;
 }) {
-  const { records, platform } = useDock();
+  const { records: local, remote, platform } = useDock();
+  const records = useMemo(() => [...local, ...remote], [local, remote]);
   const t = useT();
   const [kind, setKind] = useState<Kind | null>(null);
   const [vector, setVector] = useState<{ text: string; value: Int8Array | null }>({

@@ -124,6 +124,20 @@ function scene(k: number): string {
 
 let sharing = { search: true, fragments: false };
 
+/** Один файл «з іншого пристрою», щоб показати спільну теку. */
+function demoPeer(device: string): string {
+  const vector = wordsVector("гори сніг пес");
+  const record = {
+    path: "Відпустка/Говерла на світанку.jpg",
+    kind: "photo",
+    model: "demo",
+    size: 2_400_000,
+    modified: NOW - 40 * DAY,
+    vectors: [btoa(String.fromCharCode(...new Uint8Array(vector.buffer)))],
+  };
+  return `${JSON.stringify({ v: 1, device })}\n${JSON.stringify(record)}`;
+}
+
 /** Демо телефона: `?phone` у браузері. */
 function mockPhone(roots: () => Root[]): DockPhone {
   let granted = false;
@@ -146,6 +160,7 @@ function mockPhone(roots: () => Root[]): DockPhone {
 export function createMockPlatform(): DockPlatform {
   const onPhone = new URLSearchParams(globalThis.location?.search).has("phone");
   const gone = new Set<string>();
+  let synced: string | null = null;
   let roots: Root[] = [{ path: "/demo", name: "Демо-бібліотека" }];
   const byPath = new Map(DEMO.map((d) => [`/demo/${d.path}`, d]));
   const ref = (path: string, d: Demo): FileRef => ({
@@ -181,6 +196,17 @@ export function createMockPlatform(): DockPlatform {
     addFolder: async (path) => {
       if (path) roots = [...roots, { path, name: path.split("/").pop() ?? path }];
       return roots;
+    },
+    sync: {
+      folder: async () => synced,
+      pick: async (path) => {
+        synced = path ?? "/demo/Sync";
+      },
+      off: async () => {
+        synced = null;
+      },
+      write: async () => {},
+      read: async () => (synced ? [demoPeer(onPhone ? "computer" : "phone")] : []),
     },
     phone: onPhone ? mockPhone(() => roots) : null,
     removeFolder: async (path) => {

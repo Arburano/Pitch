@@ -71,7 +71,19 @@ export interface DockPhone {
   empty(): Promise<void>;
 }
 
+/** Спільна тека між пристроями (Syncthing). */
+export interface DockSync {
+  folder(): Promise<string | null>;
+  /** ПК — системний діалог; телефон — тека зі списку `phone.folderChoices`. */
+  pick(path?: string): Promise<void>;
+  off(): Promise<void>;
+  write(entries: { path: string; data: object }[]): Promise<void>;
+  /** Вміст файлів інших пристроїв. */
+  read(): Promise<string[]>;
+}
+
 export interface DockPlatform {
+  readonly sync: DockSync;
   readonly mock: boolean;
   readonly store: DockStore;
   readonly embedder: DockEmbedder;

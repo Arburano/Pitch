@@ -30,6 +30,13 @@ export function createTauriPlatform(): DockPlatform {
     roots: () => invoke<Root[]>("dock_roots"),
     addFolder: (path) => invoke<Root[]>("dock_add_folder", path ? { path } : {}),
     phone,
+    sync: {
+      folder: () => invoke<string | null>("dock_sync_folder"),
+      pick: (path) => invoke("dock_sync_pick", path ? { path } : {}),
+      off: () => invoke("dock_sync_off"),
+      write: (entries) => invoke("dock_sync_write", { entries }),
+      read: () => invoke<string[]>("dock_sync_read"),
+    },
     removeFolder: (path) => invoke<Root[]>("dock_remove_folder", { path }),
     scan: () => invoke<Scan>("dock_scan"),
     url,

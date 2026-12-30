@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "../i18n";
 import { useDock } from "./dock";
 import { clock, fileName } from "./format";
+import type { Shown } from "./peers";
 
 export const KIND_ICON: Record<Kind, string> = {
   photo: "image",
@@ -102,12 +103,13 @@ function useObjectUrl(blob: Blob | undefined) {
 }
 
 /** Вміст картки: знімок, уривок тексту, хвиля звуку або значок із назвою. */
-export function Preview({ record, at = 0 }: { record: IndexRecord; at?: number }) {
+export function Preview({ record, at = 0 }: { record: Shown; at?: number }) {
   const { platform } = useDock();
   const { t } = useI18n();
   const thumb = useObjectUrl(record.thumb);
   const visual = record.kind === "photo" || record.kind === "video";
-  const src = visual ? (thumb ?? platform.url(record.path)) : "";
+  // Файлу з іншого пристрою тут немає: лише надіслана мініатюра.
+  const src = visual ? (thumb ?? (record.remote ? "" : platform.url(record.path))) : "";
   const name = fileName(record.path);
 
   if (visual && src && (thumb || record.kind === "photo" || platform.mock))

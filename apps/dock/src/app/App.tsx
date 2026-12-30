@@ -35,7 +35,7 @@ export function App() {
   const [query, setQuery] = useState<Query>({ text: "" });
   const [selected, setSelected] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
-  const record = dock.records.find((r) => r.path === selected) ?? null;
+  const record = [...dock.records, ...dock.remote].find((r) => r.path === selected) ?? null;
   const side = layout === "expanded" && screen !== "cleanup";
   const counts = { photo: 0, video: 0, audio: 0, document: 0, file: 0 };
   for (const r of dock.records) counts[r.kind]++;

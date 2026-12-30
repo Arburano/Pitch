@@ -21,6 +21,7 @@ import {
 } from "react";
 import type { DockPlatform, Root, Saved } from "../platform";
 import { agentHits } from "./find";
+import { exportEntries, mergePeers, parsePeer, type Shown } from "./peers";
 
 export type Status = "idle" | "working" | "waiting" | "paused" | "battery" | "error";
 
@@ -33,6 +34,11 @@ interface Dock {
   ready: boolean;
   roots: Root[];
   records: IndexRecord[];
+  /** Файли інших пристроїв, яких тут немає: видно лише в пошуку. */
+  remote: Shown[];
+  /** Спільна тека; `null` — вимкнено. */
+  shared: string | null;
+  setShared(path?: string | null): Promise<void>;
   groups: DuplicateGroup[];
   /** Чинні рішення: шлях → лишити чи видалити. */
   decisions: ReadonlyMap<string, Decision>;
@@ -114,6 +120,9 @@ export function DockProvider({
   const [found, setFound] = useState<FileRef[]>([]);
   const [round, setRound] = useState(0);
   const onBattery = useOnBattery();
+  const [remote, setRemote] = useState<Shown[]>([]);
+  const [shared, setSharedPath] = useState<string | null>(null);
+  useEffect(() => void platform.sync.folder().then(setSharedPath), [platform]);
   const { phone } = platform;
   const [access, setAccess] = useState(() => phone?.granted() ?? true);
   const [searching, setSearching] = useState(false);
@@ -193,6 +202,12 @@ export function DockProvider({
       try {
         const { files, offline } = await platform.scan();
         setFound(files);
+        // Пораховане іншим пристроєм беремо готовим — це дешево, тому навіть на паузі.
+        const peers = (await platform.sync.read().catch(() => [])).flatMap(parsePeer);
+        const merged = mergePeers(files, index.current, peers, embedder.model);
+        for (const record of merged.adopt) await mirror.put(record);
+        setRemote(merged.remote);
+        refresh(true);
         // Зупинені: файли видно й шукаються за назвою, вміст почекає.
         if (stopped || abort.signal.aborted) return;
         // Записи з недоступного диска лишаються: інакше довелося б рахувати все заново.
@@ -219,10 +234,13 @@ export function DockProvider({
         if (!abort.signal.aborted) setState((s) => ({ ...s, status: "error" }));
       } finally {
         refresh(true);
+        await exportEntries([...index.current.values()])
+          .then((entries) => platform.sync.write(entries))
+          .catch((error) => console.error(error));
       }
     })();
     return () => abort.abort();
-  }, [ready, access, stopped, roots, round, platform, store, embedder, publish]);
+  }, [ready, access, stopped, shared, roots, round, platform, store, embedder, publish]);
 
   // Файли видно одразу після сканування; поки не пораховані, шукаються лише за назвою.
   const records = useMemo(() => {
@@ -280,6 +298,13 @@ export function DockProvider({
     ready,
     roots,
     records,
+    remote,
+    shared,
+    async setShared(path) {
+      if (path === null) await platform.sync.off();
+      else await platform.sync.pick(path);
+      setSharedPath(await platform.sync.folder());
+    },
     groups,
     decisions,
     status: state.status,
