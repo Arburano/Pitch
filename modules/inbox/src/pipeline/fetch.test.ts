@@ -53,10 +53,13 @@ const ytPost = `<html><script>var ytInitialData = ${JSON.stringify({
   },
 })};</script></html>`;
 
+const posts: { url: string; cookie: string | undefined }[] = [];
+
 const http: HttpClient = {
-  request: async ({ url }) => {
+  request: async ({ url, headers }) => {
     if (url.includes("ggpht.com"))
       return response(200, new Uint8Array([4, 5]), { "content-type": "image/jpeg" }, url);
+    if (url.includes("youtube.com/post/")) posts.push({ url, cookie: headers?.Cookie });
     if (url.includes("youtube.com/post/"))
       return response(200, ytPost, { "content-type": "text/html" }, url);
     if (url.includes("cdninstagram") || url.endsWith(".png")) {
@@ -154,7 +157,7 @@ describe("fetch", () => {
 
   it("reads a YouTube community post from its page, never yt-dlp", async () => {
     const videos = new FakeVideos(fs);
-    const { item } = await vault.createItem({ text: "https://www.youtube.com/post/Ugkx1" });
+    const { item } = await vault.createItem({ text: "https://youtube.com/post/Ugkx1?is=abc" });
     expect(item.kind).toBe("post");
     await run(videos);
     const e = await vault.readEntry(item.id);
@@ -164,6 +167,11 @@ describe("fetch", () => {
     expect(e?.fetched).toContain("Proof: https://x.org/a/1");
     expect(e?.item.media.map((m) => [m.name, m.role])).toEqual([["image.jpg", "image"]]);
     expect(videos.calls).toEqual([]);
+    // Згода на cookie вже «дана», і одразу www — без переходу, що її загубив би.
+    expect(posts.at(-1)).toEqual({
+      url: "https://www.youtube.com/post/Ugkx1?is=abc",
+      cookie: "SOCS=CAI",
+    });
   });
 
   it("downloads a video link with metadata and subtitles", async () => {

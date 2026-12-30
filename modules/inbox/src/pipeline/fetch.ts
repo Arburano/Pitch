@@ -236,7 +236,14 @@ export class FetchRunner implements StepRunner {
 
   /** Пост спільноти YouTube: текст, картинки, прикріплене відео чи опитування. */
   private async saveYoutubePost(item: Item, url: string, dir: string): Promise<void> {
-    const { html, finalUrl } = await this.opts.pages.fetchHtml(url);
+    // Без відповіді на cookie YouTube (у ЄС) показує сторінку згоди замість поста; `SOCS=CAI` —
+    // «відхилити все», як у yt-dlp. Одразу www: при переході між хостами cookie губиться.
+    const address = new URL(url);
+    address.protocol = "https:";
+    address.hostname = "www.youtube.com";
+    const { html, finalUrl } = await this.opts.pages.fetchHtml(address.href, {
+      Cookie: "SOCS=CAI",
+    });
     const post = parseYoutubePost(html);
     if (!post) {
       throw new DownloadFailed(

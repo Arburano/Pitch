@@ -18,7 +18,9 @@ tauri-build = { version = "2", features = [] }
 # protocol-asset: мініатюри й фото з теки архіву (scope — assetProtocol у tauri.conf.json).
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-fs = "2"
-tauri-plugin-http = "2"
+# unsafe-headers: без нього заголовок Cookie мовчки викидається, а пост спільноти YouTube
+# без cookie згоди віддає сторінку згоди замість поста.
+tauri-plugin-http = { version = "2", features = ["unsafe-headers"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 # Приймання Share з інших додатків на Android (plugins/share-target); на ПК — no-op.

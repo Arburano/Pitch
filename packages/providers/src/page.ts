@@ -55,13 +55,17 @@ export class PageFetcher {
   }
 
   /** Розкодований HTML і URL після переадресацій. `NetworkError` офлайн, `BadResponse` для HTTP-помилок і не-HTML. */
-  async fetchHtml(url: string): Promise<{ html: string; finalUrl: string }> {
+  async fetchHtml(
+    url: string,
+    headers: Record<string, string> = {},
+  ): Promise<{ html: string; finalUrl: string }> {
     const res = await this.http.request({
       url,
       headers: {
         "User-Agent": BROWSER_USER_AGENT,
         Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
         "Accept-Language": "uk,en;q=0.8",
+        ...headers,
       },
       timeoutMs: 30_000,
       maxBytes: MAX_PAGE_BYTES,
